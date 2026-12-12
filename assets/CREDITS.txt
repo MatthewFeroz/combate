@@ -1,0 +1,16 @@
+Fight Club — third-party notices
+
+The character bodies and rigs are modified derivatives of Meta Momentum
+Human Rig v1.2.2 (https://github.com/facebookresearch/MHR), Apache 2.0.
+Changes include fitted body shapes, hand poses, a compact animation rig,
+sampled corrective deformations, clothing boundaries and collision hulls.
+Lakebed uses reduced surface detail with the same control and collision rig.
+See MHR-LICENSE.txt for the license.
+
+Clothing, hair and shoes: adapted from the MakeHuman community's CC0
+system assets. Environment: Shanghai Bund and Concrete Floor Worn 02,
+Poly Haven (CC0), cropped, tone mapped and repacked.
+
+Poppins by the Poppins Project Authors, SIL Open Font License (OFL.txt).
+Sokol by Andre Weissflog (zlib/libpng). stb_image by Sean Barrett and
+contributors (public domain). Web builds use Emscripten and WebAssembly.

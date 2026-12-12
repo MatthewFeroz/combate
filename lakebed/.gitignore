@@ -1,0 +1,4 @@
+.lakebed/
+.env.lakebed.server
+client/runtime.ts
+client/data.ts
