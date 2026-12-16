@@ -231,6 +231,8 @@ void placeClinch(Fight &fight,float age) {
         owner.forward=yaw(sign*(2.06f*enter+.66f*drive))*tie.heading[tie.owner];
         other.forward=yaw(sign*2.31f*drive)*tie.heading[1-tie.owner];
     }
+    float carry=age*sq(1-sat(age/9.f))/ticksPerSecond;
+    for(int index:{0,1}) fight.player[index].pos+=tie.entryVelocity[index]*carry;
 }
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose) {
     const Tie &tie=fight.tie;

@@ -4,6 +4,8 @@
 namespace fl {
 using HandShape=std::array<Capsule,20>;
 HandShape handShape(const Rig &rig,const Pose &pose,int hand);
+std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose);
+bool secureGrip(const Fight &fight,int index,Vec &point);
 Site faceSite(const Rig &rig,const Pose &pose,Vec point);
 struct Contact {
     Vec point;

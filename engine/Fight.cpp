@@ -337,7 +337,10 @@ static void continueStrike(Fighter &fighter,const Pose &before,Vec kneeStart) {
         }
     }
 }
-static Impact testContact(int index,const Fighter &source,const Fighter &target,const Pose &oldSource,const Pose &oldTarget,const Rig *rigs) {
+static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
+    const Fighter &source=fight.player[index],&target=fight.player[1-index];
+    const Pose &oldSource=old[index],&oldTarget=old[1-index];
+    const Rig *rigs=fight.rigs;
     bool preparing=source.phase()==Windup&&source.move<Trip&&source.stateAge>=source.start(source.move)*.54f;
     bool waking=target.doll.active&&target.vitality>0&&target.doll.ground>=riseTime-.12f;
     if (source.connected||(!preparing&&source.phase()!=Live)||(target.doll.active&&!waking)) return {};
@@ -347,8 +350,10 @@ static Impact testContact(int index,const Fighter &source,const Fighter &target,
     float aim=dot(source.forward,unit(offset));
     if (aim<.45f) return {};
     if (action.height==Grab) {
-        if (length(offset)>.755f*source.stats().height/1.8f || aim<.79f || target.duck>.55f || target.stun||target.guardStun) return {};
-        return {Grabbed,move,Torso,index,0,0,0,0,target.pose.at[Chest]};
+        if (aim<.79f || target.duck>.55f || target.stun||target.guardStun) return {};
+        Vec point;
+        if(!secureGrip(fight,index,point)) return {};
+        return {Grabbed,move,Torso,index,0,0,0,0,point};
     }
     Vec tipNow=tip(source,source.pose),tipBefore=tip(source,oldSource);
     auto volumes=targets(target,target.pose),previous=targets(target,oldTarget);
@@ -656,6 +661,7 @@ static void handleTie(Fight &fight) {
             fighter.interrupt();
             tie.origin[index]=fighter.pos;
             tie.heading[index]=fighter.forward;
+            tie.entryVelocity[index]={};
         }
         if(tie.choice==ShortKnee) {
             owner.pending=ShortKnee;owner.buffer=1;
@@ -774,6 +780,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
     }
     for(int index:{0,1}) if(player[index].move==ShortKnee) prepareKneeCounter(player[index],player[1-index]);
     for (int slice=0;slice<slices;slice++) {
+        Vec priorPosition[2]={player[0].pos,player[1].pos};
         if(tie.owner>=0) placeClinch(*this,tie.motionAge(tie.age-1+(slice+1.f)/slices));
         Vec line=player[1].pos-player[0].pos;
         for (int index:{0,1}) {
@@ -820,7 +827,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         }
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
         if (winner>=0||tie.owner>=0||freeze) continue;
-        Impact impacts[2]={testContact(0,player[0],player[1],old[0],old[1],rigs),testContact(1,player[1],player[0],old[1],old[0],rigs)};
+        Impact impacts[2]={testContact(*this,0,old),testContact(*this,1,old)};
         for(int index:{0,1}) if(impacts[index].result&&(player[index].phase()==Windup||player[1-index].doll.active)) {
             Fighter &source=player[index];
             int ankle=Ankle+sideStride-source.leadSide();
@@ -851,6 +858,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             for(int index:{0,1}) {
                 auto &fighter=player[index];
                 tie.origin[index]=fighter.pos;tie.heading[index]=fighter.forward;
+                tie.entryVelocity[index]=(fighter.pos-priorPosition[index])/stepTime;
                 for(int foot:{0,1}) {
                     int ankle=Ankle+foot*sideStride;
                     Vec &plant=tie.soles[index][foot];

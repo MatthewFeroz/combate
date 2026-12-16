@@ -228,7 +228,7 @@ struct Tie {
     int owner=-1, age=0;
     Move move=Idle;
     Vec anchor, direction, priorRoot,priorShoes[2],priorWrists[2];
-    Vec origin[2],heading[2],soles[2][2];
+    Vec origin[2],heading[2],soles[2][2],entryVelocity[2];
     int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?51:holdFrames;}
     float motionAge(float time) const {
         if(move==ShoulderThrow) return time*holdFrames/duration();

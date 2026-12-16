@@ -37,6 +37,58 @@ HandShape handShape(const Rig &rig,const Pose &pose,int hand) {
     }
     return shape;
 }
+std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose) {
+    float scale=fighter.stats().height/1.8f;
+    return {{targets(fighter,pose)[1],
+        {pose.at[Shoulder],pose.at[RShoulder],.082f*scale},
+        {pose.at[Shoulder],pose.at[Elbow],.065f*scale},
+        {pose.at[RShoulder],pose.at[RElbow],.065f*scale}}};
+}
+
+bool secureGrip(const Fight &fight,int index,Vec &point) {
+    const auto &fighter=fight.player[index],&other=fight.player[1-index];
+    const auto &rig=fight.rigs[fighter.id];
+    Pose pose=fight.displayPose(index);
+    Pose opponent=fight.displayPose(1-index);
+    Vec base=other.pos+other.velocity*(4.f/ticksPerSecond);
+    float leg=rig.span(Hip,Knee)+rig.span(Knee,Ankle);
+    bool supported=false;
+    for(int foot:{0,1}) {
+        Vec reach=flat(base-pose.at[Ankle+foot*sideStride]);
+        if(fighter.feet[foot].grounded()&&length2(reach)<=sq(leg*.78f)) supported=true;
+    }
+    if(!supported) return false;
+    auto zones=gripTargets(other,opponent);
+    for(int side:{fighter.leadSide(),sideStride-fighter.leadSide()}) {
+        Vec shoulder=pose.at[Shoulder+side],wrist=pose.at[Wrist+side];
+        float span=rig.span(Shoulder+side,Elbow+side)+rig.span(Elbow+side,Wrist+side);
+        if(length2(wrist-shoulder)>sq(span*.94f)) return false;
+        auto hand=handShape(rig,pose,side!=0);
+        float best=1.f;
+        int contacts=0;
+        bool lead=side==fighter.leadSide();
+        for(int finger=0;finger<5;finger++) {
+            bool touches=false;
+            for(int segment:{0,1}) {
+                const auto &part=hand[4*finger+segment];
+                for(const auto &zone:zones) {
+                    Vec axis=closest(part.to,zone.from,zone.to);
+                    float gap=length(part.to-axis)-zone.radius-part.radius;
+                    if(gap<=0) touches=true;
+                    if(gap>=best) continue;
+                    best=gap;
+                    if(lead) {
+                        Vec from=closest(wrist,zone.from,zone.to);
+                        point=from+unit(wrist-from,-fighter.forward)*zone.radius;
+                    }
+                }
+            }
+            if(touches) contacts++;
+        }
+        if(lead?contacts<2:best>length(rig.handAxis(side))*.5f) return false;
+    }
+    return true;
+}
 namespace {
 struct SurfaceSweep {
     ContactHull origin,travel;

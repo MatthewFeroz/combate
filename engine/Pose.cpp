@@ -367,8 +367,8 @@ static TripEntry tripEntry(const Fight &fight,int index,int side,float fraction,
         over=other.fromClinch?1.f:ramp(.084f,.18f,flare);
         if(reaching&&other.move!=Trip) clearance=ramp(0,.09f,flare)*ramp(.19f,.30f,-dot(arm,forward))*(1-over);
     }
-    Vec target=high?other.pose.at[Shoulder+opposite]+outward*(.109f-.14f*over)-forward*.075f+up*(.02f+.094f*over)
-        :other.pose.at[Chest]+other.pose.rotation[Chest].z*.061f-forward*.182f+outward*.079f-up*.132f;
+    Vec target=high?other.pose.at[Shoulder+opposite]+outward*(.074f-.105f*over)-forward*.055f+up*(.02f+.094f*over)
+        :other.pose.at[Chest]+other.pose.rotation[Chest].z*.061f-forward*.144f+outward*.079f-up*.132f;
     target+=(outward*.094f-forward*.15f)*clearance;
     float weight=1;
     if(reaching) {
@@ -400,7 +400,7 @@ static void clinchEntry(Pose &pose,const Rig &rig,const Fighter &fighter,const F
         float outside=dot(hand-guard,outward);
         float over=side==fighter.leadSide()?1.f:other.duck;
         float shift=mix(std::clamp(-.105f-outside,-.116f,0.f),std::clamp(.114f-outside,0.f,.13f),over);
-        float draw=mix(.098f,.012f,over);
+        float draw=mix(.055f,.012f,over);
         if(side==fighter.leadSide()&&other.move==Round) {
             float age=fighter.doll.active?fighter.doll.timer*ticksPerSecond:fighter.stun?fighter.reactionAge:0;
             float retract=ramp(0,2.7f,age);
@@ -410,7 +410,7 @@ static void clinchEntry(Pose &pose,const Rig &rig,const Fighter &fighter,const F
         }
         Vec target=hand+outward*shift-fighter.forward*draw;
         Vec surface=closest(target,other.pose.at[Waist],sternum+up*.047f);
-        target-=fighter.forward*std::max(0.f,.184f-length(target-surface));
+        target-=fighter.forward*std::max(0.f,mix(.147f,.184f,over)-length(target-surface));
         Vec shoulder=pose.at[Shoulder+side],upper=pose.at[Elbow+side]-shoulder;
         Vec pole=align(hand-shoulder,target-shoulder)*upper+(outward*.36f-up-fighter.forward*.30f)*.055f;
         guideArm(pose,rig,side,target,pole,weight);

@@ -379,11 +379,13 @@ static void studyPanel(Canvas &ui,const Game &game) {
 void guides(Presentation &renderer,const Game &game) {
     Canvas &ui=renderer.ui;
     auto project=[&](Vec point){return renderer.lens.project(point,ui);};
-    for(const auto &fighter:game.fight.player) {
+    for(int slot:{0,1}) {
+        const auto &fighter=game.fight.player[slot];
+        Pose pose=game.fight.displayPose(slot);
         const Rig &rig=game.fight.rigs[fighter.id];
         auto silhouette=[&](const ContactHull &hull,int joint,Color tint) {
             std::array<Point,64> points;
-            for(int index=0;index<64;index++) points[index]=project(fighter.pose.at[joint]+fighter.pose.rotation[joint]*hull[index]);
+            for(int index=0;index<64;index++) points[index]=project(pose.at[joint]+pose.rotation[joint]*hull[index]);
             std::sort(points.begin(),points.end(),[](Point first,Point second){return first.x==second.x?first.y<second.y:first.x<second.x;});
             auto area=[](Point first,Point next,Point last) {return (next.x-first.x)*(last.y-first.y)-(next.y-first.y)*(last.x-first.x);};
             for(int pass:{0,1}) {
@@ -403,23 +405,32 @@ void guides(Presentation &renderer,const Game &game) {
             ui.line(first,last,size*2,opacity(color,.16f));
             for(Point point:{first,last}) ui.circle(point,size,1.6f,color);
         };
-        auto zones=targets(fighter,fighter.pose);
+        auto zones=targets(fighter,pose);
         for(int part:{1,2,3,4,5,6,8}) {
             auto &zone=zones[part];
             if(part>5&&!fighter.guarding) continue;
             capsule(zone.from,zone.to,zone.radius,opacity(ice,.81f));
         }
+        if(game.fight.player[1-slot].move>=Trip||game.fight.tie.owner==1-slot) {
+            auto holds=gripTargets(fighter,pose);
+            for(int part:{1,2,3}) capsule(holds[part].from,holds[part].to,holds[part].radius,ice);
+        }
         silhouette(rig.face,Head,ice);
         for(int hand:{0,1}) {
-            Vec center=fighter.pose.at[Head]+fighter.pose.rotation[Head]*rig.eye(hand);
-            auto offset=[&](float angle) {return project(center+fighter.pose.rotation[Head]*Vec{.020f*std::cos(angle),.007f*std::sin(angle),0}*rig.faceScale());};
+            Vec center=pose.at[Head]+pose.rotation[Head]*rig.eye(hand);
+            auto offset=[&](float angle) {return project(center+pose.rotation[Head]*Vec{.020f*std::cos(angle),.007f*std::sin(angle),0}*rig.faceScale());};
             for(int part=0;part<16;part++) ui.line(offset(part*pi/8),offset((part+1)*pi/8),1.3f,orange);
             bool striking=isPunch(fighter.move)&&(leadHand(fighter.move)==(hand*sideStride==fighter.leadSide()));
-            Color tint=striking?fighter.visiblePhase()==Live?red:white:fighter.guarding?ice:opacity(ice,.5f);
-            for(const auto &part:handShape(rig,fighter.pose,hand)) capsule(part.from,part.to,part.radius,tint);
+            bool reaching=fighter.move>=Trip||game.fight.tie.owner==slot;
+            Color tint=reaching?orange:striking?fighter.visiblePhase()==Live?red:white:fighter.guarding?ice:opacity(ice,.5f);
+            auto shape=handShape(rig,pose,hand);
+            for(int i=0;i<int(shape.size());i++) {
+                const auto &part=shape[i];
+                capsule(part.from,part.to,part.radius,reaching&&i%4>=2?opacity(tint,.34f):tint);
+            }
         }
         if(isKick(fighter.move)) {
-            Capsule leg=strikingLeg(fighter,fighter.pose);
+            Capsule leg=strikingLeg(fighter,pose);
             Color tint=fighter.visiblePhase()==Live?red:white;
             if(fighter.move!=Push) capsule(leg.from,leg.to,leg.radius,tint);
             int rear=sideStride-fighter.leadSide();
@@ -434,7 +445,7 @@ void guides(Presentation &renderer,const Game &game) {
         ui.line(first,middle,2,orange);ui.line(middle,last,2,orange);
         for(Point point:{first,middle,last}) ui.circle(point,4,2,white);
     }
-    if(game.fight.freeze) for(const auto *hit:{&game.fight.last,&game.fight.trade}) {
+    if(game.fight.freeze||(game.fight.last.result==Grabbed&&game.fight.frame==game.fight.last.frame+1)) for(const auto *hit:{&game.fight.last,&game.fight.trade}) {
         if(hit->result==Quiet) continue;
         Point point=project(hit->point);
         ui.circle(point,8,2,orange);ui.circle(point,2,3,white);
