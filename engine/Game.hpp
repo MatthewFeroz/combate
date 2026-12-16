@@ -66,7 +66,8 @@ struct Game {
     bool followUp(int keys) const {
         if(fight.pin.owner>=0) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);
-        return (fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices))||(fight.canPin(0)&&(keys&Throw));
+        if(fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices)) return true;
+        return (keys&Throw)&&fight.player[1].doll.canRoll()&&!fight.player[1].doll.pinUsed;
     }
     Site mainInjury(int player) const;
     int reaction() const {return std::max(0,fight.frame-fight.last.frame);}

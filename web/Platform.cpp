@@ -27,7 +27,8 @@ Menu touchMenu(const Game &game) {
         const auto &pin=fight.pin;
         if(pin.escaping) hint=fight.last.result==Broken?"Escaped":"Released";
         else if(pin.owner) hint=pin.age<Pin::entry?"Tap Grab to escape":"Up or down + Grab to turn out";
-        else if(pin.lane&&!pin.posted&&player.balance>=10) hint=pin.lane==Far?"Guard + up to hold":"Guard + down to hold";
+        else if(pin.lane&&(pin.posted||player.balance<Pin::postCost)) hint="Opponent breaking free";
+        else if(pin.lane) hint=pin.lane==Far?"Guard + up to hold":"Guard + down to hold";
         else hint="Guard to hold · Grab to release";
     } else if(fight.tie.owner>=0) {
         if(fight.tie.owner==1&&fight.tie.age<Tie::escapeFrames) hint="Tap Grab to break";

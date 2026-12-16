@@ -198,7 +198,12 @@ void telemetry(Canvas &ui,const Game &game,int index,const Hud &hud) {
     ui.label(name,left+33,top+14,17,white,Bold);
     bool bot=index&&(game.mode==Solo||(game.training()&&game.dummy!=Manual));
     std::string state=game.fight.tie.owner>=0?"Clinch":fighter.guardStun?"Block stun":phases[displayPhase(game.fight,index)];
-    if(fighter.move!=Idle&&game.training()) state=text("%s   %s  %02d",moves[fighter.move].name,state.c_str(),fighter.stateAge);
+    const auto &pin=game.fight.pin;
+    if(pin.owner>=0) {
+        if(pin.escaping) state=game.fight.last.result==Broken?"Escape":"Release";
+        else if(pin.owner==index) state=pin.age<Pin::entry?"Pin entry":pin.pressure>.5f?"Pressure":"Top";
+        else state=pin.lane?"Bridge":pin.age<Pin::entry?"Down":"Pinned";
+    } else if(fighter.move!=Idle&&game.training()) state=text("%s   %s  %02d",moves[fighter.move].name,state.c_str(),fighter.stateAge);
     else if(fighter.phase()==Free&&body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
     else if(bot&&fighter.phase()==Free) state="CPU";
     else if(game.pad[index]&&fighter.phase()==Free) state="Gamepad";
@@ -225,6 +230,7 @@ void contact(Canvas &ui,const Game &game) {
     bool disabled=(game.dummy==GuardJab||game.dummy==RepeatJab||game.dummy==RepeatCross)&&!fight.player[1].body.can(game.dummy==RepeatCross?Drive:Lead,fight.player[1].leadSide());
     int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
     auto grab=[&](int player){return game.pad[player]?"LB / L1":player?"U":"R";};
+    auto guard=[&](int player){return game.pad[player]?"RT / R2":player?"L":"Space";};
     auto clock=[&](float fraction){
         ui.rect(center-134,base+34,268,2,line);
         ui.rect(center-134,base+34,268*sat(fraction),2,orange);
@@ -243,20 +249,19 @@ void contact(Canvas &ui,const Game &game) {
     } else if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         int owner=pin.owner,defender=1-owner;
-        const char *guard=game.pad[owner]?"RT / R2":owner?"L":"Space";
         if(pin.escaping) {
             ui.label(fight.player[defender].doll.rollTime>=0?"ESCAPED":"RELEASE",center,base,18,white,Bold,.5f);
         } else if(pin.lane) {
             const char *lane=pin.lane==Far?(game.pad[owner]||owner?"Up":"W"):(game.pad[owner]||owner?"Down":"S");
             ui.label(text("P%d   /   BRIDGE",defender+1),center,base,18,white,Bold,.5f);
-            ui.label(pin.posted||fight.player[owner].balance<10?"Breaking free":text("P%d   %s + %s to hold",owner+1,guard,lane),center,base+23,15,orange,Bold,.5f);
+            ui.label(pin.posted||fight.player[owner].balance<Pin::postCost?"Breaking free":text("P%d   %s + %s to hold",owner+1,guard(owner),lane),center,base+23,15,orange,Bold,.5f);
             clock(1-float(pin.bridgeAge)/Pin::bridgeFrames);
         } else {
             const char *direction=game.pad[defender]||defender?"Up / Down":"W / S";
-            ui.label(text("P%d   Hold %s to pin    %s to release",owner+1,guard,grab(owner)),center,base,15,white,Bold,.5f);
+            ui.label(text("P%d   Hold %s to pin    %s to release",owner+1,guard(owner),grab(owner)),center,base,15,white,Bold,.5f);
             ui.label(pin.age<Pin::entry?text("P%d    Tap %s to escape",defender+1,grab(defender)):
                      text("P%d   %s + %s to turn out",defender+1,direction,grab(defender)),center,base+23,15,orange,Bold,.5f);
-            int limit=fight.player[owner].input&Guard?Pin::limit:Pin::loose;
+            int limit=(fight.player[owner].input&Guard)&&fight.player[owner].balance>0?Pin::limit:Pin::loose;
             clock(1-float(pin.age)/limit);
         }
     } else if(fight.tie.owner>=0) {
@@ -270,11 +275,11 @@ void contact(Canvas &ui,const Game &game) {
         } else ui.label(choosing?text("P%d    %s  Knee     %s  Trip",owner+1,light,grab(owner)):moves[fight.tie.move].name,center,base,17,white,Bold,.5f);
         if(fight.tie.age<Tie::escapeFrames) ui.label(text("P%d    Tap %s to break",defender+1,grab(defender)),center,base+23,15,orange,Bold,.5f);
         else if(choosing) ui.label(text("P%d    Guard knee   /   %s breaks throws",defender+1,grab(defender)),center,base+23,14,muted,Normal,.5f);
+        else ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base+23,15,orange,Bold,.5f);
         clock(1-float(fight.tie.age)/fight.tie.duration());
     } else if(hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0) {
         int defender=1-hit.attacker;
-        const char *guard=game.pad[defender]?"RT / R2":defender?"L":"Space";
-        ui.label(text("P%d    Hold %s to brace",defender+1,guard),center,base,17,white,Bold,.5f);
+        ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base,17,white,Bold,.5f);
         clock(fight.player[defender].doll.brace);
     } else if(down>=0) {
         const char *brace=fight.player[down].doll.brace>.5f?"Braced   /   ":"";
@@ -326,7 +331,11 @@ static const char *studyPhase(const Game &game) {
     const Fight &fight=game.fight;
     const Fighter &source=fight.player[0],&other=fight.player[1];
     if(fight.freeze) return fight.last.result==Thrown?"RELEASE":fight.last.result==Broken?"ESCAPE":fight.last.result==Blocked?"BLOCK":"IMPACT";
-    if(fight.pin.owner>=0) return fight.pin.escaping?"ESCAPE":"PIN";
+    if(fight.pin.owner>=0) {
+        if(fight.pin.escaping) return fight.last.result==Broken?"ESCAPE":"RELEASE";
+        if(fight.pin.lane) return "BRIDGE";
+        return fight.pin.age<Pin::entry?"PIN ENTRY":"PIN";
+    }
     if(fight.tie.move==Clinch) return fight.tie.age<8?"GRIP":"CLINCH CHOICE";
     if(fight.tie.owner>=0) return fight.tie.age<6?"GRIP":fight.tie.age<12?"WEIGHT SHIFT":fight.tie.move==FootSweep?"SWEEP":fight.tie.move==Trip?"REAP":"ROTATION";
     if(other.doll.active) {
@@ -385,13 +394,16 @@ static void studyPanel(Canvas &ui,const Game &game) {
         stat(1,kick?"Foot pivot":"Torso to facing",text("%.0f deg",degreesBetween(flat(axis),base)));
     }
     stat(2,"Starting gap",text("%.2f m",game.studySpacing));
-    bool flight=fight.last.result==Grabbed&&fight.tie.owner<0;
-    const char *event=flight?"Airborne since":fight.last.result==Grabbed?"Grip":fight.last.result==Broken?"Escape":fight.last.result==Thrown?"Landing":"Contact";
-    if(flight) {
+    if(fight.last.result==Grabbed&&fight.tie.owner<0) {
         const auto &doll=fight.player[1-fight.last.attacker].doll;
-        stat(3,event,text("F %02d",fight.frame-int(std::round(doll.timer*ticksPerSecond))+1));
-        return;
+        if(doll.active&&doll.ground<0) {
+            stat(3,"Airborne since",text("F %02d",fight.frame-int(std::round(doll.timer*ticksPerSecond))+1));
+            return;
+        }
     }
+    const char *event=fight.last.result==Grabbed?(fight.pin.owner>=0?"Pin entry":"Grip"):
+        fight.last.result==Pinned?"Pinned":fight.last.result==Released?"Release":
+        fight.last.result==Broken?"Escape":fight.last.result==Thrown?"Landing":"Contact";
     stat(3,event,fight.last.result==Quiet||fight.last.result==Miss?"-":text("F %02d",fight.last.frame+1));
 }
 void guides(Presentation &renderer,const Game &game) {

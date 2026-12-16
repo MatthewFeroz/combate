@@ -59,6 +59,8 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
     }
     if(!supported) return false;
     auto zones=gripTargets(other,opponent);
+    Vec contactSum{};
+    int samples=0;
     for(int side:{fighter.leadSide(),sideStride-fighter.leadSide()}) {
         Vec shoulder=pose.at[Shoulder+side],wrist=pose.at[Wrist+side];
         float span=rig.span(Shoulder+side,Elbow+side)+rig.span(Elbow+side,Wrist+side);
@@ -74,19 +76,20 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
                 for(const auto &zone:zones) {
                     Vec axis=closest(part.to,zone.from,zone.to);
                     float gap=length(part.to-axis)-zone.radius-part.radius;
-                    if(gap<=0) touches=true;
-                    if(gap>=best) continue;
-                    best=gap;
-                    if(lead) {
-                        Vec from=closest(wrist,zone.from,zone.to);
-                        point=from+unit(wrist-from,-fighter.forward)*zone.radius;
-                    }
+                    best=std::min(best,gap);
+                    if(gap>0) continue;
+                    touches=true;
+                    if(!lead) continue;
+                    Vec normal=unit(part.to-axis,-fighter.forward);
+                    contactSum+=mix(axis+normal*zone.radius,part.to-normal*part.radius,.5f);
+                    samples++;
                 }
             }
             if(touches) contacts++;
         }
         if(lead?contacts<2:best>length(rig.handAxis(side))*.5f) return false;
     }
+    point=contactSum/float(samples);
     return true;
 }
 namespace {
