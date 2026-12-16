@@ -117,7 +117,8 @@ function createFightControls(commands) {
             <b>Strike</b> Tap Jab, Cross, Low or Kick. Hold Duck for a body cross.<br>
             <b>Boxing</b> Move away + Jab for a hook. Try Jab, Jab, Cross or Jab, Cross, Jab. Hold Guard to cover gaps.<br>
             <b>Direction</b> Move toward your rival for a push kick, away for a knee with Low.<br>
-            <b>Grab</b> Tap to trip, move away to turn or move in to clinch. Then tap Low or Grab. Tap Grab to pin or escape.<br>
+            <b>Grab</b> Tap to trip, move away to turn or move in to clinch. Then tap Low or Grab.<br>
+            <b>Ground</b> Hold Guard to brace. Tap Grab to pin or escape. Guard holds a pin. Up or down + Grab turns out.<br>
             <b>Fighter 01 · Clinch</b> Tap Jab to sweep or Cross for a shoulder throw.
             <button id="back">Back</button>
         </div>

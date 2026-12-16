@@ -736,25 +736,10 @@ void Fight::tick(uint16_t first,uint16_t second) {
     std::optional<std::array<Pose,2>> prior;
     if(flowing) prior.emplace(std::array<Pose,2>{player[0].pose,player[1].pose});
     if (winner>=0) finishAge++;
-    if(winner<0&&tie.owner<0) groundInput();
+    if(winner<0&&tie.owner<0&&pin.owner<0) groundInput();
     if(pin.owner>=0) {
-        Fighter &owner=player[pin.owner];
+        if(winner<0) advancePin();
         for(auto &fighter:player) {fighter.pressed=0;fighter.buffer=0;}
-        if(winner<0) for(int slice=0;slice<slices;slice++) {
-            float age=pin.age+(pin.escaping?-1:1)*(slice+1.f)/slices;
-            owner.pos=mix(pin.origin,pin.destination,ramp(0,Pin::entry,age));
-            player[1-pin.owner].pose=pinDefense(age);
-            owner.pose=pinPose(age);
-        }
-        if(winner<0&&pin.escaping) {
-            if(--pin.age<=0) {
-                owner.stun=12;owner.interrupt();owner.plant(separation(),true);
-                pin={};
-            }
-        } else if(winner<0&&++pin.age>=Pin::limit) {
-            winner=pin.owner;
-            report({Pinned,Clinch,Torso,winner,0,0,0,0,player[1-winner].pose.at[Chest]});
-        }
         if(prior) advanceDrops(*prior);
         frame++;
         return;

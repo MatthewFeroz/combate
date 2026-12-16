@@ -126,11 +126,11 @@ struct Doll {
     Collapse collapse=Collapse::None;
     int weakSide=0;
     Move thrownBy=Idle;
-    float landingDamage=0;
+    float landingDamage=0,brace=0;
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
     unsigned landed=0;
-    bool active=false;
+    bool active=false,pinUsed=false;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
     float rollTime=-1,rollSign=0;
     Vec escape,braceFacing;
@@ -199,7 +199,7 @@ struct Fighter {
     Phase phase() const { return phaseAt(stateAge); }
     Phase visiblePhase() const { return phaseAt(stateAge-1); }
 };
-enum Result { Quiet, Miss, Hit, Blocked, Crushed, Counter, Broken, Thrown, Knockout, Grabbed, Pinned };
+enum Result { Quiet, Miss, Hit, Blocked, Crushed, Counter, Broken, Thrown, Knockout, Grabbed, Pinned, Released };
 struct Impact {
     Result result=Quiet;
     Move move=Idle;
@@ -237,9 +237,10 @@ struct Tie {
     }
 };
 struct Pin {
-    static constexpr int entry=22,limit=37;
-    int owner=-1,age=0;
-    bool escaping=false;
+    static constexpr int entry=22,loose=54,limit=114,bridgeFrames=18;
+    int owner=-1,age=0,lane=0,bridgeAge=0;
+    bool escaping=false,posted=false;
+    float pressure=0,bridge=0;
     Vec origin,destination,heading;
 };
 struct Fight {
@@ -257,6 +258,7 @@ struct Fight {
     Pin pin;
     bool canPin(int index) const;
     void groundInput();
+    void advancePin();
     Pose pinPose(float age) const;
     Pose pinDefense(float age) const;
     Vec axis=right;

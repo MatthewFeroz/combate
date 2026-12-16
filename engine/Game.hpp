@@ -64,6 +64,7 @@ struct Game {
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
     bool followUp(int keys) const {
+        if(fight.pin.owner>=0) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);
         return (fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices))||(fight.canPin(0)&&(keys&Throw));
     }

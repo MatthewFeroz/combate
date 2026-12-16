@@ -47,38 +47,91 @@ Vec floorHinge(Vec root,Vec end,Vec hinge,float floor) {
 bool Fight::canPin(int index) const {
     const Fighter &owner=player[index],&down=player[1-index];
     return winner<0&&pin.owner<0&&tie.owner<0&&!owner.doll.active&&owner.move==Idle&&!owner.stun&&!owner.guardStun&&
-        down.doll.canRoll()&&down.doll.ground>=.08f&&down.vitality>0&&owner.body.can(Clinch,owner.leadSide())&&
+        down.doll.canRoll()&&!down.doll.pinUsed&&down.doll.ground>=.08f&&down.vitality>0&&owner.body.can(Clinch,owner.leadSide())&&
         separation()<=1.34f&&dot(owner.forward,unit(down.pos-owner.pos))>.62f;
 }
+static void startRoll(Fighter &down,Vec axis,int lane) {
+    Vec direction=cross(axis,up)*(lane==Far?-1.f:1.f);
+    auto &doll=down.doll;
+    doll.escape=limit(down.pos+direction*(down.id?.76f:.87f),ringRadius)-down.pos;
+    doll.rollSign=dot(direction,cross(up,down.forward))>0?1.f:-1.f;
+    doll.rollTime=0;
+    down.buffer=0;
+    down.balance=std::max(0.f,down.balance-12);
+}
+
 void Fight::groundInput() {
     for(int index:{0,1}) {
         Fighter &down=player[index],&owner=player[1-index];
-        Doll &doll=down.doll;
-        if(!doll.canRoll()) continue;
-        bool pinned=pin.owner==1-index;
-        int lateral=down.pressed&(Near|Far);
-        bool roll=(lateral==Near||lateral==Far)&&(down.input&(Near|Far))!=(Near|Far);
-        if((!pinned&&roll)||(pinned&&(down.pressed&Throw))) {
-            Vec direction=cross(axis,up)*(lateral==Far?-1.f:1.f);
-            if(pinned) {
-                pin.escaping=true;
-                pin.age=std::min(pin.age,Pin::entry);
-                if(!roll&&length2(down.pos+direction)>sq(ringRadius)) direction=-direction;
-                report({Broken,Clinch,Torso,pin.owner,0,0,0,0,down.pose.at[Chest]});
-            }
-            doll.escape=limit(down.pos+direction*(down.id?.76f:.87f),ringRadius)-down.pos;
-            doll.rollSign=dot(direction,cross(up,down.forward))>0?1.f:-1.f;
-            doll.rollTime=0;down.buffer=0;
-            down.balance=std::max(0.f,down.balance-12);
-            if(owner.pressed&Throw) owner.buffer=0;
+        if(!down.doll.canRoll()) continue;
+        int side=down.pressed&(Near|Far);
+        if((side==Near||side==Far)&&(down.input&(Near|Far))!=(Near|Far)) {
+            startRoll(down,axis,side);
+            if(owner.pending>=Trip) owner.buffer=0;
         } else if(owner.buffer&&owner.pending>=Trip&&canPin(1-index)) {
             pin.owner=1-index;pin.origin=owner.pos;
             pin.heading=unit(flat(down.pose.at[Chest])-owner.pos,owner.forward);
             pin.destination=limit(flat(down.pose.at[Chest])-pin.heading*.30f,ringRadius);
             owner.interrupt();owner.velocity={};owner.balance=std::max(0.f,owner.balance-13);
             down.interrupted=down.pose;
+            down.doll.pinUsed=true;
             report({Grabbed,Clinch,Torso,pin.owner,0,0,0,0,down.pose.at[Chest]});
         }
+    }
+}
+
+void Fight::advancePin() {
+    Fighter &owner=player[pin.owner],&down=player[1-pin.owner];
+    for(auto &fighter:player) fighter.body.tick();
+    bool settled=pin.age>=Pin::entry;
+    bool pressing=settled&&(owner.input&Guard)&&owner.balance>0;
+    auto release=[&](bool escaped) {
+        pin.escaping=true;
+        pin.age=std::min(pin.age,Pin::entry);
+        if(escaped) startRoll(down,axis,pin.lane);
+        report({escaped?Broken:Released,Clinch,Torso,pin.owner,0,0,0,0,down.pose.at[Chest]});
+    };
+    if(!pin.escaping&&pin.age>0) {
+        if(!pin.lane&&(down.pressed&Throw)) {
+            pin.lane=down.input&(Near|Far);
+            if(pin.lane!=Far&&pin.lane!=Near)
+                pin.lane=dot(down.pos,cross(axis,up))>0?Far:Near;
+            if(!settled) release(true);
+        }
+        if(!pin.escaping&&pin.lane&&++pin.bridgeAge>=Pin::bridgeFrames) {
+            bool match=(owner.input&(Near|Far))==pin.lane;
+            if(!pin.posted&&pressing&&match&&owner.balance>=10) {
+                owner.balance-=10;
+                pin.posted=true;
+                pin.bridgeAge=pin.lane=0;
+            } else release(true);
+        }
+        if(!pin.escaping&&((owner.pressed&Throw)||pin.age>=Pin::limit||
+                          (pin.age>=Pin::loose&&!pressing&&!pin.lane))) release(false);
+        if(!pin.escaping&&pressing) {
+            owner.balance=std::max(0.f,owner.balance-.17f);
+            down.balance=std::max(0.f,down.balance-.28f);
+            owner.regen=down.regen=32;
+        }
+    }
+    for(int slice=0;slice<slices;slice++) {
+        float age=pin.age+(pin.escaping?-1:1)*(slice+1.f)/slices;
+        float lift=pin.lane&&!pin.escaping?(pin.lane==Far?-1.f:1.f):0.f;
+        pin.bridge+=std::clamp(lift-pin.bridge,-.1f/slices,.1f/slices);
+        pin.pressure+=std::clamp(float(pressing&&!pin.escaping)-pin.pressure,-.1f/slices,.1f/slices);
+        owner.pos=mix(pin.origin,pin.destination,ramp(0,Pin::entry,age));
+        down.pose=pinDefense(age);
+        owner.pose=pinPose(age);
+    }
+    if(pin.escaping) {
+        if(--pin.age<=0) {
+            owner.stun=down.doll.rollTime>=0?12:4;
+            owner.interrupt();
+            owner.plant(separation(),true);
+            pin={};
+        }
+    } else if(++pin.age==Pin::entry) {
+        report({Pinned,Clinch,Torso,pin.owner,0,0,0,0,down.pose.at[Chest]});
     }
 }
 Pose Fight::pinDefense(float age) const {
@@ -88,9 +141,9 @@ Pose Fight::pinDefense(float age) const {
     Pose pose=start;
     auto &joint=pose.at;
     float gather=ramp(1,18,age),drive=ramp(12,22,age);
-    float strain=drive*sq(std::sin(age*.29f));
+    float strain=drive*std::abs(pin.bridge)*(1-.28f*pin.pressure);
     Vec lateral=cross(up,down.forward);
-    joint[Root]+=up*(strain*.046f);
+    joint[Root]+=up*(strain*.082f)+cross(axis,up)*(.064f*pin.bridge*drive);
     Vec spine=start.at[Head]-start.at[Root];
     float elevation=std::atan2(spine.y,length(flat(spine)));
     float rest=std::asin(std::clamp((.155f-joint[Root].y)/length(spine),-1.f,1.f));
@@ -146,9 +199,10 @@ Pose Fight::pinPose(float age) const {
     Basis chest=down.pose.rotation[Chest];
     float drop=ramp(2,Pin::entry,age),reach=ramp(1,Pin::entry-2,age);
     float palmHeight=(down.id?.276f:.248f)+.30f*sq(reach)*(1-reach);
-    float strain=drop*sq(std::sin(age*.29f));
+    float strain=drop*(std::abs(pin.bridge)-.52f*pin.pressure);
     joint[Root]=mix(start.at[Root],owner.pos+up*(.46f+.033f*strain),ramp(0,8,age));
     joint[Root].y=mix(start.at[Root].y,.46f+.033f*strain,ramp(0,17,age));
+    joint[Root]+=cross(axis,up)*(.054f*pin.bridge*drop);
     rotation[Root]=blendBasis(start.rotation[Root],base*pitch(.43f),drop);
     auto clearance=[&](int side) {
         return start.at[Ankle+side].y-soleHeight(start.rotation[Ankle+side],rig,side!=0);
@@ -219,23 +273,30 @@ Pose Fight::pinPose(float age) const {
     }
     return pose;
 }
+static void landingLoad(Fighter &fighter,Site site,float amount) {
+    if(fighter.doll.thrownBy!=Idle) {
+        amount*=1-.45f*fighter.doll.brace;
+        amount=std::min(amount,99.f-fighter.body.trauma[site]);
+    }
+    fighter.body.load(site,amount);
+}
 static void landThrow(Fight &fight,int index,int slice) {
     Fighter &fighter=fight.player[index];
     const Fighter &owner=fight.player[1-index];
     const Doll &doll=fighter.doll;
     Site site=pivotThrow(doll.thrownBy)?Spine:Pelvis;
-    float damage=doll.landingDamage;
-    fighter.body.load(site,damage*.87f);
-    fighter.body.load(sideSite(LShoulder,fighter.leadSide()),damage*.70f);
-    fighter.body.load(sideSite(LUpper,fighter.leadSide()),damage*.49f);
+    float load=doll.landingDamage*.55f;
+    float damage=std::min(load*(1-.45f*doll.brace),std::max(0.f,fighter.vitality-1));
+    landingLoad(fighter,site,load*.87f);
+    landingLoad(fighter,sideSite(LShoulder,fighter.leadSide()),load*.70f);
+    landingLoad(fighter,sideSite(LUpper,fighter.leadSide()),load*.49f);
     fighter.body.stress(.68f);
-    fighter.vitality=std::max(0.f,fighter.vitality-damage);
-    fighter.balance=std::max(0.f,fighter.balance-32.f);
+    fighter.vitality-=damage;
+    fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace));
     fighter.regen=70;
-    Result result=fighter.vitality<=0||fighter.body.stopped()?Knockout:Thrown;
     int riseSlices=int(std::ceil(riseTime/stepTime));
     int advantage=(riseSlices+slice)/slices-std::max(0,owner.remaining()-1);
-    fight.report({result,doll.thrownBy,Torso,1-index,0,advantage,damage,owner.stats().kg/fighter.stats().kg*52,doll.center,site});
+    fight.report({Thrown,doll.thrownBy,Torso,1-index,0,advantage,damage,owner.stats().kg/fighter.stats().kg*52,doll.center,site});
 }
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
     Fighter &fighter=player[index];
@@ -287,6 +348,10 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
     doll.timer+=stepTime;
     float floor=seatHeight(fighter);
     if(doll.ground<0) {
+        if(doll.thrownBy!=Idle) {
+            float intent=(fighter.input&Guard)?1.f:0.f;
+            doll.brace+=std::clamp(intent-doll.brace,-stepTime*10,stepTime*10);
+        }
         if(doll.collapse!=Collapse::None) {
             float brace=1-ramp(floor,floor+.22f,doll.center.y);
             doll.velocity.y*=1-11.f*brace*stepTime;
@@ -295,7 +360,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         doll.velocity.y-=gravity*stepTime;
         if(doll.center.y<=floor) {
             doll.center.y=floor;doll.ground=0;doll.landed|=1u<<Root;
-            fighter.body.load(Pelvis,std::min(23.f,sq(doll.velocity.y)*.58f));
+            landingLoad(fighter,Pelvis,std::min(23.f,sq(doll.velocity.y)*.58f));
             if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice);
             doll.velocity=flat(doll.velocity)*.38f;
         }
@@ -325,7 +390,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
             doll.angle=reclined;
             if(doll.ground>=0) {
                 doll.landed|=1u<<Chest;
-                fighter.body.load(Spine,std::min(16.f,sq(doll.angularSpeed)*.44f));
+                landingLoad(fighter,Spine,std::min(16.f,sq(doll.angularSpeed)*.44f));
                 doll.angularSpeed*=-.12f;
             }
         }
@@ -368,6 +433,8 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         }
         float reachSide=(lead?.275f:.455f)+(foot?-1:1)*doll.roll*.22f;
         Vec hand=fighter.pose.at[Shoulder+side]+out*reachSide+fighter.forward*(lead?.405f:-.039f);
+        float brace=doll.brace*(1-ramp(.05f,.33f,doll.ground));
+        hand=mix(hand,fighter.pose.at[Shoulder+side]+(out*.43f+fighter.forward*.17f)*scale,brace);
         float wristHeight=fighter.id?.101f:.095f;
         hand.y=std::max(wristHeight,fighter.pose.at[Chest].y-.22f);
         integrate(doll.hands[foot],doll.handSpeed[foot],hand,118*ramp(.01f,.26f,doll.timer),7,wristHeight);
@@ -390,7 +457,7 @@ void Fight::landHands(int index,const Pose &before) {
         float speed=(handFloor(rig,before,hand)-height)/stepTime;
         if(speed<=.9f) continue;
         fighter.doll.landed|=flag;
-        fighter.body.load(sideSite(LWrist,side),std::min(18.f,sq(speed)*.64f));
+        landingLoad(fighter,sideSite(LWrist,side),std::min(18.f,sq(speed)*.64f));
     }
 }
 static void supportHands(Pose &pose,const Rig &rig) {
@@ -546,8 +613,9 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing) {
     }
     rotation[Waist]=turn(Waist,spine);
     rotation[Chest]=turn(Chest,spine*pitch(.08f*(1-rest)+.13f*sit));
-    rotation[Neck]=turn(Neck,spine*pitch(.235f-(fighter.id?.18f:.04f)*rest));
-    rotation[Head]=turn(Head,spine*pitch(.32f-.297f*rest)*yaw(doll.roll*1.4f));
+    float tuckHead=doll.brace*(1-ramp(.03f,.35f,doll.ground));
+    rotation[Neck]=turn(Neck,spine*pitch(.235f-(fighter.id?.18f:.04f)*rest+.19f*tuckHead));
+    rotation[Head]=turn(Head,spine*pitch(.32f-.297f*rest+.32f*tuckHead)*yaw(doll.roll*1.4f));
     for(int bone:{Waist,Chest,Neck,Head}) {
         int parent=bone-1;
         Vec initial=start.at[bone]-start.at[parent];

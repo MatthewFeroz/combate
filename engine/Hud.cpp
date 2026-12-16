@@ -8,7 +8,7 @@ constexpr Color white=rgb(0xf2f1e9),muted=rgb(0xb8c0c4),
     orange=rgb(0xff824c),ice=rgb(0x9bcbd7),red=rgb(0xff604e),line=rgb(0xe8eff3,50);
 constexpr const char *dummies[]={"2P live","High guard","Low guard","Crouch","Guard > Jab","Jab loop","Cross loop","Sparring","Playback"};
 constexpr const char *phases[]={"Ready","Startup","Active","Recovery","Hit stun","Guard","Crouch","Down","Held","Out"};
-constexpr const char *results[]={"","Miss","Contact","Blocked","Guard break","Counter","Escape","Thrown","Stoppage","Grip","Pin"};
+constexpr const char *results[]={"","Miss","Contact","Blocked","Guard break","Counter","Escape","Thrown","Stoppage","Grip","Pin","Release"};
 constexpr const char *heights[]={"High","Mid","Low","Grab"};
 template<class... Args> std::string text(const char *format,Args... args) {
     char data[150];std::snprintf(data,sizeof data,format,args...);return data;
@@ -230,7 +230,7 @@ void contact(Canvas &ui,const Game &game) {
         ui.rect(center-134,base+34,268*sat(fraction),2,orange);
     };
     if(fight.winner>=0) {
-        std::string winner=fight.winner==2?"DRAW":text("P%d  /  %s",fight.winner+1,fight.visionStop()?"VISION STOPPAGE":hit.result==Pinned?"PIN":game.complete()?"MATCH WON":game.timer==0?"TIME":"STOPPAGE");
+        std::string winner=fight.winner==2?"DRAW":text("P%d  /  %s",fight.winner+1,fight.visionStop()?"VISION STOPPAGE":game.complete()?"MATCH WON":game.timer==0?"TIME":"STOPPAGE");
         ui.label(winner,center,base,23,white,Bold,.5f);
         if(!game.training()&&game.timer>0&&hit.site!=SiteCount&&(hit.result==Knockout||fight.visionStop())) {
             ui.label(text("%s   /   %s      %s",moves[hit.move].name,siteNames[hit.site],game.complete()?"ENTER   Rematch":"Next round"),
@@ -241,11 +241,23 @@ void contact(Canvas &ui,const Game &game) {
             ui.label(text("%s   /   %s   /   %.0f DMG     T   Reset",moves[hit.move].name,hit.site==SiteCount?"Contact":siteNames[hit.site],hit.damage),center,base+27,14,orange,Normal,.5f);
         } else ui.label(game.training()?"T   Reset position":game.complete()?"ENTER   Rematch":"Next round",center,base+27,15,orange,Normal,.5f);
     } else if(fight.pin.owner>=0) {
-        int defender=1-fight.pin.owner;
-        ui.label(fight.pin.escaping?"ESCAPED":text("P%d   /   PIN",fight.pin.owner+1),center,base,19,white,Bold,.5f);
-        if(!fight.pin.escaping) {
-            ui.label(text("P%d    Tap %s to escape",defender+1,grab(defender)),center,base+23,15,orange,Bold,.5f);
-            clock(1-float(fight.pin.age)/Pin::limit);
+        const auto &pin=fight.pin;
+        int owner=pin.owner,defender=1-owner;
+        const char *guard=game.pad[owner]?"RT / R2":owner?"L":"Space";
+        if(pin.escaping) {
+            ui.label(fight.player[defender].doll.rollTime>=0?"ESCAPED":"RELEASE",center,base,18,white,Bold,.5f);
+        } else if(pin.lane) {
+            const char *lane=pin.lane==Far?(game.pad[owner]||owner?"Up":"W"):(game.pad[owner]||owner?"Down":"S");
+            ui.label(text("P%d   /   BRIDGE",defender+1),center,base,18,white,Bold,.5f);
+            ui.label(pin.posted||fight.player[owner].balance<10?"Breaking free":text("P%d   %s + %s to hold",owner+1,guard,lane),center,base+23,15,orange,Bold,.5f);
+            clock(1-float(pin.bridgeAge)/Pin::bridgeFrames);
+        } else {
+            const char *direction=game.pad[defender]||defender?"Up / Down":"W / S";
+            ui.label(text("P%d   Hold %s to pin    %s to release",owner+1,guard,grab(owner)),center,base,15,white,Bold,.5f);
+            ui.label(pin.age<Pin::entry?text("P%d    Tap %s to escape",defender+1,grab(defender)):
+                     text("P%d   %s + %s to turn out",defender+1,direction,grab(defender)),center,base+23,15,orange,Bold,.5f);
+            int limit=fight.player[owner].input&Guard?Pin::limit:Pin::loose;
+            clock(1-float(pin.age)/limit);
         }
     } else if(fight.tie.owner>=0) {
         int owner=fight.tie.owner,defender=1-owner;
@@ -259,8 +271,14 @@ void contact(Canvas &ui,const Game &game) {
         if(fight.tie.age<Tie::escapeFrames) ui.label(text("P%d    Tap %s to break",defender+1,grab(defender)),center,base+23,15,orange,Bold,.5f);
         else if(choosing) ui.label(text("P%d    Guard knee   /   %s breaks throws",defender+1,grab(defender)),center,base+23,14,muted,Normal,.5f);
         clock(1-float(fight.tie.age)/fight.tie.duration());
+    } else if(hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0) {
+        int defender=1-hit.attacker;
+        const char *guard=game.pad[defender]?"RT / R2":defender?"L":"Space";
+        ui.label(text("P%d    Hold %s to brace",defender+1,guard),center,base,17,white,Bold,.5f);
+        clock(fight.player[defender].doll.brace);
     } else if(down>=0) {
-        ui.label(text("P%d    Tap %s to roll",down+1,game.pad[down]?"up / down":down?"Up / Down":"W / S"),center,base,17,white,Bold,.5f);
+        const char *brace=fight.player[down].doll.brace>.5f?"Braced   /   ":"";
+        ui.label(text("%sP%d    %s to roll",brace,down+1,game.pad[down]?"Up / Down":down?"Up / Down":"W / S"),center,base,16,white,Bold,.5f);
         if(fight.canPin(1-down)) ui.label(text("P%d    %s  Pin",2-down,grab(1-down)),center,base+23,15,orange,Bold,.5f);
         clock(1-fight.player[down].doll.ground/.48f);
     } else if(game.training()&&disabled) {
@@ -479,7 +497,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     ui.label("Startup P1 / P2. Fwd means toward your rival.",left+625,top+365,14,ice);
     ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+385,14,muted);
     ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Lex"),left+625,top+405,14,muted);
-    ui.label("Down   /   Sidestep to roll. Throw to pin or escape.",left+625,top+425,14,muted);
+    ui.label("Guard to brace. Sidestep to roll. Grab to pin or escape.",left+625,top+425,13,muted);
     ui.rect(left,top+432,1012,1,line);
     ui.label("TRAINING",left,top+470,13,orange,Bold,0,1);
     ui.label("T   Reset      Q   Swap fighters      [  ]   Distance      Y   Dummy      C   Record / loop P2",left+134,top+470,16,white);

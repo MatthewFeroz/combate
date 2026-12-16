@@ -23,13 +23,20 @@ Menu touchMenu(const Game &game) {
     const char *hint="";
     char combo[64];
     if(fight.visionStop()) hint="Vision stoppage";
-    else if(fight.pin.owner>=0) hint=fight.pin.owner?"Tap Grab to escape":"Pin";
-    else if(fight.tie.owner>=0) {
+    else if(fight.pin.owner>=0) {
+        const auto &pin=fight.pin;
+        if(pin.escaping) hint=fight.last.result==Broken?"Escaped":"Released";
+        else if(pin.owner) hint=pin.age<Pin::entry?"Tap Grab to escape":"Up or down + Grab to turn out";
+        else if(pin.lane&&!pin.posted&&player.balance>=10) hint=pin.lane==Far?"Guard + up to hold":"Guard + down to hold";
+        else hint="Guard to hold · Grab to release";
+    } else if(fight.tie.owner>=0) {
         if(fight.tie.owner==1&&fight.tie.age<Tie::escapeFrames) hint="Tap Grab to break";
+        else if(fight.tie.owner==1&&fight.tie.move!=Clinch) hint="Hold Guard to brace";
         else if(fight.tie.move!=Clinch) hint=moves[fight.tie.move].name;
         else if(fight.tie.owner==1) hint="Guard knee · Break throw";
         else hint=player.judoka()?"Jab to sweep · Cross to throw":"Low to knee · Grab to trip";
     }
+    else if(player.doll.active&&player.doll.thrownBy!=Idle&&player.doll.ground<0) hint="Hold Guard to brace";
     else if(fight.canPin(0)) hint="Tap Grab to pin";
     else if(player.doll.canRoll()) hint="Slide up or down to roll";
     else if((game.reaction()<35||fight.winner>=0)&&fight.last.route>FirstJab&&(fight.last.hits>1||fight.last.trap)) {

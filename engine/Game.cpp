@@ -169,8 +169,17 @@ uint16_t Game::opponent() {
     }
     if(fight.freeze>0) return botKeys&~attacks;
     if(fight.pin.owner>=0) {
-        bool attempt=fight.pin.owner==0&&fight.pin.age==16+int(seed%11)&&seed%5!=0;
-        return botKeys=attempt?Throw:0;
+        const auto &pin=fight.pin;
+        if(pin.escaping) return botKeys=0;
+        if(pin.owner==1) {
+            if(self.balance<12) return botKeys=Throw;
+            bool react=pin.bridgeAge>=10&&seed%3!=0;
+            return botKeys=Guard|(react?pin.lane:0);
+        }
+        int first=15+int(seed%24);
+        if(pin.age==first||pin.age==first+32)
+            return botKeys=Throw|((pin.posted!=bool(seed&256))?Far:Near);
+        return botKeys=0;
     }
     if(fight.tie.owner>=0) {
         int age=fight.tie.age;
@@ -289,7 +298,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         float amount=sat(hit.impulse/87.f);
         if(hit.result!=Miss) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
-            bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed;
+            bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released;
             bool snap=previous[0]!=fight.player[0].body.recent||previous[1]!=fight.player[1].body.recent;
             bool landing=hit.move>=Trip&&(hit.result==Thrown||hit.result==Knockout);
             cue={snap?Fracture:landing?Ground:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
