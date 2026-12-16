@@ -22,7 +22,8 @@ Menu touchMenu(const Game &game) {
     const Fighter &player=fight.player[0];
     const char *hint="";
     char combo[64];
-    if(fight.visionStop()) hint="Vision stoppage";
+    if(!game.training()&&game.timer==0) hint="Time expired";
+    else if(fight.visionStop()) hint="Vision stoppage";
     else if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         if(pin.escaping) hint=fight.last.result==Broken?"Escaped":"Released";

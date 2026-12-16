@@ -229,6 +229,8 @@ void contact(Canvas &ui,const Game &game) {
     const auto &hit=fight.last;
     bool disabled=(game.dummy==GuardJab||game.dummy==RepeatJab||game.dummy==RepeatCross)&&!fight.player[1].body.can(game.dummy==RepeatCross?Drive:Lead,fight.player[1].leadSide());
     int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
+    bool falling=hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0;
+    bool grappling=fight.tie.owner>=0||fight.pin.owner>=0||falling||down>=0;
     auto grab=[&](int player){return game.pad[player]?"LB / L1":player?"U":"R";};
     auto guard=[&](int player){return game.pad[player]?"RT / R2":player?"L":"Space";};
     auto clock=[&](float fraction){
@@ -236,9 +238,11 @@ void contact(Canvas &ui,const Game &game) {
         ui.rect(center-134,base+34,268*sat(fraction),2,orange);
     };
     if(fight.winner>=0) {
-        std::string winner=fight.winner==2?"DRAW":text("P%d  /  %s",fight.winner+1,fight.visionStop()?"VISION STOPPAGE":game.complete()?"MATCH WON":game.timer==0?"TIME":"STOPPAGE");
+        std::string winner=fight.winner==2?"DRAW":text("P%d  /  %s",fight.winner+1,fight.visionStop()?"VISION STOPPAGE":game.complete()?"MATCH WON":game.timer==0?"ROUND WON":"STOPPAGE");
         ui.label(winner,center,base,23,white,Bold,.5f);
-        if(!game.training()&&game.timer>0&&hit.site!=SiteCount&&(hit.result==Knockout||fight.visionStop())) {
+        if(!game.training()&&game.timer==0) {
+            ui.label(game.complete()?"Time expired    /    ENTER   Rematch":"Time expired    /    Next round",center,base+27,14,orange,Normal,.5f);
+        } else if(!game.training()&&hit.site!=SiteCount&&(hit.result==Knockout||fight.visionStop())) {
             ui.label(text("%s   /   %s      %s",moves[hit.move].name,siteNames[hit.site],game.complete()?"ENTER   Rematch":"Next round"),
                      center,base+27,14,orange,Normal,.5f);
         } else if((hit.result==Knockout||fight.visionStop())&&hit.hits>1) {
@@ -277,7 +281,7 @@ void contact(Canvas &ui,const Game &game) {
         else if(choosing) ui.label(text("P%d    Guard knee   /   %s breaks throws",defender+1,grab(defender)),center,base+23,14,muted,Normal,.5f);
         else ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base+23,15,orange,Bold,.5f);
         clock(1-float(fight.tie.age)/fight.tie.duration());
-    } else if(hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0) {
+    } else if(falling) {
         int defender=1-hit.attacker;
         ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base,17,white,Bold,.5f);
         clock(fight.player[defender].doll.brace);
@@ -316,8 +320,14 @@ void contact(Canvas &ui,const Game &game) {
             ui.label(status,center+(hit.attacker?1:-1)*151,base+2,16,hit.attacker?orange:ice,Bold,.5f);
         }
     }
-    if(!game.training()&&fight.tie.owner<0&&fight.pin.owner<0&&down<0&&fight.winner<0) for(int index:{0,1}) for(int dot=0;dot<2;dot++) {
-        ui.circle({center+(index?1:-1)*(62.f+17*dot),base-4},4,dot<game.wins[index]?7:1.5f,dot<game.wins[index]?orange:muted);
+    if(!game.training()&&fight.winner<0) {
+        float y=grappling?base-38:base-4;
+        if(grappling) {
+            ui.rect(center-99,y-17,198,34,rgb(0x06090b,210));
+            ui.label(text("R%d    /    %02d s",game.round,(game.timer+59)/60),center,y+6,17,game.timer<=600?orange:white,Bold,.5f);
+        }
+        for(int index:{0,1}) for(int dot=0;dot<2;dot++)
+            ui.circle({center+(index?1:-1)*(62.f+17*dot),y},4,dot<game.wins[index]?7:1.5f,dot<game.wins[index]?orange:muted);
     }
 }
 static float degreesBetween(Vec first,Vec second) {
