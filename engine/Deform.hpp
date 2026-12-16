@@ -35,6 +35,12 @@ struct SkinTransform {
     float offset=0;
 };
 SkinTransform dualQuaternion(const SkinJoint &joint);
+inline Basis partialRotation(Basis offset,float amount) {
+    auto turn=dualQuaternion({offset,{}});
+    if(turn.scalar<0) turn.spin=-turn.spin;
+    float angle=2*std::atan2(length(turn.spin),std::abs(turn.scalar));
+    return turnAround(unit(turn.spin),angle*amount);
+}
 struct ArmShape {
     float bend,reach,grip,tension;
 };

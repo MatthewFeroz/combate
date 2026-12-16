@@ -1,5 +1,6 @@
 #include "Motion.hpp"
 #include "Contact.hpp"
+#include "Deform.hpp"
 
 namespace fl {
 Basis jointFrame(Vec axis,Vec secondary) {
@@ -668,6 +669,8 @@ Pose Fight::animate(int index,float fraction) const {
     }
     float jammedFinisher=fighter.punches.route==OneTwoOne?jammedJab:0.f;
     bool tied=tie.owner!=-1, owner=tie.owner==index;
+    bool released=!tied&&last.move>=Trip&&last.attacker==index&&other.doll.active&&fighter.stun;
+    bool turnRecovery=released&&other.doll.thrownBy==Turn;
     float heldAge=tie.motionAge(tie.age-1+fraction);
     float clinch=tied?ramp(0,5,heldAge):0;
     int rear=sideStride-fighter.leadSide();
@@ -1053,6 +1056,13 @@ Pose Fight::animate(int index,float fraction) const {
             pole=mix(pole,bend,clinch);
         }
         float forearm=rig.span(elbow,wrist),handLength=length(rig.handAxis(side));
+        if(tie.move==Turn&&!owner) {
+            float upper=rig.span(shoulder,elbow),lower=forearm+handLength;
+            constexpr float maxFlexion=150.f*pi/180;
+            float minimum=std::sqrt(sq(upper)+sq(lower)+2*upper*lower*std::cos(maxFlexion));
+            Vec reach=target-joint[shoulder];
+            if(length2(reach)<sq(minimum)) target=joint[shoulder]+unit(reach,forward)*minimum;
+        }
         joint[elbow]=jointIK(joint[shoulder],target,pole,rig.span(shoulder,elbow),forearm+handLength);
         Vec outside=rotation[Chest].x*hand;
         float clear=.218f*(1-ramp(.065f,.223f,dot(joint[elbow]-joint[Chest],rotation[Chest].z)));
@@ -1076,7 +1086,15 @@ Pose Fight::animate(int index,float fraction) const {
             travel=mix(travel,returnStep,swivel*(1-ramp(12,17,release)));
         }
         if(strike&&jammedFinisher>0) travel=mix(travel,.012f,jammedFinisher*(1-ramp(1,5,age-fighter.contactAge)));
-        if((frame||fraction>0)&&!(strike&&action==Hook)) joint[elbow]=followHinge(joint[shoulder],target,joint[elbow],fighter.pose.at[elbow],travel);
+        if(tie.move==Turn&&!owner) {
+            const auto &lastPose=fighter.pose.at;
+            Vec prior=lastPose[elbow]-lastPose[shoulder];
+            Vec axis=lastPose[wrist]-lastPose[shoulder];
+            Vec carried=joint[shoulder]+align(axis,target-joint[shoulder])*prior;
+            joint[elbow]=followHinge(joint[shoulder],target,joint[elbow],carried,.016f);
+        } else if((frame||fraction>0)&&!(strike&&action==Hook)&&!turnRecovery) {
+            joint[elbow]=followHinge(joint[shoulder],target,joint[elbow],fighter.pose.at[elbow],travel);
+        }
         if(strike&&jammedFinisher>0&&age-fighter.contactAge<5) {
             constexpr float step=.015f;
             float release=age-fighter.contactAge;
@@ -1125,7 +1143,6 @@ Pose Fight::animate(int index,float fraction) const {
             tripReturn=ramp(.34f,.47f,extension)*ramp(1.5f,4.5f,fighter.reactionAge);
         }
         float rise=sat((bind[Root].y-fighter.interrupted.at[Root].y-.12f)/.21f);
-        bool released=last.move>=Trip&&last.attacker==index&&other.doll.active&&fighter.stun;
         bool escapedKick=!tied&&last.result==Broken&&last.attacker!=index&&(last.move==Trip||last.move==Turn);
         float airborneKick=(landingKick||escapedKick)?ramp(.19f,.76f,fighter.interrupted.at[Ankle+rear].y):0;
         float response=ramp(0,released?12.f:6.f+std::max(4.f*rise,(escapedKick?6.f:4.f)*airborneKick),fighter.reactionAge);
@@ -1138,6 +1155,8 @@ Pose Fight::animate(int index,float fraction) const {
         Vec upperArm=joint[Elbow+rear]-joint[Shoulder+rear];
         float landingTicks=other.fromClinch&&last.result==Grabbed&&action==Idle?clinchLandingTicks(fighter,rig,rear):0;
         float landing=landingTicks>0?sat(fighter.reactionAge/landingTicks):1;
+        Joints targetPose;
+        if(turnRecovery) targetPose=joint;
         for(int bone=0;bone<BoneCount;bone++) {
             float weight=bone==Ankle||bone==RAnkle||bone==Knee||bone==RKnee?recover:response;
             if(recoverChop&&bone==Ankle+fighter.leadSide()) weight=response;
@@ -1170,6 +1189,17 @@ Pose Fight::animate(int index,float fraction) const {
             if(mid==Elbow||mid==RElbow) {
                 Vec upper=joint[mid]-origin;
                 Vec lower=end-joint[mid];
+                if(turnRecovery) {
+                    const auto &start=fighter.interrupted.at;
+                    Vec u0=start[mid]-start[mid-1],v0=start[mid+1]-start[mid];
+                    Vec u1=targetPose[mid]-targetPose[mid-1],v1=targetPose[mid+1]-targetPose[mid];
+                    Basis from=jointFrame(u0,v0),to=jointFrame(u1,v1);
+                    Basis arm=partialRotation(to*from.inverse(),response)*from;
+                    auto flex=[](Vec a,Vec b){return std::atan2(length(cross(a,b)),dot(a,b));};
+                    float bend=mix(flex(u0,v0),flex(u1,v1),response);
+                    upper=arm.x;
+                    lower=arm.x*std::cos(bend)+arm.y*std::sin(bend);
+                }
                 float swingWeight=std::max(counterSweep,tripReturn);
                 if(swingWeight>0&&mid==Elbow+rear) {
                     float progress=tripReturn>0?ramp(0,11,fighter.reactionAge):sweepArc;

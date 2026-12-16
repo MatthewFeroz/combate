@@ -238,7 +238,8 @@ struct Tie {
 };
 struct Pin {
     static constexpr int entry=22,loose=54,limit=114,bridgeFrames=18;
-    int owner=-1,age=0,lane=0,bridgeAge=0;
+    static constexpr float postCost=10;
+    int owner=-1,age=0,lane=0,bridgeAge=0,releasing=0;
     bool escaping=false,posted=false;
     float pressure=0,bridge=0;
     Vec origin,destination,heading;

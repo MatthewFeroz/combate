@@ -156,7 +156,12 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
             const FVector Axis=(Target-Start).GetSafeNormal();
             const double Distance=FMath::Clamp((Target-Start).Length(),FMath::Abs(A-B)+.1,A+B-.005);
             const FVector Goal=Start+Axis*Distance;
-            const FVector Pole=Joint(Source+1);
+            FVector Pole=Joint(Source+1);
+            if(Arm) {
+                const FVector BaseJoint=Joint(Source);
+                const auto Aim=FQuat::FindBetweenNormals((Target-BaseJoint).GetSafeNormal(),Axis);
+                Pole=Start+Aim.RotateVector(Pole-BaseJoint);
+            }
             FVector Bend,Tip;
             AnimationCore::SolveTwoBoneIK(Start,Pole,Goal,Pole,Goal,Bend,Tip,A,B,false,1.,1.);
             const FVector Proximal=Bend-Start,Distal=Tip-Bend;
