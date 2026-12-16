@@ -1,7 +1,16 @@
 #include "CombatSession.h"
+#include "CombatDrill.h"
 
 
 namespace fl {
+void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot) {
+    game.spacing=sequence.gap;
+    game.swapped=fighter!=slot;
+    command(Menu::Training);
+    drill=&sequence;
+    attacker=slot;
+}
+
 void CombatSession::clear() {
     ticks=0;
     for(int slot:{0,1}) {
@@ -20,11 +29,14 @@ void CombatSession::command(Menu action,int ticksBack) {
     auto resets=game.resets;
     int history=game.available;
     game.command(action,ticksBack);
+    if(game.resets!=resets&&action!=Menu::Reset) drill=nullptr;
+    if(game.dummy!=Manual||game.recording||game.panel==Inspect) drill=nullptr;
     if(game.panel!=panel||game.resets!=resets||action==Menu::PadSide||
        (action==Menu::Previous&&game.available<history)) clear();
 }
 
 void CombatSession::sample(uint16_t first,uint16_t second) {
+    if(first||second) drill=nullptr;
     uint16_t inputs[]={first,second};
     for(int slot:{0,1}) {
         uint16_t keys=inputs[slot],edge=keys&~held[slot]&attacks;
@@ -45,7 +57,11 @@ void CombatSession::tick(bool step) {
         uint16_t live=held[slot]&~consumed[slot];
         return pending[slot]?uint16_t(pending[slot]|(live&attacks)):live;
     };
-    game.tick(input(0),input(1),step);
+    if(drill&&game.available<drill->duration) {
+        const auto keys=drill->input(game.available+1,attacker);
+        game.tick(keys[0],keys[1],step);
+        if(game.available==drill->duration) game.panel=Stepping;
+    } else game.tick(input(0),input(1),step);
     pending[0]=pending[1]=0;
     if(!game.muted&&game.cue.effect!=Silence) sounds.push_back(game.cue);
     game.cue={};

@@ -14,6 +14,8 @@ Try the takedown in training. Press `7`, then `R` for an inside trip. Release `R
 
 Open [frame-data/index.html](frame-data/index.html) locally to see every move, punch string, clinch finish and ground option. It works offline with its neighboring data file and images. Use `make frame-data` to regenerate the numbers from the simulation. The guide counts the input as frame 1. The damage, reach and advantage examples depend on the starting pose and distance.
 
+Use the [Combat Lab](combat/README.md) to check a move against a moving opponent. Run `make combat-lab` for the reference exchanges or `python3 unreal/launch.py --drill jab-angle --fighter striker` to try one in Unreal.
+
 ## Legacy Metal and web builds
 
 These clients share the combat code and retain the older Fighter 01 and 02 models. They do not load the Unreal characters.
