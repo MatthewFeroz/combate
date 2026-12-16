@@ -5,15 +5,15 @@
 namespace fl {
 enum Mode { Lab, Versus, Solo };
 enum Panel { Play, Pause, Help, Inspect, Stepping };
-enum Dummy { Manual, HighGuard, LowGuard, Crouch, RepeatJab, RepeatCross, Spar, Loop };
+enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record, Body,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Player, Up, Down, Left, Right,
     Add, Break, Surge, Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
-    Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
+    Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
 };
-constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch};
-static_assert(std::size(studyCommands)==MoveCount);
+constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch};
+static_assert(std::size(studyCommands)==Clinch+1);
 struct LabView {
     int focus=0;
     bool clay=false,catchHit=false,meter=false;
@@ -64,8 +64,10 @@ struct Game {
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
     bool followUp(int keys) const {
-        return (fight.tie.move==Clinch&&(keys&(Low|Throw)))||(fight.canPin(0)&&(keys&Throw));
+        int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);
+        return (fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices))||(fight.canPin(0)&&(keys&Throw));
     }
+    Site mainInjury(int player) const;
     int reaction() const {return std::max(0,fight.frame-fight.last.frame);}
 };
 }

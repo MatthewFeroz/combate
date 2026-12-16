@@ -1,7 +1,7 @@
 #include "Fight.hpp"
 
 namespace fl {
-void Fighter::plant(float gap,bool reset) {
+void Fighter::plant(float gap,bool reset,bool holdLead) {
     float scale=stats().height/1.8f;
     int lead=leadSide()/sideStride;
     bool kick=isKick(move);
@@ -29,10 +29,16 @@ void Fighter::plant(float gap,bool reset) {
                 foot.destination+=limit(predicted-foot.destination,stepTime*2.9f*(1-foot.phase));
                 foot.endHeading=heading[index];
             }
-            foot.phase=std::min(1.f,foot.phase+stepTime/foot.duration);
+            float duration=foot.duration;
+            if(move==ShortKnee&&index!=lead) {
+                float span=length(foot.destination-foot.origin);
+                duration=std::max(duration,std::min(.14f,span/4.f));
+            }
+            foot.phase=std::min(1.f,foot.phase+stepTime/duration);
             float travel=ease(foot.phase);
             foot.position=mix(foot.origin,foot.destination,travel);
-            foot.position.y=foot.rise*sq(std::sin(pi*foot.phase));
+            float lift=std::max(0.f,std::sin(pi*foot.phase));
+            foot.position.y=foot.rise*(reactionAge<16?lift:sq(lift));
             foot.heading=unit(mix(foot.startHeading,foot.endHeading,travel),heading[index]);
         }
         Vec drift=desired[index]-flat(foot.position);
@@ -41,7 +47,7 @@ void Fighter::plant(float gap,bool reset) {
         urgency[index]+=.058f*std::max(0.f,dot(foot.position-pos,velocity));
         urgency[index]+=1.6f*std::max(0.f,length(flat(foot.position)-pos)-.36f*scale);
     }
-    if(reset||!feet[0].grounded()||!feet[1].grounded()) return;
+    if(reset||legCheck>0||!feet[0].grounded()||!feet[1].grounded()) return;
     auto step=[&](int index,Vec destination,float duration) {
         FootPlant &foot=feet[index];
         float span=length(destination-foot.position);
@@ -69,7 +75,7 @@ void Fighter::plant(float gap,bool reset) {
     }
     int next=urgency[0]>urgency[1]?0:1;
     if(urgency[next]<(move==Idle?.073f:.049f)) return;
-    if(kick) return;
+    if(kick||(holdLead&&next==lead)) return;
     step(next,desired[next]+limit(velocity*stepTimeSpan*1.36f,.247f),stepTimeSpan);
 }
 }

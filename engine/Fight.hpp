@@ -6,14 +6,17 @@
 namespace fl {
 constexpr int ticksPerSecond = 60, slices = 4;
 constexpr float stepTime = 1.f / (ticksPerSecond*slices), ringRadius = 4.55f;
+constexpr float gravity=9.81f;
 enum Command : uint16_t {
     Left=1, Right=2, Far=4, Near=8, Guard=16, Duck=32,
     Jab=64, Cross=128, Low=256, Kick=512, Throw=1024
 };
 constexpr int attacks=Jab|Cross|Low|Kick|Throw;
-enum Move { Idle, Lead, Drive, BodyCross, Chop, Round, Push, ShortKnee, Trip, Turn, Clinch, MoveCount };
+enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Turn, Clinch, FootSweep, ShoulderThrow, MoveCount };
+constexpr bool pivotThrow(Move action) {return action==Turn||action==ShoulderThrow;}
 constexpr bool isCross(Move action) {return action==Drive||action==BodyCross;}
-constexpr bool isPunch(Move action) {return action==Lead||isCross(action);}
+constexpr bool leadHand(Move action) {return action==Lead||action==Hook;}
+constexpr bool isPunch(Move action) {return leadHand(action)||isCross(action);}
 constexpr bool linearKick(Move action) {return action==Push||action==ShortKnee;}
 constexpr bool isKick(Move action) {return action==Chop||action==Round||linearKick(action);}
 Move readMove(uint16_t press,uint16_t input,bool facesRight);
@@ -28,17 +31,38 @@ struct Action {
 constexpr Action moves[MoveCount] = {
     {"Neutral",High,0,0,0,0,0,0}, {"Jab",High,9,3,12,.115f,.054f,4},
     {"Cross",High,16,4,21,.235f,.128f,12}, {"Body cross",Mid,16,4,21,.204f,.108f,11},
-    {"Low kick",LowLine,14,5,20,.10f,.094f,10},
+    {"Lead hook",High,12,4,16,0,.074f,8}, {"Low kick",LowLine,14,5,20,.10f,.094f,10},
     {"Body kick",Mid,21,5,25,.15f,.14f,15}, {"Push kick",Mid,17,5,21,.195f,.092f,11},
     {"Short knee",Mid,11,4,17,.082f,.115f,9}, {"Inside trip",Grab,11,3,23,.115f,0,10},
-    {"Turn throw",Grab,14,3,26,.08f,0,13}, {"Clinch",Grab,10,4,19,.17f,0,7}
+    {"Turn throw",Grab,14,3,26,.08f,0,13}, {"Clinch",Grab,10,4,19,.17f,0,7},
+    {"Foot sweep",Grab,0,0,0,0,0,8}, {"Shoulder throw",Grab,0,0,0,0,0,16}
+};
+enum Route { Unlinked, FirstJab, DoubleJab, OneTwo, OneOneTwo, OneTwoOne };
+struct PunchStep {
+    const char *label;
+    Move move;
+    int startup,hitstun;
+    float force;
+    Route jab=Unlinked,cross=Unlinked;
+};
+constexpr PunchStep boxing[]={
+    {"",Idle,0,0,1}, {"1",Lead,moves[Lead].startup,15,.62f,DoubleJab,OneTwo},
+    {"1-1",Lead,8,12,.65f,Unlinked,OneOneTwo}, {"1-2",Drive,10,10,.29f,OneTwoOne},
+    {"1-1-2",Drive,11,21,.34f}, {"1-2-1",Lead,8,14,.49f}
+};
+struct StringInput {
+    static constexpr int earliest=4,latest=10;
+    Route route=Unlinked,next=Unlinked,finish=Unlinked;
+    int contact=-1;
+    bool queue(Move request,int age);
+    bool ready(int age) const {return next!=Unlinked&&contact>=0&&age-contact>=earliest&&age-contact<=latest;}
 };
 struct Athlete {
     const char *name;
     float kg, height, speed, lead, toughness;
     int delay;
 };
-constexpr Athlete athletes[2]={{"01",72,1.77f,2.42f,1,.96f,0},{"02",92,1.89f,2.01f,-1,1.08f,2}};
+constexpr Athlete athletes[2]={{"Fighter 01",72,1.77f,2.42f,1,.96f,0},{"02",92,1.89f,2.01f,-1,1.08f,2}};
 enum Bone {
     Root, Waist, Chest, Neck, Head,
     Shoulder, Elbow, Wrist, Hip, Knee, Ankle,
@@ -55,6 +79,8 @@ struct Rig {
     ContactHull face,fists[2],shoes[2];
     float span(int first,int second) const { return length(bind[first]-bind[second]); }
     Vec handAxis(int side) const { return side?skeleton[52]-skeleton[42]:skeleton[88]-skeleton[78]; }
+    float faceScale() const {return eyeLine.y/.09056f;}
+    Vec eye(int side) const {return eyeLine+Vec{side?-.033f:.033f,-.0026f,.019f}*faceScale();}
 };
 static_assert(sizeof(Rig)==499*sizeof(Vec));
 struct Pose {
@@ -71,8 +97,10 @@ enum Region { Skull, Torso, Base, None };
 enum Site {
     Crown, Jaw, Cervical, Ribs, Spine, Pelvis,
     LShoulder, LUpper, LElbow, LForearm, LWrist, LHand, LThigh, LKnee, LShin, LAnkle, LFoot,
-    RightShoulder, RightUpper, RightElbow, RightForearm, RightWrist, RightHand, RightThigh, RightKnee, RightShin, RightAnkle, RightFoot, SiteCount
+    RightShoulder, RightUpper, RightElbow, RightForearm, RightWrist, RightHand, RightThigh, RightKnee, RightShin, RightAnkle, RightFoot,
+    LeftEye, RightEye, SiteCount
 };
+constexpr bool eyeSite(Site site) {return site==LeftEye||site==RightEye;}
 constexpr Site sideSite(Site left,int side) { return Site(left+(side?RightShoulder-LShoulder:0)); }
 extern const char *const siteNames[SiteCount];
 struct Body {
@@ -88,18 +116,24 @@ struct Body {
     float arm(int side) const { return peak(sideSite(LShoulder,side),sideSite(LHand,side)); }
     float leg(int side) const { return peak(sideSite(LThigh,side),sideSite(LFoot,side)); }
     float legs() const { return std::max(leg(0),leg(sideStride)); }
+    bool visionLost() const {return trauma[LeftEye]>=100||trauma[RightEye]>=100;}
     bool stopped() const;
     bool can(Move action,int lead) const;
     float power(Move action,int lead) const;
 };
+enum class Collapse { None, Leg, Fold };
 struct Doll {
+    Collapse collapse=Collapse::None;
+    int weakSide=0;
+    Move thrownBy=Idle;
+    float landingDamage=0;
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
     unsigned landed=0;
     bool active=false;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
     float rollTime=-1,rollSign=0;
-    Vec escape;
+    Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<.48f&&rollTime<0;}
     Pose start;
 };
@@ -109,28 +143,57 @@ struct FootPlant {
     float phase=1,duration=0,rise=0;
     bool grounded() const {return phase>=1;}
 };
+struct Stain {
+    Vec origin,normal,trail;
+    float volume=0;
+    int frame=0;
+};
+struct Bleed {
+    float supply=0,bead=0;
+    Vec velocity;
+};
+struct Reaction {
+    Vec bend,spin;
+    float release=0;
+    void advance();
+    void apply(Pose &pose) const;
+};
 struct Fighter {
     Body body;
+    StringInput punches;
+    Reaction reaction;
+    std::array<Stain,12> stains{};
+    std::array<Bleed,3> cuts{};
     int id=0;
-    Vec pos, velocity, forward=right, aim,contactPoint,contactKnee;
+    Vec pos, velocity, forward=right, aim,contactPoint,contactKnee,contactElbow,shinCarry;
+    Basis contactShoe;
+    Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];
     float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100;
+    float kneeRelease=0,clinchReach=0,tripTurn=0;
+    static constexpr int tripFoldFrames=9;
+    int tripFoldTicks=0;
+    float tripFoldDepth=0,tripFoldAcross=0;
     float stepPhase=0, walking=0, duck=0, block=0, legCheck=0, vitality=100, balance=100;
     float twist=0, recoil=0, stumble=0, lean=0, movePower=1;
     float breathPhase=0,neckSnap=0,swayBack=0;
     int stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
-    Move move=Idle, pending=Idle;
+    Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
-    bool connected=false, guarding=false, wasCounter=false,fromClinch=false;
+    bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
-    void plant(float gap,bool reset=false);
+    void plant(float gap,bool reset=false,bool holdLead=false);
     void interrupt();
     const Athlete &stats() const { return athletes[id]; }
+    bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
-    int start(Move action) const { return moves[action].startup+stats().delay; }
-    int duration(Move action) const { return moves[action].total()+stats().delay; }
+    int start(Move action) const {
+        const auto &step=boxing[punches.route];
+        return (step.move==action?step.startup:moves[action].startup)+stats().delay;
+    }
+    int duration(Move action) const { return start(action)+moves[action].active+moves[action].recovery; }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
     Phase phaseAt(int age) const;
     Phase phase() const { return phaseAt(stateAge); }
@@ -146,14 +209,32 @@ struct Impact {
     Vec point;
     Site site=SiteCount;
     float fraction=1;
+    Route route=Unlinked;
+    int stunFrames=0,hits=0,gap=-1;
+    float totalDamage=0;
+    bool trap=false;
+    Vec travel{};
+    int strikingPart=-1,guardPart=-1;
+    bool shoe=false;
+};
+struct Drop {
+    Vec position,velocity;
+    float radius=0;
+    int frame=0;
 };
 struct Tie {
     static constexpr int escapeFrames=8,holdFrames=21,releaseStun=17,choiceFrames=46;
     Move choice=Idle;
     int owner=-1, age=0;
     Move move=Idle;
-    Vec anchor, direction;
+    Vec anchor, direction, priorRoot,priorShoes[2],priorWrists[2];
     Vec origin[2],heading[2],soles[2][2];
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?51:holdFrames;}
+    float motionAge(float time) const {
+        if(move==ShoulderThrow) return time*holdFrames/duration();
+        if(time<=escapeFrames||move==Clinch||duration()==holdFrames) return time;
+        return escapeFrames+(time-escapeFrames)*(holdFrames-escapeFrames)/(duration()-escapeFrames);
+    }
 };
 struct Pin {
     static constexpr int entry=22,limit=37;
@@ -163,10 +244,16 @@ struct Pin {
 };
 struct Fight {
     Fighter player[2];
+    std::array<Drop,96> drops{};
+    int nextDrop=0;
+    bool flowing=false;
+    void react(const Impact &hit);
+    void advanceDrops(const std::array<Pose,2> &before);
     const Rig *rigs=nullptr;
     int frame=0, freeze=0, winner=-1, finishAge=0, serial=0;
-    Impact last,trade;
+    Impact last,trade,lastContact;
     Tie tie;
+    int gripAge=0;
     Pin pin;
     bool canPin(int index) const;
     void groundInput();
@@ -178,11 +265,21 @@ struct Fight {
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }
     Pose animate(int index,float fraction) const;
+    void shoulderGrip(const Pose (&previous)[2],float age);
+    void turnLift(float age);
+    void updateKneeRelease(int index,Vec kneeStart);
+    void clearKneeHands(int index,const Pose &previous);
+    void guideClinchHand(int index,float age);
+    void updateTripTurn(int index);
+    void guideTripLeg(int index,float fraction);
+    Pose displayPose(int index) const;
     void alignGaze();
-    void fall(int index,Vec impulse);
-    void solveDoll(int index,Vec opponent);
+    void fall(int index,Vec impulse,Move thrownBy=Idle);
+    void solveDoll(int index,Vec opponent,int slice);
+    void landHands(int index,const Pose &before);
     void report(Impact impact);
     void checkFinish();
+    bool visionStop() const {return winner>=0&&((player[0].body.visionLost()&&player[0].vitality>0)||(player[1].body.visionLost()&&player[1].vitality>0));}
 };
 std::array<Capsule,10> targets(const Fighter &fighter,const Pose &pose);
 Vec tip(const Fighter &fighter,const Pose &pose);

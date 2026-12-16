@@ -1,6 +1,5 @@
 #pragma once
-#include "Game.hpp"
-#include "Render.hpp"
+#include "Presentation.hpp"
 
 namespace fl {
 struct Widget {
@@ -12,8 +11,9 @@ struct Widget {
 };
 struct Hud {
     std::vector<Widget> widgets;
+    const char *names[2]{};
     Point mouse={-1,-1};
     Widget pick(Point point) const;
-    void layout(Renderer &renderer,const Game &game);
+    void layout(Presentation &renderer,const Game &game);
 };
 }

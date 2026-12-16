@@ -6,7 +6,7 @@ const char *const siteNames[SiteCount]={
     "L shoulder", "L upper arm", "L elbow", "L forearm", "L wrist", "L hand",
     "L thigh", "L knee", "L shin", "L ankle", "L foot",
     "R shoulder", "R upper arm", "R elbow", "R forearm", "R wrist", "R hand",
-    "R thigh", "R knee", "R shin", "R ankle", "R foot"
+    "R thigh", "R knee", "R shin", "R ankle", "R foot", "L eye", "R eye"
 };
 void Body::load(Site site,float amount) {
     float added=std::clamp(amount,0.f,100.f-trauma[site]);
@@ -31,12 +31,12 @@ bool Body::stopped() const {
         (leg(0)>=1 && leg(sideStride)>=1) || (arm(0)>=1 && arm(sideStride)>=1);
 }
 bool Body::can(Move action,int lead) const {
-    if (isPunch(action)) return arm(action==Lead?lead:sideStride-lead)<1;
+    if (isPunch(action)) return arm(leadHand(action)?lead:sideStride-lead)<1;
     if (isKick(action)) return legs()<1;
     return arm(0)<1 && arm(sideStride)<1 && legs()<1;
 }
 float Body::power(Move action,int lead) const {
-    float strain=isPunch(action) ? arm(action==Lead?lead:sideStride-lead) : legs();
+    float strain=isPunch(action) ? arm(leadHand(action)?lead:sideStride-lead) : legs();
     if (action>=Trip) strain=std::max({strain,arm(0),arm(sideStride)});
     return (1-.42f*strain)*(1-.36f*felt())*(1-.22f*peak(Ribs,Pelvis));
 }

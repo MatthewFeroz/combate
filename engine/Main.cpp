@@ -1,3 +1,4 @@
+#include "Render.hpp"
 #include "Hud.hpp"
 #include "Platform.hpp"
 #include "sokol_app.h"
@@ -18,16 +19,24 @@ uint16_t keyboard[2]{},pressed[2]{},controllers[2]{};
 int previousPad[2]{},consumed[2]{};
 bool active=true,rearm=false;
 bool dragging=false,panning=false;
+bool touchMode=false,pausedDrawn=false;
 
 void init() {
     platformInit();
     renderer.setup(sglue_environment());
     game.boot(renderer.rigs);
+#ifdef __EMSCRIPTEN__
+    touchMode=initTouch();
+    if(touchMode) game.command(Menu::Pause);
+#endif
     audioStart();
     previous=Clock::now();
 }
 void tick(bool step=false) {
     uint32_t resets=game.resets;
+#ifdef __EMSCRIPTEN__
+    if(touchMode) pressed[0]|=touchInput();
+#endif
     game.tick(keyboard[0]|pressed[0]|controllers[0],keyboard[1]|pressed[1]|controllers[1],step);
     if(resets!=game.resets) renderer.distance=0;
     if(!game.muted) audioPlay(game.cue);
@@ -36,6 +45,7 @@ void tick(bool step=false) {
 }
 void dispatch(Menu command,int ticksBack=1) {
     if(command==Menu::None) return;
+    pausedDrawn=false;
     if(command==Menu::Step) {
         if(game.training()) tick(true);
         return;
@@ -92,7 +102,19 @@ void frame() {
     auto now=Clock::now();
     double dt=std::clamp(std::chrono::duration<double>(now-previous).count(),0.,.15);
     previous=now;
+#ifdef __EMSCRIPTEN__
+    if(touchMode&&touchPortrait()) {
+        pausedDrawn=false;
+        if(game.panel==Play) dispatch(Menu::Pause);
+        for(int index:{0,1}) keyboard[index]=controllers[index]=pressed[index]=0;
+        rearm=true;
+        return;
+    }
+#endif
     if(active) pollPads();
+#ifdef __EMSCRIPTEN__
+    if(active&&touchMode) dispatch(touchMenu(game));
+#endif
     if(active&&game.panel==Play) {
         accumulator+=dt*ticksPerSecond*(game.slow?.25:1.);
         while(accumulator>=1.&&game.panel==Play) {accumulator-=1.;tick();}
@@ -101,10 +123,20 @@ void frame() {
     }
     int width=sapp_width(),height=sapp_height();
     if(width<=0||height<=0) return;
+    bool frozen=touchMode&&(game.panel!=Play||!active);
+    if(frozen&&pausedDrawn) return;
     renderer.prepare(game.fight,elapsed,float(dt),game.panel==Play?game.shake:0,width/float(height),game.view);
-    hud.layout(renderer,game);
+    if(touchMode) {
+        float zoom=1+.68f*(1-ramp(1.f,1.78f,width/float(height)))*(1-ramp(1.7f,3.6f,game.fight.separation()));
+        renderer.lens.zoomX*=zoom;
+        renderer.lens.zoomY*=zoom;
+    } else hud.layout(renderer,game);
     sg_pass display{};display.swapchain=sglue_swapchain();
     renderer.draw(game.fight,elapsed,display,width,height);
+    pausedDrawn=frozen;
+#ifdef __EMSCRIPTEN__
+    if(touchMode&&!frozen) touchPresented();
+#endif
 }
 Menu shortcut(sapp_keycode key) {
     if(game.panel==Inspect) {
@@ -152,6 +184,9 @@ Menu shortcut(sapp_keycode key) {
     }
 }
 void keyEvent(sapp_keycode key,bool down) {
+#ifdef __EMSCRIPTEN__
+    if(touchMode&&touchPortrait()) return;
+#endif
     if(key==SAPP_KEYCODE_SEMICOLON) key=SAPP_KEYCODE_RIGHT_SHIFT;
     constexpr sapp_keycode bindings[2][11]={
         {SAPP_KEYCODE_A,SAPP_KEYCODE_D,SAPP_KEYCODE_W,SAPP_KEYCODE_S,SAPP_KEYCODE_SPACE,SAPP_KEYCODE_LEFT_SHIFT,SAPP_KEYCODE_F,SAPP_KEYCODE_G,SAPP_KEYCODE_V,SAPP_KEYCODE_B,SAPP_KEYCODE_R},
@@ -176,6 +211,7 @@ void keyEvent(sapp_keycode key,bool down) {
     }
 }
 void event(const sapp_event *input) {
+    if(input->type==SAPP_EVENTTYPE_RESIZED||input->type==SAPP_EVENTTYPE_FOCUSED||input->type==SAPP_EVENTTYPE_RESUMED||input->type==SAPP_EVENTTYPE_RESTORED) pausedDrawn=false;
     switch(input->type) {
         case SAPP_EVENTTYPE_KEY_DOWN:
         case SAPP_EVENTTYPE_KEY_UP:

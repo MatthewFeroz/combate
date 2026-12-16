@@ -44,11 +44,12 @@ assets={'game':Path('.build/capsule.wasm').read_bytes(),'type.bin':Path('assets/
 for name in ['kai','rook']:
     assets[name+'.mesh']=pack_mesh(Path('.build/packing')/(name+'.mesh'))
     for suffix in ['.jpg','_detail.jpg']:
-        assets[name+suffix]=resized(Path('assets')/(name+suffix),896,78)
+        filename='kai.jpg' if name=='kai' and suffix=='.jpg' else name+suffix
+        assets[filename]=resized(Path('assets')/filename,896,78)
 for name,width,quality in [('harbor.jpg',1280,80),('stone.jpg',512,66),('wear.jpg',256,65),('type.png',1024,0)]:
     assets[name]=resized(Path('assets')/name,width,quality)
 payload={name:encode(data) for name,data in assets.items()}
-notices='\n\n'.join(path.name+'\n'+path.read_text() for path in sorted(Path('assets').glob('*.txt')))
+notices='\n\n'.join(name+'\n'+(Path('assets')/name).read_text() for name in ('CREDITS.txt','MHR-LICENSE.txt','OFL.txt'))
 (client/'runtime.ts').write_text(runtime)
 (client/'data.ts').write_text('export const payload='+json.dumps(payload)+';\nexport const credits='+json.dumps(notices)+';\n')
 print({name:len(data) for name,data in payload.items()},'total:',sum(map(len,payload.values())))

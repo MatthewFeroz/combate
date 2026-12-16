@@ -7,10 +7,11 @@ FRAMEWORKS = -framework Cocoa -framework Metal -framework QuartzCore -framework 
 SHDC ?= $(BUILD)/sokol-shdc
 SOURCES = $(wildcard engine/*.cpp)
 OBJECTS = $(patsubst engine/%.cpp,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/Platform.o
-ASSETS = $(wildcard assets/*.mesh assets/*.jpg assets/*.png assets/*.bin assets/*.txt)
+ASSETS = $(addprefix assets/,kai.mesh kai.jpg kai_detail.jpg rook.mesh rook.jpg rook_detail.jpg \
+    harbor.jpg stone.jpg wear.jpg type.bin type.png CREDITS.txt MHR-LICENSE.txt OFL.txt)
 EMXX ?= $(BUILD)/emsdk/upstream/emscripten/em++
 EM_PYTHON = $(firstword $(wildcard $(abspath $(BUILD))/emsdk/python/*/bin/python3))
-WEBFLAGS = -DSOKOL_GLES3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
+WEBFLAGS = -DSOKOL_GLES3 --pre-js web/touch.js -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
 APP = $(OUTPUT)/FightClub.app/Contents
 
 .PHONY: all mac web lakebed
@@ -24,7 +25,7 @@ lakebed: $(BUILD)/capsule.mjs $(BUILD)/packing/node_modules/meshoptimizer/index.
 $(BUILD)/packing/node_modules/meshoptimizer/index.js:
 	npm install --prefix $(BUILD)/packing --no-save --ignore-scripts --no-package-lock --no-audit --no-fund meshoptimizer@1.3.0
 
-$(BUILD)/capsule.mjs: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp $(BUILD)/shaders.h Makefile
+$(BUILD)/capsule.mjs: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h Makefile
 	$(if $(EM_PYTHON),EMSDK_PYTHON="$(EM_PYTHON)") $(EMXX) $(CPPFLAGS) $(filter-out -sSINGLE_FILE%,$(WEBFLAGS)) -sMODULARIZE -sEXPORT_NAME=createFaultline -sEXPORTED_RUNTIME_METHODS=FS -sDYNAMIC_EXECUTION=0 $(SOURCES) web/Platform.cpp -o $@
 
 $(APP)/_CodeSignature/CodeResources: $(OBJECTS) $(ASSETS) mac/Info.plist assets/Faultline.icns Makefile
@@ -35,7 +36,7 @@ $(APP)/_CodeSignature/CodeResources: $(OBJECTS) $(ASSETS) mac/Info.plist assets/
 	cp $(ASSETS) $(APP)/Resources/assets
 	codesign --force --sign - $(OUTPUT)/FightClub.app
 
-$(BUILD)/faultline.js: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp $(BUILD)/shaders.h $(ASSETS) Makefile
+$(BUILD)/faultline.js: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h $(ASSETS) Makefile
 	$(if $(EM_PYTHON),EMSDK_PYTHON="$(EM_PYTHON)") $(EMXX) $(CPPFLAGS) $(WEBFLAGS) $(SOURCES) web/Platform.cpp $(addprefix --embed-file ,$(ASSETS)) -o $@
 
 $(OUTPUT)/index.html: $(BUILD)/faultline.js web/shell.html tools/package.py
@@ -49,6 +50,10 @@ $(BUILD)/shaders.h: engine/Stage.glsl | $(BUILD)
 	$(SHDC) -i $< -o $@ -l metal_macos:glsl300es
 
 $(BUILD)/Render.o: $(BUILD)/shaders.h
+$(BUILD)/support_mesh.h: tools/support.py assets/kai.mesh assets/rook.mesh | $(BUILD)
+	python3 $^ $@
+
+$(BUILD)/Deform.o: $(BUILD)/support_mesh.h
 $(BUILD)/Platform.o: mac/Platform.mm engine/Platform.hpp engine/Fight.hpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(METAL) -c $< -o $@
 $(BUILD)/Backend.o: engine/Backend.cpp | $(BUILD)

@@ -22,6 +22,9 @@ layout(binding=0) uniform skeleton {
     vec4 transforms[230];
     vec4 tension;
     vec4 articulation;
+    vec4 muscle;
+    vec4 face_anchor;
+    vec4 reaction;
     vec4 occluders[9];
 };
 in vec3 position;
@@ -37,6 +40,7 @@ out vec3 world;
 out vec3 surface;
 out vec4 pigment;
 out vec3 rest;
+out vec3 bind_normal;
 out vec3 eye;
 out vec4 mode;
 out vec3 from_center;
@@ -61,9 +65,37 @@ void main() {
     vec2 drivers=position.x>0.?articulation.xy:articulation.zw;
     float amount=correction.w>.7?drivers.y:correction.w>.23?drivers.x:load;
     vec3 corrected=position+correction.xyz*(amount*.0254);
-    world=rotateBy(spin,corrected+normal*(flex.w*.0254*load+.009*ribs*tension.w))+offset;
-    surface=rotateBy(spin,normal+flex.xyz*amount);
+    vec2 effort=position.x>0.?muscle.xz:muscle.yw;
+    vec3 reliefNormal=normal+flex.xyz*mix(amount,effort.x,smoothstep(.01,.22,flex.w));
+    if(color.w<.5/255.&&position.y>face_anchor.y-.045&&face_anchor.w>0.) {
+        vec3 local=(position-face_anchor.xyz)/face_anchor.w;
+        float front=smoothstep(.042,.082,local.z);
+        float eye=1.-smoothstep(.012,.027,abs(abs(local.x)-.033));
+        float lid=local.x>0.?reaction.x:reaction.y;
+        float pinch=(.088-local.y)*(1.-smoothstep(.006,.017,abs(local.y-.088)));
+        float brow=1.-smoothstep(.002,.016,abs(local.y-.108));
+        float jaw=(1.-smoothstep(.012,.035,local.y))*(1.-smoothstep(.023,.06,abs(local.x)));
+        float cheek=1.-smoothstep(.006,.026,abs(local.y-.061));
+        float wince=reaction.z+sign(local.x)*reaction.w*.25;
+        vec3 shift=vec3(.0027*jaw*reaction.w,eye*(.73*lid*pinch+(.0025*cheek-.003*brow)*wince)-.005*jaw*reaction.z,.002*eye*cheek*wince-.0018*jaw*reaction.z);
+        corrected+=shift*(front*face_anchor.w);
+        reliefNormal.y+=front*eye*(.14*(brow-cheek)*wince+.11*lid);
+    }
+    if(abs(color.w*255.-1.)<.5) {
+        float along=(position.y-.72*face_anchor.w)/.21;
+        float quad=effort.y*max(0.,1.-along*along)*smoothstep(.0,.68,normal.z);
+        reliefNormal.y+=quad*along*.24;
+        reliefNormal.x+=quad*sign(position.x)*.075;
+    }
+    if(camera[3].w==0.&&abs(color.w*255.-3.)<.5) {
+        float fringe=smoothstep(.073,.113,position.z)*(1.-smoothstep(1.73,1.8,position.y));
+        corrected.y-=.016*fringe;
+        corrected.z+=.003*fringe;
+    }
+    world=rotateBy(spin,corrected+normal*(flex.w*.0254*effort.x+.009*ribs*tension.w))+offset;
+    surface=rotateBy(spin,reliefNormal);
     rest=position;
+    bind_normal=normal;
     coordinates=tex;
     pigment=color;
     pigment.w*=255.0;
@@ -94,6 +126,12 @@ void main() {
 
 @fs fs_actor
 @include_block lighting
+layout(binding=3) uniform contact_marks {
+    vec4 expression;
+    vec4 stains[12];
+    vec4 smears[12];
+    vec4 directions[12];
+};
 layout(binding=0) uniform texture2D albedo;
 layout(binding=1) uniform texture2D relief;
 layout(binding=2) uniform texture2D key_shadow;
@@ -103,6 +141,7 @@ in vec3 world;
 in vec3 surface;
 in vec4 pigment;
 in vec3 rest;
+in vec3 bind_normal;
 in vec3 eye;
 in vec4 mode;
 in vec3 from_center;
@@ -127,8 +166,26 @@ void main() {
         metal=mix(vec3(.017,.024,.03),metal,.90*fade);
         result=vec4(film(metal),1.); return;
     }
-    float grain=noise(floor(rest.xy*530.)+rest.z*93.);
-    vec3 texel=texture(sampler2D(albedo,cloth_sampler),coordinates).rgb;
+    vec3 bindDx=dFdx(rest),bindDy=dFdy(rest);
+    float footprint=max(length(bindDx),length(bindDy));
+    float fibre=1.-smoothstep(.00065,.0026,footprint);
+    float grain=mix(.5,noise(floor(rest.xy*530.)+rest.z*93.),fibre);
+    vec2 diffuseUV=coordinates;
+    if(kind==0.&&mode.y<.5) {
+        float longitude=atan(rest.x,rest.z-.020343);
+        float height=rest.y-1.576352;
+        float center=abs(longitude)-.30;
+        float lid=1.-smoothstep(.085,.176,abs(center));
+        float close=rest.x>0.?expression.x:expression.y;
+        float eyeLine=.086-.002*center;
+        height+=close*lid*(1.-smoothstep(.004,.019,abs(height-eyeLine)))*smoothstep(-.0007,.0007,height-eyeLine)*.010;
+        height+=expression.z*lid*.003*(1.-smoothstep(.002,.013,abs(height-.107)));
+        height+=expression.z*.003*(1.-smoothstep(.12,.32,abs(longitude)))*(1.-smoothstep(.001,.014,abs(height-.02)));
+        vec2 portrait=vec2(.5+longitude*.3125,(.192-height)/.24);
+        diffuseUV=vec2(.5,2./3.)+clamp(portrait,.008,.992)*vec2(.5,1./3.);
+    }
+    vec3 texel=texture(sampler2D(albedo,cloth_sampler),diffuseUV).rgb;
+    if(kind==0.&&mode.y<.5) texel=mix(vec3(176.,126.,101.)/255.,texel,smoothstep(.004,.030,rest.z)*smoothstep(1.53,1.56,rest.y));
     vec3 detail=texture(sampler2D(relief,cloth_sampler),coordinates).rgb;
     if(kind==3.&&detail.b<.35) discard;
     vec3 dx=dFdx(world),dy=dFdy(world);
@@ -143,14 +200,28 @@ void main() {
     float leather=1.-step(.45,abs(kind-2.));
     float hair=1.-step(.45,abs(kind-3.));
     float knit=1.-step(.45,abs(kind-4.));
+    float cloth=fabric+knit;
+    float sheen=0.,crease=0.;
+    if(cloth>.5) {
+        float restArea=length(cross(bindDx,bindDy));
+        float compression=1.-smoothstep(.69,.99,length(cross(dx,dy))/max(restArea,1.e-10));
+        float resolved=1.-smoothstep(.004,.016,footprint);
+        float bias=rest.x+rest.z*.55;
+        float phase=rest.y*(149.+knit*45.)+bias*29.+1.6*sin(bias*35.+rest.y*14.);
+        float ridge=sin(phase)+.28*sin(2.*phase);
+        float yarn=sin((rest.y+.43*bias)*1820.)*fibre;
+        normal=normalize(normal+bitangent*(.16*ridge*compression*resolved+.033*yarn));
+        sheen=(.006+.012*knit)*(1.-abs(dot(view,tangent)))*(.84+.16*yarn);
+        crease=.11*compression*resolved*max(0.,cos(phase));
+    }
     vec3 geometric=normalize(cross(dx,dy)+vec3(1e-12));
     if(dot(geometric,view)<0.) geometric=-geometric;
     float backfold=knit*(1.-smoothstep(-.13,.16,dot(normal,view)));
     normal=normalize(mix(normal,geometric,backfold));
     if(kind==4.) {
         float seam=coordinates.x*2.;
-        float thread=.87+.13*grain+.025*cos(rest.y*1750.);
-        color=(mode.y>.5?vec3(.026,.035,.046):vec3(.438,.412,.368))*thread;
+        float thread=.87+.13*grain+.025*fibre*cos(rest.y*1750.);
+        color=(mode.y<.5?vec3(.015,.019,.024):vec3(.438,.412,.368))*thread;
         float stitch=(seam-.25)*24.;
         color*=.72+.28*smoothstep(.02,.15,seam)-.26*exp(-stitch*stitch);
     }
@@ -159,6 +230,7 @@ void main() {
         if(mode.y>.5) color*=mix(vec3(.37,.33,.31),vec3(.055,.065,.074),smoothstep(.84,.97,rest.y));
         else color*=vec3(.91,.86,.77);
     }
+    color*=1.-crease;
     vec2 shadeUV=bufferUV((world.xz+vec2(.53,.72)*world.y)/6.5);
     float visibility=1.;
     for(int sample_id=0;sample_id<5;sample_id++) {
@@ -171,7 +243,7 @@ void main() {
     float fresnel=pow(1.-max(0.,dot(normal,view)),3.0);
     vec3 key=normalize(vec3(-.53,1.,-.72));
     vec3 left=normalize(vec3(-.85,.39,-.68)),right=normalize(vec3(.94,.54,-.64));
-    float spec=.009+skin*(.041+.061*mode.w)+leather*.041+hair*.008;
+    float spec=.009+sheen+skin*(.041+.061*mode.w)+leather*.041+hair*.008;
     float power=22.+skin*50.+leather*54.;
     float gain=max(0.,(dot(normal,key)+.15*skin)/(1.+.15*skin));
     vec3 irradiance=vec3(.029,.034,.042)+vec3(.24,.29,.36)*ambient;
@@ -180,6 +252,35 @@ void main() {
     irradiance+=vec3(1.37,1.31,1.23)*gain*visibility;
     irradiance+=cyan*max(dot(normal,left),0.)*.71+orange*max(dot(normal,right),0.)*.93;
     irradiance+=skin*vec3(.26,.066,.035)*smoothstep(-.4,.6,dot(normal,key))*(1.-gain);
+    float stain=0.,wet=0.;
+    if(stains[0].w>0.) {
+        for(int index=0;index<12;index++) {
+            if(stains[index].w<=0.) break;
+            vec3 offset=rest-stains[index].xyz;
+            vec3 trail=smears[index].xyz;
+            float along=clamp(dot(offset,trail)/max(.000001,dot(trail,trail)),0.,1.);
+            offset-=along*trail;
+            float age=smears[index].w;
+            float wick=cloth*min(1.,sqrt(age*.58));
+            float width=1.-.70*smoothstep(0.,.68,along)+.21*smoothstep(.85,1.,along);
+            float radius=stains[index].w*(width+.36*wick)*(.88+.24*grain);
+            vec3 outward=directions[index].xyz;
+            float depth=dot(offset,outward);
+            offset-=outward*depth;
+            vec3 warp=vec3(.28,1.,.11);
+            warp-=outward*dot(outward,warp);
+            offset-=warp*(dot(offset,warp)*.19*wick);
+            float facing=smoothstep(-.28,.24,dot(bind_normal,outward));
+            float cover=facing*(1.-smoothstep(.014,.031+cloth*.012,abs(depth)));
+            cover*=1.-smoothstep(.39-.26*wick,1.,dot(offset,offset)/(radius*radius));
+            stain=max(stain,cover);
+            float absorbed=wick*smoothstep(.09,.68,dot(offset,offset)/(radius*radius));
+            wet=max(wet,cover*(1.-absorbed)*directions[index].w/(1.+age*(.18+cloth*2.5)));
+        }
+        vec3 pigmentWet=mix(vec3(.074,.006,.008),vec3(.214,.004,.007),wet);
+        color=mix(color,pigmentWet*mix(vec3(1.),.19+color*1.3,cloth),stain*.96);
+        spec+=wet*(.076-.067*cloth);
+    }
     vec3 shading=irradiance*color;
     shading+=spec*(vec3(1.5,1.32,1.18)*gloss(normal,view,key,power)*visibility+1.14*gloss(normal,view,bounce,power*.75)+2.6*cyan*gloss(normal,view,left,power)+orange*3.1*gloss(normal,view,right,power));
     float rim=(.24+.33*skin+.27*hair-.115*knit)*(1.-.85*backfold);
@@ -197,11 +298,34 @@ void main() {
         shading=clay*(.16+.085*normal.y+diffuse*.76+fill*.5+fresnel*.19)*(.7+.3*visibility)*pigment.rgb;
         shading+=vec3(.04)*gloss(normal,view,key,16.);
     }
-    float face=skin*(1.-smoothstep(.101,.126,abs(rest.x)))*smoothstep(1.503,1.549,rest.y-.106*mod(mode.y,2.));
-    result=vec4(film(shading),mode.x==0.?1.-face:1.);
+    float face=skin*step(.5,mod(mode.y,2.))*(1.-smoothstep(.101,.126,abs(rest.x)))*smoothstep(1.609,1.655,rest.y);
+    result=vec4(film(shading),mode.x==0.?1.-face*(1.-.94*stain):1.);
 }
 @end
 @program actor vs_actor fs_actor
+
+@vs vs_drop
+in vec3 projected;
+in vec3 detail;
+out vec3 droplet;
+void main() {
+    gl_Position=vec4(projected.xy,projected.z-.08,projected.z);
+    droplet=detail;
+}
+@end
+@fs fs_drop
+in vec3 droplet;
+out vec4 result;
+void main() {
+    float dist=dot(droplet.xy,droplet.xy);
+    if(dist>1.) discard;
+    float glint=max(0.,1.-length(droplet.xy-vec2(.19,.32))*2.7);
+    float wet=abs(droplet.z);
+    vec3 tint=mix(vec3(.21,.026,.028),vec3(.44,.044,.041),wet)+max(0.,droplet.z)*vec3(.21,.022,.017);
+    result=vec4(tint*(1.-.29*dist)+wet*glint*vec3(.22,.105,.09),.98-.47*smoothstep(.52,1.,dist));
+}
+@end
+@program spray vs_drop fs_drop
 
 @vs vs_plane
 out vec2 screen;

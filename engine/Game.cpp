@@ -37,16 +37,34 @@ void Game::rewind(int ticksBack) {
     think=prior.think;botKeys=prior.botKeys;seed=prior.seed;recording=prior.recording;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
+Site Game::mainInjury(int player) const {
+    const Body &body=fight.player[player].body;
+    if(body.visionLost()) return body.trauma[LeftEye]>=100?LeftEye:RightEye;
+    Site worst=SiteCount;
+    float score=0;
+    for(int i=0;i<SiteCount;i++) {
+        float value=body.trauma[i];
+        if(value>=100&&i!=Jaw&&i!=Ribs) value+=100;
+        if(value>score) {score=value;worst=Site(i);}
+    }
+    return worst;
+}
 void Game::command(Menu command,int ticksBack) {
+    auto focusInjury=[&] {
+        if(training()) return;
+        Site site=mainInjury(inspectPlayer);
+        inspectSite=site==SiteCount?Crown:site;
+    };
     if(command==Menu::None) return;
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
     if(command==Menu::PadSide) {padSwap=!padSwap;return;}
-    if(command==Menu::Controls||(command==Menu::Body&&training())) {
+    if(command==Menu::Controls||command==Menu::Body) {
         Panel overlay=command==Menu::Controls?Help:Inspect;
         if(panel==overlay) panel=underlay;
         else {
             if(panel!=Help&&panel!=Inspect) underlay=panel;
+            if(overlay==Inspect) focusInjury();
             panel=overlay;
         }
         return;
@@ -64,8 +82,11 @@ void Game::command(Menu command,int ticksBack) {
         if(command==Menu::Up) inspectSite=(inspectSite+SiteCount-1)%SiteCount;
         if(command==Menu::Down) inspectSite=(inspectSite+1)%SiteCount;
         if(command==Menu::Left||command==Menu::Right) inspectSite=(inspectSite+SiteCount/2)%SiteCount;
-        if(command==Menu::Player) inspectPlayer=1-inspectPlayer;
-        if(fight.winner>=0) return;
+        if(command==Menu::Player) {
+            inspectPlayer=1-inspectPlayer;
+            focusInjury();
+        }
+        if(!training()||fight.winner>=0) return;
         Fighter &fighter=fight.player[inspectPlayer];
         if(command==Menu::Surge) {
             if(fighter.body.adrenaline>.99f) {fighter.body.adrenaline=0;fighter.body.surge=0;}
@@ -104,7 +125,7 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyClinch)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
-        studySpacing=study>=Trip||study==ShortKnee?.72f:study==Lead?1.12f:study==Push?1.32f:1.22f;
+        studySpacing=study>=Trip||study==ShortKnee?.72f:study==Hook?.86f:study==Lead?1.12f:study==Push?1.32f:1.22f;
         if(dummy>Crouch) dummy=Manual;
         reset(true);return;
     }
@@ -117,7 +138,7 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Catch) view.catchHit=!view.catchHit;
     if(command==Menu::ZoomIn||command==Menu::ZoomOut) view.zoom(command==Menu::ZoomIn?.12f:-.12f);
     if(command==Menu::Dummy) {
-        recording=false;dummy=Dummy((dummy+1)%(study!=Idle?4:recorded?8:7));cursor=think=0;
+        recording=false;dummy=Dummy((dummy+1)%(study!=Idle?Crouch+1:recorded?Loop+1:Spar+1));cursor=think=0;
         if(study!=Idle) reset(true);
     }
     if(command==Menu::Volumes) volumes=!volumes;
@@ -142,6 +163,7 @@ uint16_t Game::opponent() {
         if(dummy==HighGuard) return Guard;
         if(dummy==LowGuard) return Duck|Guard;
         if(dummy==Crouch) return Duck;
+        if(dummy==GuardJab) return self.guardStun==1?Jab:Guard;
         if(dummy==RepeatJab||dummy==RepeatCross) return self.phase()==Free ? (dummy==RepeatJab?Jab:Cross):0;
         return 0;
     }
@@ -152,9 +174,21 @@ uint16_t Game::opponent() {
     }
     if(fight.tie.owner>=0) {
         int age=fight.tie.age;
-        if(fight.tie.owner==1) return botKeys=fight.tie.move==Clinch&&age==12+int(seed%13)?(seed%2?Low:Throw):0;
+        if(fight.tie.owner==1) {
+            if(fight.tie.move!=Clinch||age!=12+int(seed%13)) return botKeys=0;
+            constexpr int choices[]={Throw,Low,Jab,Cross};
+            return botKeys=choices[(seed>>8)%(self.judoka()?4:2)];
+        }
         if(age==5&&seed%4==0) return botKeys=Throw;
         return botKeys=fight.tie.move==Clinch&&age>=8&&seed%3?Guard:0;
+    }
+    const auto &chain=self.punches;
+    if(chain.contact>=0&&self.stateAge-chain.contact==2) {
+        seed=seed*1664525u+1013904223u;
+        const auto &step=boxing[chain.route];
+        if(seed%5==0||other.duck>.5f) return botKeys=0;
+        if(step.jab!=Unlinked&&(step.cross==Unlinked||seed&256)) return botKeys=Jab;
+        if(step.cross!=Unlinked) return botKeys=Cross;
     }
     if(think-->0) {botKeys&=~attacks;return botKeys;}
     seed=seed*1664525u+1013904223u;
@@ -197,7 +231,10 @@ uint16_t Game::opponent() {
     if(choice<23) return botKeys=gap<1.32f?back:forward;
     if(choice<33) return botKeys=choice%2?Far:Near;
     if(gap<.76f&&choice<47&&self.body.can(ShortKnee,self.leadSide())) return botKeys=back|Low;
-    if(gap<.77f&&retreat<.48f&&choice<75&&self.body.can(Trip,self.leadSide())) return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
+    if(gap<.77f&&retreat<.48f&&choice<75&&self.body.can(Trip,self.leadSide())) {
+        if(self.judoka()&&choice<66) return botKeys=Throw|forward;
+        return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
+    }
     if(gap>1.12f&&choice>=82&&self.body.can(Push,self.leadSide())) return botKeys=forward|Kick;
     if(retreat>.48f&&gap<1.13f&&self.body.can(Drive,self.leadSide())) return botKeys=Cross;
     if(gap>1.32f&&choice<74) return botKeys=forward;
@@ -213,8 +250,8 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
     else if(panel!=Play) return;
     if(study!=Idle) {
-        constexpr uint16_t inputs[]={0,Jab,Cross,Duck|Cross,Low,Kick,Right|Kick,Left|Low,Throw,Throw|Left,Right|Throw};
-        static_assert(std::size(inputs)==MoveCount);
+        constexpr uint16_t inputs[]={0,Jab,Cross,Duck|Cross,Left|Jab,Low,Kick,Right|Kick,Left|Low,Throw,Throw|Left,Right|Throw};
+        static_assert(std::size(inputs)==std::size(studyCommands));
         int period=study>=Trip?192:fight.winner>=0?140:fight.player[0].duration(study)+42;
         if(study>=Trip&&fight.winner<0&&(fight.player[1].doll.active||fight.pin.owner>=0)) period=fight.frame+1;
         if(!step&&fight.frame>=period) reset(true);
@@ -254,7 +291,8 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
             bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed;
             bool snap=previous[0]!=fight.player[0].body.recent||previous[1]!=fight.player[1].body.recent;
-            cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
+            bool landing=hit.move>=Trip&&(hit.result==Thrown||hit.result==Knockout);
+            cue={snap?Fracture:landing?Ground:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
             shake=amount*(guard?.23f:.78f);
         }
     }
