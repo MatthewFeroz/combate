@@ -61,6 +61,7 @@ public:
 
 private:
     void Present(float DeltaSeconds,bool Refresh);
+    void Film();
     void ConnectionChanged(EInputDeviceConnectionState State,FPlatformUserId User,FInputDeviceId Device);
     UPROPERTY() TObjectPtr<UFightAudio> Audio;
     UPROPERTY() TObjectPtr<UMaterialInterface> Overlay;

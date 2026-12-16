@@ -99,14 +99,37 @@ Timing timing(int id,Move move,Route route) {
 }
 
 struct Report {int tick;Impact impact;};
+struct Film {
+    std::string name;
+    int id=0;
+    float gap=0;
+    std::vector<Keys> keys={};
+    std::vector<Report> reports={};
+};
+std::vector<Film> reel;
+Film *filming=nullptr;
+void shoot(int owner,const std::string &slug) {
+    reel.push_back({text("%d-%s",owner+1,slug.c_str())});
+    filming=&reel.back();
+}
+template<class Run> auto film(int owner,const std::string &slug,Run run) {
+    shoot(owner,slug);
+    auto result=run();
+    filming=nullptr;
+    return result;
+}
 struct Bout {
     Fight fight;
     int tick=0;
     std::vector<Report> reports;
-    Bout(int id,float gap) {fight.reset(rigs,gap,id==1);}
+    Bout(int id,float gap) {
+        fight.reset(rigs,gap,id==1);
+        if(filming) {filming->id=id;filming->gap=gap;filming->keys.clear();}
+    }
     size_t step(Keys first,Keys second) {
         size_t seen=reports.size();
         int serial=fight.serial;
+        if(filming) filming->keys.insert(filming->keys.end(),{first,second});
         fight.tick(first,second);
         tick++;
         if(fight.serial!=serial) reports.push_back({tick,fight.last});
@@ -259,7 +282,7 @@ int advantage(const Outcome &outcome,const char *label,const Card &card,int id) 
 }
 void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patience,const Sweep *ranges,const char *sampleNote) {
     const Action &action=moves[plan.move];
-    Outcome hit=exchange(plan.id,plan.gap,attack,0,plan.move,plan.route,patience,true);
+    Outcome hit=film(plan.id,card.slug,[&] {return exchange(plan.id,plan.gap,attack,0,plan.move,plan.route,patience,true);});
     Keys guard=properGuard(plan,attack,patience);
     Outcome block=guard?exchange(plan.id,plan.gap,attack,guard,plan.move,plan.route,patience,true):Outcome{};
     Sweep measured=ranges?*ranges:Sweep{};
@@ -414,7 +437,7 @@ Card grabCard(int id,Move move) {
     Card card{slugOf(moves[move].name),moves[move].name,"",{entry}};
     timingRows(card,timing(id,move,Unlinked));
     card.timings[2].sub=card.timings[3].sub="on a miss";
-    Grapple held=grapple(id,gap,{.entry=entry});
+    Grapple held=film(id,card.slug,[&] {return grapple(id,gap,{.entry=entry});});
     if(!held.grip) {
         problem(text("%s does not grip for %s at %.2f m",moves[move].name,fighterNames[id],gap));
         return card;
@@ -463,6 +486,7 @@ void finishCards(int id,Group &group) {
             Grapple delayed=grapple(id,gap,late);
             Window window=breakWindow(id,gap,late,delayed.start);
             card.timings.push_back({"Break",text("%d F",window.before+window.after),"grab","Tap Throw from F1"});
+            film(id,card.slug,[&] {return grapple(id,gap,{.entry=entry,.choice=button});});
             throwRows(card,chosen,chosen.start-1);
             card.details.push_back({"Level",levels[moves[chosen.finish].height],"",""});
             card.details.push_back({"Stamina",text("%.0f",moves[chosen.finish].cost),"",""});
@@ -483,7 +507,7 @@ void groundCards(int id,Group &group) {
         Window window=breakWindow(rival,gap,{.entry=entry},suffered.grip);
         Card card{"grab-break","Grab break","Opponent grabs you",{Throw}};
         card.timings.push_back({"Window",text("%d F",window.after),"grab","After grip"+early(window)});
-        Grapple escaped=grapple(rival,gap,{.entry=entry,.tap=suffered.grip+1});
+        Grapple escaped=film(id,"grab-break",[&] {return grapple(rival,gap,{.entry=entry,.tap=suffered.grip+1});});
         if(escaped.broken&&escaped.acts[0]&&escaped.acts[1]) {
             int frames=escaped.acts[0]-escaped.acts[1];
             card.timings.push_back({"Recovery",text("%d F",escaped.acts[1]-escaped.broken),"recovery","hitstop included"});
@@ -493,6 +517,7 @@ void groundCards(int id,Group &group) {
         group.cards.push_back(card);
     }
     if(suffered.landing&&suffered.acts[1]) {
+        shoot(id,"breakfall");
         Bout braced(rival,gap);
         int full=0;
         while(braced.tick<suffered.landing) {
@@ -500,6 +525,7 @@ void groundCards(int id,Group &group) {
             braced.step(braced.tick==0?entry:0,fall.active&&fall.ground<0?Guard:0);
             if(!full&&fall.brace>=.9999f) full=braced.tick-suffered.release;
         }
+        filming=nullptr;
         const Impact &impact=braced.fight.last;
         if(!full||impact.result!=Thrown||impact.damage>=suffered.damage) {
             problem(text("no successful breakfall for %s",fighterNames[id]));
@@ -513,6 +539,7 @@ void groundCards(int id,Group &group) {
         }
         int landing=suffered.landing,window=0,guardUp=0,stands=0;
         float cost=0,travel=0;
+        shoot(id,"stand-up");
         Bout plain(rival,gap);
         while(plain.tick<suffered.acts[1]) {
             plain.step(plain.tick==0?entry:0,plain.tick>=landing?Guard:0);
@@ -520,6 +547,7 @@ void groundCards(int id,Group &group) {
             if(plain.fight.player[1].doll.canRoll()) window++;
             if(!guardUp&&plain.fight.player[1].guarding) guardUp=plain.tick;
         }
+        shoot(id,"ground-roll");
         Bout rolled(rival,gap);
         Vec origin,sideways;
         while(rolled.tick<700&&!stands) {
@@ -534,6 +562,7 @@ void groundCards(int id,Group &group) {
                 travel=std::abs(dot(down.pos-origin,sideways));
             }
         }
+        filming=nullptr;
         if(window&&stands) {
             Card card{"ground-roll","Roll","You are on the ground",{Keys(Far|Near)}};
             card.timings.push_back({"Window",text("%d F",window),"grab",text("from landing, %.2f s",float(window)/ticksPerSecond)});
@@ -564,6 +593,12 @@ void groundCards(int id,Group &group) {
             window++;
         }
         if(!opens) continue;
+        if(!side) {
+            shoot(id,"pin");
+            Bout held(owner,gap);
+            while(held.tick<opens) held.step(held.tick==0?entry:held.tick+1==opens?Throw:0,0);
+            filming=nullptr;
+        } else shoot(id,"pin-escape");
         Bout bout(owner,gap);
         while(bout.tick<opens+1) {
             bool pin=bout.tick+1==opens,escape=bout.tick==opens;
@@ -575,6 +610,7 @@ void groundCards(int id,Group &group) {
                 cost[1]=balance[1]-bout.fight.player[1].balance;
             }
         }
+        filming=nullptr;
         if(!side&&pinned) {
             Card card{"pin","Pin","Opponent is on the ground",{Throw}};
             card.timings.push_back({"Opens",text("%d F",opens-thrown.landing),"grab",given});
@@ -598,6 +634,34 @@ void groundCards(int id,Group &group) {
             group.cards.push_back(card);
         }
     }
+}
+
+void extend(Film &take) {
+    constexpr int rest=24,fall=100,patience=500;
+    Bout bout(take.id,take.gap);
+    for(size_t index=0;index<take.keys.size();index+=2) bout.step(take.keys[index],take.keys[index+1]);
+    int calm=0,last=bout.tick;
+    while(calm<rest&&bout.tick<last+(bout.fight.winner>=0?fall:patience)) {
+        bout.step(0,0);
+        take.keys.insert(take.keys.end(),{0,0});
+        const Fight &fight=bout.fight;
+        bool settled=fight.winner<0&&!fight.freeze&&fight.tie.owner<0&&fight.pin.owner<0&&ready(fight.player[0])&&ready(fight.player[1]);
+        calm=settled?calm+1:0;
+    }
+    take.reports=bout.reports;
+}
+int clips() {
+    std::string out;
+    for(Film &take:reel) {
+        extend(take);
+        out+=text("%s %d %.9g ",take.name.c_str(),take.id,take.gap);
+        for(Keys keys:take.keys) out+=text("%04x",keys);
+        out+=' ';
+        for(const Report &report:take.reports) out+=text("%d:%d:%.1f,",report.tick,int(report.impact.result),report.impact.damage);
+        out+="\n";
+    }
+    if(std::fwrite(out.data(),1,out.size(),stdout)!=out.size()||std::fflush(stdout)) problem("cannot write clip inputs");
+    return problems?2:0;
 }
 
 struct Writer {
@@ -643,6 +707,7 @@ struct Writer {
         field("slug",card.slug);
         field("name",card.name);
         field("image",text("moves/%d-%s.webp",id+1,card.slug.c_str()));
+        field("clip",text("moves/%d-%s.mp4",id+1,card.slug.c_str()));
         field("context",card.context);
         out+="\"input\":[";
         for(size_t index=0;index<card.input.size();index++) {
@@ -662,7 +727,7 @@ struct Writer {
 };
 }
 
-int main() {
+int main(int count,char **arguments) {
     if(!loadRig("assets/kai.mesh",rigs[0])||!loadRig("assets/rook.mesh",rigs[1])) {
         std::fprintf(stderr,"frame_data: run from the project root; assets/kai.mesh and assets/rook.mesh must match fl::Rig\n");
         return 1;
@@ -686,6 +751,7 @@ int main() {
         for(const Group &other:roster[1-id]) for(const Card &match:other.cards) shared|=match.slug==card.slug;
         if(!shared) card.notes.insert(card.notes.begin(),text("%s only.",fighterNames[id]));
     }
+    if(count>1&&std::string(arguments[1])=="--clips") return clips();
     Fighter fresh;
     Writer writer;
     writer.out+="window.FRAME_DATA={\n";

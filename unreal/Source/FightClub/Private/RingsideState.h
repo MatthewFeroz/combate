@@ -9,8 +9,26 @@ inline FVector Vector(fl::Vec Value) { return FVector(Value.x,Value.y,Value.z); 
 void BuildHarbor(UProceduralMeshComponent& Mesh);
 void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,bool Clay);
 
+struct FClipTake {
+    FString Name;
+    TArray<uint16> Keys;
+    float Gap=0;
+    bool Swap=false;
+};
+
+struct FClipReel {
+    static constexpr int32 Warm=24,Hold=12,Drain=60;
+    TArray<FClipTake> Takes;
+    FString Folder,Reports;
+    int32 Take=0,Frame=0,Serial=0;
+    fl::Vec Aim{};
+    float Range=0;
+    void Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds);
+};
+
 struct FRingsideState {
     fl::CombatSession Session;
+    FClipReel Reel;
     fl::Presentation Display{};
     fl::Hud Hud;
     FFighterSkeleton Skeleton[2];

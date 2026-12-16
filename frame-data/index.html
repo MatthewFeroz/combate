@@ -153,7 +153,8 @@ kbd {
     border-radius: .3rem;
     background: #000;
 }
-.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot img, .shot video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot video { cursor: pointer; }
 .details { margin-top: .6rem; }
 .notes { margin: .45rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .85rem; align-self: start; }
 .notes:empty, [hidden] { display: none !important; }
@@ -248,6 +249,24 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         });
         return block;
     }
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function run(clip, play) {
+        if (play) {
+            delete clip.dataset.held;
+            var started = clip.play();
+            if (started) started.catch(function () {});
+        } else {
+            clip.dataset.held = '1';
+            clip.pause();
+        }
+    }
+    var watcher = window.IntersectionObserver && new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            var clip = entry.target, started;
+            if (!entry.isIntersecting) clip.pause();
+            else if (!clip.dataset.held && (started = clip.play())) started.catch(function () {});
+        });
+    }, {threshold: .2});
     function card(move, fighter) {
         var node = el('article', 'card');
         node.id = fighter.slug + '-move-' + move.slug;
@@ -257,13 +276,30 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         node.appendChild(head);
         node.appendChild(inputLine(move.input));
         node.appendChild(rows(move.timings, 'timings'));
-        var shot = el('figure', 'shot'), image = new Image();
-        image.alt = fighter.name + ' ' + move.name;
-        image.decoding = 'async';
-        image.onerror = function () { shot.remove(); };
-        shot.appendChild(image);
+        var shot = el('figure', 'shot'), label = fighter.name + ' ' + move.name;
+        function still() {
+            var image = new Image();
+            image.alt = label;
+            image.decoding = 'async';
+            image.onerror = function () { shot.remove(); };
+            shot.appendChild(image);
+            image.src = move.image;
+        }
+        if (move.clip) {
+            var clip = el('video');
+            clip.muted = clip.loop = clip.playsInline = true;
+            clip.preload = 'metadata';
+            clip.poster = move.image;
+            clip.setAttribute('aria-label', label);
+            clip.onerror = function () { clip.remove(); still(); };
+            clip.onclick = function () { run(clip, clip.paused); };
+            if (calm) clip.dataset.held = '1';
+            shot.appendChild(clip);
+            clip.src = move.clip;
+            if (watcher) watcher.observe(clip);
+            else clip.autoplay = !calm;
+        } else still();
         node.appendChild(shot);
-        image.src = move.image;
         node.appendChild(rows(move.details, 'details'));
         var notes = el('ul', 'notes');
         move.notes.forEach(function (note) { notes.appendChild(el('li', '', note)); });
@@ -294,7 +330,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         page.hidden = true;
         page.appendChild(el('h2', '', fighter.name));
         page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
-        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first.'));
+        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips play at game speed. Click one to pause.'));
         page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
         fighter.groups.forEach(function (group) {
             if (!group.moves.length) return;
