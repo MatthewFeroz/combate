@@ -13,7 +13,12 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
         Sync->UpdateLOD();
     }
     TInlineComponentArray<UGroomComponent*> Grooms(&Actor);
-    for(auto* Groom:Grooms) Groom->SetUseCards(true);
+    for(auto* Groom:Grooms) {
+        if(Name==TEXT("Fighter01")&&Groom->GetFName()==TEXT("Hair")) {
+            Groom->SetGroomAsset(nullptr,nullptr);
+            Groom->SetComponentTickEnabled(false);
+        } else Groom->SetUseCards(true);
+    }
     TInlineComponentArray<USkeletalMeshComponent*> Parts(&Actor);
     for(auto* Part:Parts) {
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
