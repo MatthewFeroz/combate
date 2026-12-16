@@ -34,6 +34,16 @@ Both players start 1.46 m apart. The attacker waits or steps for eight ticks, th
 
 The interrupted hook also reproduces a 22.87° lead-foot change at tick 17 and a 126.06 mm elbow step at tick 22 for the Grappler. The Striker measures 12.73° at 16 and 83.28 mm at 20. These are known defects in the reference build. A passing comparison only protects the recorded behavior.
 
+## Why the angled jab scores across a gap
+
+A separate Unreal editor probe measured the nearest triangles of the attacking body and gear against the defending face at the scored tick. Both slots agreed. The angled jab left **40.991 mm** for the Striker and **64.785 mm** for the Grappler. The gear was farther away. These are CPU-skinned surface distances. They exclude facial morphs and material displacement. The regular `--measure` report measures distance to a marker and cannot reproduce these numbers by itself.
+
+The fitted head joint was already 63–70 mm from its simulation counterpart on tick 1. The Grappler's attacking wrist also landed 30 mm from its simulation target. Joint origins differ between rigs. A head offset alone cannot establish the correct contact point.
+
+An isolated editor build used the fitted defender's head position at both ends of each 240 Hz sweep. A second version also used the fitted rotation. Both kept the original hand motion and head shape. Outcomes agreed across six jab and four hook drills on both fighters and slots. The Striker hit on tick 21 with intersecting surfaces. The Grappler missed the angled jab and clean hook. The early Grappler counter in `jab-interrupt` also missed. Guard and retreat still worked. We rejected both versions. The next study will trace the fitted knuckles and face through each slice to find first contact.
+
+In a separate input test, holding back, sideways or both for 13 ticks starting at the first free tick produced distinct exits. On the clean angled jab, movement resumed on tick 37 for the Grappler and 39 for the Striker.
+
 ## What the checks measure
 
 - [Drill definitions](../unreal/Source/FightClub/Private/CombatDrill.h) are shared by the native tool and Unreal training. A row contains name, initial gap in metres, duration, attack and defense. Each input is `{first tick, keys, optional last tick}` with inclusive endpoints. Author the attack from P1 on the left. Moving it to P2 rotates both players' inputs by 180°. Each study must fit the 600-tick training history.

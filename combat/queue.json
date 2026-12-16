@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt"],
-    "next": "At jab-angle tick 20 the Striker scores with the marker 57.443 mm from the Grappler's face. Trace the shared head target, the hand and the fitted face through contact. Let an unreachable jab miss. Then compare a voluntary lateral exit with a straight retreat on the first free tick.",
+    "next": "Trace fitted knuckles and face triangles across the four slices of the scoring tick and the following tick. The Striker scores across 40.991 mm and the Grappler across 64.785 mm. Moving only the head target lost an early counter. See the rejected experiment in combat/README.md. Test where first surface contact actually occurs, including the missed counter.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
