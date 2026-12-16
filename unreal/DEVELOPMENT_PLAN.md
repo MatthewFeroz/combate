@@ -2,6 +2,8 @@
 
 Research and proposed build order · December 15, 2026
 
+This plan predates the MetaHuman build. See the [current roster and setup](README.md) and [rig findings](../workshop/RIG_REVIEW.md).
+
 The [production plan](PRODUCTION_PLAN.md) defines the first playable exchange, the 128-agent review strategy and the acceptance tests for the next build.
 
 **Keep one C++ fight simulation. Use Unreal for desktop rendering, input, tools and audio.** A blocked kick should be understandable from the position of the foot, forearm and supporting leg with the HUD, sound and camera shake turned off. That is the first demo standard.

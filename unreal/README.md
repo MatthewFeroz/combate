@@ -1,32 +1,42 @@
 # Fight Club in Unreal
 
-The Unreal 5.9 desktop build runs the same C++ simulation, HUD layout, camera math and sound synthesis as the other builds. The playable roster is Fighter 01 in black and fighter 02 in ivory. The internal mesh filenames `kai.mesh` and `rook.mesh` are rig identifiers. Lex's face comes from the uploaded portrait baked into `assets/kai.jpg`. It needs the portrait projection in `RingsideState.h`, separate from the shirt texture.
+The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The legacy mesh files supply joint and support measurements. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
 
-On the development Mac, launch the packaged game from the repository root with `open dist/Unreal/Mac/FightClub.app`. This local Development build runs without the editor. The original Metal app and the landscape web game are separate builds.
+On a Mac with the packaged game, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
 
-## Start on Windows
+## First build
 
-Use Unreal Engine 5.9, Visual Studio C++ build tools with a Windows SDK, and Python 3 with Pillow. From the repository root in PowerShell:
+Install Unreal Engine 5.9 with **MetaHuman Creator Core Data** in Epic Games Launcher. Install Git LFS, Python 3.10 or later and the platform C++ toolchain. Use Xcode with Metal tools on Mac. On Windows use Visual Studio C++ build tools with a Windows SDK. Close the project and workshop editors before regenerating assets.
 
-```powershell
-py -3 unreal/launch.py --play
-```
-
-The launcher checks `Epic Games\UE_5.9` under Program Files and your user folder. If the editor is on another drive, use `py -3 unreal/launch.py --engine "D:\Epic Games\UE_5.9" --play`. Texture generation uses `.build\venv\Scripts\python.exe` if present.
-
-## Start on Mac
-
-Use Unreal Engine 5.9, Xcode with Metal tools, and Python 3 with Pillow. The texture generator uses `.build/venv/bin/python` if present. Run from the repository root:
+On macOS, run these commands at the repository root.
 
 ```sh
+git lfs install --local
+git lfs pull
+python3 -m venv .build/venv
+.build/venv/bin/python -m pip install numpy scipy pillow
+python3 unreal/launch.py --build-only
 python3 unreal/launch.py --play
 ```
 
+The equivalent PowerShell commands follow. The Windows build has not been tested for this revision.
+
+```powershell
+git lfs install --local
+git lfs pull
+py -3 -m venv .build\venv
+.build\venv\Scripts\python.exe -m pip install numpy scipy pillow
+py -3 unreal/launch.py --build-only
+py -3 unreal/launch.py --play
+```
+
+The first build can take several minutes. [Fighter Workshop](../workshop/README.md) assembles the two finished Creator assets locally with the UE Optimized High pipeline. The launcher stages both Blueprints and their dependencies, builds the editor module, fits clothing and soles, then generates arena materials. The saved sources contain the rig and texture data for this roster. A normal rebuild needs no new cloud rigging request.
+
 ## Launch options
 
-`--prepare` works without Unreal and stages the two fighters and textures. `--play` prepares the data, builds `FightClubEditor`, imports changed materials and starts a standalone game window. Omit `--play` to open the editor, then press Play. The arena is created at runtime, so the initial editor map is empty.
+`--prepare` stages measurements, support data and texture inputs without starting Unreal. `--build-only` includes the roster and all generation steps. `--play` builds and opens the standalone game. Omit the option to open the editor and press Play. The arena is created at runtime, so the initial editor map is empty.
 
-For a custom installation, pass `--engine /path/to/UE_5.9` or set `UE_ROOT` to the folder containing `Engine`. On Mac, check `~/Library/Logs/Unreal Engine/FightClubEditor` for logs. Generated content under `Content/FightData`, `Content/FightLook` and `Intermediate/FightClub` is local to this project.
+For a custom installation, pass `--engine /path/to/UE_5.9` or set `UE_ROOT` to the folder containing `Engine`. On Mac, check `~/Library/Logs/Unreal Engine/FightClubEditor` for logs. Generated content under `unreal/Content/{CombatData,MetaHumans,FightGear,Arena}` and `unreal/Intermediate/FightClub` stays local.
 
 ## Inspect a kick
 
@@ -46,9 +56,9 @@ Start in training. `1` selects training, `2` local versus, `3` CPU. `Esc` pauses
 | Low / body kick | V / B | N / M |
 | Throw / escape | R | U |
 
-At close range, press toward the opponent plus throw to clinch. Lex can choose jab for a sweep or cross for a shoulder throw. Both fighters can choose low kick for a knee or throw for a trip.
+At close range, press toward the opponent plus Throw to clinch. The Grappler can choose Jab for a sweep or Cross for a shoulder throw. Both fighters can choose Low for a knee or Throw for a trip.
 
-Forward plus body kick selects a push kick. Back plus low kick selects a short knee. Back plus throw selects the turn throw. Press throw near a grounded opponent to attempt a pin. Use a fresh sidestep while grounded to roll, or press throw during a pin to escape.
+Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
 ## Rebuild the Mac app
 
@@ -57,8 +67,8 @@ From the repository root after a successful editor build and material import, ru
 ```sh
 bash "/Users/Shared/Epic Games/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   -project="$PWD/unreal/FightClub.uproject" -noP4 -platform=Mac -clientconfig=Development \
-  -build -cook -stage -pak -package -archive -archivedirectory="$PWD/dist/Unreal" \
+  -build -cook -stage -pak -package -archive -archivedirectory="$PWD/dist/Unreal-MetaHuman-Takedowns" \
   -map=/Engine/Maps/Entry -unattended -utf8output -NoCodeSign
 ```
 
-Unreal currently skins the two fighters on the CPU and uploads procedural meshes. The harbor uses a panoramic backdrop and baked water reflections. Contact stains use vertex colors and the simulation's droplet positions. The original renderer's per-pixel cloth shading and live floor reflections are still separate. Phone touch controls remain in the web build.
+The executable accepts `-FightStudy=10 -FightGap=0.8 -FightSwap` for a Striker turn throw. Add `-FightOrbit=32` for another angle. Use a fresh archive path while testing changes to keep the previous playable build available.

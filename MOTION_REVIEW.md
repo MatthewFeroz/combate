@@ -2,6 +2,34 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## MetaHuman takedowns · December 16, 2026
+
+This entry supersedes earlier grab ranges, pin outcomes and landing timings. See [controls](README.md#close-range-play), [frame data](frame-data/index.html) and the [rig review](workshop/RIG_REVIEW.md). Earlier entries record the movement and assets tested at the time.
+
+**Reproduce.** In training select Move Study with `7`, then use `R` for an inside trip, `A + R` for a turn throw or `D + R` for a clinch. For an exact starting gap, launch the packaged executable with `-FightStudy=10 -FightGap=0.8`. Repeat with `-FightSwap`, `-FightGuard` or `-FightOrbit=32`. To test the other player slot, leave study and mirror the inputs in training.
+
+**Grip.** The old position cutoff could miss an idle opponent at 0.80 m. Entry now checks a grounded foot against the moving target, bend in both arms, contact from at least two lead fingers and proximity of the other hand. It carries incoming movement into the grip. These checks use articulated capsules and a four-tick prediction. They estimate reach and support. They do not measure friction or grip force.
+
+Maximum starting gaps in a 1 cm sweep from rest against idle follow. An individual gap can still miss, particularly with the Striker's turn throw.
+
+| Entry | Grappler, before → after | Striker, before → after |
+| --- | --- | --- |
+| Clinch | 75 → 96 cm | 82 → 102 cm |
+| Inside trip | 75 → 93 cm | 81 → 99 cm |
+| Turn throw | 74 → 90 cm | 80 → 97 cm |
+
+At 0.80 m all three caught idle and standing guard on both fighters and sides. Duck, low guard and immediate retreat evaded all three. Over 60 captured grips, averaging the engaged contact points reduced mean marker distance from 9.00 to 1.94 mm on the attacker and 24.12 to 19.90 mm on the defender. The largest remaining defender error was 50.45 mm. These are unsigned distances to skinned triangles. The second hand was still about 38 mm away at some catches. Do not infer penetration depth from those numbers.
+
+**Turn and landing.** The arm now carries its elbow plane through the turn, blends release rotation along the short arc and lets a floor-constrained elbow move the wrist. Over 2,085 paired catches, peak one-tick elbow plane changes fell from 166.69° to 37.70° on the thrower and 101.59° to 28.24° on the receiver. Peak receiver elbow travel fell from 294.12 to 160.78 mm. Grip ticks matched. Landing and first action changed in 1,022 and 1,404 cases respectively. Peak elbow flexion was 149.50° and 152.54° respectively. Revisit the receiver's initial guard.
+
+**Ground exchange.** Throws use 55% of the previous landing load. They leave at least one health point, or preserve a lower starting value. New landing trauma stops at 99 per region. Holding Guard in the air tucks the head and changes arm placement. A full brace reduces health and trauma loss by 45%. Rise pauses during the pin. The defender can escape early or turn out with a hip bridge. The top player can match one bridge with Guard and enough stamina. Release transfers control back through a rise or roll. Entry and release remain constrained pose trajectories. A pin cannot score a win. The ordinary round clock runs throughout and uses remaining health at timeout.
+
+At 0.80 m, the Grappler's turn grips at tick 15 and lands at 53. The earliest pin starts at 59 and settles at 80. Hold Guard and a matching direction on top, bridge with Throw plus that direction at pin age 31, then bridge the other way at age 68. The second bridge escapes at tick 144. Across both builds and mirrors, 224 scripted cases covered 144 pins, 32 stopped bridges, 16 simultaneous rolls, low health, regional damage, stance changes and repeat stepping. All 169,360 checks passed. A separate 60-run Move Study test exercised held and sub-frame presses. Versus checks covered 24 timeouts under a pin and 16 releases followed by fresh attacks from both players.
+
+**Playback and remaining limits.** The Unreal editor recorded 21,176 consecutive pose samples in 204 trials across both builds and slots. In the 0.80 m turn with a matched bridge the worst sampled garment depth below the mat fell from about 75 mm to 4 mm. Braced landings, rolls and pressure examples stayed within 5 mm. The turn against a kick reached 6.3 mm. Sleeves can intersect. A separate cross knockout still put the gi about 48 mm below the mat, and an interrupted body kick at 1.22 m still moved the knee about 366 mm in one tick.
+
+Ran game-speed scripted editor playbacks for ground exchanges, clean and guarded grabs, misses, interruptions, clinch choices and hooks. Reviewed selected normal and alternate views. The editor dropped render frames under load. Separate fixed-step screenshots and mesh samples allowed inspection between rendered poses. Offscreen Mac Development package checks included an inside trip, guarded clinch and swapped turn throw. At 1920 × 1080 with a 60 fps cap and sound off, the final swapped turn study averaged 59.90 fps over 660 frames after warm-up. The 95th percentile was 17.38 ms and the slowest frame took 27.16 ms. No physical pad, phone, Windows or in-person play test.
+
 ## Close-range systems · December 12, 2026
 
 The new push kick and short knee use separate shoe and knee contacts. Checked each at its study gap on both builds after 360 different idle delays, unguarded and guarded (2,880 cases). No whiffs against idle or damage through standing guard. Swept 0.61–1.75 m in 1 cm steps, five stationary/moving standing guards, both moves and builds (2,300 cases): blocks or misses only. No neck stretch detected in those study contacts. Recheck interruptions and diagonal approaches separately.
