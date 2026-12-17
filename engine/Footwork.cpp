@@ -1,33 +1,107 @@
 #include "Fight.hpp"
 
 namespace fl {
-void Fighter::plant(float gap,bool reset,bool holdLead) {
+static constexpr int stickShift=11,diagonals=5;
+uint16_t stickCommand(float x,float y,uint16_t previous) {
+    float radius=std::sqrt(x*x+y*y);
+    if(radius<(previous?.19f:.26f)) return 0;
+    int keys=0;
+    if(std::abs(x)>.22f*radius) keys|=x<0?Left:Right;
+    if(std::abs(y)>.22f*radius) keys|=y<0?Near:Far;
+    float angle=std::atan2(std::abs(y),std::abs(x));
+    int sector=std::clamp(int(std::round(angle*12/pi)),1,diagonals);
+    int effort=std::clamp(int(std::round((radius-.18f)*6/.82f)),1,6);
+    return uint16_t(keys|(((effort-1)*diagonals+sector)<<stickShift));
+}
+static float stickPressure(uint16_t keys) {
+    int code=keys>>stickShift;
+    return code?float(1+(code-1)/diagonals)/6:1.f;
+}
+Vec movementInput(uint16_t keys,Vec axis) {
+    float x=float(bool(keys&Right))-float(bool(keys&Left));
+    float y=float(bool(keys&Near))-float(bool(keys&Far));
+    int code=keys>>stickShift;
+    if(code&&x&&y) {
+        float angle=(1+(code-1)%diagonals)*pi/12;
+        x*=std::cos(angle);
+        y*=std::sin(angle);
+    }
+    return limit(axis*x+cross(axis,up)*y,1)*stickPressure(keys);
+}
+void Footwork::read(uint16_t keys,float balance) {
+    int next=keys&directions;
+    const bool single=next&&!(next&(next-1));
+    if((keys&(attacks|Duck|Guard))||(next&&!single)) {
+        *this={};
+        return;
+    }
+    if(!next) {
+        if(held) window=firm&&held<=7&&!burst?11:0;
+        else if(window>0) --window;
+        held=burst=0;
+        return;
+    }
+    if(next!=direction) {
+        *this={};
+        direction=next;
+    }
+    firm=(held&&firm)||stickPressure(keys)>=.8f;
+    held=std::min(held+1,8);
+    if(burst) --burst;
+    if(window&&held<=3&&firm&&balance>=12) burst=10;
+    if(held>=3||burst) window=0;
+}
+
+void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
     float scale=stats().height/1.8f;
     int lead=leadSide()/sideStride;
     bool kick=isKick(move);
     float speed=length(velocity);
-    float stride=ramp(.1f,1.85f,speed);
+    float stride=ramp(.25f,1.65f,speed);
     float lane=1-ramp(.84f,1.08f,gap);
-    float stepTimeSpan=mix(.145f,.088f,stride);
+    float stepTimeSpan=mix(.151f,.130f,ramp(.40f,1.42f,speed))-.019f*ramp(1.42f,2.15f,speed);
+    stepTimeSpan-=.026f*ramp(1.f,2.5f,std::abs(turnRate));
+    if(footwork.burst) stepTimeSpan=std::min(stepTimeSpan,.111f);
     Vec across=cross(up,forward);
     Vec desired[2],heading[2];
     float urgency[2]{};
+    bool braking=!(input&directions);
+    auto landing=[&](int index,float remaining) {
+        Vec anchor=flat(feet[1-index].position);
+        float look=remaining+.48f*stepTimeSpan;
+        if(braking) look=std::min(look,speed/32.f);
+        float turn=std::clamp(turnRate*look,-.55f,.55f);
+        Vec facingNext=yaw(turn)*forward,side=cross(up,facingNext)*stats().lead;
+        Vec center=pos+yaw(turn*.5f)*velocity*look;
+        float sign=index==lead?1.f:-1.f;
+        Vec separation=(center+yaw(turn)*(desired[index]-pos)-anchor)*sign;
+        float depth=std::clamp(dot(separation,facingNext),scale*.294f,scale*.719f);
+        float width=std::clamp(dot(separation,side),scale*.196f,scale*.52f);
+        Vec span=facingNext*depth+side*width;
+        Vec outside=across*stats().lead;
+        span+=outside*std::max(0.f,.171f*scale-dot(span,outside));
+        return anchor+limit(span,.76f*scale)*sign;
+    };
     for(int index:{0,1}) {
         FootPlant &foot=feet[index];
         float hand=index?-1.f:1.f;
-        float depth=(index==lead?.239f:-.246f)*(1-.245f*stride);
-        desired[index]=pos+(across*(hand*(id?.157f:.141f))+forward*depth)*scale;
-        if(index==lead) desired[index]-=across*(.076f*lane);
-        heading[index]=yaw(hand*(index==lead?.095f:.61f))*forward;
+        float depth=(id?.218f:.253f)*(index==lead?1.f:-1.f)*(1-.085f*stride);
+        float width=(id?.171f:.148f)-(index==lead?.032f*lane:0.f);
+        desired[index]=pos+(across*(hand*width)+forward*depth)*scale;
+        heading[index]=yaw(hand*(index==lead?.06f:id?.49f:.76f))*forward;
         if(reset||(kick&&index!=lead&&stateAge>=start(move)-2&&stateAge<=start(move)+moves[move].active)) {
             foot={};foot.position=desired[index];foot.heading=heading[index];
             continue;
         }
         if(!foot.grounded()) {
             if(move==Idle) {
-                Vec predicted=desired[index]+limit(velocity*(foot.duration*(1.46f-foot.phase)),.248f);
-                foot.destination+=limit(predicted-foot.destination,stepTime*2.9f*(1-foot.phase));
-                foot.endHeading=heading[index];
+                float remaining=foot.duration*(1-foot.phase);
+                Vec predicted=landing(index,remaining);
+                predicted=foot.origin+limit(predicted-foot.origin,std::min(.422f*scale,foot.duration*3.15f));
+                float steer=1-ramp(.32f,.81f,foot.phase);
+                foot.destination+=limit(predicted-foot.destination,stepTime*3.2f*steer);
+                Vec turn=yaw(turnRate*(remaining+.45f*stepTimeSpan))*heading[index];
+                foot.endHeading=unit(foot.endHeading+limit(turn-foot.endHeading,stepTime*6.f*steer));
             }
             float duration=foot.duration;
             if(move==ShortKnee&&index!=lead) {
@@ -35,16 +109,14 @@ void Fighter::plant(float gap,bool reset,bool holdLead) {
                 duration=std::max(duration,std::min(.14f,span/4.f));
             }
             foot.phase=std::min(1.f,foot.phase+stepTime/duration);
-            float travel=ease(foot.phase);
+            float travel=foot.walking?ramp(.065f,.935f,foot.phase):ease(foot.phase);
             foot.position=mix(foot.origin,foot.destination,travel);
             float lift=std::max(0.f,std::sin(pi*foot.phase));
-            foot.position.y=foot.rise*(reactionAge<16?lift:sq(lift));
+            foot.position.y=foot.rise*(foot.walking?lift*(.76f+.24f*lift):reactionAge<16?lift:sq(lift));
             foot.heading=unit(mix(foot.startHeading,foot.endHeading,travel),heading[index]);
         }
         Vec drift=desired[index]-flat(foot.position);
         urgency[index]=length(drift+velocity*.054f)+.14f*length(foot.heading-heading[index]);
-        if(index==lead) urgency[index]+=lane*std::abs(dot(drift,across));
-        urgency[index]+=.058f*std::max(0.f,dot(foot.position-pos,velocity));
         urgency[index]+=1.6f*std::max(0.f,length(flat(foot.position)-pos)-.36f*scale);
     }
     if(reset||legCheck>0||!feet[0].grounded()||!feet[1].grounded()) return;
@@ -55,7 +127,8 @@ void Fighter::plant(float gap,bool reset,bool holdLead) {
         foot.origin=flat(foot.position);foot.destination=flat(destination);
         foot.startHeading=foot.heading;foot.endHeading=heading[index];
         foot.phase=0;foot.duration=duration;
-        foot.rise=scale*std::clamp(.022f+span*.135f,.025f,.086f);
+        foot.walking=move==Idle;
+        foot.rise=scale*(foot.walking?std::clamp(.014f+span*.073f,.018f,.048f):std::clamp(.022f+span*.135f,.025f,.086f));
     };
     if(move!=Idle && stateAge<start(move)+moves[move].active) {
         float progress=ramp(1,start(move)+1,stateAge);
@@ -74,8 +147,28 @@ void Fighter::plant(float gap,bool reset,bool holdLead) {
         return;
     }
     int next=urgency[0]>urgency[1]?0:1;
-    if(urgency[next]<(move==Idle?.073f:.049f)) return;
-    if(kick||(holdLead&&next==lead)) return;
-    step(next,desired[next]+limit(velocity*stepTimeSpan*1.36f,.247f),stepTimeSpan);
+    if(kick) return;
+    if(move!=Idle) {
+        if(urgency[next]>.049f) step(next,desired[next]+limit(velocity*stepTimeSpan*1.36f,.247f),stepTimeSpan);
+        return;
+    }
+    float drift=std::max(urgency[0],urgency[1]);
+    bool turning=std::abs(turnRate)>1.35f;
+    if(drift<.073f&&(speed<.42f||braking)&&!turning) return;
+    if(drift>.12f||turning) {
+        for(int i:{0,1}) {
+            Vec correction=landing(i,stepTimeSpan)-feet[i].position;
+            urgency[i]=length(correction)+.14f*length(feet[i].heading-heading[i]);
+        }
+        next=urgency[0]>urgency[1]?0:1;
+    } else if(speed>.18f&&!braking&&std::abs(urgency[0]-urgency[1])<.068f) {
+        Vec direction=forward+across*(stats().lead*.8f);
+        next=dot(velocity,direction)>=0?lead:1-lead;
+    }
+    if(holdLead&&next==lead) return;
+    if(drift<.085f&&!braking) stepTimeSpan=std::min(stepTimeSpan,.118f);
+    Vec destination=landing(next,stepTimeSpan);
+    Vec origin=feet[next].position;
+    step(next,origin+limit(destination-origin,std::min(.422f*scale,stepTimeSpan*3.15f)),stepTimeSpan);
 }
 }

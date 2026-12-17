@@ -9,6 +9,7 @@ public class FightClub : ModuleRules
         FPSemantics = FPSemanticsMode.Precise;
         bUseUnity = false;
         PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ApplicationCore", "AudioMixer", "ProceduralMeshComponent", "AnimationCore", "RigLogicModule", "HairStrandsCore" });
+        if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("GeometryCore");
         string ProjectRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../.."));
         string Generated = Path.Combine(ProjectRoot, "Intermediate", "FightClub");
         if (!File.Exists(Path.Combine(Generated, "support_mesh.h")))

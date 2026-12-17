@@ -70,10 +70,9 @@ struct Game {
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
     bool followUp(int keys) const {
-        if(fight.pin.owner>=0) return true;
+        if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);
-        if(fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices)) return true;
-        return (keys&Throw)&&fight.player[1].doll.canRoll()&&!fight.player[1].doll.pinUsed;
+        return fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices);
     }
     Site mainInjury(int player) const;
     int reaction() const {return std::max(0,fight.frame-fight.last.frame);}

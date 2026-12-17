@@ -64,7 +64,10 @@ void ARingsideArena::ConnectionChanged(EInputDeviceConnectionState State,FPlatfo
 
 void FRingsideState::Blur() {
     Dragging=Panning=false;
-    for(int Slot=0;Slot<2;++Slot) Keyboard[Slot]=Stick[Slot]=Buttons[Slot]=0;
+    for(int Slot=0;Slot<2;++Slot) {
+        Keyboard[Slot]=Stick[Slot]=Buttons[Slot]=0;
+        Axes[Slot]=FVector2f::ZeroVector;
+    }
     Session.sample(0,0);
     Session.clear();
     if(Session.game.panel==fl::Play) Dispatch(Menu::Pause);
@@ -72,7 +75,8 @@ void FRingsideState::Blur() {
 
 uint16 FRingsideState::Keys(int32 Slot) const {
     int32 Pad=Slot^int(Session.game.padSwap);
-    return Keyboard[Slot]|Buttons[Pad]|Stick[Pad];
+    uint16 Digital=Keyboard[Slot]|Buttons[Pad];
+    return Digital|((Digital&fl::directions)?Stick[Pad]&fl::directions:Stick[Pad]);
 }
 
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
@@ -153,7 +157,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     if(Device<0) return false;
     int Slot=Devices[0]==Device?0:Devices[1]==Device?1:-1;
     if(Slot<0) {
-        if(!Down||(Args.Event==IE_Axis&&FMath::Abs(Args.AmountDepressed)<.35f)) return false;
+        if(!Down||(Args.Event==IE_Axis&&FMath::Abs(Args.AmountDepressed)<.24f)) return false;
         Slot=Devices[0]<0?0:Devices[1]<0?1:-1;
         if(Slot<0) return false;
         Devices[Slot]=Device;
@@ -161,11 +165,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     uint16 Before=Stick[Slot]|Buttons[Slot];
     Menu Action=Menu::None;
     if(Key==EKeys::Gamepad_LeftX||Key==EKeys::Gamepad_LeftY) {
-        bool Across=Key==EKeys::Gamepad_LeftX;
-        uint16 Negative=Across?fl::Left:fl::Near,Positive=Across?fl::Right:fl::Far;
-        Stick[Slot]&=~(Negative|Positive);
-        if(Args.AmountDepressed<-.35f) Stick[Slot]|=Negative;
-        if(Args.AmountDepressed>.35f) Stick[Slot]|=Positive;
+        auto& Axis=Axes[Slot];
+        (Key==EKeys::Gamepad_LeftX?Axis.X:Axis.Y)=Down?Args.AmountDepressed:0.f;
+        Stick[Slot]=fl::stickCommand(Axis.X,Axis.Y,Stick[Slot]);
     } else if(Key==EKeys::Gamepad_Special_Right) Action=Menu::Pause;
     else if(Key==EKeys::Gamepad_Special_Left) Action=Menu::Reset;
     else {

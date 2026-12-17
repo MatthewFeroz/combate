@@ -4,7 +4,7 @@ from pathlib import Path
 import unreal
 
 destination = '/Game/FightGear'
-source = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_intermediate_dir())) / 'FightClub'
+source = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / 'Intermediate' / 'FightClub'
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 editor = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 graph = unreal.MaterialEditingLibrary

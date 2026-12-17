@@ -12,6 +12,14 @@ enum Command : uint16_t {
     Jab=64, Cross=128, Low=256, Kick=512, Throw=1024
 };
 constexpr int attacks=Jab|Cross|Low|Kick|Throw;
+constexpr int directions=Left|Right|Far|Near;
+uint16_t stickCommand(float x,float y,uint16_t previous);
+Vec movementInput(uint16_t keys,Vec axis);
+struct Footwork {
+    int direction=0,held=0,window=0,burst=0;
+    bool firm=false;
+    void read(uint16_t keys,float balance);
+};
 enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Turn, Clinch, FootSweep, ShoulderThrow, MoveCount };
 constexpr bool pivotThrow(Move action) {return action==Turn||action==ShoulderThrow;}
 constexpr bool isCross(Move action) {return action==Drive||action==BodyCross;}
@@ -88,6 +96,7 @@ struct Pose {
     std::array<Basis,BoneCount> rotation;
     float expansion=0;
     float grip[2]={.91f,.91f};
+    float forefoot[2]{},post[2]{};
     Vec knuckles[2];
     Vec chin() const { return at[Head]+rotation[Head]*Vec{0,.05f,.044f}; }
     Vec fist(int side) const { return at[Wrist+side]+knuckles[side?1:0]; }
@@ -126,9 +135,10 @@ struct Doll {
     Collapse collapse=Collapse::None;
     int weakSide=0;
     Move thrownBy=Idle;
-    float landingDamage=0,brace=0;
+    float landingDamage=0,landingImpulse=0,brace=0,riseHeight=0;
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
+    Vec deflection[2],deflectionSpeed[2];
     unsigned landed=0;
     bool active=false,pinUsed=false;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
@@ -141,6 +151,7 @@ enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Hel
 struct FootPlant {
     Vec position,heading,origin,destination,startHeading,endHeading;
     float phase=1,duration=0,rise=0;
+    bool walking=false;
     bool grounded() const {return phase>=1;}
 };
 struct Stain {
@@ -169,12 +180,13 @@ struct Fighter {
     Basis contactShoe;
     Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];
-    float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100;
+    Footwork footwork;
+    float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100,lowAngle=0;
     float kneeRelease=0,clinchReach=0,tripTurn=0;
     static constexpr int tripFoldFrames=9;
     int tripFoldTicks=0;
     float tripFoldDepth=0,tripFoldAcross=0;
-    float stepPhase=0, walking=0, duck=0, block=0, legCheck=0, vitality=100, balance=100;
+    float duck=0, block=0, legCheck=0, vitality=100, balance=100;
     float twist=0, recoil=0, stumble=0, lean=0, movePower=1;
     float breathPhase=0,neckSnap=0,swayBack=0;
     int stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
@@ -184,7 +196,7 @@ struct Fighter {
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
-    void plant(float gap,bool reset=false,bool holdLead=false);
+    void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0);
     void interrupt();
     const Athlete &stats() const { return athletes[id]; }
     bool judoka() const {return id==0;}

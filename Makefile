@@ -28,13 +28,16 @@ check-frame-data: $(BUILD)/frame_data
 publish-frame-data: $(BUILD)/frame_data
 	python3 tools/frame_guide.py "$<" --publish
 
-$(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp) $(BUILD)/support_mesh.h Makefile
+$(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
 
 SESSION = unreal/Source/FightClub/Private
 LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp
-$(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp) $(BUILD)/support_mesh.h Makefile
+$(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) -I$(SESSION) $(LAB_SOURCES) -o $@
+
+$(BUILD)/movement: tools/movement.cpp $(SESSION)/MovementSample.h $(SESSION)/CombatSession.cpp $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SESSION)/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+	$(CXX) $(CPPFLAGS) -O1 -I$(SESSION) $< $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp -o $@
 
 combat-lab: $(BUILD)/combat_lab
 	python3 combat/lab.py --build "$(BUILD)"
@@ -47,7 +50,7 @@ lakebed: $(BUILD)/capsule.mjs $(BUILD)/packing/node_modules/meshoptimizer/index.
 $(BUILD)/packing/node_modules/meshoptimizer/index.js:
 	npm install --prefix $(BUILD)/packing --no-save --ignore-scripts --no-package-lock --no-audit --no-fund meshoptimizer@1.3.0
 
-$(BUILD)/capsule.mjs: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h Makefile
+$(BUILD)/capsule.mjs: $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h Makefile
 	$(if $(EM_PYTHON),EMSDK_PYTHON="$(EM_PYTHON)") $(EMXX) $(CPPFLAGS) $(filter-out -sSINGLE_FILE%,$(WEBFLAGS)) -sMODULARIZE -sEXPORT_NAME=createFaultline -sEXPORTED_RUNTIME_METHODS=FS -sDYNAMIC_EXECUTION=0 $(SOURCES) web/Platform.cpp -o $@
 
 $(APP)/_CodeSignature/CodeResources: $(OBJECTS) $(ASSETS) mac/Info.plist assets/Faultline.icns Makefile
@@ -58,7 +61,7 @@ $(APP)/_CodeSignature/CodeResources: $(OBJECTS) $(ASSETS) mac/Info.plist assets/
 	cp $(ASSETS) $(APP)/Resources/assets
 	codesign --force --sign - $(OUTPUT)/FightClub.app
 
-$(BUILD)/faultline.js: $(SOURCES) $(wildcard engine/*.hpp) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h $(ASSETS) Makefile
+$(BUILD)/faultline.js: $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) web/Platform.cpp web/touch.js $(BUILD)/shaders.h $(BUILD)/support_mesh.h $(ASSETS) Makefile
 	$(if $(EM_PYTHON),EMSDK_PYTHON="$(EM_PYTHON)") $(EMXX) $(CPPFLAGS) $(WEBFLAGS) $(SOURCES) web/Platform.cpp $(addprefix --embed-file ,$(ASSETS)) -o $@
 
 $(OUTPUT)/index.html: $(BUILD)/faultline.js web/shell.html tools/package.py
@@ -81,5 +84,5 @@ $(BUILD)/Platform.o: mac/Platform.mm engine/Platform.hpp engine/Fight.hpp | $(BU
 $(BUILD)/Backend.o: engine/Backend.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(METAL) -x objective-c++ -c $< -o $@
 
-$(BUILD)/%.o: engine/%.cpp $(wildcard engine/*.hpp) | $(BUILD)
+$(BUILD)/%.o: engine/%.cpp $(wildcard engine/*.hpp engine/*.inl) | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(METAL) -Wall -Wextra -c $< -o $@

@@ -134,6 +134,8 @@ void ARingsideArena::BeginPlay() {
     }
     FMemory::Memcpy(Glyphs,Metrics.GetData(),sizeof(Glyphs));
 #if WITH_EDITOR
+    if(!GIsEditor&&FParse::Param(FCommandLine::Get(),TEXT("nullrhi")))
+        FParse::Value(FCommandLine::Get(),TEXT("FightFit="),State->FitFolder);
     if(!GIsEditor&&FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) State->MeasureContacts(GetActorTransform());
 #endif
     int32 Study=0;
@@ -142,7 +144,7 @@ void ARingsideArena::BeginPlay() {
         if(const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName))) {
             int32 Fighter=FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))?1:0;
             int32 Slot=FParse::Param(FCommandLine::Get(),TEXT("FightP2"))?1:0;
-            Session.rehearse(*Drill,Fighter,Slot);
+            Session.rehearse(*Drill,Fighter,Slot,FParse::Param(FCommandLine::Get(),TEXT("FightLoop")));
             State->DrillWarmup=fl::ticksPerSecond;
             UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
                 *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
@@ -209,6 +211,12 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     auto* Player=Cast<APlayerController>(GetController());
     if(!Player||!Match) return;
     auto& State=*Match;
+#if WITH_EDITOR
+    if(!State.FitFolder.IsEmpty()) {
+        State.MeasureMovement(GetActorTransform());
+        return;
+    }
+#endif
     if(!State.Ready) {
         DeltaSeconds=0;
         Player->bShowMouseCursor=true;
@@ -279,6 +287,10 @@ void ARingsideArena::Film() {
 
 void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds) {
     using namespace fl;
+    float Rotate=0,Elevation=0;
+    FParse::Value(FCommandLine::Get(),TEXT("GaitOrbit="),Rotate);
+    FParse::Value(FCommandLine::Get(),TEXT("GaitTilt="),Elevation);
+    Lens.axis=yaw(FMath::DegreesToRadians(Rotate))*Lens.axis;
     Vec Back=cross(Lens.axis,up);
     float Near=FLT_MAX,Far=-FLT_MAX,Top=0,Depth=0;
     for(const auto& Fighter:Fight.player) {
@@ -289,7 +301,8 @@ void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSecond
             Top=FMath::Max(Top,Point.y);
         }
     }
-    constexpr float Floor=-.1f,Side=.3f,Head=.42f,Tilt=.09f;
+    constexpr float Floor=-.1f,Side=.3f,Head=.42f;
+    float Tilt=.09f+FMath::DegreesToRadians(Elevation);
     Top=FMath::Max(Top+Head,1.3f);
     Vec Center=Lens.axis*(.5f*(Near+Far))+up*(.5f*(Floor+Top))+Back*Depth;
     float Fit=.5f*FMath::Max((Top-Floor)*Lens.zoomY,(Far-Near+2*Side)*Lens.zoomX);

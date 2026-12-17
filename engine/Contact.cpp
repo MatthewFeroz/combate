@@ -1,6 +1,7 @@
 #include "Contact.hpp"
 #include "Deform.hpp"
 #include "JabContact.hpp"
+#include "Motion.hpp"
 
 namespace fl {
 Site faceSite(const Rig &rig,const Pose &pose,Vec point) {
@@ -94,6 +95,45 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
     return true;
 }
 namespace {
+
+struct LegProfile {
+    Vec heel[24],arch[24],toes[24],ankle[24],shin[24],calf[24],knee[24];
+};
+#include "LegProfiles.inl"
+
+struct FittedLeg {
+    Vec hip,knee,ankle;
+    Basis foot,shin,bend;
+    int id;
+    float sign;
+    Vec point(Vec mm,bool lower) const {
+        mm.x*=sign;
+        Vec p=mm*.001f;
+        return ankle+(lower?foot*bendToes(p,ballPivot(id),bend):shin*p);
+    }
+    FittedLeg(const Rig &rig,const Pose &pose,int build,int side):id(build),sign(side?-1.f:1.f) {
+        int joint=Ankle+side;
+        float flex=pose.forefoot[side/sideStride];
+        foot=pose.rotation[joint];
+        bend=pitch(-flex);
+        hip=(pose.at[Hip]+pose.at[RHip])*.5f+pose.rotation[Root].x*((id?.1023f:.0906f)*sign);
+        ankle=pose.at[joint];
+        float gap=std::max(0.f,ankle.y-soleHeight(foot,rig,side!=0,flex));
+        if(gap<.08f) {
+            float bottom=0;
+            auto support=[&](const auto &section) {
+                for(Vec sample:section) bottom=std::max(bottom,ankle.y-point(sample,true).y);
+            };
+            support(profiles[id].heel);
+            support(profiles[id].arch);
+            support(profiles[id].toes);
+            ankle.y=mix(bottom+forefootCompression(id,flex)+.0003f+gap,ankle.y,ramp(0,.08f,gap));
+        }
+        knee=jointIK(hip,ankle,pose.at[Knee+side]-hip,id?.477972f:.440665f,id?.436270f:.413160f);
+        Vec vertical=unit(knee-ankle),forward=unit(cross(pose.rotation[Knee+side].x,vertical));
+        shin={cross(vertical,forward),vertical,forward};
+    }
+};
 struct SurfaceSweep {
     ContactHull origin,travel;
     int count=64;
@@ -101,6 +141,13 @@ struct SurfaceSweep {
     SurfaceSweep(Capsule start,Capsule end,float widening=0):count(2),radius(start.radius),flare(widening) {
         origin[0]=start.from;origin[1]=start.to;
         travel[0]=end.from-start.from;travel[1]=end.to-start.to;
+    }
+    template<int N>
+    SurfaceSweep(const FittedLeg &from,const FittedLeg &to,const Vec (&points)[N],bool foot):count(N) {
+        for(int i=0;i<count;i++) {
+            origin[i]=from.point(points[i],foot);
+            travel[i]=to.point(points[i],foot)-origin[i];
+        }
     }
     SurfaceSweep(const Pose &from,const Pose &to,int joint,const ContactHull *hull) {
         if(!hull) {count=2;radius=.043f;}
@@ -248,6 +295,39 @@ Contact earliest(const SurfaceSweep &source,const SurfaceSweep &target,Vec axis)
     if(source.count==2) contact=nearestSurface(source,target,high,axis);
     return {contact,high};
 }
+}
+
+Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
+    const Fighter &target,const Rig &opponent,const Pose &from,int zone) {
+    int rear=sideStride-source.leadSide(),side=zone>=4?sideStride:0;
+    FittedLeg a(rig,before,source.id,rear),b(rig,source.pose,source.id,rear);
+    FittedLeg c(opponent,from,target.id,side),d(opponent,target.pose,target.id,side);
+    const auto &out=profiles[source.id],&in=profiles[target.id];
+    SurfaceSweep ankle(a,b,out.ankle,false),shin(a,b,out.shin,false);
+    SurfaceSweep heel(a,b,out.heel,true),arch(a,b,out.arch,true),toes(a,b,out.toes,true);
+    Contact hit;
+    auto sweep=[&](const SurfaceSweep &receiver) {
+        for(auto *striker:{&ankle,&shin,&heel,&arch,&toes}) {
+            Vec axis=unit(receiver.origin[0]-striker->origin[0],source.forward);
+            Contact next=earliest(*striker,receiver,axis);
+            if(next.fraction>=hit.fraction) continue;
+            hit=next;
+            hit.shoe=striker!=&ankle&&striker!=&shin;
+            hit.point=nearestSurface(*striker,receiver,hit.fraction,axis);
+        }
+    };
+    if(zone%2) {
+        sweep({c,d,in.ankle,false});
+        sweep({c,d,in.shin,false});
+        sweep({c,d,in.calf,false});
+        sweep({c,d,in.heel,true});
+        sweep({c,d,in.arch,true});
+        sweep({c,d,in.toes,true});
+    } else {
+        sweep({c,d,in.knee,false});
+        sweep({{c.knee,c.hip,.057f},{d.knee,d.hip,.057f},.047f});
+    }
+    return hit;
 }
 
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,

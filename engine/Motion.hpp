@@ -9,7 +9,8 @@ inline float jabReach(float distance,float span) {
     if(std::abs(spare)>=jabExtensionBand) return std::min(distance,span);
     return span-sq(spare+jabExtensionBand)/(4*jabExtensionBand);
 }
-constexpr float riseTime=1.46f;
+constexpr float riseTime=1.46f, rollDuration=.49f;
+constexpr float bracePlant=.58f,rearPlant=.97f;
 struct StrikeMotion {
     float load=0, turn=0, reach=0, shift=0, recoil=0;
     float pivot=0, lift=0, swing=0, bend=0, fold=0;
@@ -18,7 +19,14 @@ struct StrikeMotion {
 StrikeMotion strikeMotion(const Fighter &fighter,float age);
 Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &motion,const Rig &rig,Vec hip,Vec planted,Vec &pole);
 Basis shoeAxis(Vec shin,Vec pole,Vec forward);
-float soleHeight(Basis rotation,const Rig &rig,int foot);
+inline Vec ballPivot(int id) {return id?Vec{0,-.081151f,.148546f}:Vec{0,-.073209f,.137777f};}
+inline float forefootCompression(int id,float flex) {
+    return id?.00465f*std::sin(1.48f*flex):.00862f*(1-sq(1-flex/1.10f));
+}
+inline Vec bendToes(Vec point,Vec pivot,Basis bend) {
+    return mix(point,pivot+bend*(point-pivot),ramp(-.027f,.020f,point.z-pivot.z));
+}
+float soleHeight(Basis rotation,const Rig &rig,int foot,float flex=0);
 Basis jointFrame(Vec axis,Vec secondary);
 void placeWrist(Pose &pose,const Rig &rig,int side,Vec goal,Vec pole);
 void guideArm(Pose &pose,const Rig &rig,int side,Vec target,Vec pole,float weight);

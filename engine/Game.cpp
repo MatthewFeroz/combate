@@ -257,7 +257,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     } else first=second=0;
     int serial=fight.serial;
     int before=fight.frame;
-    bool landed[2]={bool(fight.player[0].doll.landed),bool(fight.player[1].doll.landed)};
+    bool landed[2]={fight.player[0].doll.landingImpulse>0,fight.player[1].doll.landingImpulse>0};
     Site previous[2]={fight.player[0].body.recent,fight.player[1].body.recent};
     fight.tick(first,second);
     if(recording&&(recorded==int(tape.size())||fight.winner>=0)) {
@@ -268,7 +268,11 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         const Fighter &fighter=fight.player[index];
         float pan=index?.4f:-.4f;
         if(fight.frame!=before && fighter.move!=Idle && fighter.stateAge==fighter.start(fighter.move)-4) cue={Swing,.30f,pan};
-        if(!landed[index]&&fighter.doll.landed) cue={Ground,.57f,pan};
+        if(!landed[index]&&fighter.doll.landingImpulse>0) {
+            float amount=sat(fighter.doll.landingImpulse/450.f);
+            cue={Ground,.34f+.61f*amount,pan};
+            shake=amount*.78f;
+        }
     }
     if(fight.serial!=serial) {
         auto &hit=fight.last;
@@ -277,9 +281,10 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
             bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released;
             bool snap=previous[0]!=fight.player[0].body.recent||previous[1]!=fight.player[1].body.recent;
-            bool landing=hit.move>=Trip&&(hit.result==Thrown||hit.result==Knockout);
-            cue={snap?Fracture:landing?Ground:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
-            shake=amount*(guard?.23f:.78f);
+            if(hit.result!=Thrown) {
+                cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
+                shake=amount*(guard?.23f:.78f);
+            }
         }
     }
     if(!training()&&fight.winner>=0) {
