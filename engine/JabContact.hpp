@@ -75,7 +75,7 @@ struct Sample {
     bool extending;
 };
 
-inline Sample sample(const Pose& pose,const Pose& target,int id,int side) {
+inline Sample sample(const Pose& pose,const Pose& target,int id,int side,int targetId) {
     const auto& body=roster[id];
     Vec collar=chest(pose,body)+pose.rotation[Chest]*body.collar*mm;
     Vec shoulder=collar+unit(pose.at[Shoulder+side]-collar)*(body.clavicle*mm);
@@ -83,11 +83,11 @@ inline Sample sample(const Pose& pose,const Pose& target,int id,int side) {
     float span=(body.arm-.05f)*mm;
     bool extending=length2(path)>sq(span-jabExtensionBand);
     if(extending) path=limit(path,jabReach(length(path),span));
-    return {shoulder+path,head(target,1-id),pose.rotation[Wrist+side],target.rotation[Head],extending};
+    return {shoulder+path,head(target,targetId),pose.rotation[Wrist+side],target.rotation[Head],extending};
 }
 
 inline Vec deflection(const Fighter& source,const Fighter& target) {
-    Sample pose=sample(source.pose,target.pose,source.id,source.leadSide());
+    Sample pose=sample(source.pose,target.pose,source.id,source.leadSide(),target.id);
     Vec correction{};
     float deepest=.000001f;
     for(const auto& finger:roster[source.id].fist) {
@@ -116,12 +116,12 @@ inline float firstTouch(Vec offset,Vec travel,float radius) {
     return gap/(approach+std::sqrt(discriminant));
 }
 
-inline Contact segment(int id,const Sample& from,const Sample& to,const Sample& first,const Sample& last) {
+inline Contact segment(int id,int targetId,const Sample& from,const Sample& to,const Sample& first,const Sample& last) {
     if(length2(from.wrist-from.head)>sq(.35f+length(to.wrist-from.wrist)+length(to.head-from.head))) return {};
     struct Feature { Vec start,end; float radius; };
     Feature face[std::size(roster[0].head)];
     int count=0;
-    for(const auto& feature:roster[1-id].head) {
+    for(const auto& feature:roster[targetId].head) {
         if(!feature.radius) continue;
         Vec local=feature.center*mm;
         face[count++]={from.head+from.headRotation*local,to.head+to.headRotation*local,feature.radius};
@@ -144,10 +144,10 @@ inline Contact segment(int id,const Sample& from,const Sample& to,const Sample& 
     return hit;
 }
 
-inline Contact sweep(const Fighter& source,const Pose& before,const Pose& from,const Pose& to) {
+inline Contact sweep(const Fighter& source,const Pose& before,int targetId,const Pose& from,const Pose& to) {
     int side=source.leadSide(),id=source.id;
-    Sample first=sample(before,from,id,side),last=sample(source.pose,to,id,side);
-    if(!first.extending&&!last.extending) return segment(id,first,last,first,last);
+    Sample first=sample(before,from,id,side,targetId),last=sample(source.pose,to,id,side,targetId);
+    if(!first.extending&&!last.extending) return segment(id,targetId,first,last,first,last);
     constexpr int steps=4;
     Sample prior=first;
     for(int part=1;part<=steps;part++) {
@@ -157,9 +157,9 @@ inline Contact sweep(const Fighter& source,const Pose& before,const Pose& from,c
             Pose arm=source.pose,face=to;
             stopAt(arm,before,time);
             stopAt(face,from,time);
-            next=sample(arm,face,id,side);
+            next=sample(arm,face,id,side,targetId);
         }
-        Contact hit=segment(id,prior,next,first,last);
+        Contact hit=segment(id,targetId,prior,next,first,last);
         if(hit.fraction<=1) {
             hit.fraction=(part-1+hit.fraction)/steps;
             hit.relativeStep*=float(steps);

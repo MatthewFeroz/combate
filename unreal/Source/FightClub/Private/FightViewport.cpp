@@ -13,6 +13,10 @@ FRingsideState* FindFight(UWorld* World) {
 }
 
 Menu Shortcut(FKey Key,fl::Panel Panel) {
+    if(Panel==fl::Pause) {
+        if(Key==EKeys::Left) return Menu::Left;
+        if(Key==EKeys::Right) return Menu::Right;
+    }
     if(Panel==fl::Inspect) {
         if(Key==EKeys::Tab) return Menu::Player;
         if(Key==EKeys::F) return Menu::Add;
@@ -137,6 +141,10 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             {EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::L,EKeys::RightShift,EKeys::J,EKeys::K,EKeys::N,EKeys::M,EKeys::U}
         };
         if(Key==EKeys::Semicolon) Key=EKeys::RightShift;
+        if(Game.panel==fl::Select&&Down) {
+            if(Key==EKeys::A||Key==EKeys::D) {Dispatch(Menu::FirstFighter);return true;}
+            if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Menu::SecondFighter);return true;}
+        }
         auto Action=Shortcut(Key,Game.panel);
         if(Down&&Action!=Menu::None) {
             Dispatch(Action);
@@ -181,8 +189,13 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         else Buttons[Slot]&=~(1<<Bit);
     }
     uint16 Edge=(Buttons[Slot]|Stick[Slot])&~Before;
-    if((InMenu||Game.complete())&&(Edge&fl::Low)) Action=Menu::Accept;
+    if(Game.panel==fl::Select&&(Edge&(fl::Left|fl::Right|fl::Throw))) {
+        bool Second=(Slot!=int(Game.padSwap))!=bool(Edge&fl::Throw);
+        Action=Second?Menu::SecondFighter:Menu::FirstFighter;
+    } else if((InMenu||Game.complete())&&(Edge&fl::Low)) Action=Menu::Accept;
     else if(InMenu&&(Edge&fl::Kick)) Action=Menu::Cancel;
+    else if(InMenu&&(Edge&fl::Left)) Action=Menu::Left;
+    else if(InMenu&&(Edge&fl::Right)) Action=Menu::Right;
     else if(InMenu&&(Edge&fl::Far)) Action=Menu::Up;
     else if(InMenu&&(Edge&fl::Near)) Action=Menu::Down;
     Session.sample(Keys(0),Keys(1));

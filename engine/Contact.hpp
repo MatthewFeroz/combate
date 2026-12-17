@@ -15,5 +15,5 @@ struct Contact {
     Vec fistStep{},relativeStep{};
 };
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);
+    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);
 }

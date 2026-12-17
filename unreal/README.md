@@ -4,6 +4,12 @@ The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Gra
 
 On a Mac with the packaged game, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
 
+## Fighter select
+
+Use A or D to change the left fighter and the left or right arrow to change the opponent. Up and down choose Training, Local Versus or Vs CPU. Press Enter to start. You can also click the fighter names, mode and start button. Each controller changes its fighter with left or right. LB / L1 changes the other fighter. Confirm with A / Cross.
+
+Both sides can choose the same fighter. The second Grappler wears a blue gi and the second Striker wears ivory and teal. Outfits stay with their fighter when the camera turns. Escape or the controller menu button opens pause. Choose Fighter select to start over with a new matchup. In training, move right in pause to reach the training tools. The numbered shortcuts still work during play. Command-line studies, drills and clip captures bypass fighter select.
+
 ## First build
 
 Install Unreal Engine 5.9 with **MetaHuman Creator Core Data** in Epic Games Launcher. Install Git LFS, Python 3.10 or later and the platform C++ toolchain. Use Xcode with Metal tools on Mac. On Windows use Visual Studio C++ build tools with a Windows SDK. Close the project and workshop editors before regenerating assets.

@@ -5,7 +5,8 @@
 namespace fl {
 void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot) {
     game.spacing=sequence.gap;
-    game.swapped=fighter!=slot;
+    game.lineup[slot]=fighter;
+    game.lineup[1-slot]=1-fighter;
     command(Menu::Training);
     drill=&sequence;
     attacker=slot;
@@ -21,6 +22,7 @@ void CombatSession::clear() {
 
 void CombatSession::command(Menu action,int ticksBack) {
     if(action==Menu::None) return;
+    if(game.panel==Pause&&action==Menu::Accept) action=game.pauseChoice();
     if(action==Menu::Step) {
         if(game.training()) tick(true);
         return;
@@ -70,6 +72,13 @@ void CombatSession::tick(bool step) {
 
 int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     sample(first,second);
+    if(game.panel==Select) {
+        ticks+=std::clamp(seconds,0.,.1)*ticksPerSecond;
+        int count=int(ticks);
+        ticks-=count;
+        for(int i=0;i<count;i++) game.fight.tick(0,0);
+        return count;
+    }
     if(game.panel!=Play) return 0;
     if(seconds>.25) {
         command(Menu::Pause);

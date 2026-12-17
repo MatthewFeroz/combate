@@ -31,7 +31,7 @@ struct FRingsideState {
     FClipReel Reel;
     fl::Presentation Display{};
     fl::Hud Hud;
-    FFighterSkeleton Skeleton[2];
+    FFighterSkeleton Skeleton[4];
     uint32 Resets=0;
     int32 DrillWarmup=0;
     float Elapsed=0;

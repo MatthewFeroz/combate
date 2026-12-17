@@ -4,8 +4,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "GroomComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
-bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
+bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
     Actor.SetActorEnableCollision(false);
     if(auto* Sync=Actor.FindComponentByClass<ULODSyncComponent>()) {
         Sync->ForcedLOD=0;
@@ -42,6 +43,11 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
         if(Part==Body.Get()||Part==Face.Get()||!Part->GetSkeletalMeshAsset()) continue;
         Part->SetSkeletalMeshAsset(Gear);
         Part->EmptyOverrideMaterials();
+        if(Kit) {
+            auto* Fabric=Part->CreateDynamicMaterialInstance(0);
+            if(!Fabric) return false;
+            Fabric->SetScalarParameterValue(TEXT("Kit"),Kit);
+        }
         Part->SetForcedLOD(1);
         UE_LOG(LogTemp,Display,TEXT("Fight Club outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
@@ -50,12 +56,12 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
     return Dressed&&Bind(*Body.Get(),*Face.Get());
 }
 
-void FFighterSkeleton::SetClay(UMaterialInterface* Material) {
+void FFighterSkeleton::SetClay(UMaterialInterface* Material,bool KeepGear) {
     if(!Body.IsValid()) return;
     if(Material&&Surfaces.IsEmpty()) {
         TInlineComponentArray<USkeletalMeshComponent*> Parts(Body->GetOwner());
         for(auto* Part:Parts) {
-            if(!Part->GetSkeletalMeshAsset()) continue;
+            if(!Part->GetSkeletalMeshAsset()||(KeepGear&&Part!=Body.Get()&&Part!=Face.Get())) continue;
             auto& Surface=Surfaces.AddDefaulted_GetRef();
             Surface.Part=Part;
             for(int32 Slot=0;Slot<Part->GetNumMaterials();++Slot) {

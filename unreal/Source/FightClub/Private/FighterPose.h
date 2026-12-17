@@ -29,8 +29,8 @@ struct FFighterSkeleton {
     int32 Trunk[9];
     TArray<FTransform> Rest,Local,Global,FaceLocal;
     TArray<TPair<int32,int32>> Shared;
-    bool Initialize(AActor& Actor,const FString& Name);
+    bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
     bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh);
     void Present(const fl::Fight& Fight,int32 Slot);
-    void SetClay(UMaterialInterface* Material);
+    void SetClay(UMaterialInterface* Material,bool KeepGear);
 };

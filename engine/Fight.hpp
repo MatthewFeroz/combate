@@ -264,6 +264,7 @@ struct Fight {
     Pose pinDefense(float age) const;
     Vec axis=right;
     void reset(const Rig *models, float distance=1.57f, bool swapped=false);
+    void reset(const Rig *models,float distance,std::array<int,2> lineup);
     void tick(uint16_t first,uint16_t second);
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }

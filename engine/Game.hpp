@@ -4,13 +4,13 @@
 
 namespace fl {
 enum Mode { Lab, Versus, Solo };
-enum Panel { Play, Pause, Help, Inspect, Stepping };
+enum Panel { Play, Pause, Help, Inspect, Stepping, Select };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record, Body,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Player, Up, Down, Left, Right,
     Add, Break, Surge, Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
-    Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
+    Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch};
 static_assert(std::size(studyCommands)==Clinch+1);
@@ -42,7 +42,9 @@ struct Game {
     Panel panel=Play,underlay=Play;
     Dummy dummy=Manual;
     Move study=Idle;
-    bool swapped=false,volumes=false,hidden=false,slow=false,muted=false,recording=false;
+    std::array<int,2> lineup{0,1};
+    bool frontEnd=false;
+    bool volumes=false,hidden=false,slow=false,muted=false,recording=false;
     bool pad[2]{},padSwap=false,scored=false;
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0,inspectPlayer=0,inspectSite=LHand;
     int cursor=0,recorded=0,think=0,botKeys=0;
@@ -52,6 +54,10 @@ struct Game {
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
+    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Body,Menu::Roster};
+    static constexpr Menu trainingItems[]={Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
+    int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
+    Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
     void boot(const Rig *models);
     void reset(bool all);
     void command(Menu command,int ticksBack=1);

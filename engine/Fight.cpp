@@ -16,11 +16,14 @@ Phase Fighter::phaseAt(int age) const {
     return guarding ? Shield : duck>.5f ? Crouched : Free;
 }
 void Fight::reset(const Rig *models,float distance,bool swapped) {
+    reset(models,distance,{int(swapped),int(!swapped)});
+}
+void Fight::reset(const Rig *models,float distance,std::array<int,2> lineup) {
     *this=Fight{};
     rigs=models;
     for (int index:{0,1}) {
         Fighter &fighter=player[index];
-        fighter.id=index^int(swapped);
+        fighter.id=lineup[index];
         fighter.breathPhase=fighter.id?2.46f:-.57f;
         fighter.forward=index?-right:right;
         fighter.pos=-fighter.forward*(distance*.5f);
@@ -400,7 +403,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         if(length2(middle-nearStrike)>sq(bound)) continue;
         int side=part>=4 ? sideStride:0;
         bool covered=intercept||(first==2&&cover&&target.duck>.5f&&target.body.leg(side)<1);
-        Contact surface=sweepStrike(source,rigs[source.id],oldSource,rigs[target.id],oldTarget,target.pose,part,previous[part],zone,covered);
+        Contact surface=sweepStrike(source,rigs[source.id],oldSource,target.id,rigs[target.id],oldTarget,target.pose,part,previous[part],zone,covered);
         float fraction=surface.fraction;
         if(fraction>1||(earliest.result&&fraction>=earliest.fraction)) continue;
         Vec contact=surface.point;

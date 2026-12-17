@@ -21,6 +21,9 @@ def cloth():
     result.set_editor_property('two_sided', True)
     coords = graph.create_material_expression(result, unreal.MaterialExpressionTextureCoordinate, -720, -315)
     color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -720, -90)
+    kit = graph.create_material_expression(result, unreal.MaterialExpressionScalarParameter, -720, 85)
+    kit.set_editor_property('parameter_name', 'Kit')
+
     def expression(pins, code, y, field):
         node = graph.create_material_expression(result, unreal.MaterialExpressionCustom, -350, y)
         inputs = []
@@ -37,7 +40,7 @@ def cloth():
         if not graph.connect_material_property(node, '', field):
             raise RuntimeError(f'Cannot wire {field}')
 
-    expression([('UV', coords, ''), ('Tint', color, '')], """
+    expression([('UV', coords, ''), ('Tint', color, ''), ('Kit', kit, '')], """
         float2 p = UV * 6.2831853;
         float2 span = fwidth(UV);
         float cotton = saturate((Tint.r - .22) * 4);
@@ -46,7 +49,18 @@ def cloth():
         float thread = sin(p.x*16.0 + sin(p.y * 8.0)) * cos(p.y*12.0);
         float warp = saturate(1.0 - max(span.x,span.y)*32.0);
         float amount = lerp(.5, 1., cotton);
-        return Tint * (1.0 + amount * (.047 * mottle + .128 * warp * thread));
+        float3 fabric = Tint;
+        if (Kit > 1.5) {
+            float panel = saturate((Tint.r - Tint.g) * 36.0);
+            float trim = smoothstep(.1, .3, Tint.g);
+            float3 pearl = float3(.59, .65, .67) * saturate(.76 + 4.0 * Tint.g);
+            float3 teal = float3(.009, .31, .30) * (.65 + Tint.r);
+            fabric = lerp(lerp(pearl, teal, panel), Tint, trim);
+        } else if (Kit > .5) {
+            float cloth = smoothstep(.015, .064, min(Tint.b, Tint.g));
+            fabric = lerp(Tint, Tint * float3(.037, .16, .84), cloth);
+        }
+        return fabric * (1.0 + amount * (.047 * mottle + .128 * warp * thread));
         """, -265, unreal.MaterialProperty.MP_BASE_COLOR)
     expression([('UV', coords, '')], """
         float2 p = UV * 6.2831853;

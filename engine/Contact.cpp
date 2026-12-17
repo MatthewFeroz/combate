@@ -251,8 +251,8 @@ Contact earliest(const SurfaceSweep &source,const SurfaceSweep &target,Vec axis)
 }
 
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered) {
-    if(fighter.move==Lead&&zone==0) return jab::sweep(fighter,before,from,to);
+    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered) {
+    if(fighter.move==Lead&&zone==0) return jab::sweep(fighter,before,targetId,from,to);
     const Pose &after=fighter.pose;
     int limb=leadHand(fighter.move)?fighter.leadSide():sideStride-fighter.leadSide();
     Vec axis=unit((final.from+final.to)*.5f-tip(fighter,after),fighter.forward);

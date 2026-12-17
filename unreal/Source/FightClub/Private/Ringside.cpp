@@ -90,14 +90,19 @@ void ARingsideArena::BeginPlay() {
         }
         const FString Blueprint=FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"),*Name,*Name,*Name);
         UClass* Class=LoadClass<AActor>(nullptr,*Blueprint);
-        FActorSpawnParameters Params;
-        Params.Owner=this;
-        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        Fighters[Index]=Class?GetWorld()->SpawnActor<AActor>(Class,FTransform::Identity,Params):nullptr;
-        if(Fighters[Index]) Fighters[Index]->AttachToComponent(RootComponent,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-        if(!Fighters[Index]||!State->Skeleton[Index].Initialize(*Fighters[Index],Name)) {
-            UE_LOG(LogTemp,Error,TEXT("Could not initialize MetaHuman %s"),*Blueprint);
-            return;
+        for(int32 Body:{Index,Index+2}) {
+            FActorSpawnParameters Params;
+            Params.Owner=this;
+            Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            auto& Actor=Fighters[Body];
+            Actor=Class?GetWorld()->SpawnActor<AActor>(Class,FTransform::Identity,Params):nullptr;
+            if(Actor) Actor->AttachToComponent(RootComponent,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+            auto& Skeleton=State->Skeleton[Body];
+            if(!Actor||!Skeleton.Initialize(*Actor,Name,Body==Index?0:Index+1)) {
+                UE_LOG(LogTemp,Error,TEXT("Could not initialize MetaHuman %s"),*Blueprint);
+                return;
+            }
+            if(Body!=Index) FMemory::Memcpy(Skeleton.Soles,Soles,sizeof(Soles));
         }
     }
     const FColor White(255,255,255,202);
@@ -171,6 +176,11 @@ void ARingsideArena::BeginPlay() {
         State->Reel.Frame=-FClipReel::Warm-FClipReel::Hold;
         FApp::SetFixedDeltaTime(1./fl::ticksPerSecond);
         FApp::SetUseFixedTimeStep(true);
+    }
+    Session.game.frontEnd=true;
+    if(!Session.rehearsing()&&Session.game.study==fl::Idle&&!State->Reel.Takes.Num()&&!FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) {
+        Session.game.mode=fl::Solo;
+        Session.command(fl::Menu::Roster);
     }
     Match=State;
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,&ARingsideArena::ConnectionChanged);
@@ -289,10 +299,14 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     const auto& Game=State.Session.game;
     const auto& Fight=Game.fight;
     if(Refresh) {
-        for(int32 Slot=0;Slot<2;++Slot) {
-            int32 Index=Fight.player[Slot].id;
-            State.Skeleton[Index].Present(Fight,Slot);
+        const int32 First=Fight.player[0].id,Second=Fight.player[1].id;
+        const int32 Opponent=Second+(First==Second?2:0);
+        for(int32 Index=0;Index<4;++Index) {
+            bool Hidden=Index!=First&&Index!=Opponent;
+            if(Fighters[Index]->IsHidden()!=Hidden) Fighters[Index]->SetActorHiddenInGame(Hidden);
         }
+        State.Skeleton[First].Present(Fight,0);
+        State.Skeleton[Opponent].Present(Fight,1);
     }
     if(Game.resets!=State.Resets) {
         State.Display.distance=0;
@@ -300,7 +314,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     }
     Harbor->SetVisibility(!Game.view.clay);
     if(State.Display.clay!=Game.view.clay)
-        for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr);
+        for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr,Game.lineup[0]==Game.lineup[1]);
     FVector2D Size(1280,720);
     if(auto* Client=GetWorld()->GetGameViewport()) Client->GetViewportSize(Size);
     if(Size.X<=0||Size.Y<=0) return;

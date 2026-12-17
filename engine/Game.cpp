@@ -14,7 +14,7 @@ void Game::reset(bool all) {
     seed=mode==Solo?seed*1664525u+1013904223u:3721*round;
     recording=false;shake=0;cue={};
     panel=underlay=Play;
-    fight.reset(fight.rigs,training()?(study==Idle?spacing:studySpacing):1.68f,swapped);
+    fight.reset(fight.rigs,training()?(study==Idle?spacing:studySpacing):1.68f,lineup);
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
@@ -56,6 +56,23 @@ void Game::command(Menu command,int ticksBack) {
         inspectSite=site==SiteCount?Crown:site;
     };
     if(command==Menu::None) return;
+    if(command==Menu::Roster||panel==Select) {
+        if(command==Menu::Accept) {
+            panel=Play;
+            this->command(mode==Solo?Menu::Cpu:mode==Lab?Menu::Training:Menu::Local);
+            return;
+        }
+        if(command==Menu::Up||command==Menu::Down) mode=Mode((mode+(command==Menu::Up?2:1))%3);
+        if(command==Menu::Training) mode=Lab;
+        if(command==Menu::Local) mode=Versus;
+        if(command==Menu::Cpu) mode=Solo;
+        if(command==Menu::FirstFighter||command==Menu::SecondFighter) lineup[command==Menu::SecondFighter]^=1;
+        else if(command!=Menu::Roster) return;
+        view={};panel=Select;recording=false;study=Idle;countdown=0;hidden=false;
+        fight.reset(fight.rigs,2.35f,lineup);
+        resets++;
+        return;
+    }
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
     if(command==Menu::PadSide) {padSwap=!padSwap;return;}
@@ -110,14 +127,15 @@ void Game::command(Menu command,int ticksBack) {
         return;
     }
     if(panel==Pause) {
-        if(command==Menu::Up) menuRow=(menuRow+6)%7;
-        if(command==Menu::Down) menuRow=(menuRow+1)%7;
-        if(command==Menu::Accept) {
-            constexpr Menu choices[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap};
-            this->command(choices[menuRow]);return;
-        }
+        int base=menuRow<pauseCount()?0:pauseCount();
+        int count=base?int(std::size(trainingItems)):pauseCount();
+        if(command==Menu::Up) menuRow=base+(menuRow-base+count-1)%count;
+        if(command==Menu::Down) menuRow=base+(menuRow-base+1)%count;
+        if(frontEnd&&training()&&(command==Menu::Left||command==Menu::Right))
+            menuRow=(base?0:pauseCount())+std::min(menuRow-base,pauseCount()-1);
+        if(command==Menu::Accept) {this->command(pauseChoice());return;}
     }
-    if(command==Menu::Swap&&(training()||panel==Pause||complete())) {swapped=!swapped;reset(true);return;}
+    if(command==Menu::Swap&&(training()||panel==Pause||complete())) {std::swap(lineup[0],lineup[1]);reset(true);return;}
     if(command==Menu::Accept && complete()) {reset(true);return;}
     if(!training()) return;
     if(command==Menu::Previous) {rewind(ticksBack);return;}

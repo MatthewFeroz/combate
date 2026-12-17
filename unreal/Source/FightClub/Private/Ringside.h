@@ -70,7 +70,7 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Harbor;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mat;
-    UPROPERTY() TObjectPtr<AActor> Fighters[2];
+    UPROPERTY() TObjectPtr<AActor> Fighters[4];
     TSharedPtr<FRingsideState> Match;
 };
 
