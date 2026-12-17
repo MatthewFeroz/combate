@@ -412,7 +412,8 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
             sweet=move==Hook?.98f-.37f*ramp(.74f,.98f,reach):.66f+.43f*ramp(.46f,.95f,reach);
         }
         float relative=dot(source.velocity-target.velocity,source.forward);
-        Vec limb=(now-before)/stepTime-source.velocity;
+        bool fittedJab=move==Lead&&part==0;
+        Vec limb=(fittedJab?surface.fistStep:now-before)/stepTime-source.velocity;
         float drive=std::max(dot(limb,source.forward),.66f*length(limb));
         float speed=std::clamp(.86f*drive+2.58f,3.9f,move==Lead?8.5f:10.5f);
         float effective=source.stats().kg*action.mass;
@@ -444,7 +445,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         int advantage=stun-source.remaining()+1;
         earliest={result,move,part==0?Skull:Region(first),index,0,advantage,damage,impulse,contact,site,fraction,source.punches.route,stun};
         Vec relativeStep=now-before-((zone.from+zone.to)-(previous[part].from+previous[part].to))*.5f;
-        earliest.travel=unit(relativeStep,source.forward);
+        earliest.travel=unit(fittedJab?surface.relativeStep:relativeStep,source.forward);
         earliest.strikingPart=surface.strikingPart;
         earliest.guardPart=surface.guardPart;
         earliest.shoe=surface.shoe;

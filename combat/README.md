@@ -40,9 +40,36 @@ A separate Unreal editor probe measured the nearest triangles of the attacking b
 
 The fitted head joint was already 63–70 mm from its simulation counterpart on tick 1. The Grappler's attacking wrist also landed 30 mm from its simulation target. Joint origins differ between rigs. A head offset alone cannot establish the correct contact point.
 
-An isolated editor build used the fitted defender's head position at both ends of each 240 Hz sweep. A second version also used the fitted rotation. Both kept the original hand motion and head shape. Outcomes agreed across six jab and four hook drills on both fighters and slots. The Striker hit on tick 21 with intersecting surfaces. The Grappler missed the angled jab and clean hook. The early Grappler counter in `jab-interrupt` also missed. Guard and retreat still worked. We rejected both versions. The next study will trace the fitted knuckles and face through each slice to find first contact.
+An isolated editor build used the fitted defender's head position at both ends of each 240 Hz sweep. A second version also used the fitted rotation. Both kept the original hand motion and head shape. Outcomes agreed across six jab and four hook drills on both fighters and slots. The Striker hit on tick 21 with intersecting surfaces. The Grappler missed the angled jab and clean hook. The early Grappler counter in `jab-interrupt` also missed. Guard and retreat still worked. We rejected both versions.
 
 In a separate input test, holding back, sideways or both for 13 ticks starting at the first free tick produced distinct exits. On the clean angled jab, movement resumed on tick 37 for the Grappler and 39 for the Striker.
+
+## Fitted jab under review
+
+With scoring disabled after windup, the original Striker still had 5.37 mm to go at the end of tick 20. The hand first intersected the face on the next slice. The Grappler stayed at least 63 mm short during the angled jab. His earlier counter against the Striker was still 15.80 mm short at the end of its active window.
+
+The new jab leans with the weight transfer according to the distance at commitment. It never steers toward a retreat. [JabContact.hpp](../engine/JabContact.hpp) estimates the fitted chest, neck and arm reach from the two roster skeletons. The table uses millimetres in local joint axes. Each fist sphere also identifies the corresponding hand segment for impact marks. The face and curled hand shapes approximate CPU-skinned surfaces. Recheck them after any change to the rig, fist closure or fit. Each quarter tick sweeps both sets of sphere centers along straight segments and uses the first contact fraction. Guard still uses the original hand and forearm shapes.
+
+At 1.46 m in both slots the Striker scores on tick 20 with 0.66 mm between the nearest hand and face triangles. The new marker is 1.79 mm from the attacking surface and 0.08 mm from the face. The Grappler misses on tick 20, staying about 44 mm short. Both can still land by stepping straight in. See the [jab review](../MOTION_REVIEW.md#jab--december-17-2026) for tradeoffs.
+
+## What happens when strikes meet
+
+**Separate body spacing, damage and obstruction.** [Katsuhiro Harada, November 19, 2024](https://twitter.com/Harada_TEKKEN/status/1858779290357391857) describes character-specific body collision, hit detection and attack trajectories in Tekken and Virtua Fighter. The [transcript and illustrations](https://www.eventhubs.com/news/2024/nov/26/tekken-newcomer-what-wrong/) explain a Tekken 7 defect where a large body kept opponents away while a smaller vulnerable volume made the fighter difficult to hit.
+
+- [Sega's VF5 R.E.V.O. World Stage 1.10 notes](https://virtua-fighter.com/revo/en/update/) describe delaying a hitbox by one frame to match the animation and expanding vulnerability during a missed throw. [Sega's guide](https://virtua-fighter.com/en/guide) distinguishes standing and crouching guard and explains why circular attacks can catch evasion. A [Final Showdown community guide](https://fightinggameguide.com/vf5.html) reports that on a same-frame hit the higher damage attack wins, then the slower attack on equal damage. That describes scoring in an older game. It does not establish how Crossroads resolves touching limbs.
+- [Tekken 8 v3.03.01, November 12, 2026](https://www.bandainamcoent.com/news/tekken-8-patch-notes-v3-03-01) separates hurtbox changes, a downward hitbox extension against crouching opponents and pushbox changes near walls. [Bandai Namco's 2.02 policy](https://www.tekken-official.jp/tekken_news/?p=1365) removes follow-up tracking after certain missed openers. Wavu's community guides describe [simultaneous jabs trading](https://wavu.wiki/t/Frame) and distinguish [geometric evasion from a rule that ignores an attack class](https://wavu.wiki/t/Attack#Crushing_vs._evasion).
+
+**Fight Club reproduction.** Run `python3 unreal/launch.py --drill jab-meet --fighter grappler --slot 1 --orbit -32`. Repeat with `jab-offset`, slot 2 and orbit 32. Both start at 1.20 m. An isolated editor probe compared LOD0 body triangles around each lead wrist at 240 Hz. Slices are numbered 1–4. Gear and shader displacement are excluded.
+
+| Grappler / Striker jab tick | First sampled hand intersection | Current result in both slots |
+| --- | --- | --- |
+| 9 / 9, `jab-meet` | Tick 15, slice 3 | Grappler counters on 18 |
+| 9 / 7, `jab-offset` | Tick 14, slice 4 | Both score on 18 |
+| 9 / 6, timing probe | Tick 14, slice 3 | Striker counters on 17 |
+
+The simulation tests both strikes against eligible targets and stops at the earlier impact. Hits within 0.005 of a slice of that time can trade. There is no general response between the attacking hands. In `jab-meet` the hand surfaces intersected at seven consecutive samples. Just before that, their nearest points were 7.28 mm apart. Following those same triangle points one slice gave about 5.75 m/s of closing speed and 3.77 m/s along the surface. Impact force was not measured.
+
+**Proposed experiment.** Find the first hand or forearm contact, including during windup. If that precedes a scoring target, resolve the closing velocity along the contact normal for both arms together. Allow tangential travel. Refit both arms within joint and support limits, then sweep the remaining time again. A glancing blow can slide past. A direct collision can jam both. Award damage only for the target actually struck. Preserve a trade when both paths still reach vulnerable surfaces. Reject the experiment if swapping slots changes the winner, the wrists stick together, or a clean sidestep starts taking damage.
 
 ## What the checks measure
 

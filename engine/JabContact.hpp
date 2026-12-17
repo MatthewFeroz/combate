@@ -1,0 +1,118 @@
+#pragma once
+#include "Contact.hpp"
+
+namespace fl::jab {
+constexpr float mm=.001f;
+
+struct Sphere {
+    Vec center;
+    float radius=0;
+    int part=-1;
+};
+struct Measurements {
+    Vec hipCenter;
+    Vec spine[8];
+    Vec collar;
+    float clavicle,arm;
+    Sphere fist[15],head[14];
+};
+constexpr Measurements roster[]={
+    {
+        {0,-12.75f,.91f},
+        {{0,33.94f,-.30f},{0,59.64f,13.77f},{0,68.88f,6.85f},{0,95.50f,-6.38f},
+         {0,113.71f,-24.91f},{0,160.35f,-24.67f},{0,51.98f,11.36f},{0,53.94f,10.86f}},
+        {13.20f,103.45f,-31.16f},174.74f,525.15f,
+        {
+            {{34,-40,68},12,13},{{49,-42,50},12,9},{{53,-49,30},12,5},{{52,-59,10},12,1},
+            {{18,-73,73},12,13},{{26,-79,56},12,9},{{34,-84,34},12,5},{{36,-82,12},12,1},
+            {{27,-63,69},10,13},{{38,-65,52},10,9},{{46,-68,32},10,5},{{48,-69,11},10,1},
+            {{45,-41,6},12,0},{{35,-32,-3},11,0},{{49,-72,10},9,0}
+        },
+        {
+            {{0,84,2},84},{{0,125,2},72},{{0,91,52},53},{{0,48,36},57},{{0,10,57},53},{{0,-17,72},32},
+            {{0,47,118},15},{{0,61,107},17},{{0,40,111},15},
+            {{30,42,54},37},{{-30,42,54},37},{{35,84,50},42},{{-35,84,50},42}
+        }
+    },{
+        {0,-.45f,3.70f},
+        {{0,43.95f,.31f},{0,73.92f,17.07f},{0,78.77f,7.84f},{0,94.80f,-6.34f},
+         {0,122.15f,-26.76f},{0,177.09f,-26.78f},{0,56.51f,12.35f},{0,58.43f,11.77f}},
+        {-15.96f,113.23f,-35.50f},187.74f,576.16f,
+        {
+            {{-37,-44,75},13,13},{{-55,-47,55},13,9},{{-59,-55,33},13,5},{{-57,-64,11},13,1},
+            {{-19,-77,81},13,13},{{-30,-85,61},13,9},{{-41,-90,38},13,5},{{-43,-88,13},13,1},
+            {{-29,-68,75},11,13},{{-43,-69,57},11,9},{{-49,-75,36},11,5},{{-54,-71,11},11,1},
+            {{-50,-45,6},13,0},{{-39,-35,-3},12,0},{{-53,-78,10},10,0}
+        },
+        {
+            {{0,68,7},89},{{0,105,8},76},{{0,82,62},64},{{0,33,57},65},{{0,1,75},58},{{0,-25,85},41},
+            {{0,28,127},18},{{0,44,112},23},{{0,21,119},19},
+            {{43,21,74},42},{{-43,21,74},42},{{37,68,76},46},{{-37,68,76},46},{{0,-43,109},16}
+        }
+    }
+};
+
+inline Vec chest(const Pose& pose,const Measurements& body) {
+    const auto& r=pose.rotation;
+    const auto& b=body.spine;
+    Vec hips=(pose.at[Hip]+pose.at[RHip])*.5f;
+    Vec lower=r[Root]*(b[0]-body.hipCenter)+blendBasis(r[Root],r[Waist],.4f)*b[1]
+        +blendBasis(r[Root],r[Waist],.8f)*b[2];
+    return hips+(lower+r[Waist]*b[3]+blendBasis(r[Waist],r[Chest],.65f)*b[4])*mm;
+}
+
+inline Vec head(const Pose& pose,int id) {
+    const auto& r=pose.rotation;
+    const auto& b=roster[id].spine;
+    Vec neck=r[Chest]*b[5]+r[Neck]*b[6]+blendBasis(r[Neck],r[Head],.33f)*b[7];
+    return chest(pose,roster[id])+neck*mm;
+}
+
+inline Vec wrist(const Pose& pose,int id,int side) {
+    const auto& body=roster[id];
+    Vec collar=chest(pose,body)+pose.rotation[Chest]*body.collar*mm;
+    Vec shoulder=collar+unit(pose.at[Shoulder+side]-collar)*(body.clavicle*mm);
+    return shoulder+limit(pose.at[Wrist+side]-shoulder,(body.arm-.05f)*mm);
+}
+
+inline float firstTouch(Vec offset,Vec travel,float radius) {
+    float gap=length2(offset)-sq(radius);
+    if(gap<=0) return 0;
+    float approach=-dot(offset,travel);
+    if(approach<=0) return 2;
+    float discriminant=sq(approach)-length2(travel)*gap;
+    if(discriminant<0) return 2;
+    return gap/(approach+std::sqrt(discriminant));
+}
+
+inline Contact sweep(const Fighter& source,const Pose& before,const Pose& from,const Pose& to) {
+    const Pose& after=source.pose;
+    int side=source.leadSide(),id=source.id;
+    Vec w0=wrist(before,id,side),w1=wrist(after,id,side);
+    Vec h0=head(from,1-id),h1=head(to,1-id);
+    if(length2(w0-h0)>sq(.35f+length(w1-w0)+length(h1-h0))) return {};
+    struct Feature { Vec start,end; float radius; };
+    Feature face[std::size(roster[0].head)];
+    int count=0;
+    for(const auto& feature:roster[1-id].head) {
+        if(!feature.radius) continue;
+        Vec local=feature.center*mm;
+        face[count++]={h0+from.rotation[Head]*local,h1+to.rotation[Head]*local,feature.radius};
+    }
+    Contact hit;
+    for(const auto& finger:roster[id].fist) {
+        Vec local=finger.center*mm;
+        Vec start=w0+before.rotation[Wrist+side]*local;
+        Vec end=w1+after.rotation[Wrist+side]*local;
+        for(int i=0;i<count;i++) {
+            auto [a,b,radius]=face[i];
+            Vec offset=start-a,travel=(end-start)-(b-a);
+            float fraction=firstTouch(offset,travel,(finger.radius+radius)*mm);
+            if(fraction>1||fraction>=hit.fraction) continue;
+            Vec normal=unit(offset+travel*fraction);
+            hit={mix(a,b,fraction)+normal*(radius*mm),fraction,false,finger.part,-1,end-start,travel};
+        }
+    }
+    return hit;
+}
+}
