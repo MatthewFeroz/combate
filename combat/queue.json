@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-early", "jab-race", "jab-windup"],
-    "next": "At 1.44 m step the Grappler straight in for eight ticks, jab on 9 against Striker jab on 7. Track relative normal velocity of the same knuckle and head skin triangles from windup to tick 18 in both slots. Reject a trade if either contact is separating before scoring. Recheck the 1.58 m nose crossing and the 1.46 m angled hit, miss and counters before changing the reference.",
+    "next": "Isolate the change in jab-angle by matching the old tick-8 spacing with ordinary movement inputs. Compare fitted knuckles, face and guard at 240 Hz and retest the counter on 5 in both slots. Reject forced reach or automatic tracking.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {

@@ -52,6 +52,12 @@ The new jab leans with the weight transfer according to the distance at commitme
 
 At 1.46 m in both slots the Striker scores on tick 20 with 0.73 mm between the nearest hand and face triangles. The marker is 1.86 mm from the attacking surface and 0.11 mm from the face. The Grappler misses on tick 20, staying about 44 mm short. Both can still land by stepping straight in. See the [jab review](../MOTION_REVIEW.md#jab--december-17-2026) for tradeoffs.
 
+### Windup controls
+
+Run `python3 unreal/launch.py --drill jab-race --fighter grappler --slot 2 --orbit -32`. Step straight forward on 1–8 and jab on 9. The opponent jabs on 7 at 1.44 m in `jab-race` or on 5 at 1.58 m in `jab-windup`. In `jab-early`, repeat the 1.46 m angled entry against a jab on 2. Compare both slots and repeat at +32°. The [motion log](../MOTION_REVIEW.md#jab--december-17-2026) separates the windup response from the timing and damage estimates still under review.
+
+The local movement snapshot changes the distance covered during startup. The angled Striker now misses on tick 22. Earlier hit and clearance figures describe the isolated jab build. Keep the original baseline for comparison.
+
 ## What happens when strikes meet
 
 **Separate body spacing, damage and obstruction.** [Katsuhiro Harada, November 19, 2024](https://twitter.com/Harada_TEKKEN/status/1858779290357391857) describes character-specific body collision, hit detection and attack trajectories in Tekken and Virtua Fighter. The [transcript and illustrations](https://www.eventhubs.com/news/2024/nov/26/tekken-newcomer-what-wrong/) explain a Tekken 7 defect where a large body kept opponents away while a smaller vulnerable volume made the fighter difficult to hit.
