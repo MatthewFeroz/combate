@@ -33,13 +33,19 @@ struct CombatDrill {
     }
 };
 
+inline constexpr CombatDrill interruptedJab(const char* name,float gap) {
+    return {name,gap,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{{5,Jab}}};
+}
+
 inline constexpr CombatDrill drills[]={
     {"jab-still",1.46f,68,{{9,Jab}},{}},
     {"jab-step",1.46f,68,{{1,Right,8},{9,Jab}},{}},
     {"jab-angle",1.46f,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{}},
     {"jab-guard",1.46f,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{{1,Guard,68}}},
     {"jab-retreat",1.46f,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{{1,Right,23}}},
-    {"jab-interrupt",1.46f,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{{5,Jab}}},
+    interruptedJab("jab-interrupt",1.46f),
+    interruptedJab("jab-interrupt-close",1.418f),
+    interruptedJab("jab-interrupt-wide",1.47f),
     {"jab-early",1.46f,68,{{1,Right|Near,8},{9,Jab},{33,Far|Left,45}},{{2,Jab}}},
     {"jab-race",1.44f,68,{{1,Right,8},{9,Jab}},{{7,Jab}}},
     {"jab-windup",1.58f,68,{{1,Right,8},{9,Jab}},{{5,Jab}}},

@@ -62,7 +62,15 @@ The local movement snapshot changes the distance covered during startup. The ang
 
 Use the local `fight-club/playable-sync` branch to reproduce the combined game. It includes the shared playable branch through the guide check, local combat, fighter selection, mirror outfits and landing support, plus snapshots of the in-progress dojo, hair, facial motion and footwork. New edits in the source checkouts require another snapshot. Keep private review changes separate and retain the lab reference.
 
-Run `python3 unreal/launch.py --drill jab-interrupt --fighter striker --slot 1 --orbit -32`. Repeat in slot 2 at +32°. The Grappler jabs on 5, misses on 16, then crosses the face during recovery. Compare a 1.418 m start with otherwise identical input. In the [motion log](../MOTION_REVIEW.md#jab--december-17-2026), the spacing controls are input experiments in the combined build. The earlier jab-only results do not transfer to it.
+Run `python3 unreal/launch.py --drill jab-interrupt --fighter striker --slot 1 --orbit -32`. Repeat in slot 2 at +32°. Change only the drill name to compare the same inputs at three starting distances. The Striker steps diagonally for eight ticks and jabs on 9. The Grappler jabs on 5.
+
+| Drill | Start | Result on the combined branch |
+| --- | --- | --- |
+| `jab-interrupt-close` | 1.418 m | Grappler counters on 15 |
+| `jab-interrupt` | 1.460 m | Grappler misses on 16, Striker hits on 20 |
+| `jab-interrupt-wide` | 1.470 m | Grappler misses on 16, Striker hits on 20 |
+
+The [motion log](../MOTION_REVIEW.md#jab--december-17-2026) separates the two experimental arm responses and the later footwork comparison from this build. The close and wide drills require rebuilding from this branch. The original packaged snapshot contains only the middle drill of these three.
 
 ## What happens when strikes meet
 
