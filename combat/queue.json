@@ -1,12 +1,12 @@
 [
   {
     "id": "angle-jab",
-    "status": "measured",
+    "status": "review",
     "fighter": "Striker",
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
-    "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt"],
-    "next": "Trace fitted knuckles and face triangles across the four slices of the scoring tick and the following tick. The Striker scores across 40.991 mm and the Grappler across 64.785 mm. Moving only the head target lost an early counter. See the rejected experiment in combat/README.md. Test where first surface contact actually occurs, including the missed counter.",
+    "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-early", "jab-race", "jab-windup"],
+    "next": "At 1.44 m step the Grappler straight in for eight ticks, jab on 9 against Striker jab on 7. Track relative normal velocity of the same knuckle and head skin triangles from windup to tick 18 in both slots. Reject a trade if either contact is separating before scoring. Recheck the 1.58 m nose crossing and the 1.46 m angled hit, miss and counters before changing the reference.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
@@ -36,7 +36,17 @@
     "goal": "Bring the raised leg down under control after an interrupted body kick.",
     "reference": "Fight Club kick-interrupt exposes a knee jump. Gavagan and Sayers describe clean kick phases only.",
     "drills": ["kick-hit", "kick-guard", "kick-miss", "kick-interrupt"],
-    "next": "Check existing local kick work before editing. Carry the knee and ankle velocity through interruption while keeping the support foot planted.",
+    "next": "Check existing local kick work before editing. Compare against the constrained return in the jab review. Carry knee and ankle velocity through interruption while keeping the support foot planted.",
     "accept": "Reduce peak knee travel on both sides without passing through the other fighter, changing contact, floating the support foot or delaying the player's return."
+  },
+  {
+    "id": "meeting-jabs",
+    "status": "queued",
+    "fighter": "Both",
+    "goal": "Let an incoming jab glance off, jam or pass a second punch according to the contact path.",
+    "reference": "See the collision study in combat/README.md. At 1.20 m the fitted hands intersect before either jab scores. Both fighters can currently score through one another.",
+    "drills": ["jab-meet", "jab-offset"],
+    "next": "Sweep both lead hands and forearms before head contact. Compare the same input with the Striker one tick earlier and later. Test an oblique graze against a head-on meeting.",
+    "accept": "No head damage from hand contact alone. Stop interpenetration without gluing hands, forcing misses or choosing a winner by slot. Keep genuine two-target trades, clean counters, guard and voluntary exits."
   }
 ]

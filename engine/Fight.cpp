@@ -1,5 +1,5 @@
 #include "Fight.hpp"
-#include "Contact.hpp"
+#include "JabContact.hpp"
 #include "Motion.hpp"
 #include <optional>
 
@@ -252,7 +252,7 @@ static void clearDowned(Fighter &standing,const Fighter &down) {
     standing.velocity-=normal*std::min(0.f,dot(standing.velocity,normal));
 }
 
-static void stopAt(Pose &pose,const Pose &before,float time) {
+void stopAt(Pose &pose,const Pose &before,float time) {
     if(time>=1) return;
     if(time<=0) {pose=before;return;}
     for(int bone=0;bone<BoneCount;bone++) {
@@ -318,16 +318,37 @@ static void clearRaisedShoe(Fighter &fighter,const Rig &rig,const Pose &before,f
     pose.at[knee]=joint;
     pose.at[ankle]=goal;
 }
-static void continueStrike(Fighter &fighter,const Pose &before,Vec kneeStart) {
+static void yieldJab(Fighter &fighter,const Fighter &target,const Rig &rig) {
+    Pose &pose=fighter.pose;
+    int side=fighter.leadSide();
+    Vec &wrist=pose.at[Wrist+side];
+    Vec start=wrist,pole=pose.at[Elbow+side]-pose.at[Shoulder+side];
+    for(int pass=0;pass<3;pass++) {
+        Vec correction=jab::deflection(fighter,target);
+        if(!length2(correction)) break;
+        placeWrist(pose,rig,side,wrist+correction,pole);
+    }
+    fighter.jabDeflection+=wrist-start;
+}
+static void continueStrike(Fighter &fighter,const Rig &rig,const Pose &before,Vec kneeStart) {
     if(fighter.move==Idle||fighter.move>=Trip) return;
     Pose &pose=fighter.pose;
     float travel=1;
+    constexpr float wristStep=stepTime*13.8f;
+    int lead=fighter.leadSide();
     for(int side:{0,sideStride}) {
-        travel=std::max(travel,length2(pose.at[Wrist+side]-before.at[Wrist+side])/sq(stepTime*13.8f));
+        Vec step=pose.at[Wrist+side]-before.at[Wrist+side];
+        if(side==lead) step+=fighter.jabDeflection;
+        travel=std::max(travel,length2(step)/sq(wristStep));
         travel=std::max(travel,length2(pose.at[Ankle+side]-before.at[Ankle+side])/sq(stepTime*16.8f));
         if(fighter.move==Push) travel=std::max(travel,length2(pose.at[Knee+side]-before.at[Knee+side])/sq(stepTime*10.5f));
     }
     if(travel>1) stopAt(pose,before,1/std::sqrt(travel));
+    if(length2(fighter.jabDeflection)>0) {
+        Vec start=before.at[Wrist+lead],step=pose.at[Wrist+lead]-start;
+        if(length2(step)>sq(wristStep))
+            placeWrist(pose,rig,lead,start+limit(step,wristStep),pose.at[Elbow+lead]-pose.at[Shoulder+lead]);
+    }
     if(fighter.move==ShortKnee&&!fighter.connected&&fighter.phase()==Live) {
         constexpr float maxTravel=9.f/ticksPerSecond;
         float distance=length(tip(fighter,pose)-kneeStart);
@@ -412,7 +433,8 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
             sweet=move==Hook?.98f-.37f*ramp(.74f,.98f,reach):.66f+.43f*ramp(.46f,.95f,reach);
         }
         float relative=dot(source.velocity-target.velocity,source.forward);
-        Vec limb=(now-before)/stepTime-source.velocity;
+        bool fittedJab=move==Lead&&part==0;
+        Vec limb=(fittedJab?surface.fistStep+source.jabDeflection:now-before)/stepTime-source.velocity;
         float drive=std::max(dot(limb,source.forward),.66f*length(limb));
         float speed=std::clamp(.86f*drive+2.58f,3.9f,move==Lead?8.5f:10.5f);
         float effective=source.stats().kg*action.mass;
@@ -444,7 +466,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         int advantage=stun-source.remaining()+1;
         earliest={result,move,part==0?Skull:Region(first),index,0,advantage,damage,impulse,contact,site,fraction,source.punches.route,stun};
         Vec relativeStep=now-before-((zone.from+zone.to)-(previous[part].from+previous[part].to))*.5f;
-        earliest.travel=unit(relativeStep,source.forward);
+        earliest.travel=unit(fittedJab?surface.relativeStep:relativeStep,source.forward);
         earliest.strikingPart=surface.strikingPart;
         earliest.guardPart=surface.guardPart;
         earliest.shoe=surface.shoe;
@@ -468,6 +490,7 @@ void Fight::report(Impact impact) {
 }
 static void cancelMove(Fighter &fighter) {
     fighter.fromClinch=false;
+    fighter.jabDeflection={};
     fighter.punches={};
     fighter.move=Idle; fighter.stateAge=0; fighter.connected=true; fighter.guarding=false;
 }
@@ -808,11 +831,12 @@ void Fight::tick(uint16_t first,uint16_t second) {
             float delta=length(head.z-prior.z);
             if(delta>.074f) head=blendBasis(prior,head,.074f/delta);
             clearRaisedShoe(fighter,rigs[fighter.id],old[index],retract[index]);
-            continueStrike(fighter,old[index],kneeStart[index]);
+            continueStrike(fighter,rigs[fighter.id],old[index],kneeStart[index]);
         }
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
         if (winner>=0||tie.owner>=0||freeze) continue;
         Impact impacts[2]={testContact(*this,0,old),testContact(*this,1,old)};
+        bool yielding[2]{};
         for(int index:{0,1}) if(impacts[index].result&&(player[index].phase()==Windup||player[1-index].doll.active)) {
             Fighter &source=player[index];
             int ankle=Ankle+sideStride-source.leadSide();
@@ -831,7 +855,14 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 Vec blocked=intended-source.pose.at[ankle];
                 source.shinCarry=limit(source.shinCarry+blocked*(.065f*leverage),.044f);
             }
+            yielding[index]=source.move==Lead&&source.phase()==Windup&&impacts[index].region==Skull&&impacts[index].result!=Blocked;
+            if(yielding[index]) source.jabDeflection*=1-impacts[index].fraction;
             impacts[index]={};
+        }
+        for(int index:{0,1}) {
+            Fighter &source=player[index];
+            if(yielding[index]) yieldJab(source,player[1-index],rigs[source.id]);
+            else source.jabDeflection={};
         }
         bool grab0=impacts[0].result==Grabbed, grab1=impacts[1].result==Grabbed;
         if (grab0&&grab1) { breakHold(*this); break; }

@@ -194,6 +194,13 @@ void Fight::updateKneeRelease(int index,Vec kneeStart) {
     }
 }
 
+void placeWrist(Pose &pose,const Rig &rig,int side,Vec goal,Vec pole) {
+    Vec shoulder=pose.at[Shoulder+side],elbow=pose.at[Elbow+side],wrist=pose.at[Wrist+side];
+    pose.at[Elbow+side]=jointIK(shoulder,goal,pole,length(elbow-shoulder),length(wrist-elbow));
+    pose.at[Wrist+side]=goal;
+    rotateArm(pose,rig,side);
+}
+
 void guideArm(Pose &pose,const Rig &rig,int side,Vec target,Vec pole,float weight) {
     int elbow=Elbow+side,wrist=Wrist+side;
     Vec shoulder=pose.at[elbow-1],upper=pose.at[elbow]-shoulder,lower=pose.at[wrist]-pose.at[elbow];
@@ -717,6 +724,7 @@ Pose Fight::animate(int index,float fraction) const {
     float tilt=.195f+.34f*duck+.06f*block+.021f*sway-.33f*fighter.recoil+.34f*fighter.stumble-.085f*close;
     if(fighter.body.visionLost()) tilt+=.31f*ramp(0,14,finishAge);
     if (punching) tilt+=(isCross(action)?.095f:.045f)*coil;
+    if(action==Lead) tilt+=.085f*ramp(.98f,1.38f,fighter.moveRange)*transfer;
     if(action==BodyCross) {
         float level=ramp(0,10,age)*(1-ramp(fighter.start(action)+2,fighter.duration(action)-4,age));
         dip+=.166f*level;
@@ -1150,7 +1158,7 @@ Pose Fight::animate(int index,float fraction) const {
         float duration=travel*(tie.move==Clinch||landingKick?11.5f:10.f);
         float recoveryTime=std::max((landingKick?9.f:6.f)+4.f*rise,6.f+(escapedKick?9.5f:8.f)*airborneKick);
         float recover=ramp(0,std::clamp(duration,recoveryTime,16.f),fighter.reactionAge);
-        bool recoverChop=fighter.interruptedMove==Chop&&recover<1&&fighter.interrupted.at[Ankle+rear].y>bind[Ankle+rear].y+.005f;
+        bool recoverKick=(fighter.interruptedMove==Chop||fighter.interruptedMove==Round)&&recover<1&&fighter.interrupted.at[Ankle+rear].y>bind[Ankle+rear].y+.005f;
         Vec restThigh=joint[Knee+rear]-joint[Hip+rear],restShin=joint[Ankle+rear]-joint[Knee+rear];
         Vec upperArm=joint[Elbow+rear]-joint[Shoulder+rear];
         float landingTicks=other.fromClinch&&last.result==Grabbed&&action==Idle?clinchLandingTicks(fighter,rig,rear):0;
@@ -1159,8 +1167,8 @@ Pose Fight::animate(int index,float fraction) const {
         if(turnRecovery) targetPose=joint;
         for(int bone=0;bone<BoneCount;bone++) {
             float weight=bone==Ankle||bone==RAnkle||bone==Knee||bone==RKnee?recover:response;
-            if(recoverChop&&bone==Ankle+fighter.leadSide()) weight=response;
-            if((bone==Ankle||bone==RAnkle)&&!recoverChop&&!tied&&!released&&action==Idle&&last.result!=Broken) {
+            if(recoverKick&&bone==Ankle+fighter.leadSide()) weight=response;
+            if((bone==Ankle||bone==RAnkle)&&!recoverKick&&!tied&&!released&&action==Idle&&last.result!=Broken) {
                 float ground=soleHeight(fighter.interrupted.rotation[bone],rig,bone==RAnkle);
                 const FootPlant &support=fighter.feet[bone==RAnkle];
                 if(fighter.interrupted.at[bone].y<=ground+.01f) weight=1;
@@ -1295,13 +1303,14 @@ Pose Fight::animate(int index,float fraction) const {
                 rotation[mid+1]=yaw(-sign*.88f*crossed*tuck*arc)*rotation[mid+1];
             }
             float floor=soleHeight(rotation[mid+1],rig,foot);
-            if(recoverChop&&mid==Knee+fighter.leadSide()) {
+            if(recoverKick&&mid==Knee+fighter.leadSide()) {
                 Vec ball={0,-bind[mid+1].y,.149f*scale};
                 Vec anchor=fighter.interrupted.at[mid+1]+fighter.interrupted.rotation[mid+1]*ball;
                 Vec target=planted[foot]+facing(fighter.feet[foot].heading)*ball;
                 Vec shift=target-anchor;
                 float hold=1-ramp(.48f,1.f,recover);
                 end=target-limit(shift,.095f*scale)*hold-rotation[mid+1]*ball;
+                if(fighter.interruptedMove==Round) end.y=floor;
             }
             if(tie.move==Clinch) {
                 Vec ball={0,-bind[mid+1].y,.149f*scale};
@@ -1315,9 +1324,13 @@ Pose Fight::animate(int index,float fraction) const {
                 if(mid==Knee+rear) end.y+=.024f*landing*(1-landing);
                 else end.y=mix(floor,end.y,ramp(.65f,1.f,landing));
             }
+            if(recoverKick&&fighter.interruptedMove==Round&&mid==Knee+rear) {
+                float lift=fighter.interrupted.at[mid+1].y-soleHeight(fighter.interrupted.rotation[mid+1],rig,foot);
+                end.y=std::max(end.y,floor+std::max(0.f,lift)*(1-recover));
+            }
             end.y=std::max(end.y,floor);
             float thigh=rig.span(mid-1,mid),shin=rig.span(mid,mid+1);
-            if(recoverChop&&mid==Knee+rear) {
+            if(recoverKick&&mid==Knee+rear) {
                 float slack=thigh+shin-length(fighter.interrupted.at[mid+1]-fighter.interrupted.at[mid-1]);
                 float reserve=std::min(.065f*scale,slack)*4*recover*(1-recover);
                 end=origin+limit(end-origin,thigh+shin-reserve);

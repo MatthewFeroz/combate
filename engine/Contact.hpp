@@ -12,6 +12,7 @@ struct Contact {
     float fraction=2;
     bool shoe=false;
     int strikingPart=-1,guardPart=-1;
+    Vec fistStep{},relativeStep{};
 };
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
     const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);

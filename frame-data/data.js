@@ -33,14 +33,14 @@ window.FRAME_DATA={
           {"label":"On block","value":"-4","tone":"minus","sub":"-4 to -3"}
          ],
          "details":[
-          {"label":"Damage","value":"27.1","tone":"","sub":"13.4 to 28.7"},
+          {"label":"Damage","value":"27.6","tone":"","sub":"13.8 to 29.0"},
           {"label":"Stun hit / block","value":"15 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
           {"label":"Level","value":"High","tone":"","sub":""},
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.32 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.22 m","tone":"","sub":""},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F10"}
          ],
          "notes":[]},
@@ -203,8 +203,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-4","tone":"minus","sub":""}
          ],
          "details":[
-          {"label":"Damage","value":"26.1","tone":"","sub":"18.5 to 29.9"},
-          {"label":"String damage","value":"53.2","tone":"","sub":"2 punches landed"},
+          {"label":"Damage","value":"26.5","tone":"","sub":"18.6 to 28.9"},
+          {"label":"String damage","value":"54.1","tone":"","sub":"2 punches landed"},
           {"label":"Opening hit / block","value":"0 / 2 F","tone":"","sub":"2-hit combo on hit"},
           {"label":"Stun hit / block","value":"12 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
@@ -212,7 +212,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.32 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.22 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F10"}
          ],
@@ -227,8 +227,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-10","tone":"minus","sub":"-11 to -10"}
          ],
          "details":[
-          {"label":"Damage","value":"27.4","tone":"","sub":"16.6 to 36.0"},
-          {"label":"String damage","value":"54.5","tone":"","sub":"2 punches landed"},
+          {"label":"Damage","value":"27.4","tone":"","sub":"16.6 to 31.1"},
+          {"label":"String damage","value":"55.0","tone":"","sub":"2 punches landed"},
           {"label":"Opening hit / block","value":"1 / 5 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"10 / 13","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"7 / 3","tone":"","sub":""},
@@ -236,7 +236,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"12","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.32 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.22 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F13"}
          ],
@@ -251,8 +251,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-10","tone":"minus","sub":""}
          ],
          "details":[
-          {"label":"Damage","value":"32.8","tone":"","sub":"19.0 to 38.0"},
-          {"label":"String damage","value":"86.0","tone":"","sub":"3 punches landed"},
+          {"label":"Damage","value":"32.8","tone":"","sub":"19.0 to 35.2"},
+          {"label":"String damage","value":"86.9","tone":"","sub":"3 punches landed"},
           {"label":"Opening hit / block","value":"5 / 6 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"21 / 13","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"7 / 3","tone":"","sub":""},
@@ -260,7 +260,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"12","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.32 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.22 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F14"}
          ],
@@ -275,8 +275,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-4","tone":"minus","sub":""}
          ],
          "details":[
-          {"label":"Damage","value":"17.1","tone":"","sub":"14.6 to 20.0"},
-          {"label":"String damage","value":"71.6","tone":"","sub":"3 punches landed"},
+          {"label":"Damage","value":"18.8","tone":"","sub":"14.6 to 20.1"},
+          {"label":"String damage","value":"73.9","tone":"","sub":"3 punches landed"},
           {"label":"Opening hit / block","value":"3 / 0 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"14 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
@@ -284,7 +284,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.32 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.22 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F10"}
          ],
@@ -498,14 +498,14 @@ window.FRAME_DATA={
           {"label":"On block","value":"-4","tone":"minus","sub":"-4 to -3"}
          ],
          "details":[
-          {"label":"Damage","value":"30.8","tone":"","sub":"18.4 to 40.0"},
+          {"label":"Damage","value":"32.6","tone":"","sub":"24.2 to 39.0"},
           {"label":"Stun hit / block","value":"15 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
           {"label":"Level","value":"High","tone":"","sub":""},
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.42 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.34 m","tone":"","sub":""},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F12"}
          ],
          "notes":[]},
@@ -668,8 +668,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-4","tone":"minus","sub":""}
          ],
          "details":[
-          {"label":"Damage","value":"28.1","tone":"","sub":"23.9 to 40.0"},
-          {"label":"String damage","value":"58.9","tone":"","sub":"2 punches landed"},
+          {"label":"Damage","value":"30.0","tone":"","sub":"23.9 to 38.0"},
+          {"label":"String damage","value":"62.5","tone":"","sub":"2 punches landed"},
           {"label":"Opening hit / block","value":"0 / 4 F","tone":"","sub":"2-hit combo on hit"},
           {"label":"Stun hit / block","value":"12 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
@@ -677,7 +677,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.42 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.34 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F12"}
          ],
@@ -688,12 +688,12 @@ window.FRAME_DATA={
           {"label":"Active","value":"13-16","tone":"active","sub":"4 F"},
           {"label":"Recovery","value":"21","tone":"recovery","sub":""},
           {"label":"Total","value":"37","tone":"","sub":""},
-          {"label":"On hit","value":"-12","tone":"minus","sub":"-13 to -12"},
+          {"label":"On hit","value":"-12","tone":"minus","sub":""},
           {"label":"On block","value":"-10","tone":"minus","sub":"-11 to -10"}
          ],
          "details":[
-          {"label":"Damage","value":"27.9","tone":"","sub":"17.4 to 36.8"},
-          {"label":"String damage","value":"58.7","tone":"","sub":"2 punches landed"},
+          {"label":"Damage","value":"27.9","tone":"","sub":"17.6 to 30.9"},
+          {"label":"String damage","value":"60.5","tone":"","sub":"2 punches landed"},
           {"label":"Opening hit / block","value":"3 / 7 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"10 / 13","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"7 / 3","tone":"","sub":""},
@@ -701,7 +701,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"12","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.42 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.34 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F15"}
          ],
@@ -716,8 +716,8 @@ window.FRAME_DATA={
           {"label":"On block","value":"-10","tone":"minus","sub":"-11 to -10"}
          ],
          "details":[
-          {"label":"Damage","value":"29.9","tone":"","sub":"22.0 to 37.8"},
-          {"label":"String damage","value":"88.7","tone":"","sub":"3 punches landed"},
+          {"label":"Damage","value":"29.8","tone":"","sub":"22.0 to 37.9"},
+          {"label":"String damage","value":"92.3","tone":"","sub":"3 punches landed"},
           {"label":"Opening hit / block","value":"7 / 8 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"21 / 13","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"7 / 3","tone":"","sub":""},
@@ -725,7 +725,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"12","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.42 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.34 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F16"}
          ],
@@ -736,12 +736,12 @@ window.FRAME_DATA={
           {"label":"Active","value":"11-13","tone":"active","sub":"3 F"},
           {"label":"Recovery","value":"12","tone":"recovery","sub":""},
           {"label":"Total","value":"25","tone":"","sub":""},
-          {"label":"On hit","value":"+1","tone":"plus","sub":""},
+          {"label":"On hit","value":"+1","tone":"plus","sub":"+1 to +2"},
           {"label":"On block","value":"-4","tone":"minus","sub":""}
          ],
          "details":[
-          {"label":"Damage","value":"19.1","tone":"","sub":"17.8 to 24.4"},
-          {"label":"String damage","value":"77.7","tone":"","sub":"3 punches landed"},
+          {"label":"Damage","value":"20.4","tone":"","sub":"16.7 to 22.7"},
+          {"label":"String damage","value":"80.9","tone":"","sub":"3 punches landed"},
           {"label":"Opening hit / block","value":"5 / 1 F","tone":"","sub":""},
           {"label":"Stun hit / block","value":"14 / 10","tone":"","sub":""},
           {"label":"Hitstop hit / block","value":"4 / 3","tone":"","sub":""},
@@ -749,7 +749,7 @@ window.FRAME_DATA={
           {"label":"Guard","value":"Standing","tone":"","sub":""},
           {"label":"Crouch","value":"Avoids","tone":"","sub":""},
           {"label":"Stamina","value":"4","tone":"","sub":""},
-          {"label":"Reach","value":"0.62 to 1.42 m","tone":"","sub":""},
+          {"label":"Reach","value":"0.62 to 1.34 m","tone":"","sub":""},
           {"label":"Link","value":"4 to 10 F","tone":"","sub":"after the previous punch connects"},
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F12"}
          ],

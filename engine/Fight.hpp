@@ -165,7 +165,7 @@ struct Fighter {
     std::array<Stain,12> stains{};
     std::array<Bleed,3> cuts{};
     int id=0;
-    Vec pos, velocity, forward=right, aim,contactPoint,contactKnee,contactElbow,shinCarry;
+    Vec pos, velocity, forward=right, aim,contactPoint,contactKnee,contactElbow,shinCarry,jabDeflection;
     Basis contactShoe;
     Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];

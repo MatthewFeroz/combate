@@ -154,7 +154,9 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
             const FVector Lower=BindPoint(End)-BindPoint(Middle);
             const double A=Upper.Length(),B=Lower.Length();
             const FVector Axis=(Target-Start).GetSafeNormal();
-            const double Distance=FMath::Clamp((Target-Start).Length(),FMath::Abs(A-B)+.1,A+B-.005);
+            const double Requested=FMath::Max((Target-Start).Length(),FMath::Abs(A-B)+.1);
+            const bool Jabbing=Arm&&Player.move==fl::Lead&&Player.leadSide()==Side*fl::sideStride;
+            const double Distance=Jabbing?fl::jabReach(Requested*.01,(A+B-.005)*.01)*100.:FMath::Min(Requested,A+B-.005);
             const FVector Goal=Start+Axis*Distance;
             FVector Pole=Joint(Source+1);
             if(Arm) {

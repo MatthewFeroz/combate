@@ -2,6 +2,13 @@
 #include "Fight.hpp"
 
 namespace fl {
+void stopAt(Pose &pose,const Pose &before,float time);
+constexpr float jabExtensionBand=.030f;
+inline float jabReach(float distance,float span) {
+    float spare=span-distance;
+    if(std::abs(spare)>=jabExtensionBand) return std::min(distance,span);
+    return span-sq(spare+jabExtensionBand)/(4*jabExtensionBand);
+}
 constexpr float riseTime=1.46f;
 struct StrikeMotion {
     float load=0, turn=0, reach=0, shift=0, recoil=0;
@@ -13,6 +20,7 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
 Basis shoeAxis(Vec shin,Vec pole,Vec forward);
 float soleHeight(Basis rotation,const Rig &rig,int foot);
 Basis jointFrame(Vec axis,Vec secondary);
+void placeWrist(Pose &pose,const Rig &rig,int side,Vec goal,Vec pole);
 void guideArm(Pose &pose,const Rig &rig,int side,Vec target,Vec pole,float weight);
 void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side);
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
