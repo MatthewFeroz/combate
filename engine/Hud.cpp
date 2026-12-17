@@ -6,7 +6,7 @@ namespace fl {
 namespace {
 constexpr Color white=rgb(0xf2f1e9),muted=rgb(0xb8c0c4),
     orange=rgb(0xff824c),ice=rgb(0x9bcbd7),red=rgb(0xff604e),line=rgb(0xe8eff3,50);
-constexpr const char *dummies[]={"2P live","High guard","Low guard","Crouch","Guard > Jab","Jab loop","Cross loop","Sparring","Playback"};
+constexpr const char *dummies[]={"Manual","High guard","Low guard","Crouch","Guard > Jab","Jab loop","Cross loop","Sparring","Playback"};
 constexpr const char *phases[]={"Ready","Startup","Active","Recovery","Hit stun","Guard","Crouch","Down","Held","Out"};
 constexpr const char *results[]={"","Miss","Contact","Blocked","Guard break","Counter","Escape","Thrown","Stoppage","Grip","Pin","Release"};
 constexpr const char *heights[]={"High","Mid","Low","Grab"};
@@ -56,6 +56,12 @@ std::string inputLabel(uint16_t buttons) {
     }
     return label.empty()?"Neutral":label;
 }
+const char* playerLabel(const Game& game,int slot) {
+    if(!game.frontEnd) return slot?"P2":"P1";
+    bool alternate=slot&&game.lineup[0]==game.lineup[1];
+    if(game.lineup[slot]) return alternate?"IVORY":"BLACK";
+    return alternate?"BLUE":"WHITE";
+}
 void frameMeter(Canvas &ui,const Game &game,Hud &hud) {
     float left=ui.width*.5f-596,top=ui.height-174;
     ui.rect(0,top-5,ui.width,66,rgb(0x070d11,227));
@@ -92,9 +98,9 @@ void frameMeter(Canvas &ui,const Game &game,Hud &hud) {
     const Fight &sample=game.past(selected);
     for(int index:{0,1}) {
         float row=top+31+index*20;
-        ui.label(index?"P2":"P1",left,row,14,index?orange:ice,Bold);
+        ui.label(playerLabel(game,index),left,row,14,index?orange:ice,Bold);
         std::string label=inputLabel(sample.player[index].input);
-        ui.label(label,left+32,row,13*std::min(1.f,188/ui.measure(label,13)),white);
+        ui.label(label,left+62,row,13*std::min(1.f,160/ui.measure(label,13)),white);
     }
     ui.label(selected?text("-%d ticks    /    F %05d    /    Click to rewind",selected,sample.frame):"Click an earlier tick to rewind",left+1192,top+11,12,selected?white:muted,Normal,1);
 }
@@ -190,11 +196,6 @@ const char* kitName(const Game& game,int slot) {
     bool alternate=slot&&game.lineup[0]==game.lineup[1];
     if(game.lineup[slot]) return alternate?"IVORY / TEAL":"BLACK / RED";
     return alternate?"BLUE GI":"WHITE GI";
-}
-const char* playerLabel(const Game& game,int slot) {
-    if(!game.frontEnd||game.lineup[0]!=game.lineup[1]) return slot?"P2":"P1";
-    if(game.lineup[slot]) return slot?"IVORY":"BLACK";
-    return slot?"BLUE":"WHITE";
 }
 void telemetry(Canvas &ui,const Game &game,int index,const Hud &hud) {
     const auto &fighter=game.fight.player[index];
@@ -408,7 +409,7 @@ static void studyPanel(Canvas &ui,const Game &game) {
         ui.label(value,left+186,top+98+22*row,13,white,Bold,1);
     };
     if(grab) {
-        stat(0,"P2 trunk tilt",text("%.0f deg",degreesBetween(other.pose.at[Neck]-other.pose.at[Root],up)));
+        stat(0,"Rival trunk tilt",text("%.0f deg",degreesBetween(other.pose.at[Neck]-other.pose.at[Root],up)));
         int remaining=fight.tie.owner<0?(fight.frame<=active?Tie::escapeFrames:0):std::max(0,Tie::escapeFrames-fight.tie.age);
         stat(1,"Break window",text("%d F",remaining));
     } else {
@@ -512,7 +513,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     ui.label("1  Jab       2  Cross           1-1-2   /   1-2-1",left+506,top+36,17,white,Bold,.5f);
     ui.label("60 HZ    /    LOCAL PLAY",left+1012,top+36,14,ice,Normal,1,1);
     const float offsets[]={0,192,306,424,625,722,830,927};
-    const char *headers[]={"ACTION","P1","P2","PAD","LEVEL","START","ACTIVE","RECOVERY"};
+    const char *headers[]={"ACTION",playerLabel(game,0),playerLabel(game,1),"PAD","LEVEL","START","ACTIVE","RECOVERY"};
     for(int column=0;column<8;column++) ui.label(headers[column],left+offsets[column],top+92,13,orange,Bold,0,.5f);
     const char *rows[][4]={
         {"Jab","F","J","X  /  Square"},{"Cross","G","K","Y  /  Triangle"},{"Body cross","L Shift + G","; + K","LT + Y  /  L2 + Triangle"},
@@ -531,16 +532,16 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
         ui.label(text("%d",action.active),left+offsets[6],baseline,16,white);
         ui.label(text("%d",action.recovery),left+offsets[7],baseline,16,white);
     }
-    ui.label("Startup P1 / P2. Fwd means toward your rival.",left+625,top+365,14,ice);
+    ui.label(text("Startup %s / %s. Fwd means toward your rival.",playerLabel(game,0),playerLabel(game,1)),left+625,top+365,14,ice);
     ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+385,14,muted);
     ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Lex"),left+625,top+405,14,muted);
     ui.label("Guard to brace. Sidestep to roll. Grab to pin or escape.",left+625,top+425,13,muted);
     ui.rect(left,top+432,1012,1,line);
     ui.label("TRAINING",left,top+470,13,orange,Bold,0,1);
-    ui.label("T   Reset      Q   Swap fighters      [  ]   Distance      Y   Dummy      C   Record / loop P2",left+134,top+470,16,white);
+    ui.label("T   Reset      Q   Swap fighters      [  ]   Distance      Y   Dummy      C   Record / loop rival",left+134,top+470,16,white);
     ui.label("I   Injuries     E   Volumes     X   Slow     , / .   Back / step     Esc   Resume     7   Study     8   Frame meter",left+134,top+504,16,white);
     ui.label("CAMERA",left,top+538,13,orange,Bold,0,1);
-    ui.label("4   Orbit: pair / P1 / P2      Drag   Rotate      Wheel   Zoom      5   Clay      6   Stop on impact",left+134,top+538,16,white);
+    ui.label("4   Orbit fighters      Drag   Rotate      Wheel   Zoom      5   Clay      6   Stop on impact",left+134,top+538,16,white);
     ui.label("SYSTEM",left,top+572,13,orange,Bold,0,1);
     ui.label("1 / 2 / 3   Mode      P   Swap pads      Z   Hide HUD      O   Sound      Esc / Start   Pause",left+134,top+572,16,white);
     ui.label("Pad:  A   Confirm     B   Cancel     Select   Reset     Start   Pause         /         H   Return",left+506,top+604,14,orange,Normal,.5f);
@@ -695,7 +696,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
                 button(center-398,baseline,150,text("Y   %s",dummies[game.dummy]),Menu::Dummy);
                 button(center-245,baseline,130,"I   Injuries",Menu::Body);
                 button(center-112,baseline,126,"E   Volumes",Menu::Volumes,game.volumes);
-                button(center+17,baseline,175,game.recording?"C   End loop":"C   Record P2",Menu::Record,game.recording);
+                button(center+17,baseline,175,game.recording?"C   End loop":"C   Record rival",Menu::Record,game.recording);
             }
             if(toolbar) {
                 button(center+(game.study==Idle?195:319),baseline,120,game.slow?"X   0.25x":"X   Speed",Menu::Slow,game.slow);
@@ -737,9 +738,10 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         if(game.frontEnd&&game.training()) {
             ui.rect(center,mid-242,1,427,line);
             ui.label("TRAINING TOOLS",center+178,mid-227,16,ice,Bold,.5f,2);
-            constexpr const char *views[]={"4   Orbit","4   Pair","4   P1","4   P2"};
-            const char* namesTools[]={views[game.view.focus],"5   Clay","6   Impact stop","7   Move study","8   Frame meter",
-                dummies[game.dummy],"E   Volumes",game.recording?"C   End loop":"C   Record P2","X   Slow motion",",   Rewind",".   Step"};
+            int focus=game.view.focus;
+            auto orbit=focus<2?std::string(focus?"4   Pair":"4   Orbit"):text("4   %s",playerLabel(game,focus-2));
+            const char* namesTools[]={orbit.c_str(),"5   Clay","6   Impact stop","7   Move study","8   Frame meter",
+                dummies[game.dummy],"E   Volumes",game.recording?"C   End loop":"C   Record rival","X   Slow motion",",   Rewind",".   Step"};
             const bool enabled[]={game.view.focus!=0,game.view.clay,game.view.catchHit,game.study!=Idle,game.view.meter,
                 game.dummy!=Manual,game.volumes,game.recording,game.slow,false,false};
             static_assert(std::size(namesTools)==std::size(Game::trainingItems)&&std::size(enabled)==std::size(namesTools));

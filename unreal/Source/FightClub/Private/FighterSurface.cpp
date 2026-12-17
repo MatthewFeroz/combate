@@ -56,12 +56,12 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
     return Dressed&&Bind(*Body.Get(),*Face.Get());
 }
 
-void FFighterSkeleton::SetClay(UMaterialInterface* Material,bool KeepGear) {
+void FFighterSkeleton::SetClay(UMaterialInterface* Material) {
     if(!Body.IsValid()) return;
     if(Material&&Surfaces.IsEmpty()) {
         TInlineComponentArray<USkeletalMeshComponent*> Parts(Body->GetOwner());
         for(auto* Part:Parts) {
-            if(!Part->GetSkeletalMeshAsset()||(KeepGear&&Part!=Body.Get()&&Part!=Face.Get())) continue;
+            if(!Part->GetSkeletalMeshAsset()||(Part!=Body.Get()&&Part!=Face.Get())) continue;
             auto& Surface=Surfaces.AddDefaulted_GetRef();
             Surface.Part=Part;
             for(int32 Slot=0;Slot<Part->GetNumMaterials();++Slot) {

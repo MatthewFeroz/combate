@@ -314,7 +314,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     }
     Harbor->SetVisibility(!Game.view.clay);
     if(State.Display.clay!=Game.view.clay)
-        for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr,Game.lineup[0]==Game.lineup[1]);
+        for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr);
     FVector2D Size(1280,720);
     if(auto* Client=GetWorld()->GetGameViewport()) Client->GetViewportSize(Size);
     if(Size.X<=0||Size.Y<=0) return;

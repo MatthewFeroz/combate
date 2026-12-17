@@ -32,5 +32,5 @@ struct FFighterSkeleton {
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
     bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh);
     void Present(const fl::Fight& Fight,int32 Slot);
-    void SetClay(UMaterialInterface* Material,bool KeepGear);
+    void SetClay(UMaterialInterface* Material);
 };
