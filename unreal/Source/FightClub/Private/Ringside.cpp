@@ -1,4 +1,5 @@
 #include "Ringside.h"
+#include "CombatDrill.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/Canvas.h"
@@ -119,24 +120,40 @@ void ARingsideArena::BeginPlay() {
         return;
     }
     FMemory::Memcpy(Glyphs,Metrics.GetData(),sizeof(Glyphs));
+#if WITH_EDITOR
+    if(!GIsEditor&&FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) State->MeasureContacts(GetActorTransform());
+#endif
     int32 Study=0;
-    if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::Clinch) {
+    FString DrillName;
+    if(FParse::Value(FCommandLine::Get(),TEXT("FightDrill="),DrillName)) {
+        if(const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName))) {
+            int32 Fighter=FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))?1:0;
+            int32 Slot=FParse::Param(FCommandLine::Get(),TEXT("FightP2"))?1:0;
+            Session.rehearse(*Drill,Fighter,Slot);
+            State->DrillWarmup=fl::ticksPerSecond;
+            UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
+                *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
+        } else UE_LOG(LogTemp,Error,TEXT("Unknown FightDrill %s"),*DrillName);
+    } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::Clinch) {
         if(FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))) Session.command(fl::Menu::Swap);
         if(FParse::Param(FCommandLine::Get(),TEXT("FightGuard"))) Session.command(fl::Menu::Dummy);
         Session.command(fl::studyCommands[Study]);
-        float Degrees=0,Gap=0;
-        if(FParse::Value(FCommandLine::Get(),TEXT("FightOrbit="),Degrees)) {
-            Session.command(fl::Menu::Orbit);
-            Session.game.view.azimuth=FMath::DegreesToRadians(Degrees);
-        }
+        float Gap=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("FightGap="),Gap)&&Gap>=.61f&&Gap<=2.5f) {
             Session.game.studySpacing=Gap;
             Session.command(fl::Menu::Reset);
         }
     }
-    if(Session.game.study!=fl::Idle&&FParse::Param(FCommandLine::Get(),TEXT("FightStop"))) {
-        Session.command(fl::Menu::Catch);
-        State->Capture=FParse::Param(FCommandLine::Get(),TEXT("FightCapture"));
+    if(Session.game.study!=fl::Idle||Session.rehearsing()) {
+        float Degrees=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("FightOrbit="),Degrees)) {
+            Session.command(fl::Menu::Orbit);
+            Session.game.view.azimuth=FMath::DegreesToRadians(Degrees);
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("FightStop"))) {
+            Session.command(fl::Menu::Catch);
+            State->Capture=FParse::Param(FCommandLine::Get(),TEXT("FightCapture"));
+        }
     }
     FString Script;
     if(FParse::Value(FCommandLine::Get(),TEXT("FightClips="),Script)&&FParse::Value(FCommandLine::Get(),TEXT("FightFrames="),State->Reel.Folder)) {
@@ -187,9 +204,20 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     auto& Session=State.Session;
     for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
     State.Pointer(GetWorld()->GetGameViewport());
+    if(Session.rehearsing()&&State.DrillWarmup>0) {
+        --State.DrillWarmup;
+        Present(DeltaSeconds,State.Dirty);
+        State.Dirty=false;
+        return;
+    }
     if(DeltaSeconds>.25f&&Session.game.training()&&!Session.game.recording&&Session.game.dummy==fl::Manual&&
        (Session.game.study!=fl::Idle||Session.game.fight.frame<3)) DeltaSeconds=0;
     int Steps=Session.advance(DeltaSeconds,State.Keys(0),State.Keys(1));
+    if(Steps&&Session.rehearsing()&&Session.game.panel==fl::Stepping) {
+        const auto& Fight=Session.game.fight;
+        UE_LOG(LogTemp,Display,TEXT("Drill paused at tick %d, frame %d, events %d, health %.3f / %.3f"),
+            Session.game.available,Fight.frame,Fight.serial,Fight.player[0].vitality,Fight.player[1].vitality);
+    }
     for(auto Cue:Session.sounds) Audio->PlayCue(Cue);
     Session.sounds.clear();
     Present(DeltaSeconds,Steps||State.Dirty);

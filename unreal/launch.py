@@ -1,11 +1,14 @@
 import argparse
+import csv
 import json
+import math
 import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 
 project = Path(__file__).resolve().parent
 descriptor = project / 'FightClub.uproject'
@@ -160,30 +163,85 @@ def build_editor(engine):
     return editor
 
 
+def measure(editor):
+    command = [editor, descriptor, '-game', '-FightMeasure', '-nullrhi', '-benchmark', '-fps=60', '-seconds=0.2',
+               '-unattended', '-nop4', '-nosound', '-nosplash', '-notraceserver', '-NoAnalytics', '-NoSendUnattendedBugReports',
+               '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False',
+               '-stdout', '-FullStdOutLogOutput']
+    with tempfile.TemporaryFile(mode='w+', encoding='utf-8', errors='replace') as trace:
+        result = subprocess.run(command, cwd=project, stdout=trace, stderr=subprocess.STDOUT)
+        trace.seek(0)
+        log = trace.read()
+    samples = [line.split('FightContact ', 1)[1] for line in log.splitlines() if 'FightContact ' in line]
+    if result.returncode or not samples or f'FightContactCount {len(samples)}\n' not in log:
+        print(log[-2400:], file=sys.stderr)
+        raise SystemExit('Incomplete contact measurements. Check the Unreal log.')
+    header = ('drill,fighter,slot,tick,source,action,source_part,source_mm,target_part,target_mm,points_mm')
+    rows = list(csv.DictReader([header, *samples]))
+    for row in rows:
+        if (None in row or not all(row.values()) or
+                any(not 0 <= float(row[field]) < math.inf for field in ('source_mm', 'target_mm', 'points_mm'))):
+            raise SystemExit(f'Invalid contact measurement {row}')
+    output = project.parent / '.build/combat/contacts.csv'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text('\n'.join([header, *samples]) + '\n')
+    print(f'Measured {len(samples)} contact markers against posed MetaHumans. See {output}')
+    for side in ('source', 'target'):
+        peak = max(rows, key=lambda row: float(row[side + '_mm']))
+        print(f"Largest {side} offset  {peak[side + '_mm']} mm to {peak[side + '_part']}  "
+              f"{peak['drill']} fighter {peak['fighter']} in P{peak['slot']}, tick {peak['tick']}, "
+              f"P{peak['source']} {peak['action']}")
+
+
 def launch():
     parser = argparse.ArgumentParser(description='Prepare, build and launch Fight Club on Windows or macOS.')
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'))
-    parser.add_argument('--study', type=int, choices=range(1, 12), help='Open a Move Study in standalone play')
-    parser.add_argument('--stop', action='store_true', help='Pause at the first impact in Move Study')
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument('--study', type=int, choices=range(1, 12), help='Open a Move Study in standalone play')
+    study.add_argument('--drill', help='Play a named exchange from combat/queue.json')
+    parser.add_argument('--fighter', choices=('grappler', 'striker'), help='Attacker in the drill or study')
+    parser.add_argument('--slot', type=int, choices=(1, 2), help='Attacker slot for a drill')
+    parser.add_argument('--orbit', type=int, choices=range(-180, 181), metavar='DEGREES', help='Initial camera angle')
+    parser.add_argument('--stop', action='store_true', help='Pause at the first impact')
     parser.add_argument('--capture', action='store_true', help='Save a screenshot on impact')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare', action='store_true', help='Stage data without requiring Unreal Editor')
     mode.add_argument('--build-only', action='store_true', help='Build and fit the roster without opening a window')
     mode.add_argument('--play', action='store_true', help='Start in a standalone game window instead of the editor')
+    mode.add_argument('--measure', action='store_true', help='Measure contact markers against both posed MetaHumans')
     args = parser.parse_args()
-    if (args.stop or args.capture) and not args.study:
-        parser.error('--stop and --capture require --study')
-    if (args.prepare or args.build_only) and args.study:
-        parser.error('A build-only operation cannot launch Move Study')
+    if args.drill is not None:
+        queue = json.loads((project.parent / 'combat/queue.json').read_text())
+        names = sorted({name for item in queue for name in item['drills']})
+        if args.drill not in names:
+            parser.error('Unknown drill. Choose from ' + ', '.join(names))
+    if args.slot and not args.drill:
+        parser.error('--slot requires --drill')
+    rehearsal = args.study or args.drill
+    if (args.stop or args.capture or args.fighter or args.orbit is not None) and not rehearsal:
+        parser.error('Playback options require --study or --drill')
+    if (args.prepare or args.build_only or args.measure) and rehearsal:
+        parser.error('Preparation, building and measurement cannot start interactive playback')
     if args.prepare:
         prepare()
         return
     editor = build_editor(engine_root(args.engine) / 'Engine')
     if args.build_only:
         return
-    options = ['-game', '-windowed', '-ResX=1440', '-ResY=810'] if args.play or args.study else []
+    if args.measure:
+        measure(editor)
+        return
+    options = ['-game', '-windowed', '-ResX=1440', '-ResY=810'] if args.play or rehearsal else []
     if args.study:
         options.append(f'-FightStudy={args.study}')
+    if args.drill:
+        options.append(f'-FightDrill={args.drill}')
+    if args.fighter == 'striker':
+        options.append('-FightSwap')
+    if args.slot == 2:
+        options.append('-FightP2')
+    if args.orbit is not None:
+        options.append(f'-FightOrbit={args.orbit}')
     if args.stop or args.capture:
         options.append('-FightStop')
     if args.capture:

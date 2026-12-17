@@ -14,7 +14,7 @@ EM_PYTHON = $(firstword $(wildcard $(abspath $(BUILD))/emsdk/python/*/bin/python
 WEBFLAGS = -DSOKOL_GLES3 --pre-js web/touch.js -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
 APP = $(OUTPUT)/FightClub.app/Contents
 
-.PHONY: all mac web lakebed frame-data
+.PHONY: all mac web lakebed frame-data combat-lab
 all: mac web
 mac: $(APP)/_CodeSignature/CodeResources
 web: $(OUTPUT)/index.html
@@ -24,6 +24,14 @@ frame-data: $(BUILD)/frame_data
 
 $(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
+
+SESSION = unreal/Source/FightClub/Private
+LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp
+$(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp) $(BUILD)/support_mesh.h Makefile
+	$(CXX) $(CPPFLAGS) -I$(SESSION) $(LAB_SOURCES) -o $@
+
+combat-lab: $(BUILD)/combat_lab
+	python3 combat/lab.py --build "$(BUILD)"
 
 lakebed: $(BUILD)/capsule.mjs $(BUILD)/packing/node_modules/meshoptimizer/index.js tools/lakebed.py tools/compact.mjs $(ASSETS)
 	$(BUILD)/venv/bin/python tools/lakebed.py
