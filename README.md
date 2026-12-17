@@ -12,7 +12,9 @@ See the [Unreal setup](unreal/README.md) for the first build. From a prepared ch
 
 Try the takedown in training. Press `7`, then `R` for an inside trip. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
 
-Open [frame-data/index.html](frame-data/index.html) locally to see every move, punch string, clinch finish and ground option. It works offline with its neighboring data file, images and clips. Use `make frame-data` to regenerate the numbers from the simulation. Run `python3 tools/clips.py` to replay each move's measured inputs in the Unreal build and encode its clip, or name clips such as `1-jab` to refresh only those. It needs Unreal Editor and ffmpeg. The guide counts the input as frame 1. The damage, reach and advantage examples depend on the starting pose and distance.
+Open the [live frame guide](https://matthewferoz.github.io/fight-club-frame-data/) for every move, punch string, clinch finish and ground option. Select [Grappler](https://matthewferoz.github.io/fight-club-frame-data/#grappler) or [Striker](https://matthewferoz.github.io/fight-club-frame-data/#striker) and tap a clip to pause it. Input counts as frame 1. Damage, reach and advantage depend on the starting pose and distance.
+
+For offline use, open [frame-data/index.html](frame-data/index.html) with its neighboring data file, images and clips. Follow [the guide checks](CONTRIBUTING.md#frame-guide) whenever moves change.
 
 Use the [Combat Lab](combat/README.md) to check a move against a moving opponent. Run `make combat-lab` for the reference exchanges or `python3 unreal/launch.py --drill jab-angle --fighter striker` to try one in Unreal.
 
