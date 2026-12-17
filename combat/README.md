@@ -58,6 +58,12 @@ Run `python3 unreal/launch.py --drill jab-race --fighter grappler --slot 2 --orb
 
 The local movement snapshot changes the distance covered during startup. The angled Striker now misses on tick 22. Earlier hit and clearance figures describe the isolated jab build. Keep the original baseline for comparison.
 
+### Local combined build, December 17 at 17:22 EST
+
+Use the local `fight-club/playable-sync` branch to reproduce the combined game. It includes the shared playable branch through the guide check, local combat, fighter selection, mirror outfits and landing support, plus snapshots of the in-progress dojo, hair, facial motion and footwork. New edits in the source checkouts require another snapshot. Keep private review changes separate and retain the lab reference.
+
+Run `python3 unreal/launch.py --drill jab-interrupt --fighter striker --slot 1 --orbit -32`. Repeat in slot 2 at +32°. The Grappler jabs on 5, misses on 16, then crosses the face during recovery. Compare a 1.418 m start with otherwise identical input. In the [motion log](../MOTION_REVIEW.md#jab--december-17-2026), the spacing controls are input experiments in the combined build. The earlier jab-only results do not transfer to it.
+
 ## What happens when strikes meet
 
 **Separate body spacing, damage and obstruction.** [Katsuhiro Harada, November 19, 2024](https://twitter.com/Harada_TEKKEN/status/1858779290357391857) describes character-specific body collision, hit detection and attack trajectories in Tekken and Virtua Fighter. The [transcript and illustrations](https://www.eventhubs.com/news/2024/nov/26/tekken-newcomer-what-wrong/) explain a Tekken 7 defect where a large body kept opponents away while a smaller vulnerable volume made the fighter difficult to hit.
