@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fight Club frame data</title>
+<title>Combate frame data</title>
 <style>
 :root {
     --page: #070d11;
@@ -187,7 +187,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 <body>
 <header class="top">
     <div class="bar">
-        <h1><span>Fight Club</span> frame data</h1>
+        <h1><span>Combate</span> frame data</h1>
         <nav class="fighters" aria-label="Fighter"></nav>
         <nav class="sections" aria-label="Sections"></nav>
     </div>
@@ -363,7 +363,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
                 link.href = '#' + slug + '-' + group.id;
                 sectionNav.appendChild(link);
             });
-            document.title = fighter.name + ' frame data · Fight Club';
+            document.title = fighter.name + ' frame data · Combate';
         }
         var kept = rest === '-controls' || fighter.groups.some(function (group) { return rest === '-' + group.id; }) ? rest : '';
         fighterNav.textContent = '';

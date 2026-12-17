@@ -5,7 +5,6 @@ namespace fl {
 struct Widget {
     float left,top,width,height;
     Menu action;
-    int site=-1;
     int ticksBack=1;
     bool contains(Point point) const {return point.x>=left&&point.x<=left+width&&point.y>=top&&point.y<=top+height;}
 };

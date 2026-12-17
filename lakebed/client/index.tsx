@@ -71,17 +71,17 @@ export function App() {
   useEffect(() => {
     start(canvas.current!, status).catch(error => {
       console.error(error);
-      status("Could not start Fight Club. Use a current desktop browser with WebGL 2 enabled.");
+      status("Could not start Combate. Use a current desktop browser with WebGL 2 enabled.");
     });
   }, []);
   return (
     <main style={{ position: "fixed", inset: 0, background: "#090e11", color: "#e8eeef" }}>
       <canvas id="canvas" ref={canvas} tabIndex={0} onContextMenu={event => event.preventDefault()}
-        aria-label="Fight Club. Press H for controls. 1 training, 2 local versus, 3 versus CPU."
+        aria-label="Combate. Press H for controls. 1 training, 2 local versus, 3 versus CPU."
         style={{ display: "block", width: "100%", height: "100%", outline: "none", touchAction: "none" }} />
       {message && (
         <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", textAlign: "center", gap: 14, font: "15px system-ui" }}>
-          <strong style={{ font: "italic 950 30px system-ui" }}><span style={{ color: "#ff824c" }}>//</span> FIGHT CLUB</strong>
+          <strong style={{ font: "italic 950 30px system-ui" }}><span style={{ color: "#ff824c" }}>//</span> COMBATE</strong>
           {message}
         </div>
       )}

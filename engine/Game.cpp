@@ -50,11 +50,6 @@ Site Game::mainInjury(int player) const {
     return worst;
 }
 void Game::command(Menu command,int ticksBack) {
-    auto focusInjury=[&] {
-        if(training()) return;
-        Site site=mainInjury(inspectPlayer);
-        inspectSite=site==SiteCount?Crown:site;
-    };
     if(command==Menu::None) return;
     if(command==Menu::Roster||panel==Select) {
         if(command==Menu::Accept) {
@@ -76,17 +71,12 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
     if(command==Menu::PadSide) {padSwap=!padSwap;return;}
-    if(command==Menu::Controls||command==Menu::Body) {
-        Panel overlay=command==Menu::Controls?Help:Inspect;
-        if(panel==overlay) panel=underlay;
-        else {
-            if(panel!=Help&&panel!=Inspect) underlay=panel;
-            if(overlay==Inspect) focusInjury();
-            panel=overlay;
-        }
+    if(command==Menu::Controls) {
+        if(panel==Help) panel=underlay;
+        else {underlay=panel;panel=Help;}
         return;
     }
-    if((panel==Help||panel==Inspect)&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
+    if(panel==Help&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
     if(command==Menu::Pause||command==Menu::Cancel) {panel=panel==Play?Pause:Play;menuRow=0;return;}
     if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu) {
         mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
@@ -95,37 +85,6 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Reset && (training()||complete()||panel==Pause)) {reset(true);return;}
     if(panel==Help) return;
-    if(panel==Inspect) {
-        if(command==Menu::Up) inspectSite=(inspectSite+SiteCount-1)%SiteCount;
-        if(command==Menu::Down) inspectSite=(inspectSite+1)%SiteCount;
-        if(command==Menu::Left||command==Menu::Right) inspectSite=(inspectSite+SiteCount/2)%SiteCount;
-        if(command==Menu::Player) {
-            inspectPlayer=1-inspectPlayer;
-            focusInjury();
-        }
-        if(!training()||fight.winner>=0) return;
-        Fighter &fighter=fight.player[inspectPlayer];
-        if(command==Menu::Surge) {
-            if(fighter.body.adrenaline>.99f) {fighter.body.adrenaline=0;fighter.body.surge=0;}
-            else fighter.body.stress(1);
-        }
-        if(command==Menu::Add||command==Menu::Break) {
-            fighter.body.load(Site(inspectSite),command==Menu::Break?100:25);
-            if(fighter.move!=Idle && !fighter.body.can(fighter.move,fighter.leadSide())) {
-                fighter.interrupt();
-            }
-            if(fight.tie.owner==inspectPlayer&&!fighter.body.can(fight.tie.move,fighter.leadSide())) {
-                for(auto &participant:fight.player) participant.interrupt();
-                fight.tie={};
-            }
-            if(fight.pin.owner==inspectPlayer&&!fighter.body.can(Clinch,fighter.leadSide())) {
-                fight.pin.escaping=true;
-                fight.pin.age=std::min(fight.pin.age,Pin::entry);
-            }
-            fight.checkFinish();
-        }
-        return;
-    }
     if(panel==Pause) {
         int base=menuRow<pauseCount()?0:pauseCount();
         int count=base?int(std::size(trainingItems)):pauseCount();

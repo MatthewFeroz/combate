@@ -180,7 +180,7 @@ struct Fighter {
     int stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
     Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
-    bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false;
+    bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false,recoverPushPivot=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);

@@ -23,7 +23,7 @@ void BuildHarbor(UProceduralMeshComponent& Mesh) {
     Mesh.CreateMeshSection(0,Positions,Triangles,{},UV,{},{},false);
 }
 
-void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,bool Clay) {
+void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,const FTrainingMat& Floor,bool Clay) {
     using namespace fl;
     if(Clay||!Fight.nextDrop) {
         if(Mesh.GetNumSections()) Mesh.ClearAllMeshSections();
@@ -48,7 +48,8 @@ void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl:
         for(int Index=0;Index<Sides;++Index) {
             float Angle=2*pi*Index/Sides;
             Vec Point=Center+Across*FMath::Cos(Angle)+Along*FMath::Sin(Angle);
-            Positions.Add(Vector(toUnreal(Point))*100);
+            auto& Vertex=Positions.Add_GetRef(Vector(toUnreal(Point))*100);
+            if(Landed) Vertex.Z+=Floor.HeightAt(Vertex);
             Normals.Add(Vector(toUnreal(Normal)));
             Colors.Emplace(Landed?32:70,1,1,Landed?104:64);
             if(Index>=2) Triangles.Append({Start,Start+Index-1,Start+Index});

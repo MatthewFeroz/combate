@@ -9,7 +9,7 @@ inline Color opacity(Color color,float alpha) { return (color&0xffffff)|(uint32_
 struct Point { float x,y; };
 struct Stroke { Point point,tex; Color fill; };
 struct Glyph {float x,y,width,height,left,top,advance;};
-enum Font { Normal, Slant, Bold };
+enum Font { Normal, Light, Bold };
 struct Canvas {
     Glyph glyphs[3][95];
     std::vector<Stroke> vertices;

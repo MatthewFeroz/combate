@@ -17,14 +17,6 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         if(Key==EKeys::Left) return Menu::Left;
         if(Key==EKeys::Right) return Menu::Right;
     }
-    if(Panel==fl::Inspect) {
-        if(Key==EKeys::Tab) return Menu::Player;
-        if(Key==EKeys::F) return Menu::Add;
-        if(Key==EKeys::G) return Menu::Break;
-        if(Key==EKeys::R) return Menu::Surge;
-        if(Key==EKeys::Left) return Menu::Left;
-        if(Key==EKeys::Right) return Menu::Right;
-    }
     if(Panel!=fl::Play&&Panel!=fl::Stepping) {
         if(Key==EKeys::Up) return Menu::Up;
         if(Key==EKeys::Down) return Menu::Down;
@@ -35,7 +27,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         {EKeys::Seven,Menu::Study},{EKeys::Eight,Menu::Meter},{EKeys::Equals,Menu::ZoomIn},
         {EKeys::Hyphen,Menu::ZoomOut},{EKeys::H,Menu::Controls},{EKeys::Slash,Menu::Controls},
         {EKeys::Escape,Menu::Pause},{EKeys::Enter,Menu::Accept},{EKeys::T,Menu::Reset},
-        {EKeys::Q,Menu::Swap},{EKeys::Y,Menu::Dummy},{EKeys::I,Menu::Body},
+        {EKeys::Q,Menu::Swap},{EKeys::Y,Menu::Dummy},
         {EKeys::C,Menu::Record},{EKeys::X,Menu::Slow},{EKeys::Period,Menu::Step},
         {EKeys::Comma,Menu::Previous},{EKeys::E,Menu::Volumes},{EKeys::P,Menu::PadSide},
         {EKeys::Z,Menu::Hud},{EKeys::O,Menu::Mute},{EKeys::LeftBracket,Menu::Closer},
@@ -125,7 +117,6 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         bool Orbit=Game.view.focus&&(!InMenu||Game.panel==fl::Pause)&&Item.action==Menu::None;
         (Left?Dragging:Panning)=Down&&Orbit;
         if(Left&&Down) {
-            if(Item.site>=0) Game.inspectSite=Item.site;
             Dispatch(Item.action,Item.ticksBack);
         }
         return true;

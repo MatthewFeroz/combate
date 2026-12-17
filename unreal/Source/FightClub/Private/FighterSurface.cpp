@@ -25,7 +25,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCanEverAffectNavigation(false);
         if(!Part->GetSkeletalMeshAsset()) continue;
-        UE_LOG(LogTemp,Display,TEXT("Fight Club part %s mesh %s anim %s post %s leader %s"),
+        UE_LOG(LogTemp,Display,TEXT("Combate part %s mesh %s anim %s post %s leader %s"),
             *Part->GetName(),*GetNameSafe(Part->GetSkeletalMeshAsset()),*GetNameSafe(Part->GetAnimInstance()),
             *GetNameSafe(Part->GetPostProcessInstance()),*GetNameSafe(Part->LeaderPoseComponent.Get()));
         if(Part->GetFName()==TEXT("Body")) Body=Part;
@@ -49,7 +49,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
             Fabric->SetScalarParameterValue(TEXT("Kit"),Kit);
         }
         Part->SetForcedLOD(1);
-        UE_LOG(LogTemp,Display,TEXT("Fight Club outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
+        UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
         Dressed=true;
     }

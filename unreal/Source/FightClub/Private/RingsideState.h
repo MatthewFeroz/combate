@@ -6,8 +6,19 @@
 
 inline FVector Vector(fl::Vec Value) { return FVector(Value.x,Value.y,Value.z); }
 
+struct FTrainingMat {
+    TArray<FVector> Points,Normals;
+    TArray<float> Load,Speed;
+    int32 Frame=-1;
+    double FallingSpeed[2]{};
+    double HeightAt(const FVector& Point) const;
+    void Build(UProceduralMeshComponent& Mesh);
+    void Update(UProceduralMeshComponent& Mesh,const fl::Fight& Fight);
+};
+
+void BuildDojo(UProceduralMeshComponent& Mesh);
 void BuildHarbor(UProceduralMeshComponent& Mesh);
-void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,bool Clay);
+void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,const FTrainingMat& Floor,bool Clay);
 
 struct FClipTake {
     FString Name;
@@ -29,6 +40,7 @@ struct FClipReel {
 struct FRingsideState {
     fl::CombatSession Session;
     FClipReel Reel;
+    FTrainingMat Floor;
     fl::Presentation Display{};
     fl::Hud Hud;
     FFighterSkeleton Skeleton[4];

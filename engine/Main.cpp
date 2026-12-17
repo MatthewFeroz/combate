@@ -69,7 +69,7 @@ void pollPads() {
     int pads[2]{};
     readPads(pads);
     Menu navigation=Menu::None;
-    bool menu=game.panel==Pause||game.panel==Help||game.panel==Inspect;
+    bool menu=game.panel==Pause||game.panel==Help;
     for(int index:{0,1}) {
         int player=index^int(game.padSwap),keys=pads[index];
         if(rearm) {previousPad[index]=keys;consumed[index]=keys&attacks;}
@@ -139,17 +139,6 @@ void frame() {
 #endif
 }
 Menu shortcut(sapp_keycode key) {
-    if(game.panel==Inspect) {
-        switch(key) {
-            case SAPP_KEYCODE_TAB: return Menu::Player;
-            case SAPP_KEYCODE_F: return Menu::Add;
-            case SAPP_KEYCODE_G: return Menu::Break;
-            case SAPP_KEYCODE_R: return Menu::Surge;
-            case SAPP_KEYCODE_LEFT:return Menu::Left;
-            case SAPP_KEYCODE_RIGHT:return Menu::Right;
-            default:break;
-        }
-    }
     switch(key) {
         case SAPP_KEYCODE_1:return Menu::Training;
         case SAPP_KEYCODE_2:return Menu::Local;
@@ -169,7 +158,6 @@ Menu shortcut(sapp_keycode key) {
         case SAPP_KEYCODE_T:return Menu::Reset;
         case SAPP_KEYCODE_Q:return Menu::Swap;
         case SAPP_KEYCODE_Y:return Menu::Dummy;
-        case SAPP_KEYCODE_I:return Menu::Body;
         case SAPP_KEYCODE_C:return Menu::Record;
         case SAPP_KEYCODE_X:return Menu::Slow;
         case SAPP_KEYCODE_PERIOD:return Menu::Step;
@@ -245,7 +233,6 @@ void event(const sapp_event *input) {
             }
             if(!touch) sapp_set_mouse_cursor(item.width>0?SAPP_MOUSECURSOR_POINTING_HAND:SAPP_MOUSECURSOR_DEFAULT);
             if(touch||(input->type==SAPP_EVENTTYPE_MOUSE_DOWN&&input->mouse_button==SAPP_MOUSEBUTTON_LEFT)) {
-                if(item.site>=0) game.inspectSite=item.site;
                 dispatch(item.action,item.ticksBack);
             }
             break;
@@ -264,7 +251,7 @@ void cleanup() {audioEnd();sg_shutdown();}
 }
 sapp_desc sokol_main(int,char**) {
     sapp_desc options{};
-    options.window_title="Fight Club";options.width=1440;options.height=810;
+    options.window_title="Combate";options.width=1440;options.height=810;
     options.init_cb=init;options.frame_cb=frame;options.event_cb=event;options.cleanup_cb=cleanup;
     options.logger.func=slog_func;
 #ifdef __EMSCRIPTEN__

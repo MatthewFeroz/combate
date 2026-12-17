@@ -36,9 +36,9 @@ ARingsideArena::ARingsideArena() {
         Mesh->SetCanEverAffectNavigation(false);
         return Mesh;
     };
-    Harbor=Surface(TEXT("Harbor"));
+    Backdrop=Surface(TEXT("Backdrop"));
     Marks=Surface(TEXT("ContactMarks"));
-    Harbor->SetCastShadow(false);
+    Backdrop->SetCastShadow(false);
     Marks->SetCastShadow(false);
     Mat=Surface(TEXT("TrainingMat"));
     auto Light=[this](const TCHAR* Name,FRotator Rotation,FLinearColor Color,float Intensity,bool Shadows) {
@@ -61,7 +61,9 @@ void ARingsideArena::BeginPlay() {
     Super::BeginPlay();
     auto State=MakeShared<FRingsideState>();
     auto& Session=State->Session;
-    auto* CanvasMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Ring.M_Ring"));
+    const bool Harbor=FParse::Param(FCommandLine::Get(),TEXT("FightHarbor"));
+    auto* CanvasMat=LoadObject<UMaterialInterface>(nullptr,Harbor?
+        TEXT("/Game/Arena/M_Ring.M_Ring"):TEXT("/Game/Arena/M_Tatami.M_Tatami"));
     if(!CanvasMat) return;
     Mat->SetMaterial(0,CanvasMat);
     State->Hud.names[0]="Grappler";
@@ -105,23 +107,29 @@ void ARingsideArena::BeginPlay() {
             if(Body!=Index) FMemory::Memcpy(Skeleton.Soles,Soles,sizeof(Soles));
         }
     }
-    const FColor White(255,255,255,202);
-    Mat->CreateMeshSection(0,{{-600,-600,0},{-600,600,0},{600,600,0},{600,-600,0}},{0,1,2,0,2,3},
-        {FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector},{{0,1},{1,1},{1,0},{0,0}},
-        {White,White,White,White},{},false);
-    auto* Skyline=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Harbor.M_Harbor"));
+    auto* Background=LoadObject<UMaterialInterface>(nullptr,Harbor?
+        TEXT("/Game/Arena/M_Harbor.M_Harbor"):TEXT("/Game/Arena/M_Dojo.M_Dojo"));
     auto* Pigment=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Marks.M_Marks"));
-    if(!Skyline||!Pigment) return;
-    Harbor->SetMaterial(0,Skyline);
+    if(!Background||!Pigment) return;
+    Backdrop->SetMaterial(0,Background);
     Marks->SetMaterial(0,Pigment);
-    BuildHarbor(*Harbor);
+    if(Harbor) {
+        const FColor White(255,255,255,202);
+        Mat->CreateMeshSection(0,{{-600,-600,0},{-600,600,0},{600,600,0},{600,-600,0}},{0,1,2,0,2,3},
+            {FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector},{{0,1},{1,1},{1,0},{0,0}},
+            {White,White,White,White},{},false);
+        BuildHarbor(*Backdrop);
+    } else {
+        State->Floor.Build(*Mat);
+        BuildDojo(*Backdrop);
+    }
     Session.game.boot(Session.rigs);
     Overlay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Overlay.M_Overlay"));
     Clay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Clay.M_Clay"));
     TArray<uint8> Metrics;
     auto& Glyphs=State->Display.ui.glyphs;
     if(!Overlay||!Clay||!FFileHelper::LoadFileToArray(Metrics,*FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/type.bin")))||Metrics.Num()!=sizeof(Glyphs)) {
-        UE_LOG(LogTemp,Error,TEXT("Fight Club training materials or font metrics unavailable"));
+        UE_LOG(LogTemp,Error,TEXT("Combate training materials or font metrics unavailable"));
         return;
     }
     FMemory::Memcpy(Glyphs,Metrics.GetData(),sizeof(Glyphs));
@@ -311,8 +319,10 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(Game.resets!=State.Resets) {
         State.Display.distance=0;
         State.Resets=Game.resets;
+        State.Floor.Frame=-1;
     }
-    Harbor->SetVisibility(!Game.view.clay);
+    if(Refresh) State.Floor.Update(*Mat,Fight);
+    Backdrop->SetVisibility(!Game.view.clay);
     if(State.Display.clay!=Game.view.clay)
         for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr);
     FVector2D Size(1280,720);
@@ -323,7 +333,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
     else State.Hud.layout(State.Display,Game);
     const auto& Lens=State.Display.lens;
-    UpdateMarks(*Marks,Fight,Lens,Game.view.clay);
+    UpdateMarks(*Marks,Fight,Lens,State.Floor,Game.view.clay);
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(1.f/Lens.zoomX)));
     Camera->SetRelativeLocationAndRotation(Vector(fl::toUnreal(Lens.eye))*100,Vector(fl::toUnreal(Lens.ray)).Rotation());
 }
@@ -333,7 +343,7 @@ void ARingsideHUD::DrawHUD() {
     if(!Canvas||!PlayerOwner) return;
     auto* Arena=Cast<ARingsideArena>(PlayerOwner->GetPawn());
     if(!Arena||!Arena->GetMatch()) {
-        DrawText(TEXT("Fight Club assets unavailable. Run unreal/launch.py."),FLinearColor::White,34,40);
+        DrawText(TEXT("Combate assets unavailable. Run unreal/launch.py."),FLinearColor::White,34,40);
         return;
     }
     const auto& Vertices=Arena->GetMatch()->Display.ui.vertices;

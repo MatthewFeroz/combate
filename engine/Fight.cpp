@@ -89,7 +89,8 @@ static void prepareKneeCounter(Fighter &fighter,const Fighter &opponent) {
     float spanSquared=length2(support.destination-support.origin);
     bool retreat=dot(opponent.velocity,unit(opponent.pos-fighter.pos))>=.08f;
     bool chase=opponent.move==Round&&fighter.moveRange>=.72f&&retreat&&spanSquared<sq(.04f);
-    bool shuffle=fighter.moveRange>=.94f&&spanSquared<sq(.073f)&&landing<=fighter.start(ShortKnee)-4;
+    bool shortStep=spanSquared<sq(.073f)||length2(flat(support.destination-support.position))<sq(.055f);
+    bool shuffle=fighter.moveRange>=.94f&&shortStep&&landing<=fighter.start(ShortKnee)-4;
     if(!chase&&!shuffle) return;
     fighter.earlyKneePlant=true;
     support.duration=(4.5f-age)/(remaining*ticksPerSecond);
@@ -738,6 +739,14 @@ static void handleTie(Fight &fight) {
     owner.stun=sweep?11:shoulder?22:Tie::releaseStun;
     fight.tie={};
 }
+static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
+    for(int foot:{Ankle,RAnkle}) {
+        Vec heel=other.pose.at[foot];
+        Vec ball=heel+other.pose.rotation[foot].z*(.149f*other.stats().height/1.8f);
+        if(length2(point-closest(point,heel,ball))<sq(radius)) return false;
+    }
+    return true;
+}
 static bool holdPushSupport(const Fighter &fighter,const Fighter &other,const Rig &rig) {
     if(fighter.interruptedMove!=Push||fighter.reactionAge>16||fighter.doll.active) return false;
     if(length2(fighter.pos-other.pos)<sq(.70f)) return false;
@@ -749,12 +758,7 @@ static bool holdPushSupport(const Fighter &fighter,const Fighter &other,const Ri
     if(pose.at[ankle].y<=soleHeight(pose.rotation[ankle],rig,rear)+.003f) return false;
     const FootPlant &support=fighter.feet[lead];
     Vec pivot=support.position+support.heading*(.149f*fighter.stats().height/1.8f);
-    for(int foot:{Ankle,RAnkle}) {
-        Vec heel=other.pose.at[foot];
-        Vec ball=heel+other.pose.rotation[foot].z*(.149f*other.stats().height/1.8f);
-        if(length2(pivot-closest(pivot,heel,ball))<sq(.215f)) return false;
-    }
-    return true;
+    return clearOfShoes(pivot,other,.215f);
 }
 void Fight::tick(uint16_t first,uint16_t second) {
     bufferCommand(player[0],first,axis); bufferCommand(player[1],second,axis);
@@ -812,7 +816,15 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for (int index:{0,1}) {
             Fighter &fighter=player[index];
             fighter.reactionAge=std::min(100.f,fighter.reactionAge+1.f/slices);
-            if(tie.owner<0) fighter.plant(forecast,fighter.doll.active,holdPushSupport(fighter,player[1-index],rigs[fighter.id]));
+            if(tie.owner<0) {
+                const Fighter &other=player[1-index];
+                bool hold=holdPushSupport(fighter,other,rigs[fighter.id]);
+                if(fighter.reactionAge==1.f/slices) {
+                    Vec heel=fighter.interrupted.at[Ankle+fighter.leadSide()];
+                    fighter.recoverPushPivot=hold&&clearOfShoes(heel,other,.15f);
+                }
+                fighter.plant(forecast,fighter.doll.active,hold);
+            }
         }
         float time=(slice+1.f)/slices;
         Pose next=animate(0,time);

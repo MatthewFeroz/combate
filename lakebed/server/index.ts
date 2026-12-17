@@ -1,3 +1,3 @@
 import { capsule } from "lakebed/server";
 
-export default capsule({ name: "Fight Club", schema: {}, queries: {}, mutations: {} });
+export default capsule({ name: "Combate", schema: {}, queries: {}, mutations: {} });

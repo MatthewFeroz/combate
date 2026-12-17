@@ -1,4 +1,4 @@
-# Fight Club · Combat simulation
+# Combate · Combat simulation
 
 **This is a simulation first.** The body determines the outcome. If a strike is out of reach, it misses. If a fighter loses support, their weight has to go somewhere. The pose you see must be the pose that makes contact.
 
@@ -26,7 +26,7 @@ These clients share the combat code and retain the older Fighter 01 and 02 model
 - On a phone, open the game in a browser with WebGL 2, turn the phone sideways and tap **Fight CPU** or **Training**. Touch play is landscape only. Turning upright pauses the fight and clears held controls. Rotate back and tap **Resume** to continue. Add `?touch=1` to try the touch layout on a desktop.
 - To check a phone, open the game with `?touch=1&perf=1` and play a round. Every two seconds the overlay shows rendered frames per second and the 95th percentile of the intervals between render callbacks. This measures frame pacing, not GPU time. Pausing, hiding the page or rotating the phone resets the sample. Measurements stay on the device.
 - To play offline on a computer, open `dist/index.html` in a browser with WebGL 2 and hardware acceleration. Click the game to focus it.
-- Tap **Share game** on the start or pause menu. A hosted game shares its link. The standalone local build shares or downloads `FightClub.html`, a copy of `dist/index.html` with all assets included. If a phone only previews HTML attachments, use a hosted link instead. Sharing gives your friend their own game, not an online match.
+- Tap **Share game** on the start or pause menu. A hosted game shares its link. The standalone local build shares or downloads `Combate.html`, a copy of `dist/index.html` with all assets included. If a phone only previews HTML attachments, use a hosted link instead. Sharing gives your friend their own game, not an online match.
 
 ## Touch controls
 
@@ -85,7 +85,7 @@ Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 uses `Space` and `R`
 
 ## Reading damage
 
-Health determines a knockout and scoring at timeout. Low stamina weakens attacks, slows movement and makes guard easier to break. Each body map highlights local injuries. Press `I` to inspect all 30 regions and their effects. Pain reduces power, speed and stamina recovery. Adrenaline temporarily masks some pain while the injuries remain. A damaged limb can still limit available moves.
+Health determines a knockout and scoring at timeout. Low stamina weakens attacks, slows movement and makes guard easier to break. Each fighter's worst injury is named in red under their health line. Pain reduces power, speed and stamina recovery. Adrenaline temporarily masks some pain while the injuries remain. A damaged limb can still limit available moves.
 
 ## Demo and lab
 
@@ -95,8 +95,7 @@ For a quick live demo, open training with `1` and press `G` right after reset fo
 2. Pick another P1 attack with a key, pad or the on-screen row. Try `R` and `A + R` to compare the two throws. Study sets a starting gap for each move. `Y` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
 3. `4` cycles the match camera, pair orbit, P1 and P2. In orbit, drag to rotate, right-drag to pan vertically and scroll to zoom. `5` toggles clay shading. Read the angles as measurements of the current game pose, not instructions to copy it.
 4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `Y` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start. A damaged dummy may be unable to perform its assigned attack.
-5. In training, `I` also lets you edit an injury. Use Tab to change player, arrows to select, `F` to add 25, `G` to set maximum injury and `R` to toggle an adrenaline surge. Press `I` again to return.
-6. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.
+5. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.
 
 The simulation takes 60 input ticks per second and four physics slices per advancing tick. Startup counts frames before the first active frame. With nine frames of startup, the first possible contact is frame 10. The controls panel lists startup in P1 / P2 order. Contact can happen later or miss. `STOP` counts hitstop ticks, during which the game frame does not advance. The six-frame attack buffer accepts inputs during hitstop. Advantage is shown from the attacker's perspective. Training keeps up to 600 ticks of rewind history since the last reset. Advance from an earlier tick to branch.
 

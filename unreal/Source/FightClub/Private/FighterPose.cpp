@@ -104,7 +104,7 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
             ++Digit;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Fight Club MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
+    UE_LOG(LogTemp,Display,TEXT("Combate MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
         *GetNameSafe(Skin.GetSkeletalMeshAsset()),Ref.GetNum(),*GetPathNameSafe(Data?Data->DNAAsset.Get():nullptr),
         *GetNameSafe(Skin.GetPostProcessInstance()),Shared.Num());
     return Ready&&!Shared.IsEmpty();

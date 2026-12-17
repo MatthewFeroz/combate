@@ -1171,8 +1171,17 @@ Pose Fight::animate(int index,float fraction) const {
             if((bone==Ankle||bone==RAnkle)&&!recoverKick&&!tied&&!released&&action==Idle&&last.result!=Broken) {
                 float ground=soleHeight(fighter.interrupted.rotation[bone],rig,bone==RAnkle);
                 const FootPlant &support=fighter.feet[bone==RAnkle];
-                if(fighter.interrupted.at[bone].y<=ground+.01f) weight=1;
-                else if(fighter.interrupted.at[bone].y<=ground+.085f) weight=std::max(weight,ramp(.32f,1.f,support.phase));
+                if(fighter.interrupted.at[bone].y<=ground+.01f) {
+                    weight=1;
+                    constexpr float pivotTicks=3;
+                    if(fighter.recoverPushPivot&&bone==Ankle+fighter.leadSide()&&fighter.reactionAge<pivotTicks) {
+                        Vec ball={0,-bind[bone].y,.149f*scale};
+                        float release=ramp(0,pivotTicks,fighter.reactionAge);
+                        Basis shoe=blendBasis(fighter.interrupted.rotation[bone],rotation[bone],release);
+                        joint[bone]+=rotation[bone]*ball-shoe*ball;
+                        rotation[bone]=shoe;
+                    }
+                } else if(fighter.interrupted.at[bone].y<=ground+.085f) weight=std::max(weight,ramp(.32f,1.f,support.phase));
                 if(landingTicks>0) {
                     float step=bone==Ankle+rear?1-sq(1-landing):ramp(.65f*landingTicks,landingTicks+2.5f,fighter.reactionAge);
                     weight=std::min(weight,step);
@@ -1219,6 +1228,19 @@ Pose Fight::animate(int index,float fraction) const {
                     };
                     upper=swing(mid,upperArm,upper);
                     lower=swing(mid+1,targetForearm,lower);
+                }
+                if(mid==Elbow+rear&&other.move==Round&&other.connected&&fighter.interruptedMove==Push) {
+                    Vec kneeOffset=fighter.interrupted.at[Knee+rear]-fighter.interrupted.at[mid];
+                    Vec shin=unit(other.contactPoint-other.contactKnee);
+                    float lift=ramp(.86f,.89f,dot(shin,other.forward))*ramp(.05f,.09f,kneeOffset.y);
+                    lift*=1-ramp(.19f,.28f,length(kneeOffset)/scale);
+                    lift*=1-ramp(.80f,.96f,other.moveRange);
+                    lift*=ramp(0,5,fighter.reactionAge)*(1-ramp(5,11,fighter.reactionAge));
+                    if(lift>0) {
+                        Vec outward=lateral*(rear?-1.f:1.f);
+                        upper=mix(unit(upper),unit(outward*.42f+forward*.90f-up*.08f),lift);
+                        lower=mix(unit(lower),unit(up*.80f-outward*.34f+forward*.25f),lift);
+                    }
                 }
                 joint[mid]=origin+unit(upper,-up)*rig.span(mid-1,mid);
                 end=joint[mid]+unit(lower,up)*rig.span(mid,mid+1);

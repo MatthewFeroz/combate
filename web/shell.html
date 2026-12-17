@@ -3,15 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090e11">
-<title>Fight Club</title>
+<title>Combate</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;background:#090e11;color:#e8eeef;font:15px system-ui,sans-serif}
 canvas{display:block;height:100%;width:100%;outline:none;touch-action:none}
 main{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#1a262c,#080c10);text-align:center;pointer-events:none}
 strong{font:italic 950 30px/1 system-ui,sans-serif;letter-spacing:.035em}span{color:#ff824c}div{color:#b9c4c9}main[hidden]{display:none}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="Fight Club. Press H to see controls. 1 training, 2 local versus, 3 versus CPU." oncontextmenu="event.preventDefault()"></canvas>
-<main><strong><span>//</span> FIGHT CLUB</strong><div id="status">Loading the fight lab...</div></main>
+<canvas id="canvas" tabindex="0" aria-label="Combate. Press H to see controls. 1 training, 2 local versus, 3 versus CPU." oncontextmenu="event.preventDefault()"></canvas>
+<main><strong><span>//</span> COMBATE</strong><div id="status">Loading the fight lab...</div></main>
 <script>
 const splash=document.querySelector('main');
 const canvas=document.getElementById('canvas');
@@ -26,7 +26,7 @@ Module.gameFile=()=>{
     const encoded=document.getElementById('file-shell').textContent;
     const runtime=document.getElementById('runtime').textContent;
     const page=JSON.parse(encoded).replace(/__(SHELL|FAULTLINE)__/g,(_,part)=>part==='SHELL'?encoded:runtime);
-    return new File([page],'FightClub.html',{type:'text/html'});
+    return new File([page],'Combate.html',{type:'text/html'});
 };
 </script>
 <script id="runtime">__FAULTLINE__</script>

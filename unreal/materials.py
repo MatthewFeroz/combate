@@ -20,11 +20,12 @@ def import_texture(name):
     texture = editor.load_asset(f'{destination}/T_{name}')
     if not texture:
         raise RuntimeError(f'Missing texture for {name}')
-    if name == 'Overlay':
+    if name in ('Overlay', 'Dojo', 'Tatami'):
         texture.set_editor_property('never_stream', True)
+    if name == 'Overlay':
         texture.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-        if not editor.save_loaded_asset(texture, only_if_is_dirty=False):
-            raise RuntimeError('Cannot keep the HUD font resident')
+    if not editor.save_loaded_asset(texture, only_if_is_dirty=True):
+        raise RuntimeError(f'Cannot save {name} texture')
     return texture
 
 
@@ -102,5 +103,5 @@ def material(name):
         raise RuntimeError(f'Cannot save M_{name}')
 
 
-for asset in ('Ring', 'Overlay', 'Harbor', 'Clay', 'Marks'):
+for asset in ('Ring', 'Tatami', 'Dojo', 'Overlay', 'Harbor', 'Clay', 'Marks'):
     material(asset)

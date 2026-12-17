@@ -1,4 +1,4 @@
-# Fight Club · From working port to playable showcase
+# Combate · From working port to playable showcase
 
 December 15, 2026 · Proposed production plan
 
@@ -6,7 +6,7 @@ This proposal describes the earlier roster. The [playable build](README.md) uses
 
 **The first deliverable is one exchange worth playing over and over.** Fighter 01 in black and fighter 02 in ivory meet at kicking distance. One steps in. A body kick lands, glances off a moving guard, misses a sidestep or gets interrupted. Either player can recover, counter, close into a clinch or leave. A successful throw leads to a contested rise. The player should be able to tell who has the advantage by watching how each fighter catches their weight.
 
-Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar from Virtua Fighter Crossroads is fluid, readable interaction while both players retain control. Its concept footage is a visual reference. The systems below are original proposals for Fight Club.
+Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar from Virtua Fighter Crossroads is fluid, readable interaction while both players retain control. Its concept footage is a visual reference. The systems below are original proposals for Combate.
 
 ## First playable milestone
 

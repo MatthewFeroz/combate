@@ -80,7 +80,7 @@ function createFightControls(commands) {
             <rect x="6" y="37" width="86" height="44" rx="8" stroke="#f5f8fa"/><path d="M82 54v10"/>
         </svg>
         <strong>ROTATE YOUR PHONE</strong>
-        <p>Fight Club plays in landscape. Turn off rotation lock if needed.</p>
+        <p>Combate plays in landscape. Turn off rotation lock if needed.</p>
     </div>
     <div id="play" hidden>
         <header>
@@ -98,7 +98,7 @@ function createFightControls(commands) {
     </div>
     <div id="menu"><article>
         <div id="choices">
-            <h1><em>//</em><span id="title">FIGHT CLUB</span></h1>
+            <h1><em>//</em><span id="title">COMBATE</span></h1>
             <p id="subtitle">First to two rounds</p>
             <nav>
                 <button class="primary" data-command="cpu">Fight CPU</button>
@@ -231,19 +231,19 @@ function createFightControls(commands) {
             if (local && Module.gameFile) {
                 const file = Module.gameFile();
                 if (navigator.canShare?.({files:[file]})) {
-                    await navigator.share({title:'Fight Club', files:[file]});
+                    await navigator.share({title:'Combate', files:[file]});
                 } else {
                     const link = document.createElement('a');
                     link.href = URL.createObjectURL(file);
                     link.download = file.name;
                     link.click();
                     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-                    notice.textContent = 'Send FightClub.html to your friend. Open it in a browser to play.';
+                    notice.textContent = 'Send Combate.html to your friend. Open it in a browser to play.';
                 }
             } else if (local) {
                 notice.textContent = 'This preview has no public link yet.';
             } else if (navigator.share) {
-                await navigator.share({title: 'Fight Club', url});
+                await navigator.share({title: 'Combate', url});
             } else {
                 await navigator.clipboard.writeText(url);
                 notice.textContent = 'Game link copied';
@@ -304,7 +304,7 @@ function createFightControls(commands) {
             }
             const result = winner === 2 ? 'Draw' : winner === 0 ? 'You win' : 'You lose';
             if (show) {
-                label('#title', !started ? 'FIGHT CLUB' : done ? result.toUpperCase() : 'PAUSED');
+                label('#title', !started ? 'COMBATE' : done ? result.toUpperCase() : 'PAUSED');
                 label('#subtitle', !started ? 'First to two rounds' : done && hint ? hint : training ? 'Training' : `Round ${round}   ·   ${firstWins} – ${secondWins}`);
                 label('.primary', !started ? 'Fight CPU' : done ? 'Rematch' : 'Resume');
                 primary.dataset.command = !started ? 'cpu' : done ? 'reset' : 'pause';

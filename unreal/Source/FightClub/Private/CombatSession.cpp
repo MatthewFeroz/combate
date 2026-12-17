@@ -32,7 +32,7 @@ void CombatSession::command(Menu action,int ticksBack) {
     int history=game.available;
     game.command(action,ticksBack);
     if(game.resets!=resets&&action!=Menu::Reset) drill=nullptr;
-    if(game.dummy!=Manual||game.recording||game.panel==Inspect) drill=nullptr;
+    if(game.dummy!=Manual||game.recording) drill=nullptr;
     if(game.panel!=panel||game.resets!=resets||action==Menu::PadSide||
        (action==Menu::Previous&&game.available<history)) clear();
 }
