@@ -23,7 +23,7 @@ window.FRAME_DATA={
   {"id":1,"slug":"grappler","name":"Grappler","kg":72,"height":1.77,"lead":"left","delay":0,
    "groups":[
     {"id":"strikes","title":"Strikes","moves":[
-        {"slug":"jab","name":"Jab","image":"moves/1-jab.webp","context":"","input":[["Jab"]],
+        {"slug":"jab","name":"Jab","image":"moves/1-jab.webp","clip":"moves/1-jab.mp4","context":"","input":[["Jab"]],
          "timings":[
           {"label":"Startup","value":"9","tone":"startup","sub":""},
           {"label":"Active","value":"10-12","tone":"active","sub":"3 F"},
@@ -44,7 +44,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F10"}
          ],
          "notes":[]},
-        {"slug":"cross","name":"Cross","image":"moves/1-cross.webp","context":"","input":[["Cross"]],
+        {"slug":"cross","name":"Cross","image":"moves/1-cross.webp","clip":"moves/1-cross.mp4","context":"","input":[["Cross"]],
          "timings":[
           {"label":"Startup","value":"16","tone":"startup","sub":""},
           {"label":"Active","value":"17-20","tone":"active","sub":"4 F"},
@@ -65,7 +65,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F18"}
          ],
          "notes":[]},
-        {"slug":"body-cross","name":"Body cross","image":"moves/1-body-cross.webp","context":"","input":[["Crouch","Cross"]],
+        {"slug":"body-cross","name":"Body cross","image":"moves/1-body-cross.webp","clip":"moves/1-body-cross.mp4","context":"","input":[["Crouch","Cross"]],
          "timings":[
           {"label":"Startup","value":"16","tone":"startup","sub":""},
           {"label":"Active","value":"17-20","tone":"active","sub":"4 F"},
@@ -86,7 +86,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F18"}
          ],
          "notes":[]},
-        {"slug":"lead-hook","name":"Lead hook","image":"moves/1-lead-hook.webp","context":"","input":[["Back","Jab"]],
+        {"slug":"lead-hook","name":"Lead hook","image":"moves/1-lead-hook.webp","clip":"moves/1-lead-hook.mp4","context":"","input":[["Back","Jab"]],
          "timings":[
           {"label":"Startup","value":"12","tone":"startup","sub":""},
           {"label":"Active","value":"13-16","tone":"active","sub":"4 F"},
@@ -107,7 +107,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.86 m","tone":"","sub":"contact F14"}
          ],
          "notes":[]},
-        {"slug":"low-kick","name":"Low kick","image":"moves/1-low-kick.webp","context":"","input":[["Low"]],
+        {"slug":"low-kick","name":"Low kick","image":"moves/1-low-kick.webp","clip":"moves/1-low-kick.mp4","context":"","input":[["Low"]],
          "timings":[
           {"label":"Startup","value":"14","tone":"startup","sub":""},
           {"label":"Active","value":"15-19","tone":"active","sub":"5 F"},
@@ -128,7 +128,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F16"}
          ],
          "notes":[]},
-        {"slug":"body-kick","name":"Body kick","image":"moves/1-body-kick.webp","context":"","input":[["Kick"]],
+        {"slug":"body-kick","name":"Body kick","image":"moves/1-body-kick.webp","clip":"moves/1-body-kick.mp4","context":"","input":[["Kick"]],
          "timings":[
           {"label":"Startup","value":"21","tone":"startup","sub":""},
           {"label":"Active","value":"22-26","tone":"active","sub":"5 F"},
@@ -149,7 +149,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F23"}
          ],
          "notes":[]},
-        {"slug":"push-kick","name":"Push kick","image":"moves/1-push-kick.webp","context":"","input":[["Forward","Kick"]],
+        {"slug":"push-kick","name":"Push kick","image":"moves/1-push-kick.webp","clip":"moves/1-push-kick.mp4","context":"","input":[["Forward","Kick"]],
          "timings":[
           {"label":"Startup","value":"17","tone":"startup","sub":""},
           {"label":"Active","value":"18-22","tone":"active","sub":"5 F"},
@@ -170,7 +170,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.32 m","tone":"","sub":"contact F18"}
          ],
          "notes":[]},
-        {"slug":"short-knee","name":"Short knee","image":"moves/1-short-knee.webp","context":"","input":[["Back","Low"]],
+        {"slug":"short-knee","name":"Short knee","image":"moves/1-short-knee.webp","clip":"moves/1-short-knee.mp4","context":"","input":[["Back","Low"]],
          "timings":[
           {"label":"Startup","value":"11","tone":"startup","sub":""},
           {"label":"Active","value":"12-15","tone":"active","sub":"4 F"},
@@ -193,7 +193,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"strings","title":"Linked punches","moves":[
-        {"slug":"jab-jab","name":"1-1","image":"moves/1-jab-jab.webp","context":"Jab finish","input":[["Jab"],["Jab"]],
+        {"slug":"jab-jab","name":"1-1","image":"moves/1-jab-jab.webp","clip":"moves/1-jab-jab.mp4","context":"Jab finish","input":[["Jab"],["Jab"]],
          "timings":[
           {"label":"Startup","value":"8","tone":"startup","sub":""},
           {"label":"Active","value":"9-11","tone":"active","sub":"3 F"},
@@ -217,7 +217,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F10"}
          ],
          "notes":[]},
-        {"slug":"jab-cross","name":"1-2","image":"moves/1-jab-cross.webp","context":"Cross finish","input":[["Jab"],["Cross"]],
+        {"slug":"jab-cross","name":"1-2","image":"moves/1-jab-cross.webp","clip":"moves/1-jab-cross.mp4","context":"Cross finish","input":[["Jab"],["Cross"]],
          "timings":[
           {"label":"Startup","value":"10","tone":"startup","sub":""},
           {"label":"Active","value":"11-14","tone":"active","sub":"4 F"},
@@ -241,7 +241,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F13"}
          ],
          "notes":[]},
-        {"slug":"jab-jab-cross","name":"1-1-2","image":"moves/1-jab-jab-cross.webp","context":"Cross finish","input":[["Jab"],["Jab"],["Cross"]],
+        {"slug":"jab-jab-cross","name":"1-1-2","image":"moves/1-jab-jab-cross.webp","clip":"moves/1-jab-jab-cross.mp4","context":"Cross finish","input":[["Jab"],["Jab"],["Cross"]],
          "timings":[
           {"label":"Startup","value":"11","tone":"startup","sub":""},
           {"label":"Active","value":"12-15","tone":"active","sub":"4 F"},
@@ -265,7 +265,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F14"}
          ],
          "notes":[]},
-        {"slug":"jab-cross-jab","name":"1-2-1","image":"moves/1-jab-cross-jab.webp","context":"Jab finish","input":[["Jab"],["Cross"],["Jab"]],
+        {"slug":"jab-cross-jab","name":"1-2-1","image":"moves/1-jab-cross-jab.webp","clip":"moves/1-jab-cross-jab.mp4","context":"Jab finish","input":[["Jab"],["Cross"],["Jab"]],
          "timings":[
           {"label":"Startup","value":"8","tone":"startup","sub":""},
           {"label":"Active","value":"9-11","tone":"active","sub":"3 F"},
@@ -291,7 +291,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"grabs","title":"Grabs","moves":[
-        {"slug":"inside-trip","name":"Inside trip","image":"moves/1-inside-trip.webp","context":"","input":[["Throw"]],
+        {"slug":"inside-trip","name":"Inside trip","image":"moves/1-inside-trip.webp","clip":"moves/1-inside-trip.mp4","context":"","input":[["Throw"]],
          "timings":[
           {"label":"Startup","value":"11","tone":"startup","sub":""},
           {"label":"Active","value":"12-14","tone":"active","sub":"3 F"},
@@ -313,7 +313,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":""}
          ],
          "notes":[]},
-        {"slug":"turn-throw","name":"Turn throw","image":"moves/1-turn-throw.webp","context":"","input":[["Back","Throw"]],
+        {"slug":"turn-throw","name":"Turn throw","image":"moves/1-turn-throw.webp","clip":"moves/1-turn-throw.mp4","context":"","input":[["Back","Throw"]],
          "timings":[
           {"label":"Startup","value":"14","tone":"startup","sub":""},
           {"label":"Active","value":"15-17","tone":"active","sub":"3 F"},
@@ -335,7 +335,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":""}
          ],
          "notes":[]},
-        {"slug":"clinch","name":"Clinch","image":"moves/1-clinch.webp","context":"","input":[["Forward","Throw"]],
+        {"slug":"clinch","name":"Clinch","image":"moves/1-clinch.webp","clip":"moves/1-clinch.mp4","context":"","input":[["Forward","Throw"]],
          "timings":[
           {"label":"Startup","value":"10","tone":"startup","sub":""},
           {"label":"Active","value":"11-14","tone":"active","sub":"4 F"},
@@ -357,7 +357,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"clinch","title":"Clinch finishes","moves":[
-        {"slug":"clinch-short-knee","name":"Clinch short knee","image":"moves/1-clinch-short-knee.webp","context":"In the clinch","input":[["Low"]],
+        {"slug":"clinch-short-knee","name":"Clinch short knee","image":"moves/1-clinch-short-knee.webp","clip":"moves/1-clinch-short-knee.mp4","context":"In the clinch","input":[["Low"]],
          "timings":[
           {"label":"Startup","value":"11","tone":"startup","sub":""},
           {"label":"Active","value":"12-15","tone":"active","sub":"4 F"},
@@ -376,7 +376,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"contact F13"}
          ],
          "notes":["The opponent is let go as the knee starts."]},
-        {"slug":"clinch-inside-trip","name":"Clinch inside trip","image":"moves/1-clinch-inside-trip.webp","context":"In the clinch","input":[["Throw"]],
+        {"slug":"clinch-inside-trip","name":"Clinch inside trip","image":"moves/1-clinch-inside-trip.webp","clip":"moves/1-clinch-inside-trip.mp4","context":"In the clinch","input":[["Throw"]],
          "timings":[
           {"label":"Break","value":"9 F","tone":"grab","sub":"Tap Throw from F1"},
           {"label":"Release","value":"F23","tone":"grab","sub":""},
@@ -390,7 +390,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"F1 is the frame the finish starts"}
          ],
          "notes":[]},
-        {"slug":"foot-sweep","name":"Foot sweep","image":"moves/1-foot-sweep.webp","context":"In the clinch","input":[["Jab"]],
+        {"slug":"foot-sweep","name":"Foot sweep","image":"moves/1-foot-sweep.webp","clip":"moves/1-foot-sweep.mp4","context":"In the clinch","input":[["Jab"]],
          "timings":[
           {"label":"Break","value":"9 F","tone":"grab","sub":"Tap Throw from F1"},
           {"label":"Release","value":"F20","tone":"grab","sub":""},
@@ -404,7 +404,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"F1 is the frame the finish starts"}
          ],
          "notes":["Grappler only."]},
-        {"slug":"shoulder-throw","name":"Shoulder throw","image":"moves/1-shoulder-throw.webp","context":"In the clinch","input":[["Cross"]],
+        {"slug":"shoulder-throw","name":"Shoulder throw","image":"moves/1-shoulder-throw.webp","clip":"moves/1-shoulder-throw.mp4","context":"In the clinch","input":[["Cross"]],
          "timings":[
           {"label":"Break","value":"9 F","tone":"grab","sub":"Tap Throw from F1"},
           {"label":"Release","value":"F53","tone":"grab","sub":""},
@@ -420,7 +420,7 @@ window.FRAME_DATA={
          "notes":["Grappler only."]}
     ]},
     {"id":"ground","title":"Breaks and ground","moves":[
-        {"slug":"grab-break","name":"Grab break","image":"moves/1-grab-break.webp","context":"Opponent grabs you","input":[["Throw"]],
+        {"slug":"grab-break","name":"Grab break","image":"moves/1-grab-break.webp","clip":"moves/1-grab-break.mp4","context":"Opponent grabs you","input":[["Throw"]],
          "timings":[
           {"label":"Window","value":"8 F","tone":"grab","sub":"After grip or up to 5 F early"},
           {"label":"Recovery","value":"15 F","tone":"recovery","sub":"hitstop included"},
@@ -430,7 +430,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"against the opponent's inside trip"}
          ],
          "notes":[]},
-        {"slug":"breakfall","name":"Breakfall","image":"moves/1-breakfall.webp","context":"Hold in the air","input":[["Guard"]],
+        {"slug":"breakfall","name":"Breakfall","image":"moves/1-breakfall.webp","clip":"moves/1-breakfall.mp4","context":"Hold in the air","input":[["Guard"]],
          "timings":[
           {"label":"Full brace","value":"6 F","tone":"grab","sub":"before landing"},
           {"label":"Damage saved","value":"45%","tone":"plus","sub":""}
@@ -440,7 +440,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"ground-roll","name":"Roll","image":"moves/1-ground-roll.webp","context":"You are on the ground","input":[["Sidestep"]],
+        {"slug":"ground-roll","name":"Roll","image":"moves/1-ground-roll.webp","clip":"moves/1-ground-roll.mp4","context":"You are on the ground","input":[["Sidestep"]],
          "timings":[
           {"label":"Window","value":"29 F","tone":"grab","sub":"from landing, 0.48 s"},
           {"label":"Stand up","value":"118 F","tone":"recovery","sub":"after landing, rolling at once"}
@@ -451,7 +451,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"stand-up","name":"Stand up","image":"moves/1-stand-up.webp","context":"You are on the ground","input":[],
+        {"slug":"stand-up","name":"Stand up","image":"moves/1-stand-up.webp","clip":"moves/1-stand-up.mp4","context":"You are on the ground","input":[],
          "timings":[
           {"label":"Stand up","value":"88 F","tone":"recovery","sub":"after landing, no roll"},
           {"label":"Guard","value":"82 F","tone":"active","sub":"after landing, holding Guard"}
@@ -460,7 +460,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"pin","name":"Pin","image":"moves/1-pin.webp","context":"Opponent is on the ground","input":[["Throw"]],
+        {"slug":"pin","name":"Pin","image":"moves/1-pin.webp","clip":"moves/1-pin.mp4","context":"Opponent is on the ground","input":[["Throw"]],
          "timings":[
           {"label":"Opens","value":"6 F","tone":"grab","sub":"after your inside trip lands"},
           {"label":"Window","value":"24 F","tone":"grab","sub":""},
@@ -473,7 +473,7 @@ window.FRAME_DATA={
           {"label":"Stop a bridge","value":"10","tone":"","sub":"stamina"}
          ],
          "notes":["Face them up close. One pin per fall. A roll beats a pin. Pins cannot win.","Hold Guard to apply pressure. Match the bridge direction once or tap Throw to release."]},
-        {"slug":"pin-escape","name":"Pin escape","image":"moves/1-pin-escape.webp","context":"You are pinned","input":[["Throw"]],
+        {"slug":"pin-escape","name":"Pin escape","image":"moves/1-pin-escape.webp","clip":"moves/1-pin-escape.mp4","context":"You are pinned","input":[["Throw"]],
          "timings":[
           {"label":"Quick escape","value":"+1 to +21 F","tone":"grab","sub":"after pin starts"},
           {"label":"Bridge","value":"18 F","tone":"active","sub":"from +22 F"}
@@ -488,7 +488,7 @@ window.FRAME_DATA={
   {"id":2,"slug":"striker","name":"Striker","kg":92,"height":1.89,"lead":"right","delay":2,
    "groups":[
     {"id":"strikes","title":"Strikes","moves":[
-        {"slug":"jab","name":"Jab","image":"moves/2-jab.webp","context":"","input":[["Jab"]],
+        {"slug":"jab","name":"Jab","image":"moves/2-jab.webp","clip":"moves/2-jab.mp4","context":"","input":[["Jab"]],
          "timings":[
           {"label":"Startup","value":"11","tone":"startup","sub":""},
           {"label":"Active","value":"12-14","tone":"active","sub":"3 F"},
@@ -509,7 +509,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F12"}
          ],
          "notes":[]},
-        {"slug":"cross","name":"Cross","image":"moves/2-cross.webp","context":"","input":[["Cross"]],
+        {"slug":"cross","name":"Cross","image":"moves/2-cross.webp","clip":"moves/2-cross.mp4","context":"","input":[["Cross"]],
          "timings":[
           {"label":"Startup","value":"18","tone":"startup","sub":""},
           {"label":"Active","value":"19-22","tone":"active","sub":"4 F"},
@@ -530,7 +530,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F20"}
          ],
          "notes":[]},
-        {"slug":"body-cross","name":"Body cross","image":"moves/2-body-cross.webp","context":"","input":[["Crouch","Cross"]],
+        {"slug":"body-cross","name":"Body cross","image":"moves/2-body-cross.webp","clip":"moves/2-body-cross.mp4","context":"","input":[["Crouch","Cross"]],
          "timings":[
           {"label":"Startup","value":"18","tone":"startup","sub":""},
           {"label":"Active","value":"19-22","tone":"active","sub":"4 F"},
@@ -551,7 +551,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F20"}
          ],
          "notes":[]},
-        {"slug":"lead-hook","name":"Lead hook","image":"moves/2-lead-hook.webp","context":"","input":[["Back","Jab"]],
+        {"slug":"lead-hook","name":"Lead hook","image":"moves/2-lead-hook.webp","clip":"moves/2-lead-hook.mp4","context":"","input":[["Back","Jab"]],
          "timings":[
           {"label":"Startup","value":"14","tone":"startup","sub":""},
           {"label":"Active","value":"15-18","tone":"active","sub":"4 F"},
@@ -572,7 +572,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.86 m","tone":"","sub":"contact F15"}
          ],
          "notes":[]},
-        {"slug":"low-kick","name":"Low kick","image":"moves/2-low-kick.webp","context":"","input":[["Low"]],
+        {"slug":"low-kick","name":"Low kick","image":"moves/2-low-kick.webp","clip":"moves/2-low-kick.mp4","context":"","input":[["Low"]],
          "timings":[
           {"label":"Startup","value":"16","tone":"startup","sub":""},
           {"label":"Active","value":"17-21","tone":"active","sub":"5 F"},
@@ -593,7 +593,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F17"}
          ],
          "notes":[]},
-        {"slug":"body-kick","name":"Body kick","image":"moves/2-body-kick.webp","context":"","input":[["Kick"]],
+        {"slug":"body-kick","name":"Body kick","image":"moves/2-body-kick.webp","clip":"moves/2-body-kick.mp4","context":"","input":[["Kick"]],
          "timings":[
           {"label":"Startup","value":"23","tone":"startup","sub":""},
           {"label":"Active","value":"24-28","tone":"active","sub":"5 F"},
@@ -614,7 +614,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.22 m","tone":"","sub":"contact F25"}
          ],
          "notes":[]},
-        {"slug":"push-kick","name":"Push kick","image":"moves/2-push-kick.webp","context":"","input":[["Forward","Kick"]],
+        {"slug":"push-kick","name":"Push kick","image":"moves/2-push-kick.webp","clip":"moves/2-push-kick.mp4","context":"","input":[["Forward","Kick"]],
          "timings":[
           {"label":"Startup","value":"19","tone":"startup","sub":""},
           {"label":"Active","value":"20-24","tone":"active","sub":"5 F"},
@@ -635,7 +635,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.32 m","tone":"","sub":"contact F20"}
          ],
          "notes":[]},
-        {"slug":"short-knee","name":"Short knee","image":"moves/2-short-knee.webp","context":"","input":[["Back","Low"]],
+        {"slug":"short-knee","name":"Short knee","image":"moves/2-short-knee.webp","clip":"moves/2-short-knee.mp4","context":"","input":[["Back","Low"]],
          "timings":[
           {"label":"Startup","value":"13","tone":"startup","sub":""},
           {"label":"Active","value":"14-17","tone":"active","sub":"4 F"},
@@ -658,7 +658,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"strings","title":"Linked punches","moves":[
-        {"slug":"jab-jab","name":"1-1","image":"moves/2-jab-jab.webp","context":"Jab finish","input":[["Jab"],["Jab"]],
+        {"slug":"jab-jab","name":"1-1","image":"moves/2-jab-jab.webp","clip":"moves/2-jab-jab.mp4","context":"Jab finish","input":[["Jab"],["Jab"]],
          "timings":[
           {"label":"Startup","value":"10","tone":"startup","sub":""},
           {"label":"Active","value":"11-13","tone":"active","sub":"3 F"},
@@ -682,7 +682,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F12"}
          ],
          "notes":[]},
-        {"slug":"jab-cross","name":"1-2","image":"moves/2-jab-cross.webp","context":"Cross finish","input":[["Jab"],["Cross"]],
+        {"slug":"jab-cross","name":"1-2","image":"moves/2-jab-cross.webp","clip":"moves/2-jab-cross.mp4","context":"Cross finish","input":[["Jab"],["Cross"]],
          "timings":[
           {"label":"Startup","value":"12","tone":"startup","sub":""},
           {"label":"Active","value":"13-16","tone":"active","sub":"4 F"},
@@ -706,7 +706,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F15"}
          ],
          "notes":[]},
-        {"slug":"jab-jab-cross","name":"1-1-2","image":"moves/2-jab-jab-cross.webp","context":"Cross finish","input":[["Jab"],["Jab"],["Cross"]],
+        {"slug":"jab-jab-cross","name":"1-1-2","image":"moves/2-jab-jab-cross.webp","clip":"moves/2-jab-jab-cross.mp4","context":"Cross finish","input":[["Jab"],["Jab"],["Cross"]],
          "timings":[
           {"label":"Startup","value":"13","tone":"startup","sub":""},
           {"label":"Active","value":"14-17","tone":"active","sub":"4 F"},
@@ -730,7 +730,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"1.12 m","tone":"","sub":"contact F16"}
          ],
          "notes":[]},
-        {"slug":"jab-cross-jab","name":"1-2-1","image":"moves/2-jab-cross-jab.webp","context":"Jab finish","input":[["Jab"],["Cross"],["Jab"]],
+        {"slug":"jab-cross-jab","name":"1-2-1","image":"moves/2-jab-cross-jab.webp","clip":"moves/2-jab-cross-jab.mp4","context":"Jab finish","input":[["Jab"],["Cross"],["Jab"]],
          "timings":[
           {"label":"Startup","value":"10","tone":"startup","sub":""},
           {"label":"Active","value":"11-13","tone":"active","sub":"3 F"},
@@ -756,7 +756,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"grabs","title":"Grabs","moves":[
-        {"slug":"inside-trip","name":"Inside trip","image":"moves/2-inside-trip.webp","context":"","input":[["Throw"]],
+        {"slug":"inside-trip","name":"Inside trip","image":"moves/2-inside-trip.webp","clip":"moves/2-inside-trip.mp4","context":"","input":[["Throw"]],
          "timings":[
           {"label":"Startup","value":"13","tone":"startup","sub":""},
           {"label":"Active","value":"14-16","tone":"active","sub":"3 F"},
@@ -778,7 +778,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":""}
          ],
          "notes":[]},
-        {"slug":"turn-throw","name":"Turn throw","image":"moves/2-turn-throw.webp","context":"","input":[["Back","Throw"]],
+        {"slug":"turn-throw","name":"Turn throw","image":"moves/2-turn-throw.webp","clip":"moves/2-turn-throw.mp4","context":"","input":[["Back","Throw"]],
          "timings":[
           {"label":"Startup","value":"16","tone":"startup","sub":""},
           {"label":"Active","value":"17-19","tone":"active","sub":"3 F"},
@@ -800,7 +800,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":""}
          ],
          "notes":[]},
-        {"slug":"clinch","name":"Clinch","image":"moves/2-clinch.webp","context":"","input":[["Forward","Throw"]],
+        {"slug":"clinch","name":"Clinch","image":"moves/2-clinch.webp","clip":"moves/2-clinch.mp4","context":"","input":[["Forward","Throw"]],
          "timings":[
           {"label":"Startup","value":"12","tone":"startup","sub":""},
           {"label":"Active","value":"13-16","tone":"active","sub":"4 F"},
@@ -822,7 +822,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"clinch","title":"Clinch finishes","moves":[
-        {"slug":"clinch-short-knee","name":"Clinch short knee","image":"moves/2-clinch-short-knee.webp","context":"In the clinch","input":[["Low"]],
+        {"slug":"clinch-short-knee","name":"Clinch short knee","image":"moves/2-clinch-short-knee.webp","clip":"moves/2-clinch-short-knee.mp4","context":"In the clinch","input":[["Low"]],
          "timings":[
           {"label":"Startup","value":"13","tone":"startup","sub":""},
           {"label":"Active","value":"14-17","tone":"active","sub":"4 F"},
@@ -841,7 +841,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"contact F14"}
          ],
          "notes":["The opponent is let go as the knee starts."]},
-        {"slug":"clinch-inside-trip","name":"Clinch inside trip","image":"moves/2-clinch-inside-trip.webp","context":"In the clinch","input":[["Throw"]],
+        {"slug":"clinch-inside-trip","name":"Clinch inside trip","image":"moves/2-clinch-inside-trip.webp","clip":"moves/2-clinch-inside-trip.mp4","context":"In the clinch","input":[["Throw"]],
          "timings":[
           {"label":"Break","value":"9 F","tone":"grab","sub":"Tap Throw from F1"},
           {"label":"Release","value":"F23","tone":"grab","sub":""},
@@ -857,7 +857,7 @@ window.FRAME_DATA={
          "notes":[]}
     ]},
     {"id":"ground","title":"Breaks and ground","moves":[
-        {"slug":"grab-break","name":"Grab break","image":"moves/2-grab-break.webp","context":"Opponent grabs you","input":[["Throw"]],
+        {"slug":"grab-break","name":"Grab break","image":"moves/2-grab-break.webp","clip":"moves/2-grab-break.mp4","context":"Opponent grabs you","input":[["Throw"]],
          "timings":[
           {"label":"Window","value":"8 F","tone":"grab","sub":"After grip or up to 5 F early"},
           {"label":"Recovery","value":"15 F","tone":"recovery","sub":"hitstop included"},
@@ -867,7 +867,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"against the opponent's inside trip"}
          ],
          "notes":[]},
-        {"slug":"breakfall","name":"Breakfall","image":"moves/2-breakfall.webp","context":"Hold in the air","input":[["Guard"]],
+        {"slug":"breakfall","name":"Breakfall","image":"moves/2-breakfall.webp","clip":"moves/2-breakfall.mp4","context":"Hold in the air","input":[["Guard"]],
          "timings":[
           {"label":"Full brace","value":"6 F","tone":"grab","sub":"before landing"},
           {"label":"Damage saved","value":"45%","tone":"plus","sub":""}
@@ -877,7 +877,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"ground-roll","name":"Roll","image":"moves/2-ground-roll.webp","context":"You are on the ground","input":[["Sidestep"]],
+        {"slug":"ground-roll","name":"Roll","image":"moves/2-ground-roll.webp","clip":"moves/2-ground-roll.mp4","context":"You are on the ground","input":[["Sidestep"]],
          "timings":[
           {"label":"Window","value":"29 F","tone":"grab","sub":"from landing, 0.48 s"},
           {"label":"Stand up","value":"118 F","tone":"recovery","sub":"after landing, rolling at once"}
@@ -888,7 +888,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"stand-up","name":"Stand up","image":"moves/2-stand-up.webp","context":"You are on the ground","input":[],
+        {"slug":"stand-up","name":"Stand up","image":"moves/2-stand-up.webp","clip":"moves/2-stand-up.mp4","context":"You are on the ground","input":[],
          "timings":[
           {"label":"Stand up","value":"89 F","tone":"recovery","sub":"after landing, no roll"},
           {"label":"Guard","value":"82 F","tone":"active","sub":"after landing, holding Guard"}
@@ -897,7 +897,7 @@ window.FRAME_DATA={
           {"label":"Sample","value":"0.72 m","tone":"","sub":"after the opponent's inside trip lands"}
          ],
          "notes":[]},
-        {"slug":"pin","name":"Pin","image":"moves/2-pin.webp","context":"Opponent is on the ground","input":[["Throw"]],
+        {"slug":"pin","name":"Pin","image":"moves/2-pin.webp","clip":"moves/2-pin.mp4","context":"Opponent is on the ground","input":[["Throw"]],
          "timings":[
           {"label":"Opens","value":"6 F","tone":"grab","sub":"after your inside trip lands"},
           {"label":"Window","value":"24 F","tone":"grab","sub":""},
@@ -910,7 +910,7 @@ window.FRAME_DATA={
           {"label":"Stop a bridge","value":"10","tone":"","sub":"stamina"}
          ],
          "notes":["Face them up close. One pin per fall. A roll beats a pin. Pins cannot win.","Hold Guard to apply pressure. Match the bridge direction once or tap Throw to release."]},
-        {"slug":"pin-escape","name":"Pin escape","image":"moves/2-pin-escape.webp","context":"You are pinned","input":[["Throw"]],
+        {"slug":"pin-escape","name":"Pin escape","image":"moves/2-pin-escape.webp","clip":"moves/2-pin-escape.mp4","context":"You are pinned","input":[["Throw"]],
          "timings":[
           {"label":"Quick escape","value":"+1 to +21 F","tone":"grab","sub":"after pin starts"},
           {"label":"Bridge","value":"18 F","tone":"active","sub":"from +22 F"}

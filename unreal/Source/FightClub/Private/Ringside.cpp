@@ -11,7 +11,9 @@
 #include "ProceduralMeshComponent.h"
 #include "RingsideState.h"
 #include "Engine/World.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "UnrealClient.h"
 
 ARingsideMode::ARingsideMode() {
     DefaultPawnClass=ARingsideArena::StaticClass();
@@ -136,6 +138,23 @@ void ARingsideArena::BeginPlay() {
         Session.command(fl::Menu::Catch);
         State->Capture=FParse::Param(FCommandLine::Get(),TEXT("FightCapture"));
     }
+    FString Script;
+    if(FParse::Value(FCommandLine::Get(),TEXT("FightClips="),Script)&&FParse::Value(FCommandLine::Get(),TEXT("FightFrames="),State->Reel.Folder)) {
+        TArray<FString> Lines;
+        FFileHelper::LoadFileToStringArray(Lines,*Script);
+        for(const FString& Line:Lines) {
+            TArray<FString> Part;
+            if(Line.ParseIntoArrayWS(Part)<4) continue;
+            auto& Take=State->Reel.Takes.AddDefaulted_GetRef();
+            Take.Name=Part[0];
+            Take.Swap=Part[1]==TEXT("1");
+            Take.Gap=FCString::Atof(*Part[2]);
+            for(int32 Index=0;Index+4<=Part[3].Len();Index+=4) Take.Keys.Add(uint16(FParse::HexNumber(*Part[3].Mid(Index,4))));
+        }
+        State->Reel.Frame=-FClipReel::Warm-FClipReel::Hold;
+        FApp::SetFixedDeltaTime(1./fl::ticksPerSecond);
+        FApp::SetUseFixedTimeStep(true);
+    }
     Match=State;
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,&ARingsideArena::ConnectionChanged);
     Audio->Start();
@@ -161,6 +180,10 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         Player->SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false));
         State.Ready=true;
     }
+    if(State.Reel.Takes.Num()) {
+        Film();
+        return;
+    }
     auto& Session=State.Session;
     for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
     State.Pointer(GetWorld()->GetGameViewport());
@@ -175,6 +198,62 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         State.Capture=false;
         FScreenshotRequest::RequestScreenshot(TEXT("FightClub-Impact"),false,true);
     }
+}
+
+void ARingsideArena::Film() {
+    auto& State=*Match;
+    auto& Reel=State.Reel;
+    auto& Fight=State.Session.game.fight;
+    if(FScreenshotRequest::IsScreenshotRequested()) return;
+    if(Reel.Take>=Reel.Takes.Num()) {
+        if(++Reel.Frame==FClipReel::Drain) FPlatformMisc::RequestExit(false);
+        return;
+    }
+    const auto& Take=Reel.Takes[Reel.Take];
+    if(Reel.Frame==-FClipReel::Warm-FClipReel::Hold) {
+        Fight.reset(State.Session.rigs,Take.Gap,Take.Swap);
+        State.Display.distance=Reel.Range=0;
+        Reel.Serial=Fight.serial;
+        Reel.Reports.Reset();
+    }
+    if(Reel.Frame>=0) {
+        Fight.tick(Take.Keys[2*Reel.Frame],Take.Keys[2*Reel.Frame+1]);
+        if(Fight.serial!=Reel.Serial) Reel.Reports+=FString::Printf(TEXT("%d:%d:%.1f,"),Reel.Frame+1,int32(Fight.last.result),Fight.last.damage);
+        Reel.Serial=Fight.serial;
+    }
+    Present(1.f/fl::ticksPerSecond,true);
+    const FString Folder=Reel.Folder/Take.Name;
+    if(Reel.Frame>=-FClipReel::Hold)
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%04d.png"),Reel.Frame+FClipReel::Hold+1),false,false);
+    if(++Reel.Frame*2<Take.Keys.Num()) return;
+    FFileHelper::SaveStringToFile(FString::Printf(TEXT("%d %s\n"),Reel.Frame+FClipReel::Hold,*Reel.Reports),*(Folder/TEXT("take.txt")));
+    Reel.Take++;
+    Reel.Frame=Reel.Take<Reel.Takes.Num()?-FClipReel::Warm-FClipReel::Hold:0;
+}
+
+void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds) {
+    using namespace fl;
+    Vec Back=cross(Lens.axis,up);
+    float Near=FLT_MAX,Far=-FLT_MAX,Top=0,Depth=0;
+    for(const auto& Fighter:Fight.player) {
+        Depth+=.5f*dot(Fighter.pos,Back);
+        for(Vec Point:Fighter.pose.at) {
+            Near=FMath::Min(Near,dot(Point,Lens.axis));
+            Far=FMath::Max(Far,dot(Point,Lens.axis));
+            Top=FMath::Max(Top,Point.y);
+        }
+    }
+    constexpr float Floor=-.1f,Side=.3f,Head=.42f,Tilt=.09f;
+    Top=FMath::Max(Top+Head,1.3f);
+    Vec Center=Lens.axis*(.5f*(Near+Far))+up*(.5f*(Floor+Top))+Back*Depth;
+    float Fit=.5f*FMath::Max((Top-Floor)*Lens.zoomY,(Far-Near+2*Side)*Lens.zoomX);
+    float Ease=Range?1-FMath::Exp(-6*DeltaSeconds):1;
+    Aim=mix(Aim,Center,Ease);
+    Range=FMath::Lerp(Range,Fit,Ease);
+    Lens.center=Aim;
+    Lens.eye=Aim+(Back*FMath::Cos(Tilt)+up*FMath::Sin(Tilt))*Range;
+    Lens.ray=unit(Aim-Lens.eye);
+    Lens.vertical=unit(cross(Lens.axis,Lens.ray));
 }
 
 void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
@@ -199,7 +278,8 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(Size.X<=0||Size.Y<=0) return;
     if(Game.panel==fl::Play) State.Elapsed+=DeltaSeconds;
     State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Game.view);
-    State.Hud.layout(State.Display,Game);
+    if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
+    else State.Hud.layout(State.Display,Game);
     const auto& Lens=State.Display.lens;
     UpdateMarks(*Marks,Fight,Lens,Game.view.clay);
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(1.f/Lens.zoomX)));
