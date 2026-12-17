@@ -2,6 +2,8 @@
 #include "CombatDrill.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
@@ -41,20 +43,42 @@ ARingsideArena::ARingsideArena() {
     Backdrop->SetCastShadow(false);
     Marks->SetCastShadow(false);
     Mat=Surface(TEXT("TrainingMat"));
-    auto Light=[this](const TCHAR* Name,FRotator Rotation,FLinearColor Color,float Intensity,bool Shadows) {
-        auto* Lamp=CreateDefaultSubobject<UDirectionalLightComponent>(FName(Name));
+    auto* Key=CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Key"));
+    Key->SetupAttachment(RootComponent);
+    Key->SetMobility(EComponentMobility::Movable);
+    Key->SetRelativeRotation(FRotator(-49,0,0));
+    Key->SetLightColor(FLinearColor(1,.94f,.86f));
+    Key->SetIntensity(3.65f);
+    Key->SetLightSourceAngle(3.f);
+    Key->SetCastDeepShadow(true);
+    Key->SetLightingChannels(true,true,false);
+    Key->ContactShadowLengthInWS=true;
+    Key->ContactShadowLength=3.f;
+    auto* Sky=CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
+    Sky->SetupAttachment(RootComponent);
+    Sky->SetMobility(EComponentMobility::Movable);
+    Sky->SetRelativeLocation(FVector(0,0,200));
+    Sky->SkyDistanceThreshold=350.f;
+    Sky->SetIntensity(.35f);
+    auto Panel=[this](const TCHAR* Name,FVector Position,FLinearColor Color,float Lux) {
+        auto* Lamp=CreateDefaultSubobject<URectLightComponent>(FName(Name));
         Lamp->SetupAttachment(RootComponent);
         Lamp->SetMobility(EComponentMobility::Movable);
-        Lamp->SetRelativeRotation(Rotation);
+        const FVector Aim=FVector(0,0,145)-Position;
+        Lamp->SetRelativeLocationAndRotation(Position,Aim.Rotation());
+        Lamp->SetSourceWidth(480);
+        Lamp->SetSourceHeight(230);
+        Lamp->SetAttenuationRadius(1800);
         Lamp->SetLightColor(Color);
-        Lamp->SetIntensity(Intensity);
-        Lamp->SetCastShadows(Shadows);
+        Lamp->SetIntensityUnits(ELightUnits::Candelas);
+        Lamp->SetIntensity(Lux*Aim.SizeSquared()*.0001);
+        Lamp->SetSpecularScale(.18f);
+        Lamp->SetCastShadows(false);
     };
-    Light(TEXT("Key"),FRotator(-52,31,0),FLinearColor(1,.94f,.85f),3.65f,true);
-    Light(TEXT("Fill"),FRotator(-18,-72,0),FLinearColor(.57f,.78f,1),2.52f,false);
-    Light(TEXT("Bounce"),FRotator(22,-174,0),FLinearColor(.96f,.89f,.84f),.84f,false);
-    Light(TEXT("Front"),FRotator(-9,2,0),FLinearColor(.89f,.94f,1),.93f,false);
-    Light(TEXT("Rim"),FRotator(-22,149,0),FLinearColor(1,.65f,.43f),3.05f,false);
+    Panel(TEXT("WindowLeft"),FVector(-320,-540,215),FLinearColor(.78f,.89f,1),2.35f);
+    Panel(TEXT("WindowRight"),FVector(-320,540,215),FLinearColor(.78f,.89f,1),2.35f);
+    Panel(TEXT("Rim"),FVector(420,0,350),FLinearColor(1,.82f,.64f),2.25f);
+    Panel(TEXT("MatBounce"),FVector(-240,0,-190),FLinearColor(1,.86f,.73f),.8f);
 }
 
 void ARingsideArena::BeginPlay() {

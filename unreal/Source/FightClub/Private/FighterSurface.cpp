@@ -18,7 +18,19 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         if(Name==TEXT("Fighter01")&&Groom->GetFName()==TEXT("Hair")) {
             Groom->SetGroomAsset(nullptr,nullptr);
             Groom->SetComponentTickEnabled(false);
-        } else Groom->SetUseCards(true);
+        } else {
+            Groom->SetLightingChannels(false,true,false);
+            Groom->SetUseCards(Groom->GetFName()!=TEXT("Eyelashes"));
+            for(int32 Slot=0;Slot<Groom->GetNumMaterials();++Slot) {
+                if(Groom->GetMaterialGeometryType(Slot)!=EHairGeometryType::Cards) continue;
+                if(auto* Hair=Groom->CreateDynamicMaterialInstance(Slot)) {
+                    Hair->SetScalarParameterValue(TEXT("HairRoughness"),.68f);
+                    Hair->SetScalarParameterValue(TEXT("MelaninVariationFine"),.22f);
+                    Hair->SetScalarParameterValue(TEXT("MelaninVariationRough"),.12f);
+                }
+            }
+            Groom->AddTickPrerequisiteActor(Actor.GetAttachParentActor());
+        }
     }
     TInlineComponentArray<USkeletalMeshComponent*> Parts(&Actor);
     for(auto* Part:Parts) {

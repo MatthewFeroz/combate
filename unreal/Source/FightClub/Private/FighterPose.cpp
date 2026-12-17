@@ -43,18 +43,54 @@ void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Figh
     State.Locals=Locals;
     if(!Fight) return;
     const auto& Player=Fight->player[Slot];
-    float Blink=1-fl::ramp(0,4,FMath::Abs(float(Fight->frame%(211+Player.id*28))-(Player.id?74:153)));
-    float Flinch=fl::sat(Player.recoil+Player.reaction.release)*fl::ramp(0,2,Player.reactionAge)*(1-fl::ramp(3,15,Player.reactionAge));
-    float Close=Player.vitality<=0?fl::ramp(0,7,Fight->finishAge):FMath::Max(Blink,Flinch);
-    float Effort=fl::sat(.23f+Flinch*.65f+Player.body.felt()*.26f);
+    const auto& Other=Fight->player[1-Slot];
+    const auto& Head=Player.pose.rotation[fl::Head];
+    const fl::Vec Eyes=Player.pose.at[fl::Head]+Head*Fight->rigs[Player.id].eyeLine;
+    const fl::Vec Target=Other.pose.at[fl::Head]+Other.pose.rotation[fl::Head]*Fight->rigs[Other.id].eyeLine;
+    const fl::Vec Gaze=Head.inverse()*fl::unit(Target-Eyes,Head.z);
+    const float Relax=Player.vitality<=0?fl::ramp(0,12,Fight->finishAge):0;
+    const float Blink=1-fl::ramp(0,4,FMath::Abs(float(Fight->frame%(211+Player.id*28))-(Player.id?74:153)));
+    const float Fatigue=fl::sat(1-Player.balance*.01f+.4f*Player.body.felt());
+    const float Breath=.5f+.5f*FMath::Sin(Player.breathPhase);
+    const float Strike=Player.move==fl::Idle?0:fl::ramp(0,Player.start(Player.move),Player.stateAge)*fl::ramp(0,10,Player.remaining());
+    const float Age=Player.vitality<=0?Fight->finishAge:Player.reactionAge;
+    const float Response=Player.vitality<=0?1.f:fl::sat(Player.recoil+Player.reaction.release);
+    const float Flinch=Response*fl::ramp(0,2,Age)*(1-fl::ramp(4,17,Age));
+    const auto& Hit=Fight->trade.damage>0&&Fight->trade.attacker!=Slot?Fight->trade:Fight->lastContact;
+    const bool Received=Hit.attacker!=Slot&&Hit.damage>0&&Fight->frame-Hit.frame<20;
+    const float Winded=Received&&Hit.region==fl::Torso?Flinch:0;
+    const float ContactSide=Hit.site==fl::LeftEye?1.f:Hit.site==fl::RightEye?-1.f:-fl::dot(Hit.travel,Player.interrupted.rotation[fl::Head].x);
+    const float Side=Received&&Hit.region==fl::Skull?ContactSide:0;
+    const float Effort=fl::sat(.18f+.43f*Strike+.24f*Player.body.felt()+.5f*Flinch);
+    const float Focus=(1-Flinch)*fl::ramp(0,.5f,Gaze.z);
     State.Curves.Reset();
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkL"),FMath::Max(Close,fl::ramp(32,100,Player.body.trauma[fl::LeftEye])));
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkR"),FMath::Max(Close,fl::ramp(32,100,Player.body.trauma[fl::RightEye])));
-    State.Curves.Emplace(TEXT("CTRL_expressions_browDownL"),Effort);
-    State.Curves.Emplace(TEXT("CTRL_expressions_browDownR"),Effort);
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerL"),Effort*.55f);
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerR"),Effort*.55f);
-    State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),.045f+.18f*Flinch);
+    auto Pair=[&](FName Left,FName Right,float Value,float Bias=0.f) {
+        State.Curves.Emplace(Left,fl::sat(Value+Bias)*(1-Relax));
+        State.Curves.Emplace(Right,fl::sat(Value-Bias)*(1-Relax));
+    };
+    const float Shut=Player.vitality<=0?fl::ramp(0,3,Age):FMath::Max(Blink,Flinch);
+    auto Injury=[&](fl::Site Eye) { return fl::ramp(20,100,Player.body.trauma[Eye]); };
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkL"),FMath::Max(Shut,Injury(fl::LeftEye)));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkR"),FMath::Max(Shut,Injury(fl::RightEye)));
+    Pair(TEXT("CTRL_expressions_eyeLookLeftL"),TEXT("CTRL_expressions_eyeLookLeftR"),Gaze.x*Focus*1.5f);
+    Pair(TEXT("CTRL_expressions_eyeLookRightL"),TEXT("CTRL_expressions_eyeLookRightR"),-Gaze.x*Focus*1.5f);
+    Pair(TEXT("CTRL_expressions_eyeLookUpL"),TEXT("CTRL_expressions_eyeLookUpR"),Gaze.y*Focus*1.7f);
+    Pair(TEXT("CTRL_expressions_eyeLookDownL"),TEXT("CTRL_expressions_eyeLookDownR"),-Gaze.y*Focus*1.7f);
+    Pair(TEXT("CTRL_expressions_browDownL"),TEXT("CTRL_expressions_browDownR"),Effort);
+    Pair(TEXT("CTRL_expressions_eyeSquintInnerL"),TEXT("CTRL_expressions_eyeSquintInnerR"),Effort*.55f);
+    auto Cheek=[&](fl::Site Eye,float Bias) {
+        return fl::sat((.14f*Strike+(.56f+.32f*Bias)*Flinch)*(1-Relax)+.28f*Injury(Eye));
+    };
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseL"),Cheek(fl::LeftEye,Side));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseR"),Cheek(fl::RightEye,-Side));
+    Pair(TEXT("CTRL_expressions_noseWrinkleL"),TEXT("CTRL_expressions_noseWrinkleR"),.32f*Flinch,.24f*Side*Flinch);
+    Pair(TEXT("CTRL_expressions_noseNostrilDilateL"),TEXT("CTRL_expressions_noseNostrilDilateR"),Breath*(.08f+.38f*Fatigue));
+    Pair(TEXT("CTRL_expressions_mouthUpperLipRaiseL"),TEXT("CTRL_expressions_mouthUpperLipRaiseR"),.26f*Flinch,.2f*Side*Flinch);
+    Pair(TEXT("CTRL_expressions_mouthCornerDepressL"),TEXT("CTRL_expressions_mouthCornerDepressR"),.16f*Effort+.24f*Winded);
+    Pair(TEXT("CTRL_expressions_mouthPressUL"),TEXT("CTRL_expressions_mouthPressUR"),.46f*Strike);
+    Pair(TEXT("CTRL_expressions_mouthPressDL"),TEXT("CTRL_expressions_mouthPressDR"),.46f*Strike);
+    const float Jaw=(.025f+(.025f+.16f*Fatigue)*Breath)*(1-Strike)+.23f*Flinch+.21f*Winded;
+    State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),FMath::Lerp(Jaw,.24f,Relax));
 }
 
 bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh) {

@@ -324,7 +324,13 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             } else {
                 float height=fight.rigs[other.id].bind[ankle].y;
                 Vec stance=tie.anchor+axis*.55f-side*.22f;
-                feet[foot]=mix(flat(start),stance,ramp(0,.12f,start.y-height))+up*height;
+                float lift=.58f*ramp(6,18,age);
+                Vec pivot=ballPivot(other.id);
+                Basis flatShoe=pose.rotation[ankle];
+                pose.rotation[ankle]=flatShoe*pitch(lift);
+                pose.forefoot[foot]=lift;
+                feet[foot]=mix(flat(start),stance,ramp(0,.12f,start.y-height))+
+                    flat(flatShoe*pivot-pose.rotation[ankle]*pivot);
             }
         } else if(index==tie.owner) {
             float step=foot==lead?ramp(0,8,age):ramp(7,15,age);
@@ -342,7 +348,7 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             feet[foot]+=axis*((foot==caught?.21f:.09f)*drive)+side*(.25f*drive)+up*(trail*(foot==caught?.55f:.76f));
             pose.rotation[ankle]=yaw(owner.stats().lead*trail*1.53f)*pose.rotation[ankle]*pitch(.78f*trail);
         }
-        feet[foot].y=std::max(feet[foot].y,soleHeight(pose.rotation[ankle],fight.rigs[fight.player[index].id],foot));
+        feet[foot].y=std::max(feet[foot].y,soleHeight(pose.rotation[ankle],fight.rigs[fight.player[index].id],foot,pose.forefoot[foot]));
     }
 }
 }
