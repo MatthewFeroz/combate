@@ -1,0 +1,42 @@
+[
+  {
+    "id": "angle-jab",
+    "status": "measured",
+    "fighter": "Striker",
+    "goal": "Step off line, jab and give the player a choice of exit.",
+    "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Combate experiments.",
+    "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt"],
+    "next": "Trace fitted knuckles and face triangles across the four slices of the scoring tick and the following tick. The Striker scores across 40.991 mm and the Grappler across 64.785 mm. Moving only the head target lost an early counter. See the rejected experiment in combat/README.md. Test where first surface contact actually occurs, including the missed counter.",
+    "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
+  },
+  {
+    "id": "hook-recovery",
+    "status": "queued",
+    "fighter": "Both",
+    "goal": "Keep the lead foot and elbow continuous when a jab interrupts a hook.",
+    "reference": "Combate hook-interrupt exposes an abrupt foot rotation on the first tick after the freeze.",
+    "drills": ["hook-hit", "hook-guard", "hook-miss", "hook-interrupt"],
+    "next": "Trace the ankle override through the four simulation slices. Test a continuous unwind about the forefoot, and measure the elbow separately.",
+    "accept": "Reduce the interruption peak on each rig. Keep clean and blocked timing, guard clearance, segment lengths and first fresh jabs. Inspect the actual heels and sleeves."
+  },
+  {
+    "id": "clinch-entry",
+    "status": "queued",
+    "fighter": "Grappler",
+    "goal": "Offer a controlled step from a defended jab into a contestable clinch.",
+    "reference": "Crossroads interviews emphasize flowing player-controlled exchanges. This transition is an original proposal.",
+    "drills": ["jab-string", "clinch-break", "clinch-duck", "turn-brace", "turn-pin"],
+    "next": "Add a blocked jab followed by an independently requested grip. Compare a late sidestep, a break and a counter with staying in guard.",
+    "accept": "The grip needs two reachable arms and grounded support. Defenders can break, duck, brace and escape. Neither a throw nor a pin wins the fight."
+  },
+  {
+    "id": "kick-recovery",
+    "status": "queued",
+    "fighter": "Both",
+    "goal": "Bring the raised leg down under control after an interrupted body kick.",
+    "reference": "Combate kick-interrupt exposes a knee jump. Gavagan and Sayers describe clean kick phases only.",
+    "drills": ["kick-hit", "kick-guard", "kick-miss", "kick-interrupt"],
+    "next": "Check existing local kick work before editing. Carry the knee and ankle velocity through interruption while keeping the support foot planted.",
+    "accept": "Reduce peak knee travel on both sides without passing through the other fighter, changing contact, floating the support foot or delaying the player's return."
+  }
+]

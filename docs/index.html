@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combate frame data</title>
+<style>
+:root {
+    --page: #0b0c0d;
+    --card: #141517;
+    --line: rgba(232, 239, 243, .14);
+    --text: #f2f1e9;
+    --muted: #b8c0c4;
+    --accent: #f3ead6;
+    --top: 6rem;
+    color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--top) + .75rem); }
+body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+}
+a { color: inherit; }
+.top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--page);
+    border-bottom: 1px solid var(--line);
+}
+.bar {
+    max-width: 96rem;
+    margin: 0 auto;
+    padding: .6rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.25rem;
+}
+h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+h1 span { color: var(--accent); }
+nav { display: flex; flex-wrap: wrap; gap: .35rem; }
+nav a {
+    padding: .3rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: .35rem;
+    text-decoration: none;
+    font-size: .95rem;
+    color: var(--muted);
+}
+nav a:hover, nav a:focus-visible { color: var(--text); border-color: var(--muted); }
+.fighters a { font-weight: 700; }
+.game { margin-left: auto; color: var(--text); font-size: .9rem; text-underline-offset: .23rem; }
+.game:hover, .game:focus-visible { color: white; }
+.fighters a[aria-current] { background: var(--accent); border-color: var(--accent); color: #14100c; }
+main { max-width: 96rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+h2 { margin: .25rem 0 0; font-size: 1.7rem; line-height: 1.2; }
+.stats { margin: .15rem 0 0; color: var(--muted); }
+.legend { max-width: 64rem; margin: .45rem 0 0; color: var(--muted); font-size: .9rem; }
+h3 {
+    margin: 2rem 0 .7rem;
+    padding-bottom: .3rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 1.15rem;
+}
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+    gap: .8rem;
+}
+.card {
+    display: grid;
+    grid-template-rows: auto auto auto auto auto 1fr;
+    align-content: start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    padding: .7rem .7rem .6rem;
+}
+@supports (grid-template-rows: subgrid) {
+    .card { grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; }
+}
+.card > * { min-width: 0; }
+.head { grid-row: 1; }
+.input { grid-row: 2; }
+.timings { grid-row: 3; }
+.shot { grid-row: 4; }
+.details { grid-row: 5; }
+.notes { grid-row: 6; }
+h4 { margin: 0; font-size: 1.2rem; line-height: 1.25; }
+.context { margin: 0; color: var(--accent); font-size: .85rem; }
+.input { margin: .3rem 0 .6rem; align-self: start; }
+kbd {
+    display: inline-block;
+    min-width: 1.7em;
+    padding: .05rem .4rem;
+    border: 1px solid rgba(232, 239, 243, .35);
+    border-bottom-width: 2px;
+    border-radius: .3rem;
+    background: #162129;
+    font: 700 .9rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-align: center;
+}
+.join { color: var(--muted); margin: 0 .2rem; }
+.other { display: block; margin-top: .25rem; color: var(--muted); font-size: .8rem; }
+.rows { margin: 0; align-self: start; }
+.row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: baseline;
+    column-gap: .6rem;
+    min-height: 1.95rem;
+    padding: .2rem .55rem;
+    border-left: 3px solid var(--tone, transparent);
+    background: var(--tint, rgba(232, 239, 243, .045));
+    margin-bottom: 2px;
+}
+.row dt { grid-area: 1 / 1; color: var(--text); font-size: .9rem; }
+.row dd { margin: 0; }
+.row .value {
+    grid-area: 1 / 3;
+    font-size: 1.08rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--ink, #fff);
+}
+.row .sub {
+    grid-area: 1 / 2;
+    color: var(--muted);
+    font-size: .78rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.row .sub.long { grid-area: 2 / 1 / 3 / -1; text-align: left; padding-bottom: .15rem; }
+.startup { --tone: #ffb962; --tint: rgba(255, 185, 98, .15); }
+.active { --tone: #97df91; --tint: rgba(151, 223, 145, .14); }
+.recovery { --tone: #8497cf; --tint: rgba(101, 122, 179, .24); }
+.grab { --tone: #cb9dea; --tint: rgba(203, 157, 234, .14); }
+.plus { --tone: #97df91; --ink: #a9eda3; }
+.minus { --tone: #ff604e; --ink: #ff8f81; }
+.even { --tone: #9bcbd7; }
+.ko { --ink: var(--accent); }
+.shot {
+    margin: .6rem 0 0;
+    width: 100%;
+    align-self: start;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: .3rem;
+    background: #000;
+}
+.shot img, .shot video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot video { cursor: pointer; }
+.details { margin-top: .6rem; }
+.notes { margin: .45rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .85rem; align-self: start; }
+.notes:empty, [hidden] { display: none !important; }
+.keys { width: 100%; max-width: 40rem; border-collapse: collapse; font-size: .95rem; }
+.keys th, .keys td { padding: .3rem .6rem; border-bottom: 1px solid var(--line); text-align: left; }
+.keys th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+.missing { max-width: 40rem; padding: 2rem 0; }
+code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+@media (max-width: 68rem) {
+    .sections { order: 1; width: 100%; }
+}
+@media (max-width: 40rem) {
+    .bar { padding: .5rem .75rem; gap: .4rem; }
+    .game { font-size: .8rem; }
+    h1 { display: grid; font-size: .85rem; line-height: 1.15; }
+    .fighters { margin-left: auto; }
+    nav a { padding: .28rem .48rem; font-size: .86rem; }
+    .sections { justify-content: space-between; width: 100%; gap: .12rem; }
+    .sections a { padding: .3rem .18rem; border-color: transparent; font-size: .83rem; }
+    .sections a:hover, .sections a:focus-visible { border-color: var(--muted); }
+    main { padding: .75rem .75rem 3rem; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    h2 { font-size: 1.45rem; }
+    .keys { font-size: .86rem; }
+    .keys th, .keys td { padding: .3rem .25rem; }
+}
+@media (max-width: 23rem) {
+    .fighters a, .game { font-size: .76rem; }
+    .game { max-width: 4.2rem; line-height: 1.2; text-align: right; }
+    .sections a { padding-inline: 0; font-size: .78rem; }
+}
+@media (max-height: 480px) { .top { position: static; } }
+</style>
+</head>
+<body>
+<header class="top">
+    <div class="bar">
+        <h1><span>Combate</span> frame data</h1>
+        <nav class="fighters" aria-label="Fighter"></nav>
+        <nav class="sections" aria-label="Sections"></nav>
+        <a class="game" href="https://github.com/MatthewFeroz/combate/releases/latest">Mac download</a>
+    </div>
+</header>
+<main id="app"></main>
+<script src="data.js?v=be58955ef130"></script>
+<script>
+(function () {
+    var data = window.FRAME_DATA, app = document.getElementById('app');
+    var top = document.querySelector('.top');
+    var fighterNav = document.querySelector('.fighters'), sectionNav = document.querySelector('.sections');
+    if (!data || !data.fighters) {
+        app.innerHTML = '<p class="missing">Move data is missing. Run <code>make frame-data</code> in the project folder and reload.</p>';
+        return;
+    }
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+    }
+    function tidy(text) {
+        return text.replace(/(^|[\s(])-(?=\d)/g, '$1−').replace(/(\d)-(?=\d)/g, '$1–');
+    }
+    var version = new URL(document.querySelector('script[src]').src).search;
+    var keys = {};
+    data.controls.forEach(function (control) { keys[control.token] = control; });
+    function keyLine(input, slot) {
+        return input.map(function (chord) {
+            return chord.map(function (token) {
+                var label = keys[token][slot];
+                return chord.length > 1 && label.includes(' or ') ? '(' + label + ')' : label;
+            }).join(' + ');
+        }).join(', ');
+    }
+    function inputLine(input) {
+        var line = el('p', 'input');
+        if (!input.length) {
+            line.appendChild(el('span', 'other', 'No input'));
+            return line;
+        }
+        input.forEach(function (chord, index) {
+            if (index) line.appendChild(el('span', 'join', ','));
+            chord.forEach(function (token, part) {
+                if (part) line.appendChild(el('span', 'join', '+'));
+                line.appendChild(el('kbd', '', keys[token].p1));
+            });
+        });
+        line.appendChild(el('span', 'other', 'P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
+        return line;
+    }
+    function rows(list, className) {
+        var block = el('dl', 'rows ' + className);
+        list.forEach(function (item) {
+            var row = el('div', 'row ' + item.tone);
+            row.appendChild(el('dt', '', item.label));
+            if (item.sub) row.appendChild(el('dd', item.sub.length > 18 ? 'sub long' : 'sub', tidy(item.sub)));
+            row.appendChild(el('dd', 'value', tidy(item.value)));
+            block.appendChild(row);
+        });
+        return block;
+    }
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function run(clip, play) {
+        if (play) {
+            delete clip.dataset.held;
+            var started = clip.play();
+            if (started) started.catch(function () {});
+        } else {
+            clip.dataset.held = '1';
+            clip.pause();
+        }
+    }
+    var watcher = window.IntersectionObserver && new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            var clip = entry.target, started;
+            if (!entry.isIntersecting) clip.pause();
+            else if (!clip.dataset.held && (started = clip.play())) started.catch(function () {});
+        });
+    }, {threshold: .2});
+    function card(move, fighter) {
+        var node = el('article', 'card');
+        node.id = fighter.slug + '-move-' + move.slug;
+        var head = el('header', 'head');
+        head.appendChild(el('h4', '', move.name));
+        if (move.context) head.appendChild(el('p', 'context', move.context));
+        node.appendChild(head);
+        node.appendChild(inputLine(move.input));
+        node.appendChild(rows(move.timings, 'timings'));
+        var shot = el('figure', 'shot'), label = fighter.name + ' ' + move.name;
+        function still() {
+            var image = new Image();
+            image.alt = label;
+            image.decoding = 'async';
+            image.onerror = function () { shot.remove(); };
+            shot.appendChild(image);
+            image.src = move.image + version;
+        }
+        if (move.clip) {
+            var clip = el('video');
+            clip.muted = clip.loop = clip.playsInline = true;
+            clip.preload = 'metadata';
+            clip.poster = move.image + version;
+            clip.tabIndex = 0;
+            clip.setAttribute('role', 'button');
+            clip.setAttribute('aria-label', 'Play ' + label);
+            clip.onplay = function () { clip.setAttribute('aria-label', 'Pause ' + label); };
+            clip.onpause = function () { clip.setAttribute('aria-label', 'Play ' + label); };
+            clip.onerror = function () { clip.remove(); still(); };
+            clip.onclick = function () { run(clip, clip.paused); };
+            clip.onkeydown = function (event) {
+                if (event.key !== ' ' && event.key !== 'Enter') return;
+                event.preventDefault();
+                if (!event.repeat) run(clip, clip.paused);
+            };
+            if (calm) clip.dataset.held = '1';
+            shot.appendChild(clip);
+            clip.src = move.clip + version;
+            if (watcher) watcher.observe(clip);
+            else clip.autoplay = !calm;
+        } else still();
+        node.appendChild(shot);
+        node.appendChild(rows(move.details, 'details'));
+        var notes = el('ul', 'notes');
+        move.notes.forEach(function (note) { notes.appendChild(el('li', '', note)); });
+        node.appendChild(notes);
+        return node;
+    }
+    function controls(fighter) {
+        var section = el('section');
+        section.id = fighter.slug + '-controls';
+        section.appendChild(el('h3', '', 'Controls'));
+        var table = el('table', 'keys'), header = el('tr');
+        ['Action', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
+        table.appendChild(header);
+        data.controls.forEach(function (control) {
+            if (control.token === 'Back' || control.token === 'Forward' || control.token === 'Sidestep') return;
+            var line = el('tr');
+            [control.token, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
+            table.appendChild(line);
+        });
+        section.appendChild(table);
+        section.appendChild(el('p', 'legend', 'Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
+        return section;
+    }
+    var pages = {};
+    data.fighters.forEach(function (fighter) {
+        var page = el('section', 'fighter');
+        page.id = fighter.slug;
+        page.hidden = true;
+        page.appendChild(el('h2', '', fighter.name));
+        page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
+        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips play at game speed. Click one to pause.'));
+        page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
+        fighter.groups.forEach(function (group) {
+            if (!group.moves.length) return;
+            var section = el('section');
+            section.id = fighter.slug + '-' + group.id;
+            section.appendChild(el('h3', '', group.title));
+            var grid = el('div', 'cards');
+            group.moves.forEach(function (move) { grid.appendChild(card(move, fighter)); });
+            section.appendChild(grid);
+            page.appendChild(section);
+        });
+        page.appendChild(controls(fighter));
+        app.appendChild(page);
+        pages[fighter.slug] = fighter;
+    });
+    var current = '';
+    function show() {
+        var hash = location.hash.slice(1);
+        var slug = hash.split('-')[0];
+        if (!Object.prototype.hasOwnProperty.call(pages, slug)) slug = current || data.fighters[0].slug;
+        var rest = hash.indexOf(slug + '-') === 0 ? hash.slice(slug.length) : '';
+        var fighter = pages[slug];
+        if (slug !== current) {
+            current = slug;
+            data.fighters.forEach(function (other) { document.getElementById(other.slug).hidden = other.slug !== slug; });
+            sectionNav.textContent = '';
+            fighter.groups.concat([{id: 'controls', title: 'Controls', moves: [1]}]).forEach(function (group) {
+                if (!group.moves.length) return;
+                var link = el('a', '', ({strings: 'Strings', clinch: 'Clinch', ground: 'Ground'})[group.id] || group.title);
+                link.href = '#' + slug + '-' + group.id;
+                sectionNav.appendChild(link);
+            });
+            document.title = fighter.name + ' frame data · Combate';
+        }
+        var kept = rest === '-controls' || fighter.groups.some(function (group) { return rest === '-' + group.id; }) ? rest : '';
+        fighterNav.textContent = '';
+        data.fighters.forEach(function (other) {
+            var link = el('a', '', other.name);
+            link.href = '#' + other.slug + kept;
+            if (other.slug === slug) link.setAttribute('aria-current', 'page');
+            fighterNav.appendChild(link);
+        });
+        measureHeader();
+        var target = hash && document.getElementById(hash);
+        if (target && target !== document.getElementById(slug)) target.scrollIntoView();
+        else if (hash) window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', show);
+    function measureHeader() {
+        var height = getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0;
+        document.documentElement.style.setProperty('--top', height + 'px');
+    }
+    window.addEventListener('resize', measureHeader);
+    show();
+})();
+</script>
+</body>
+</html>

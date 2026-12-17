@@ -1,0 +1,32 @@
+COMBATE
+Mac preview
+
+Review PREVIEW-TERMS.txt before playing. Move Combate.app to Applications
+and open it. No Unreal Editor installation or account is required.
+
+This free preview is locally signed and has no Apple notarization.
+macOS may block it on first launch. Compare your ZIP's SHA-256 with the
+checksum posted at https://github.com/MatthewFeroz/combate/releases
+and follow Apple's guidance if you trust the download.
+https://support.apple.com/guide/mac-help/mh40616/mac
+
+Choose with the arrow keys and confirm with Enter.
+3   Fight CPU      2   Local versus      1   Training
+
+H   Controls       Esc   Pause or resume       Command-Q   Quit
+
+                         Player 1             Player 2
+Move                     WASD                 Arrow keys
+Guard                    Space                L
+Crouch                   Left Shift           Right Shift
+Jab and cross            F and G              J and K
+Low kick and body kick   V and B              N and M
+Throw and escape         R                    U
+
+Step close, then tap F followed by G for a jab and cross.
+Press toward the opponent with Throw to enter a clinch.
+In training, press 7 to study a move, 6 to stop on impact and 8 for
+the frame meter. Use comma and period to rewind and step forward.
+
+Frame data and replays
+https://matthewferoz.github.io/combate/

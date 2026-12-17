@@ -1,0 +1,20 @@
+Combate · Mac preview
+End user license agreement
+
+By installing or playing this preview, you agree to these terms. If you do
+not agree, please do not install or play it.
+
+You may install and play the compiled Combate preview for free. You may
+use the Unreal Engine and other Epic licensed technology in object code
+only as an inseparable part of this preview, to the extent needed to play
+it. This agreement gives no permission to extract or incorporate that
+technology or the included character assets into other products, services
+or projects.
+
+The preview is provided as is. To the extent permitted by applicable law,
+all representations, warranties, conditions and liabilities relating to the
+Unreal Engine and other Epic licensed technology in the preview are expressly
+disclaimed. Your rights under laws that cannot be waived are unaffected.
+
+These terms cover the compiled game. Third-party components remain subject
+to their own licenses. See CREDITS.txt and the accompanying notices.

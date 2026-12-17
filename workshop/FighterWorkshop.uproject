@@ -1,0 +1,10 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.9",
+    "Description": "Combate body fitting studies",
+    "Plugins": [
+        { "Name": "MetaHumanCharacter", "Enabled": true },
+        { "Name": "PythonScriptPlugin", "Enabled": true },
+        { "Name": "AndroidFileServer", "Enabled": false }
+    ]
+}

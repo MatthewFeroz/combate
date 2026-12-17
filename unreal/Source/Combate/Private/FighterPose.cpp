@@ -1,0 +1,214 @@
+#include "FighterPose.h"
+#include "Animation/AnimInstanceProxy.h"
+#include "Animation/AnimNodeBase.h"
+#include "BoneContainer.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "TwoBoneIK.h"
+#include "Motion.hpp"
+#include "DNAAssetUserData.h"
+#include "DNA.h"
+
+namespace {
+struct FFighterProxy final : FAnimInstanceProxy {
+    using FAnimInstanceProxy::FAnimInstanceProxy;
+    TArray<FTransform> Locals;
+    TArray<TPair<FName,float>> Curves;
+    void UpdateAnimationNode(const FAnimationUpdateContext&) override { UpdateCounter.Increment(); }
+    bool Evaluate(FPoseContext& Output) override {
+        Output.ResetToRefPose();
+        const FBoneContainer& Bones=Output.Pose.GetBoneContainer();
+        for(FCompactPoseBoneIndex Compact:Output.Pose.ForEachBoneIndex()) {
+            int32 Index=Bones.MakeMeshPoseIndex(Compact).GetInt();
+            if(Locals.IsValidIndex(Index)) Output.Pose[Compact]=Locals[Index];
+        }
+        for(const auto& Pair:Curves) Output.Curve.Set(Pair.Key,Pair.Value);
+        return true;
+    }
+};
+FVector World(fl::Vec V) {return FVector(-V.z,V.x,V.y);}
+FQuat Frame(FVector First,FVector Second) {
+    return FRotationMatrix::MakeFromXY(First,Second).ToQuat();
+}
+FQuat Orientation(const fl::Basis& Basis) {return Frame(World(Basis.x),World(Basis.z));}
+void Drive(USkeletalMeshComponent& Component,const TArray<FTransform>& Locals,const fl::Fight* Fight=nullptr,int32 Slot=0) {
+    CastChecked<UFighterPose>(Component.GetAnimInstance())->Submit(Locals,Fight,Slot);
+    Component.TickAnimation(1.f/fl::ticksPerSecond,false);
+    Component.RefreshBoneTransforms();
+}
+}
+FAnimInstanceProxy* UFighterPose::CreateAnimInstanceProxy() {return new FFighterProxy(this);}
+void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Fight,int32 Slot) {
+    auto& State=GetProxyOnGameThread<FFighterProxy>();
+    State.Locals=Locals;
+    if(!Fight) return;
+    const auto& Player=Fight->player[Slot];
+    float Blink=1-fl::ramp(0,4,FMath::Abs(float(Fight->frame%(211+Player.id*28))-(Player.id?74:153)));
+    float Flinch=fl::sat(Player.recoil+Player.reaction.release)*fl::ramp(0,2,Player.reactionAge)*(1-fl::ramp(3,15,Player.reactionAge));
+    float Close=Player.vitality<=0?fl::ramp(0,7,Fight->finishAge):FMath::Max(Blink,Flinch);
+    float Effort=fl::sat(.23f+Flinch*.65f+Player.body.felt()*.26f);
+    State.Curves.Reset();
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkL"),FMath::Max(Close,fl::ramp(32,100,Player.body.trauma[fl::LeftEye])));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkR"),FMath::Max(Close,fl::ramp(32,100,Player.body.trauma[fl::RightEye])));
+    State.Curves.Emplace(TEXT("CTRL_expressions_browDownL"),Effort);
+    State.Curves.Emplace(TEXT("CTRL_expressions_browDownR"),Effort);
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerL"),Effort*.55f);
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerR"),Effort*.55f);
+    State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),.045f+.18f*Flinch);
+}
+
+bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh) {
+    for(auto* Component:{&Skin,&HeadMesh}) {
+        Component->SetComponentTickEnabled(false);
+        Component->bEnableUpdateRateOptimizations=false;
+        Component->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+        Component->SetForcedLOD(1);
+        Component->SetDisablePostProcessBlueprint(false);
+        Component->SetAnimInstanceClass(UFighterPose::StaticClass());
+        Component->UpdateLODStatus();
+        if(!Cast<UFighterPose>(Component->GetAnimInstance())) return false;
+    }
+    const auto* Data=Skin.GetSkeletalMeshAsset()->GetAssetUserData<UDNAAssetUserData>();
+    if(!Skin.GetPostProcessInstance()||!HeadMesh.GetPostProcessInstance()) return false;
+    const auto& Ref=Skin.GetSkeletalMeshAsset()->GetRefSkeleton();
+    const auto& Head=HeadMesh.GetSkeletalMeshAsset()->GetRefSkeleton();
+    Local=Ref.GetRefBonePose();
+    Rest=Local;
+    for(int32 I=1;I<Rest.Num();++I) Rest[I]*=Rest[Ref.GetParentIndex(I)];
+    Global=Rest;
+    FaceLocal=Head.GetRefBonePose();
+    for(int32 I=0;I<Head.GetNum();++I) {
+        const int32 Other=Ref.FindBoneIndex(Head.GetBoneName(I));
+        if(Other!=INDEX_NONE) Shared.Emplace(I,Other);
+    }
+    bool Ready=true;
+    auto Bone=[&](FName Name) {
+        int32 Index=Ref.FindBoneIndex(Name);
+        if(Index==INDEX_NONE) {
+            UE_LOG(LogTemp,Error,TEXT("No MetaHuman bone %s"),*Name.ToString());
+            Ready=false;
+        }
+        return Index;
+    };
+    int32 Part=0;
+    for(const auto* Name:{TEXT("pelvis"),TEXT("spine_01"),TEXT("spine_02"),TEXT("spine_03"),TEXT("spine_04"),
+                          TEXT("spine_05"),TEXT("neck_01"),TEXT("neck_02"),TEXT("head")}) Trunk[Part++]=Bone(FName(Name));
+    for(int32 Side:{0,1}) {
+        FSide& L=Limbs[Side];
+        auto Find=[&](FString Base){return Bone(FName(*(Base+(Side?TEXT("_r"):TEXT("_l")))));};
+        L.Collar=Find(TEXT("clavicle")); L.Shoulder=Find(TEXT("upperarm")); L.Elbow=Find(TEXT("lowerarm")); L.Wrist=Find(TEXT("hand"));
+        L.Hip=Find(TEXT("thigh")); L.Knee=Find(TEXT("calf")); L.Ankle=Find(TEXT("foot")); L.Toe=Find(TEXT("ball"));
+        int32 Digit=0;
+        for(const auto* Stem:{TEXT("thumb"),TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")}) {
+            for(int32 I=0;I<3;++I) L.Finger[Digit][I]=Find(FString::Printf(TEXT("%s_0%d"),Stem,I+1));
+            ++Digit;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Combate MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
+        *GetNameSafe(Skin.GetSkeletalMeshAsset()),Ref.GetNum(),*GetPathNameSafe(Data?Data->DNAAsset.Get():nullptr),
+        *GetNameSafe(Skin.GetPostProcessInstance()),Shared.Num());
+    return Ready&&!Shared.IsEmpty();
+}
+
+void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
+    if(!Body.IsValid()||!Face.IsValid()) return;
+    const auto& Player=Fight.player[Slot];
+    const auto& Rig=Fight.rigs[Player.id];
+    const fl::Pose Pose=Fight.displayPose(Slot);
+    const auto& Ref=Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+    const auto& BindPose=Ref.GetRefBonePose();
+    auto Joint=[&](int32 Bone){return World(Pose.at[Bone]-Player.pos)*100;};
+    auto Rotation=[&](int32 Bone){return Orientation(Pose.rotation[Bone]);};
+    auto BindPoint=[&](int32 I){return Rest[I].GetLocation();};
+    auto Point=[&](int32 I){return Global[I].GetLocation();};
+    auto Turn=[&](int32 I,FQuat Delta) {
+        const int32 Parent=Ref.GetParentIndex(I);
+        Local[I].SetRotation((Global[Parent].GetRotation().Inverse()*Delta*Rest[I].GetRotation()).GetNormalized());
+        Global[I]=Local[I]*Global[Parent];
+    };
+    auto Child=[&](int32 I){return Global[Ref.GetParentIndex(I)].TransformPosition(BindPose[I].GetLocation());};
+    const FQuat Pelvis=Rotation(fl::Root),Waist=Rotation(fl::Waist),Chest=Rotation(fl::Chest);
+    const FQuat Neck=Rotation(fl::Neck),Head=Rotation(fl::Head);
+    const FVector HipCenter=(Joint(fl::Hip)+Joint(fl::RHip))*.5;
+    const FVector BindHips=(BindPoint(Limbs[0].Hip)+BindPoint(Limbs[1].Hip))*.5;
+    const FVector Origin=HipCenter-Pelvis.RotateVector(BindHips-BindPoint(Trunk[0]));
+    Local[Trunk[0]].SetTranslation(Global[Ref.GetParentIndex(Trunk[0])].InverseTransformPosition(Origin));
+    Turn(Trunk[0],Pelvis);
+    Turn(Trunk[1],FQuat::Slerp(Pelvis,Waist,.4));
+    Turn(Trunk[2],FQuat::Slerp(Pelvis,Waist,.8));
+    Turn(Trunk[3],Waist);
+    Turn(Trunk[4],FQuat::Slerp(Waist,Chest,.65));
+    Turn(Trunk[5],Chest);
+    Turn(Trunk[6],Neck);
+    Turn(Trunk[7],FQuat::Slerp(Neck,Head,.33));
+    Turn(Trunk[8],Head);
+    for(int32 Side:{0,1}) {
+        const auto& L=Limbs[Side];
+        const int32 S=fl::Shoulder+Side*fl::sideStride,H=fl::Hip+Side*fl::sideStride;
+        FVector Base=Child(L.Collar);
+        FVector CollarAxis=Chest.RotateVector(BindPoint(L.Shoulder)-BindPoint(L.Collar));
+        Turn(L.Collar,FQuat::FindBetweenVectors(CollarAxis,Joint(S)-Base)*Chest);
+        auto Limb=[&](int32 First,int32 Middle,int32 End,int32 Source,FVector Target,bool Arm) {
+            const FVector Start=Child(First);
+            const FVector Upper=BindPoint(Middle)-BindPoint(First);
+            const FVector Lower=BindPoint(End)-BindPoint(Middle);
+            const double A=Upper.Length(),B=Lower.Length();
+            const FVector Axis=(Target-Start).GetSafeNormal();
+            const double Distance=FMath::Clamp((Target-Start).Length(),FMath::Abs(A-B)+.1,A+B-.005);
+            const FVector Goal=Start+Axis*Distance;
+            FVector Pole=Joint(Source+1);
+            if(Arm) {
+                const FVector BaseJoint=Joint(Source);
+                const auto Aim=FQuat::FindBetweenNormals((Target-BaseJoint).GetSafeNormal(),Axis);
+                Pole=Start+Aim.RotateVector(Pole-BaseJoint);
+            }
+            FVector Bend,Tip;
+            AnimationCore::SolveTwoBoneIK(Start,Pole,Goal,Pole,Goal,Bend,Tip,A,B,false,1.,1.);
+            const FVector Proximal=Bend-Start,Distal=Tip-Bend;
+            if(Arm) {
+                Turn(First,Frame(Proximal,Distal)*Frame(Upper,Lower).Inverse());
+                Turn(Middle,Frame(Distal,-Proximal)*Frame(Lower,-Upper).Inverse());
+            } else {
+                const FQuat Thigh=Rotation(Source),Shin=Rotation(Source+1);
+                Turn(First,FQuat::FindBetweenVectors(Thigh.RotateVector(Upper),Proximal)*Thigh);
+                Turn(Middle,FQuat::FindBetweenVectors(Shin.RotateVector(Lower),Distal)*Shin);
+            }
+        };
+        Limb(L.Shoulder,L.Elbow,L.Wrist,S,Joint(S+2),true);
+        const FVector Along=(BindPoint(L.Finger[2][0])-BindPoint(L.Wrist)).GetSafeNormal();
+        const FVector Across=(BindPoint(L.Finger[1][0])-BindPoint(L.Finger[4][0])).GetSafeNormal();
+        const FVector Palm=(Along^Across).GetSafeNormal()*(Side?1.:-1.);
+        const FVector Forward=World(Pose.rotation[S+2]*Rig.handAxis(Side));
+        const FVector Inward=World(Pose.rotation[S+2]*Rig.palm[Side]);
+        Turn(L.Wrist,Frame(Forward,Inward)*Frame(Along,Palm).Inverse());
+        for(int32 Digit=0;Digit<5;++Digit) {
+            const auto& Chain=L.Finger[Digit];
+            const FVector First=(BindPoint(Chain[1])-BindPoint(Chain[0])).GetSafeNormal();
+            const FVector Curl=(First^(Digit?Palm:-Across)).GetSafeNormal();
+            const double Angles[]={Digit?1.03:.43,Digit?1.34:.67,Digit?.84:.62};
+            for(int32 K=0;K<3;++K) {
+                const int32 I=Chain[K];
+                const FVector Axis=Rest[I].InverseTransformVectorNoScale(Curl);
+                Local[I].SetRotation(BindPose[I].GetRotation()*FQuat(Axis,Angles[K]*Pose.grip[Side]));
+            }
+        }
+        const FVector Toe=BindPoint(L.Toe)-BindPoint(L.Ankle);
+        FQuat Foot=Rotation(H+2)*FQuat::FindBetweenVectors(FVector(Toe.X,Toe.Y,0),FVector::RightVector);
+        FVector Ankle=Joint(H+2);
+        const double Clearance=FMath::Max(0.,double(Pose.at[H+2].y-fl::soleHeight(Pose.rotation[H+2],Rig,Side))*100.);
+        if(Clearance<8) {
+            const FVector3f Down(Foot.UnrotateVector(-FVector::UpVector));
+            float Support=-FLT_MAX;
+            for(const FVector3f& Vertex:Soles[Side]) Support=FMath::Max(Support,Vertex|Down);
+            const double Ground=Support+.03+Clearance-Player.pos.y*100.;
+            Ankle.Z=FMath::Lerp(Ground,Ankle.Z,FMath::SmoothStep(0.,8.,Clearance));
+        }
+        Limb(L.Hip,L.Knee,L.Ankle,H,Ankle,false);
+        Turn(L.Ankle,Foot);
+    }
+    Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
+    Drive(*Body.Get(),Local);
+    const auto Posed=Body->GetBoneSpaceTransformsView();
+    for(const auto& Pair:Shared) FaceLocal[Pair.Key]=Posed[Pair.Value];
+    Drive(*Face.Get(),FaceLocal,&Fight,Slot);
+}

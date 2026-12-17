@@ -1,0 +1,17 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Content/FightData/
+Content/CombatData/
+Content/Arena/
+Content/MetaHumans/
+Content/FightGear/
+Content/FightLook/
+*.xcodeproj/
+*.xcworkspace/
+*.sln
+*.slnx
+.vs/
+Build/Mac/FileOpenOrder/
+Build/Mac/*.PackageVersionCounter

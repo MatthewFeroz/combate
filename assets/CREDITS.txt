@@ -1,0 +1,20 @@
+Combate
+
+Combate uses Unreal® Engine. Unreal® is a trademark or registered trademark
+of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+
+The playable fighters were created with MetaHuman. The source distribution
+includes no Creator characters, face rigs or MetaHuman assets.
+
+The simulation's joint measurements, collision hulls and sparse support
+samples are modified derivatives of Meta Momentum Human Rig v1.2.2
+(https://github.com/facebookresearch/MHR), Apache 2.0. Changes include
+fitting two body shapes, simplifying the skeleton and sampling corrective
+deformations. Some support samples also use MakeHuman CC0 clothing.
+See MHR-LICENSE.txt.
+
+The harbor uses Shanghai Bund and Concrete Floor Worn 02 from Poly Haven
+(CC0), cropped, tone mapped and repacked.
+
+Jost by the Jost Project Authors, SIL Open Font License (OFL.txt).
