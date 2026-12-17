@@ -89,6 +89,13 @@ def measure(folder, editor, args):
         if editor:
             peak = max(group, key=lambda r: r['slide_mm'])
             print(f"peak planted travel {peak['slide_mm']:.2f} mm at {peak['tick']}  ", end='')
+            for side in ('lead', 'rear'):
+                flex = side + '_elbow_deg'
+                step = side + '_elbow_step_mm'
+                bent = max(group, key=lambda r: r[flex])
+                fast = max(group, key=lambda r: r[step])
+                print(f"{side} elbow {bent[flex]:.1f}° at {bent['tick']}, "
+                      f"{fast[step]:.1f} mm at {fast['tick']}  ", end='')
             for flag in dict.fromkeys(flag for r in group for flag in r['check'].split()):
                 ticks = [int(r['tick']) for r in group if flag in r['check'].split()]
                 print(f'{flag} {intervals(ticks)}  ', end='')
@@ -113,6 +120,20 @@ def examine(row, previous):
         return v
 
     flags = []
+    for side in ('lead', 'rear'):
+        def point(joint):
+            return [value(f'{side}_{joint}_{a}_mm') for a in 'xyz']
+
+        elbow = point('elbow')
+        upper = [b-a for a, b in zip(point('shoulder'), elbow)]
+        lower = [b-a for a, b in zip(elbow, point('wrist'))]
+        cosine = sum(a*b for a, b in zip(upper, lower)) / (math.hypot(*upper)*math.hypot(*lower))
+        flex = math.degrees(math.acos(max(-1., min(1., cosine))))
+        row[side + '_elbow_deg'] = round(flex, 3)
+        step = math.dist(elbow, [float(previous[f'{side}_elbow_{a}_mm']) for a in 'xyz']) if previous else 0.
+        row[side + '_elbow_step_mm'] = round(step, 3)
+        if flex > 145 or step > 150:
+            flags.append(side + '-elbow')
     lead, rear, hand = (value(part + '_mm') for part in ['lead_sole', 'rear_sole', 'rear_hand'])
     dx, dz = (value(f'lead_ankle_{a}_mm') - value(f'rear_ankle_{a}_mm') for a in 'xz')
     x, z = value('forward_x'), value('forward_z')

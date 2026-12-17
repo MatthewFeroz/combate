@@ -170,7 +170,7 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             }
         }
         if(fighter.move==Round||linearKick(fighter.move)) fighter.aim=opponent.pose.at[Chest];
-        fighter.velocity*=isKick(fighter.move)?.22f:.51f;
+        if(fighter.move!=Lead) fighter.velocity*=isKick(fighter.move)?.22f:.51f;
         fighter.balance=std::max(0.f,fighter.balance-moves[fighter.move].cost);
         fighter.regen=34;
     }

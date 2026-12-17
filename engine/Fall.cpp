@@ -488,7 +488,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
 }
 static float handFloor(const Rig &rig,const Pose &pose,int hand) {
     float height=pose.at[Wrist+hand*sideStride].y-.035f;
-    for(auto &part:handShape(rig,pose,hand)) height=std::min(height,std::min(part.from.y,part.to.y)-part.radius);
+    for(auto &part:handShape(rig,pose,hand)) height=std::min(height,std::min(part.from.y,part.to.y)-part.radius-.008f);
     return mix(height,pose.at[Wrist+hand*sideStride].y-.035f,pose.post[hand]);
 }
 void Fight::landHands(int index,const Pose &before) {
@@ -890,7 +890,8 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing) {
             handPoint+=joint[elbow]-bend;
         } else joint[elbow]=floorHinge(joint[shoulder],handPoint,bend,elbowFloor);
         joint[wrist]=handPoint;
-        if(lead&&ground>=.19f) fitElbow(fighter,rig,pose,side);
+        float freeArm=lead?1.f:ramp(.11f,.24f,handPoint.y)*(1-ramp(.26f,braceStart,ground));
+        if(freeArm>0) fitElbow(fighter,rig,pose,side,enter*freeArm);
         pose.grip[foot]=mix(mix(start.grip[foot],.2f,enter),guard.grip[foot],release);
         pose.grip[foot]*=1-plantHand*(1-release);
         pose.post[foot]=lead?0.f:ramp(.28f,.53f,ground)*(1-ramp(braceLift,1.16f,ground));

@@ -716,7 +716,7 @@ Pose Fight::animate(int index,float fraction) const {
         bodyCrowding=1-ramp(.34f,.46f,depth);
     }
     float jammedCross=0;
-    bool blockedCross=action==Drive&&fighter.punches.route==Unlinked&&fighter.connected&&lastContact.result==Blocked;
+    bool blockedCross=action==Drive&&fighter.connected&&lastContact.result==Blocked;
     if(bodyCrowding>0||blockedCross) {
         Vec center=fighter.pos+up*bind[Chest].y;
         float compression=blockedCross?1-ramp(.30f,.39f,length(fighter.contactPoint-center)/scale):bodyCrowding;
@@ -1127,7 +1127,7 @@ Pose Fight::animate(int index,float fraction) const {
             float returnStep=mix(.006f,.004f,ramp(2,4,release));
             travel=mix(travel,returnStep,swivel*(1-ramp(12,17,release)));
         }
-        if(strike&&jammedFinisher>0) travel=mix(travel,.012f,jammedFinisher*(1-ramp(1,5,age-fighter.contactAge)));
+        if(strike&&jammedJab>0) travel=mix(travel,.008f,jammedJab*(1-ramp(5,10,age-fighter.contactAge)));
         if(tie.move==Turn&&!owner) {
             const auto &lastPose=fighter.pose.at;
             Vec prior=lastPose[elbow]-lastPose[shoulder];

@@ -25,14 +25,14 @@ inline Vec fittedShoulder(const Fighter &fighter,const Rig &rig,const Pose &pose
     return pivot+unit(socket-pivot)*back.clavicle;
 }
 
-inline void fitElbow(const Fighter &fighter,const Rig &rig,Pose &pose,int side) {
+inline void fitElbow(const Fighter &fighter,const Rig &rig,Pose &pose,int side,float weight=1) {
     int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     Vec &hand=pose.at[wrist],&bend=pose.at[elbow];
     Vec socket=pose.at[shoulder];
     float span=fittedBack[fighter.id].arm;
     if(length2(hand-socket)<sq(span-.16f)) return;
     Vec pivot=fittedShoulder(fighter,rig,pose,side,socket);
-    Vec goal=softenReach(pivot,hand,span,.046f);
+    Vec goal=mix(hand,softenReach(pivot,hand,span,.036f),weight);
     if(length2(goal-hand)<1.e-12f) return;
     Vec pole=align(hand-socket,goal-socket)*(bend-socket);
     hand=goal;
