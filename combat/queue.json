@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-early", "jab-race", "jab-windup"],
-    "next": "Replay jab-interrupt in both slots at 1.46 m and 1.418 m. Test a non-scoring hand and forearm response at the first closing contact on tick 12. Reject it if the Grappler still crosses the face at 17.3, if the original miss gains damage, or if the closer counter, block, retreat or voluntary exits disappear.",
+    "next": "At 1.418 m on 13.1 and 1.46 m on 13.2 in jab-interrupt, map the intersecting lead-hand triangles into each wrist frame in both slots. Test whether the unmodelled side of the curled fist accounts for the false clearance. Disprove it if the fitted wrist transform explains the gap or the contacts fall inside the existing spheres. Keep face scoring unchanged and preserve the closer counter.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
