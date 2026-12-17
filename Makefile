@@ -14,13 +14,19 @@ EM_PYTHON = $(firstword $(wildcard $(abspath $(BUILD))/emsdk/python/*/bin/python
 WEBFLAGS = -DSOKOL_GLES3 --pre-js web/touch.js -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
 APP = $(OUTPUT)/FightClub.app/Contents
 
-.PHONY: all mac web lakebed frame-data combat-lab
+.PHONY: all mac web lakebed frame-data check-frame-data publish-frame-data combat-lab
 all: mac web
 mac: $(APP)/_CodeSignature/CodeResources
 web: $(OUTPUT)/index.html
 frame-data: $(BUILD)/frame_data
 	@set -e; out=$$(mktemp frame-data/data.js.XXXXXX); trap 'rm -f "$$out"' EXIT; \
 		$(BUILD)/frame_data > "$$out"; chmod 644 "$$out"; mv "$$out" frame-data/data.js
+
+check-frame-data: $(BUILD)/frame_data
+	python3 tools/frame_guide.py "$<"
+
+publish-frame-data: $(BUILD)/frame_data
+	python3 tools/frame_guide.py "$<" --publish
 
 $(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
@@ -32,6 +38,7 @@ $(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/CombatSession.h $(SESSION)/Combat
 
 combat-lab: $(BUILD)/combat_lab
 	python3 combat/lab.py --build "$(BUILD)"
+	$(MAKE) check-frame-data
 
 lakebed: $(BUILD)/capsule.mjs $(BUILD)/packing/node_modules/meshoptimizer/index.js tools/lakebed.py tools/compact.mjs $(ASSETS)
 	$(BUILD)/venv/bin/python tools/lakebed.py

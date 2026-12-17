@@ -1,10 +1,13 @@
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+
+from frame_guide import RECORDINGS, recording_hash
 
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / 'unreal'))
@@ -31,6 +34,7 @@ def record():
                              capture_output=True, text=True).stdout.splitlines()
     takes = [line.split() for line in listing]
     names = [take[0] for take in takes]
+    recordings = {name: digest for name, digest in json.loads(RECORDINGS.read_text()).items() if name in names}
     unknown = sorted(set(args.only) - set(names))
     if unknown:
         raise SystemExit(f'Unknown clips: {" ".join(unknown)}. Choose from: {" ".join(names)}')
@@ -65,6 +69,9 @@ def record():
                             '-movflags', '+faststart', '-map_metadata', '-1', '-fflags', '+bitexact', '-an',
                             moves / f'{name}.mp4'], check=True)
             print(f'{name}.mp4 {saved} frames', flush=True)
+        for take in takes:
+            recordings[take[0]] = recording_hash(take, (moves / f'{take[0]}.mp4').read_bytes())
+        RECORDINGS.write_text(json.dumps(recordings, indent=2, sort_keys=True) + '\n')
 
 
 if __name__ == '__main__':
