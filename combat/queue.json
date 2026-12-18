@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-interrupt-close", "jab-interrupt-wide", "jab-early", "jab-race", "jab-windup"],
-    "next": "In the isolated reverse jab trial, carry the fitted elbow bend out of hitstop with the same shoulder and hand targets. Compare 1.390, 1.395 and 1.460 m at both speeds in both slots through tick 33. Reject if the 19.714 mm first elbow step simply moves later, the arm springs into the face, support slips, or damage, guard, misses, counters, exits or fresh inputs change from that trial. Repeat the 108 fitted contacts and straight regression. Keep the trial separate pending close-range damage and momentum review.",
+    "next": "Test the isolated body timing probe after the reverse jab counter. Keep hand recoil on time and spread skipped body time through return. Compare 1.390, 1.395 and 1.460 m at both speeds in both slots through tick 33, plus jab-early and the straight counter. Reject if fitted shoulder travel moves to a later slice, the hand drives back into the face, foot support or arm continuity degrades, or damage, timing, guard, misses, exits or fresh jabs change. Repeat the 108 fitted contacts and paired wrist checks. Keep the recovery demo separate pending close damage and momentum review.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
