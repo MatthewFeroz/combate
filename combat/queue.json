@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-interrupt-close", "jab-interrupt-wide", "jab-early", "jab-race", "jab-windup"],
-    "next": "In a private replay, test a compact wrist-local fist and two head-local face contours against the full reverse jab measurements at 15.4 and 16.1. Fit only at 1.460 m. Repeat 1.390–1.480 m in both slots and speeds with head-relative wrist yield. Reject any new skin crossing, early contact on the 12 unobstructed windups or active gap above 0.1 mm. Check the close wrist reversal and momentum before considering scoring. Preserve guard, misses, counters, exits and fresh inputs.",
+    "next": "On the isolated reverse counter, test whether the incoming contact-normal velocity at first obstruction can drive a continuous arm response through hitstop. Compare 1.390 and 1.395 m against 1.460 m at both speeds and in both slots. Measure knuckle, elbow, shoulder, root and support motion across 15.2–16.1 and release. Reject if the wrist still reverses before contact, the arm springs forward at release, the impact counts the same motion twice or a counter, guard, miss, exit or fresh input changes. Repeat all 108 fitted contacts and the straight jab regression before promoting any change.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
