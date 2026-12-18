@@ -635,7 +635,7 @@ Pose Fight::animate(int index,float fraction) const {
     const Fighter &fighter=player[index],&other=player[1-index];
     const Athlete &stats=fighter.stats();
     const Rig &rig=rigs[fighter.id];
-    if (fighter.doll.active && (fighter.vitality<=0 || fighter.doll.ground<.19f)) return fallenPose(fighter,rig);
+    if (fighter.doll.active && (fighter.vitality<=0 || fighter.body.legsFailed() || fighter.doll.ground<.19f)) return fallenPose(fighter,rig);
     Pose pose;
     Joints &joint=pose.at;
     auto &rotation=pose.rotation;
@@ -1446,6 +1446,13 @@ Pose Fight::animate(int index,float fraction) const {
         }
         pose.knuckles[side?1:0]=rotation[wrist]*rig.handAxis(side);
         float curl=tied?.31f:throwing?1-.81f*extend:strike?.96f+.04f*extend:.97f;
+        int indexHand=side!=0;
+        curl*=1-.19f*ramp(42.f,100.f,fighter.body.trauma[sideSite(LHand,side)]);
+        for(int digit=0;digit<5;digit++) {
+            float loss=.36f*ramp(35.f,100.f,fighter.body.fingers[indexHand][digit]);
+            float prior=fighter.pose.fingerLoss[indexHand][digit];
+            pose.fingerLoss[indexHand][digit]=prior+std::clamp(loss-prior,-.012f,.012f);
+        }
         if(fighter.body.visionLost()&&fighter.body.trauma[side?RightEye:LeftEye]>=100) curl=mix(curl,.31f,ramp(2,17,finishAge));
         if(fighter.fromClinch&&side==fighter.leadSide()) curl=mix(.31f,.97f,returning);
         pose.grip[side?1:0]=mix(fighter.interrupted.grip[side?1:0],curl,ramp(0,6,fighter.reactionAge));

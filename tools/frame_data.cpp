@@ -314,7 +314,9 @@ void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patie
     } else card.timings.push_back({"On block","-","","no guard stops it at the sample gap"});
     if(landed(hit.result)) {
         std::string range=measured.hit.count&&measured.hit.least!=measured.hit.most?text("%.1f to %.1f",measured.hit.least,measured.hit.most):"";
-        card.details.push_back({"Damage",text(knockout?"%.1f KO":"%.1f",hit.impact.damage),knockout?"ko":"",range});
+        if(hit.impact.region==Base)
+            card.details.push_back({"Leg injury",text("%.1f",hit.impact.localDamage),"","No health loss"});
+        else card.details.push_back({"Damage",text(knockout?"%.1f KO":"%.1f",hit.impact.damage),knockout?"ko":"",range});
         if(plan.sequence.size()>1) {
             card.details.push_back({"String damage",text("%.1f",hit.stringDamage),"",text("%d punches landed",hit.landedPunches)});
             std::string opening=text("%d",std::max(0,hit.impact.gap));

@@ -21,7 +21,7 @@ inline Fingers articulate(const Rig &rig,const Pose &pose,int hand) {
         Vec bend=rig.curl[hand][part];
         float angle=length(bend);
         Basis axes=parent.rotation;
-        if(angle>.0001f) axes=axes*turnAround(bend/angle,angle*pose.grip[hand]);
+        if(angle>.0001f) axes=axes*turnAround(bend/angle,angle*pose.curl(hand,std::clamp((part-1)/4,0,4)));
         fingers[part]={axes,parent.place(bind)-axes*bind};
     }
     return fingers;

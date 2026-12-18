@@ -43,7 +43,7 @@ Site Game::mainInjury(int player) const {
     Site worst=SiteCount;
     float score=0;
     for(int i=0;i<SiteCount;i++) {
-        float value=body.trauma[i];
+        float value=body.injury(Site(i));
         if(value>=100&&i!=Jaw&&i!=Ribs) value+=100;
         if(value>score) {score=value;worst=Site(i);}
     }

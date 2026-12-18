@@ -228,7 +228,7 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
             for(int32 K=0;K<3;++K) {
                 const int32 I=Chain[K];
                 const FVector Axis=Rest[I].InverseTransformVectorNoScale(Curl);
-                FQuat Bend(Axis,Angles[K]*Pose.grip[Side]);
+                FQuat Bend(Axis,Angles[K]*Pose.curl(Side,4-Digit));
                 if(Pose.post[Side]>0) {
                     FVector Segment=BindPoint(Chain[FMath::Min(K+1,2)])-BindPoint(Chain[FMath::Min(K,1)]);
                     FVector Open=Along+Across*(Digit?(2.4-Digit)*.13:1.2)+Palm*(Digit?.17:.06);

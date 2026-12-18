@@ -85,7 +85,11 @@ Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 uses `Space` and `R`
 
 ## Reading damage
 
-Health determines a knockout and scoring at timeout. Low stamina weakens attacks, slows movement and makes guard easier to break. Each fighter's worst injury is named in red under their health line. Pain reduces power, speed and stamina recovery. Adrenaline temporarily masks some pain while the injuries remain. A damaged limb can still limit available moves.
+Fighters start with 160 health. Head and body strikes drain health. Low kicks damage the leg they hit and take stamina. A fighter at 1 health can still take a low kick without a knockout. A severe injury to one leg slows steps, reduces kick power and prevents grabs. You can still kick or throw a knee. Losing support in both legs ends the fight by injury stoppage. At timeout each leg costs up to 20 points of remaining health for scoring, based on its worst injury.
+
+Each fighter's worst injury appears under the health line. A hand or finger injury weakens punches and can prevent grabs. Severe shoulder, arm or wrist damage can disable strikes with that arm. Low stamina weakens attacks, slows movement and makes guard easier to break. Adrenaline temporarily reduces pain while injuries remain.
+
+Try `python3 unreal/launch.py --drill leg-reply --loop` and `python3 unreal/launch.py --drill jab-reply --loop`. Both start at 1.05 m. The defender steps in and throws a low kick on the same input tick in each exchange. Use `--fighter striker --slot 2` to reverse the matchup. Any combat input takes over.
 
 ## Demo and lab
 

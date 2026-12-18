@@ -67,6 +67,8 @@ inline constexpr CombatDrill drills[]={
 };
 
 inline constexpr CombatDrill movementDrills[]={
+    {"leg-reply",1.05f,126,{{1,Low}},{{41,Left,48},{49,Low}}},
+    {"jab-reply",1.05f,126,{{1,Jab}},{{41,Left,48},{49,Low}}},
     {"footwork",2.16f,216,{{25,Right,48},{73,Left,96},{121,Near,148},{149,Far,179},{180,Right|Near,191}},{}},
     {"footwork-turn",1.72f,180,{{13,Far,42},{43,Near,60},{61,Left|Far,75},{76,Right|Near,94},{103,Right,120},{121,Left,145}},{}},
     {"footwork-entry",1.72f,146,{{16,Right,31},{32,Jab},{60,Left|Far,79},{92,Near,108},{109,Guard,132}},{{1,Guard,59},{100,Right,110},{111,Jab}}},

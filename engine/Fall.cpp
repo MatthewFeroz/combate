@@ -331,10 +331,11 @@ void Fight::fall(int index,Vec impulse,Move thrownBy) {
     float offset=dot(doll.start.at[Chest]-doll.center,across);
     const auto &received=trade.result!=Quiet&&trade.attacker!=index?trade:last;
     if(rising) doll.velocity=carried;
-    if(!rising&&thrownBy==Idle&&received.result==Knockout&&received.attacker!=index&&received.frame==frame) {
-        if(received.region==Base) {
+    bool knockout=received.result==Knockout&&received.attacker!=index&&received.frame==frame;
+    if(thrownBy==Idle&&(fighter.body.legsFailed()||(!rising&&knockout))) {
+        if(fighter.body.legsFailed()) {
             doll.collapse=Collapse::Leg;
-            doll.weakSide=received.site>=RightThigh?sideStride:0;
+            doll.weakSide=fighter.body.recent>=RightThigh?sideStride:0;
         } else if(received.move==ShortKnee) {
             doll.collapse=Collapse::Fold;
             doll.weakSide=fighter.leadSide();

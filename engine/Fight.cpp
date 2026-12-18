@@ -5,7 +5,7 @@
 
 namespace fl {
 Phase Fighter::phaseAt(int age) const {
-    if (vitality<=0||body.visionLost()) return Finished;
+    if (vitality<=0||body.stopped()||body.visionLost()) return Finished;
     if (doll.active) return Falling;
     if (stun) return Stunned;
     if (guardStun) return Shield;
@@ -97,7 +97,7 @@ static void prepareKneeCounter(Fighter &fighter,const Fighter &opponent) {
 }
 static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &opponentRig,bool playable) {
     Body &body=fighter.body;
-    if(fighter.doll.active&&fighter.vitality>0&&fighter.doll.ground>=riseTime) fighter.doll.active=false;
+    if(fighter.doll.active&&fighter.vitality>0&&!fighter.body.legsFailed()&&fighter.doll.ground>=riseTime) fighter.doll.active=false;
     float effort=(100-fighter.balance)*.01f+.71f*body.adrenaline+.42f*body.felt();
     fighter.breathPhase+=((fighter.id?1.86f:2.15f)+1.18f*effort)/ticksPerSecond;
     if(fighter.breathPhase>2*pi) fighter.breathPhase-=2*pi;
@@ -117,6 +117,7 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             punches={fighter.move==Lead?FirstJab:Unlinked};
         }
         fighter.stateAge=0; fighter.buffer=0; fighter.connected=false;
+        fighter.injuryDelay=body.delay(fighter.move,fighter.leadSide());
         fighter.contactAge=-1;
         fighter.earlyKneePlant=false;
         fighter.shoeObstructed=false;
@@ -175,7 +176,7 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         fighter.regen=34;
     }
     if (fighter.buffer) fighter.buffer--;
-    bool rising=fighter.doll.active&&fighter.vitality>0&&fighter.doll.ground>=riseTime-.11f;
+    bool rising=fighter.doll.active&&fighter.vitality>0&&!fighter.body.legsFailed()&&fighter.doll.ground>=riseTime-.11f;
     bool free=playable&&(!fighter.doll.active||rising)&&!fighter.stun&&fighter.move==Idle;
     if(free&&!fighter.doll.active&&!fighter.guardStun) {
         fighter.footwork.read(fighter.input,fighter.balance);
@@ -302,6 +303,8 @@ void stopAt(Pose &pose,const Pose &before,float time) {
     for(int hand:{0,1}) {
         pose.knuckles[hand]=mix(before.knuckles[hand],pose.knuckles[hand],time);
         pose.grip[hand]=mix(before.grip[hand],pose.grip[hand],time);
+        for(int digit=0;digit<5;digit++)
+            pose.fingerLoss[hand][digit]=mix(before.fingerLoss[hand][digit],pose.fingerLoss[hand][digit],time);
         pose.post[hand]=mix(before.post[hand],pose.post[hand],time);
         pose.forefoot[hand]=mix(before.forefoot[hand],pose.forefoot[hand],time);
     }
@@ -505,6 +508,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
                 site=sideSite(part%2?LHand:length2(contact-elbow)<sq(.075f)?LElbow:LForearm,shield);
             }
         }
+        if(first==2||intercept) damage=0;
         int stun=result==Blocked?(move==Lead?10:13):result==Crushed?37:move==Lead?15:move==Chop||move==Hook?19:24;
         if(result==Hit||result==Counter) {
             if(source.punches.route!=Unlinked) stun=boxing[source.punches.route].hitstun;
@@ -523,7 +527,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
 
 void Fight::report(Impact impact) {
     impact.frame=frame;
-    bool simultaneous=last.frame==frame&&last.damage>0&&impact.damage>0&&last.attacker!=impact.attacker;
+    bool simultaneous=last.frame==frame&&last.hits>0&&impact.hits>0&&last.attacker!=impact.attacker;
     trade=simultaneous?last:Impact{};
     last=impact;
     if(simultaneous) {
@@ -556,7 +560,8 @@ static void distribute(Fighter &source,Fighter &target,const Impact &impact) {
     receiver.stress(.16f+force*.0068f);
     bool blocked=impact.result==Blocked||impact.result==Crushed;
     if (isPunch(impact.move)) {
-        striker.load(sideSite(LHand,side),force*(blocked?1.11f:.84f));
+        striker.loadFinger(side,impact.strikingPart,force*(blocked?1.15f:.90f));
+        striker.load(sideSite(LHand,side),force*(blocked?.54f:.32f));
         striker.load(sideSite(LWrist,side),force*.52f);
         striker.load(sideSite(LElbow,side),force*.16f);
     } else if(impact.move==ShortKnee) {
@@ -567,9 +572,10 @@ static void distribute(Fighter &source,Fighter &target,const Impact &impact) {
         striker.load(sideSite(LShin,side),force*.21f);
     }
     float load=force/target.stats().toughness;
-    receiver.load(impact.site,load*(blocked?.78f:eyeSite(impact.site)?2.24f:impact.region==Base?1.24f:1.06f));
+    receiver.load(impact.site,load*(blocked?(impact.region==Base?.32f:.78f):eyeSite(impact.site)?2.24f:impact.region==Base?.78f:1.06f));
     if (blocked && impact.region!=Base) {
         int arm=impact.site>=RightShoulder?sideStride:0;
+        receiver.loadFinger(arm,impact.guardPart,load*1.14f);
         receiver.load(sideSite(LUpper,arm),load*.39f);
         receiver.load(sideSite(LShoulder,arm),load*.27f);
         receiver.load(sideSite(LWrist,arm),load*.37f);
@@ -583,9 +589,9 @@ static void distribute(Fighter &source,Fighter &target,const Impact &impact) {
         receiver.load(impact.site==Ribs?Pelvis:Ribs,load*.31f);
     } else {
         int leg=impact.site>=RightThigh?sideStride:0;
-        receiver.load(sideSite(LAnkle,leg),load*.57f);
-        receiver.load(sideSite(LFoot,leg),load*.28f);
-        receiver.load(sideSite(impact.site==sideSite(LKnee,leg)?LShin:LKnee,leg),load*.37f);
+        receiver.load(sideSite(LAnkle,leg),load*.26f);
+        receiver.load(sideSite(LFoot,leg),load*.17f);
+        receiver.load(sideSite(impact.site==sideSite(LKnee,leg)?LShin:LKnee,leg),load*.23f);
     }
 }
 static void applyHit(Fight &fight,Impact impact,int slice) {
@@ -623,7 +629,9 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         impact.totalDamage=std::min(impact.damage,target.vitality)+(combo?prior.totalDamage:0);
     }
     fight.react(impact);
+    float previous=target.body.injury(impact.site);
     distribute(source,target,impact);
+    impact.localDamage=target.body.injury(impact.site)-previous;
     target.vitality=std::max(0.f,target.vitality-impact.damage);
     target.balance=std::max(0.f,target.balance-impact.impulse*(block?.64f:impact.region==Base?.89f:.33f));
     target.regen=block?51:42;
@@ -679,23 +687,23 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         target.twist=std::clamp(moment*2.4f,-.52f,.52f)*load;
         target.lean=-.47f*lateral*load;
     }
-    if (target.vitality<=0||target.body.stopped()) impact.result=Knockout;
+    if (target.vitality<=0||target.body.critical()) impact.result=Knockout;
     int hitstop=impact.result==Knockout?10:(block||hook)?3:impact.move==Lead?4:7;
     fight.freeze=std::max(fight.freeze,hitstop);
     fight.report(impact);
 }
 void Fight::checkFinish() {
     if (winner>=0) return;
-    for (auto &fighter:player) if(fighter.body.stopped()) fighter.vitality=0;
-    bool out0=player[0].vitality<=0||player[0].body.visionLost(),out1=player[1].vitality<=0||player[1].body.visionLost();
+    for (auto &fighter:player) if(fighter.body.critical()) fighter.vitality=0;
+    bool out0=player[0].phase()==Finished,out1=player[1].phase()==Finished;
     if (!out0&&!out1) return;
     winner=out0&&out1?2:out0?1:0;
     tie={};
-    if(visionStop()) pin={};
+    if(visionStop()||limbStop()) pin={};
     for (int index:{0,1}) {
         Fighter &fighter=player[index];
-        if(fighter.body.visionLost()&&fighter.vitality>0) fighter.interrupt();
-        if (fighter.vitality<=0&&(!fighter.doll.active||fighter.doll.ground>=.27f)) {
+        if((fighter.body.visionLost()||fighter.body.armsFailed())&&fighter.vitality>0) fighter.interrupt();
+        if ((fighter.vitality<=0||fighter.body.legsFailed())&&(!fighter.doll.active||fighter.doll.ground>=.27f)) {
             const Impact &received=trade.result!=Quiet&&trade.attacker!=index?trade:last;
             Vec forward=player[1-index].forward;
             Vec travel=received.result==Knockout?flat(received.travel):-fighter.forward;
@@ -707,7 +715,10 @@ void Fight::checkFinish() {
 }
 void Fight::timeout() {
     if (winner!=-1) return;
-    float difference=player[0].vitality-player[1].vitality;
+    auto score=[](const Fighter &fighter) {
+        return fighter.vitality-20.f*(fighter.body.leg(0)+fighter.body.leg(sideStride));
+    };
+    float difference=score(player[0])-score(player[1]);
     winner=std::abs(difference)<.01f?2:difference>0?0:1;
     tie={};
 }
