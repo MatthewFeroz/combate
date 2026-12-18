@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-interrupt-close", "jab-interrupt-wide", "jab-early", "jab-race", "jab-windup"],
-    "next": "Reproduce the chin fit on the combined injury build first. Test whether carrying pre-impact facial effort through hitstop and releasing it with recoil keeps the same contact surface through cancellation. Compare 1.400, 1.418, 1.460 and 1.470 m at both speeds and slots with the experimental chin fit. Reject if scoring, damage, voluntary exits or first fresh inputs change, a gap moves to release, or a recovery crossing returns. Check the reverse jab’s pre-score crossing separately before acceptance.",
+    "next": "In the reverse entry, test whether replacing the Striker fist and Grappler face spheres with measured local surfaces predicts first touch between 15.3 and 15.4. Hold the corrected head transform, expression and motion fixed. Fit at one spacing and test the others at 1.400, 1.418, 1.460 and 1.470 m, both speeds and slots. Reject if held-out contact still changes from a gap to a crossing at model touch. Keep this diagnostic out of scoring until guard, misses, counters, exits and fresh inputs agree.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
