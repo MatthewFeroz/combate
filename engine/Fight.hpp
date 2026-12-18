@@ -70,7 +70,7 @@ struct Athlete {
     float kg, height, speed, lead, toughness;
     int delay;
 };
-constexpr Athlete athletes[2]={{"Fighter 01",72,1.77f,2.42f,1,.96f,0},{"02",92,1.89f,2.01f,-1,1.08f,2}};
+constexpr Athlete athletes[2]={{"Grappler",72,1.80f,2.42f,1,.96f,0},{"Striker",92,1.89f,2.01f,-1,1.08f,2}};
 enum Bone {
     Root, Waist, Chest, Neck, Head,
     Shoulder, Elbow, Wrist, Hip, Knee, Ankle,

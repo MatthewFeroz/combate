@@ -1,6 +1,6 @@
 # Combate in Unreal
 
-The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The legacy mesh files supply joint and support measurements. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
+The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They run the shared 60 Hz combat simulation. Joint and support measurements come from the `.rig` and `.surface` files in `assets`, measured from these two fighters. Unreal renders their skeletal meshes, faces, body DNA, hair and clothing.
 
 On a Mac with the packaged game, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
 
@@ -74,7 +74,7 @@ Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. 
 
 ## Rebuild the Mac app
 
-From the repository root after a successful editor build and material import, run the following command. Keep the archive separate from the original Metal build.
+From the repository root after a successful editor build and material import, run the following command.
 
 ```sh
 bash "/Users/Shared/Epic Games/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \

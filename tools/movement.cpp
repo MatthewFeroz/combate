@@ -12,8 +12,8 @@ int main(int argc,char** argv) {
     int fighter=std::atoi(argv[4]),side=std::atoi(argv[5]),role=std::atoi(argv[6]),probe=std::atoi(argv[7]);
     Rig rigs[2];
     for(int id:{0,1}) {
-        auto* file=std::fopen(id?"assets/rook.mesh":"assets/kai.mesh","rb");
-        if(!file||std::fseek(file,8,SEEK_SET)||std::fread(&rigs[id],sizeof(Rig),1,file)!=1) return 1;
+        auto* file=std::fopen(id?"assets/striker.rig":"assets/grappler.rig","rb");
+        if(!file||std::fread(&rigs[id],sizeof(Rig),1,file)!=1) return 1;
         std::fclose(file);
     }
     auto* poses=std::fopen(argv[1],"wb");

@@ -3,8 +3,8 @@
 Use the private repository with Git LFS enabled. The playable Unreal baseline is on `fight-club/metahuman-playable` until it reaches `main`. Fetch both branches and check the intended base and local changes before editing. Follow [AGENTS.md](AGENTS.md) and [the motion log](MOTION_REVIEW.md).
 
 - Start each independent change on a separate branch. Open a focused review PR against the branch containing its prerequisites. Describe the behavior, exact inputs, observed results and remaining gaps. Leave merges and game releases to the owner.
-- Use `git lfs install --local`, `git lfs pull` and `git lfs fsck` for the two editable [Creator sources](workshop/README.md). Keep generated Unreal content, local builds and temporary captures out of commits. Keep the portrait, source and game assets private.
-- Follow the [Unreal setup](unreal/README.md) for the current game. The older Metal and web clients share the fight logic. Verify changes in the client they affect. Use a separate output directory for competing builds.
+- Use `git lfs install --local`, `git lfs pull` and `git lfs fsck` for the two editable [Creator sources](workshop/README.md). Keep generated Unreal content, local builds and temporary captures out of commits. Keep the source and game assets private.
+- Follow the [Unreal setup](unreal/README.md) to build the game. Verify changes in the running game. Use a separate output directory for competing builds.
 
 ## Frame guide
 

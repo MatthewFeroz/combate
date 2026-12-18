@@ -547,7 +547,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     }
     ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+368,14,bone);
     ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+387,14,ash);
-    ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Lex"),left+625,top+406,14,ash);
+    ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+406,14,ash);
     ui.label("Guard to brace. Sidestep to roll. Grab to pin or escape.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
     ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);

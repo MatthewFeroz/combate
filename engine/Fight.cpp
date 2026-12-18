@@ -145,7 +145,8 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         }
         if(link) stepScale=ramp(.72f,1.23f,gap);
         fighter.stepDistance=moves[fighter.move].step*fighter.movePower*stepScale;
-        fighter.aim=opponent.pos+opponent.forward*(.173f*opponent.stats().height/1.8f);
+        float face=opponentRig.bind[Head].z+opponentRig.eyeLine.z+.0622f*opponent.stats().height/1.77f;
+        fighter.aim=opponent.pos+opponent.forward*face;
         fighter.aim.y=opponentRig.bind[Head].y-(fighter.move==Lead&&!link?.009f:.043f);
         if(fighter.move==BodyCross) {
             fighter.aim.y=opponentRig.bind[Chest].y-.16f;
@@ -918,6 +919,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             Basis prior=old[index].rotation[Head];
             float delta=length(head.z-prior.z);
             if(delta>.074f) head=blendBasis(prior,head,.074f/delta);
+            if(!fighter.doll.active) seatHead(rigs[fighter.id],fighter.pose);
             clearRaisedShoe(fighter,rigs[fighter.id],old[index],retract[index]);
             continueStrike(fighter,rigs[fighter.id],old[index],kneeStart[index]);
         }

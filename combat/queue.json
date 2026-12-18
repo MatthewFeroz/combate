@@ -44,7 +44,7 @@
     "status": "queued",
     "fighter": "Both",
     "goal": "Let an incoming jab glance off, jam or pass a second punch according to the contact path.",
-    "reference": "See the collision study in combat/README.md. At 1.20 m the fitted hands intersect before either jab scores. Both fighters can currently score through one another.",
+    "reference": "At 1.20 m the fitted hands intersect before either jab scores. Both fighters can currently score through one another.",
     "drills": ["jab-meet", "jab-offset"],
     "next": "Sweep both lead hands and forearms before head contact. Compare the same input with the Striker one tick earlier and later. Test an oblique graze against a head-on meeting.",
     "accept": "No head damage from hand contact alone. Stop interpenetration without gluing hands, forcing misses or choosing a winner by slot. Keep genuine two-target trades, clean counters, guard and voluntary exits."

@@ -16,23 +16,7 @@ Open the [live frame guide](https://matthewferoz.github.io/fight-club-frame-data
 
 For offline use, open [frame-data/index.html](frame-data/index.html) with its neighboring data file, images and clips. Follow [the guide checks](CONTRIBUTING.md#frame-guide) whenever moves change.
 
-Use the [Combat Lab](combat/README.md) to check a move against a moving opponent. Run `make combat-lab` for the reference exchanges or `python3 unreal/launch.py --drill jab-angle --fighter striker` to try one in Unreal.
-
-## Legacy Metal and web builds
-
-These clients share the combat code and retain the older Fighter 01 and 02 models. They do not load the Unreal characters.
-
-- On the demo Mac, run `open dist/FightClub.app`. The full-detail Metal build requires Apple silicon and macOS 14 or later.
-- On a phone, open the game in a browser with WebGL 2, turn the phone sideways and tap **Fight CPU** or **Training**. Touch play is landscape only. Turning upright pauses the fight and clears held controls. Rotate back and tap **Resume** to continue. Add `?touch=1` to try the touch layout on a desktop.
-- To check a phone, open the game with `?touch=1&perf=1` and play a round. Every two seconds the overlay shows rendered frames per second and the 95th percentile of the intervals between render callbacks. This measures frame pacing, not GPU time. Pausing, hiding the page or rotating the phone resets the sample. Measurements stay on the device.
-- To play offline on a computer, open `dist/index.html` in a browser with WebGL 2 and hardware acceleration. Click the game to focus it.
-- Tap **Share game** on the start or pause menu. A hosted game shares its link. The standalone local build shares or downloads `Combate.html`, a copy of `dist/index.html` with all assets included. If a phone only previews HTML attachments, use a hosted link instead. Sharing gives your friend their own game, not an online match.
-
-## Touch controls
-
-Drag the left stick to move. Tap **Jab**, **Cross**, **Low**, **Kick** or **Grab** with your other thumb. Hold **Guard** to block, or hold **Duck** and **Guard** together to block low. Hold **Duck** and tap **Cross** for a body cross.
-
-The button labels change as you move. Push toward your opponent for **Push** and **Clinch**, or pull away for **Hook**, **Knee** and **Turn**. Pause and tap **Moves** for the full guide.
+To check a move against a moving opponent, run `make combat-lab` for the reference exchanges or `python3 unreal/launch.py --drill jab-angle --fighter striker` to try one in Unreal.
 
 ## Keyboard and gamepad
 
@@ -58,7 +42,7 @@ The button labels change as you move. Push toward your opponent for **Push** and
 
 Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. A broken limb can disable a move.
 
-Use two standard-layout pads where possible; a shared keyboard can drop simultaneous keys. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
+Use two standard-layout pads where possible; a shared keyboard can drop simultaneous keys. Press a button on each pad. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
 
 ## Boxing and defense
 
@@ -113,22 +97,8 @@ The poses are generated in-game, not stitched clips. `engine/Motion.cpp` defines
 - [Wan & Liu, BMC Sports Science, Medicine and Rehabilitation (2026)](https://doi.org/10.1186/s13102-026-01738-1) compare lead and rear straights. The game separates reach, shoulder travel and torso turn for each attack. The displayed torso angle is relative to current facing, not the paper's full excursion measurement.
 - The International Judo Federation's [O-uchi-gari](https://judo.ijf.org/techniques/O-uchi-gari) and [O-goshi](https://judo.ijf.org/techniques/O-goshi) illustrate the two throw patterns. The trip and turn use distinct entry, weight-transfer and release poses, with a shared game-specific escape window.
 
-The older clients use modified [Momentum Human Rig](https://github.com/facebookresearch/MHR) bodies and the legacy portrait. See [asset credits](assets/CREDITS.txt). The simulation retains the skeleton measurements and sparse support points from those meshes. Unreal also reads fitted sole measurements. Clothing can still intersect at close range.
+The simulation reads each fighter's skeleton measurements and sparse support points from `assets/grappler.rig`, `assets/striker.rig` and the matching `.surface` files, measured from the two MetaHumans. Unreal also reads fitted sole measurements. Clothing can still intersect at close range. See [asset credits](assets/CREDITS.txt).
 
-## Build the legacy clients
+To regenerate the measurements after a fighter changes, run `unreal/anatomy_source.py` as an Unreal editor Python commandlet. It exports `unreal/Intermediate/FightClub/Fighter01.anatomy` and `Fighter02.anatomy`. Then run `python tools/roster.py unreal/Intermediate/FightClub assets`, which needs NumPy.
 
-The repository includes the assets, not the generated apps, compiler downloads or deployment credentials. Start with Xcode command line tools, Python 3.10 or newer and the [Sokol shader compiler](https://github.com/floooh/sokol-tools-bin). Set `SHDC` to the path of the executable or put it at `.build/sokol-shdc`. For web targets, activate the [Emscripten SDK](https://github.com/emscripten-core/emsdk) (demo version 7.0.5). For example, with both compilers on your path:
-
-```sh
-make -j8 mac SHDC=sokol-shdc
-make -j8 web SHDC=sokol-shdc EMXX=em++
-python3 -m http.server 8080 --directory dist --bind 127.0.0.1
-```
-
-The optional Lakebed build uses lighter models and textures with the same fight code and collision shapes. To build it, install Node/npm, run `python3 -m venv .build/venv` and `.build/venv/bin/python -m pip install numpy pillow`, then `make lakebed SHDC=sokol-shdc EMXX=em++`.
-
-## Rebuild the legacy clients on the demo Mac
-
-Run `PATH=/opt/homebrew/bin:$PATH make -j8 all lakebed` from the project root. `make mac` and `make web` build the full-detail app and standalone HTML independently. `make lakebed` packs the compact client and checks the anonymous artifact; it does not deploy. The prepared toolchain uses Apple Clang, `.build/sokol-shdc`, `.build/emsdk`, `.build/venv` with NumPy and Pillow, and Node/npm. Mesh optimization runs outside the Lakebed capsule. The game assets are already built; no source-model downloads are needed to play or compile.
-
-For a local compact preview after building, run `cd lakebed && npx --yes lakebed@0.0.41 dev --port 49372`. Keep `.lakebed` private. See [Lakebed limits](https://docs.lakebed.dev/limits/) for hosting quotas.
+The earlier fighters and the Metal, web and Lakebed clients that drew them are kept on an archive branch.

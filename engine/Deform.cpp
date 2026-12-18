@@ -101,15 +101,17 @@ Palette deform(const Rig &rig,const Pose &pose) {
     auto place=[&](int index,Vec pivot,Basis rotation) {
         palette[index]={rotation,pivot-rotation*rest[index]};
     };
-    auto copy=[&](int index,int landmark) { place(index,pose.at[landmark],pose.rotation[landmark]); };
+    auto copy=[&](int index,int landmark) {
+        palette[index]={pose.rotation[landmark],pose.at[landmark]-pose.rotation[landmark]*rig.bind[landmark]};
+    };
     auto between=[&](int index,int first,int second,float fraction) {
         Basis axes=blendBasis(palette[first].rotation,palette[second].rotation,fraction);
         place(index,mix(palette[first].place(rest[index]),palette[second].place(rest[index]),fraction),axes);
     };
     copy(1,Root);copy(36,Waist);copy(37,Chest);
-    between(34,1,36,.19f);between(35,1,36,.56f);
+    between(34,1,36,.4f);between(35,1,36,.8f);
     copy(110,Neck);copy(113,Head);
-    between(111,110,113,.53f);between(112,37,110,.88f);
+    between(111,110,113,.33f);between(112,36,37,.65f);
     palette[114]=palette[113];
     auto twists=[&](int first,int count,int start,int end,Basis from,Basis to,float begin,float step) {
         Vec axis=unit(palette[end].place(rest[end])-palette[start].place(rest[start]));
