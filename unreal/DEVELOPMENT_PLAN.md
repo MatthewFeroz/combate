@@ -18,7 +18,7 @@ Their [corrective rig talk](https://speakerdeck.com/bandainamcostudios/cedec2024
 
 ## Desktop integration
 
-The [project](FightClub.uproject) builds the current working tree's simulation through [FightSimulation.cpp](Source/FightClub/Private/FightSimulation.cpp). Fighter 01 and fighter 02 share the original 60 Hz simulation with four physics slices per advancing tick. [Ringside.cpp](Source/FightClub/Private/Ringside.cpp) sends the CPU-skinned positions, normals, portrait coordinates and colors to Unreal. [The launcher guide](README.md) covers the packaged Mac app and Move Study captures.
+The [project](FightClub.uproject) builds the current working tree's simulation through [FightSimulation.cpp](Source/FightClub/Private/FightSimulation.cpp). The Grappler and the Striker share the 60 Hz simulation with four physics slices per advancing tick. [FighterPose.cpp](Source/FightClub/Private/FighterPose.cpp) maps each solved pose to the MetaHuman skeleton. [The launcher guide](README.md) covers the packaged Mac app and Move Study captures.
 
 ## Build order and acceptance checks
 
@@ -46,4 +46,4 @@ Author corrective shapes for the poses that visibly collapse. Add skin, fabric a
 
 Use [Unreal Insights](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-insights-in-unreal-engine) and [Rewind Debugger](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-rewind-debugger-in-unreal-engine). Target 60 presented fps at 1080p on this Mac, 16.67 ms per frame. Log game thread, render thread, GPU, missed frames and physical button-to-screen latency separately. Profile cold shader loads and ten minutes of repeated close exchanges. Reduce effects and stage cost before reducing simulation fidelity.
 
-Expand the proven pipeline to every move, both rigs and sides, including wall pressure, pin escapes and interrupted falls. Check hits, guards, misses and interruptions in consecutive frames and at match speed. Have players call the result before showing frame data. If they cannot distinguish a block, miss or clean contact, fix the pose first. Keep the web build on the shared C++ and WebGL path; online rollback is a later project after replay parity is demonstrated.
+Expand the proven pipeline to every move, both rigs and sides, including wall pressure, pin escapes and interrupted falls. Check hits, guards, misses and interruptions in consecutive frames and at match speed. Have players call the result before showing frame data. If they cannot distinguish a block, miss or clean contact, fix the pose first. Online rollback is a later project after replay parity is demonstrated.

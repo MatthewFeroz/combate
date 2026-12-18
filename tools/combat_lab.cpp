@@ -13,10 +13,7 @@ static_assert(std::size(results)==Released+1);
 bool load(const char* path,Rig& rig) {
     FILE* file=std::fopen(path,"rb");
     if(!file) return false;
-    uint32_t counts[2]{};
-    bool valid=std::fread(counts,sizeof counts,1,file)==1&&counts[0]&&counts[1]&&counts[1]%3==0&&
-        std::fread(&rig,sizeof rig,1,file)==1&&std::fseek(file,0,SEEK_END)==0&&
-        std::ftell(file)==long(sizeof counts+sizeof rig)+long(counts[0])*48+long(counts[1])*4;
+    bool valid=std::fread(&rig,sizeof rig,1,file)==1&&std::fgetc(file)==EOF;
     std::fclose(file);
     return valid;
 }
@@ -97,7 +94,7 @@ int main(int argc,char** argv) {
         return 1;
     }
     Rig rigs[2];
-    if(!load("assets/kai.mesh",rigs[0])||!load("assets/rook.mesh",rigs[1])) {
+    if(!load("assets/grappler.rig",rigs[0])||!load("assets/striker.rig",rigs[1])) {
         std::fprintf(stderr,"Missing or incompatible combat measurements. Run from the project root.\n");
         return 1;
     }

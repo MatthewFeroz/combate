@@ -32,9 +32,7 @@ void problem(const std::string &message) {
 bool loadRig(const char *path,Rig &rig) {
     std::FILE *file=std::fopen(path,"rb");
     if(!file) return false;
-    uint32_t counts[2];
-    bool complete=std::fread(counts,sizeof counts,1,file)==1&&std::fread(&rig,sizeof rig,1,file)==1&&
-        std::fseek(file,0,SEEK_END)==0&&std::ftell(file)==long(sizeof counts+sizeof rig)+long(counts[0])*48+long(counts[1])*4;
+    bool complete=std::fread(&rig,sizeof rig,1,file)==1&&std::fgetc(file)==EOF;
     std::fclose(file);
     return complete;
 }
@@ -753,8 +751,8 @@ struct Writer {
 }
 
 int main(int count,char **arguments) {
-    if(!loadRig("assets/kai.mesh",rigs[0])||!loadRig("assets/rook.mesh",rigs[1])) {
-        std::fprintf(stderr,"frame_data: run from the project root; assets/kai.mesh and assets/rook.mesh must match fl::Rig\n");
+    if(!loadRig("assets/grappler.rig",rigs[0])||!loadRig("assets/striker.rig",rigs[1])) {
+        std::fprintf(stderr,"frame_data: run from the project root; assets/grappler.rig and assets/striker.rig must match fl::Rig\n");
         return 1;
     }
     lab.measure();

@@ -5,7 +5,6 @@ import math
 import os
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +18,7 @@ windows = sys.platform == 'win32'
 python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 'bin/python')
 python = python if python.exists() else sys.executable
 fighters = ('Fighter01', 'Fighter02')
+roster = ('grappler', 'striker')
 arena_textures = ('Ring', 'Tatami', 'Dojo', 'Overlay', 'Harbor')
 arena_materials = (*arena_textures, 'Clay', 'Marks')
 
@@ -43,17 +43,14 @@ def prepare():
     for name in ('type.bin', 'MHR-LICENSE.txt', 'CREDITS.txt', 'OFL.txt'):
         shutil.copy2(source / name, runtime / name)
     support = project.parent / 'tools/support.py'
-    meshes = [source / 'kai.mesh', source / 'rook.mesh']
-    for index, mesh in enumerate(meshes, 1):
-        with mesh.open('rb') as stream:
-            vertices, indices = struct.unpack('<II', stream.read(8))
-            rig = stream.read(499 * 12)
-        if (not vertices or not indices or indices % 3 or len(rig) != 499 * 12
-                or 8 + len(rig) + vertices * 48 + indices * 4 != mesh.stat().st_size):
-            raise ValueError(f'Incompatible combat measurements in {mesh}')
-        (runtime / f'Fighter{index:02d}.rig').write_bytes(rig)
-    if needs_update([generated / 'support_mesh.h'], [support, *meshes]):
-        subprocess.run([sys.executable, support, *meshes, generated / 'support_mesh.h'], check=True)
+    surfaces = [source / f'{name}.surface' for name in roster]
+    for fighter, name in zip(fighters, roster):
+        rig = (source / f'{name}.rig').read_bytes()
+        if len(rig) != 499 * 12:
+            raise ValueError(f'Incompatible combat measurements for {name}')
+        (runtime / f'{fighter}.rig').write_bytes(rig)
+    if needs_update([generated / 'support_mesh.h'], [support, *surfaces]):
+        subprocess.run([sys.executable, support, *surfaces, generated / 'support_mesh.h'], check=True)
     inputs = [source / name for name in ('stone.jpg', 'harbor.jpg', 'Jost.ttf', 'type.png')]
     textures = [generated / f'T_{name}.tga' for name in arena_textures]
     if needs_update(textures, [project / 'textures.py', *inputs]):

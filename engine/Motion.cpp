@@ -211,8 +211,8 @@ float soleHeight(Basis rotation,const Rig &rig,int foot,float flex) {
     if(down.y<-.999999f) return rig.bind[Ankle+foot*sideStride].y;
     float clearance=0;
     if(flex>0) {
-        float heel=rig.bind[Ankle+foot*sideStride].y;
-        Vec pivot={0,-heel,heel*1.82f};
+        Vec ankle=rig.bind[Ankle+foot*sideStride];
+        Vec pivot={0,-ankle.y,rig.skeleton[foot?24:8].z-ankle.z};
         Basis bend=pitch(-flex);
         for(Vec point:rig.shoes[foot]) clearance=std::max(clearance,dot(bendToes(point,pivot,bend),down));
     } else for(Vec point:rig.shoes[foot]) clearance=std::max(clearance,dot(point,down));

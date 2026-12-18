@@ -2,6 +2,26 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Fighter measurements · December 18, 2026
+
+The simulation now reads its skeleton, contact hulls and floor support from the Grappler and the Striker. It previously used two retired stand-in bodies and fitted the MetaHumans to their poses afterwards. `unreal/anatomy_source.py` exports each MetaHuman's joints and skin from Unreal and `tools/roster.py` writes `assets/grappler.rig`, `assets/striker.rig` and the matching `.surface` files. The trunk is built with the same spine chain Unreal poses, so the simulated head and shoulders are where the rendered ones are.
+
+Across all 26 drills on both fighters and slots, the simulated eyes sat 59 mm (Grappler) and 47 mm (Striker) from the posed MetaHuman's eyes while standing. They now sit 7 and 6 mm away. Standing shoulders went from 22 and 31 mm to about 2 mm. In the clinch the eyes went from 65 and 58 mm to 5 mm and the shoulders from 30 and 38 mm to under 1 mm. The remaining standing gap is the breathing offset, which Unreal does not draw.
+
+Measured limbs: Grappler upper arm 26.2 cm, forearm 26.3, thigh 44.1, shin 41.3, stature 1.80 m. Striker 28.2, 29.4, 47.8, 43.6 and 1.89 m. The shoulder joints sit about 5 cm lower relative to the eyes than on the stand-ins, and the rest posture is more upright.
+
+**Motion changes needed to keep the moves working.** The pelvis now hinges with the waist's lean and the base stance leans 0.06 rad further, which restores the designed reach of the crosses, hook and clinch. A guard covering a hook points its elbow forward. The guard line against a push kick is 6 cm lower so the hands meet the foot. Before, that block was a 3 mm graze of the toes under the hand. The jab's fist shape is re-expressed in the MetaHuman hand's own rest orientation.
+
+**Reach.** Far limit in metres, before to after. Grappler: jab 1.25 to 1.29, cross 1.26 to 1.26, body cross 1.27 to 1.25, hook 1.07 to 1.01, low kick 1.71 to 1.73, body kick 1.59 to 1.61, push kick 1.51 to 1.54, knee 0.85 to 0.88, trip 0.94 to 0.94, turn throw 0.90 to 0.85, clinch 0.97 to 0.91. Striker: jab 1.33 to 1.36, cross 1.38 to 1.35, body cross 1.38 to 1.39, hook 1.13 to 1.09, low kick 1.78 to 1.80, body kick 1.66 to 1.66, push kick 1.60 to 1.64, knee 0.94 to 1.00, trip 0.97 to 0.93, turn throw 0.92 to 0.91, clinch 0.99 to 0.98. Frame advantage on hit and block is unchanged except the Grappler's hook on hit, 0 to +1, the 1-1 string on hit for both, -1 to -2, and the Striker's 1-2 on block, -10 to -11. Damage moved by up to a quarter on several strikes. The frame guide and the lab baseline are regenerated.
+
+**Drills.** 16 of 104 lab trials changed outcome. With the longer jab the Striker's angled jab at 1.46 m now lands on tick 20 instead of missing, and the Grappler's counter jab now lands in `jab-windup` and `jab-interrupt-wide`. The rest are a different named site on the same result.
+
+**Contact markers in Unreal.** `python3 unreal/launch.py --measure` places 94 markers. Jab markers sit 0.7 mm (Grappler) and 1.5 mm (Striker) from the attacking fist and 2.4 and 1.3 mm from the face. Kicks, clinch grips and the turn throw are looser. The Grappler's body kick marker is 19 mm from the Striker's body on average and 34 mm at worst. Clinch grips are 7 to 15 mm from the hand and about 20 mm from the shoulder. The turn throw grip marker is up to 83 mm from the nearest surface.
+
+**Playback.** Recorded 46 scripted exchanges in the packaged Mac build at 60 Hz from the side and from 55 degrees, every consecutive frame, for both fighters: jab hit, miss, block and interruption, cross, body cross, hook hit, miss and block, low, body and push kicks with hit, miss and block, knee, clinch and break, trip, turn throw, pin, roll, get-up, walking and ducking. Inspected sheets of the stance, hook guard, body kick, push kick block, clinch, trip, throw, pin and get-up. Did not see joint flips, floating or sunken bodies. Not watched at game speed by a person, and no controller check.
+
+**Approximations.** Knockdown, ground and pin poses still build the trunk from segment spans. There the simulated eyes average 33 mm from the rendered ones and can be 70 to 130 mm off. The torso, limb and head targets are still capsules sized by height. Support normals are approximate and the support surface has no pose correctives. Twist joints are assigned by position. Stance timing constants were tuned on the stand-ins and are unchanged.
+
 ## Leg injury and continued fighting · Combined Mac preview, December 17 at 19:05 EST
 
 This snapshot adds the movement checkout’s hand and leg injury model to the local playable build. Kept the combined jab, landing support, mirrors, outfit labels and compact HUD. Starting health of 160 and a penalty of up to 20 points per leg at timeout are provisional. A one-health target at 1.05 m previously lost by knockout to a low kick on tick 1. Both fighters in both slots now stay up with one health. Forcing both knees to 100 in the native test ends the round and leaves the receiver down. This does not establish the duration of a contested match.
@@ -154,7 +174,7 @@ Raise and draw back the lead shoulder as the incoming knee approaches a leg chec
 
 ## Jab · December 17, 2026
 
-At 1.46 m, hold Forward + Near on ticks 1–8, tap Jab on 9, then request Back + Far on 33–45. Mirror for P2. The [lab notes](combat/README.md#fitted-jab-under-review) describe the original gap, rejected head-only experiment and fitted contact sweep. No input or active window changed. The earlier crowded blocked 1–2–1 at 0.73 m retains its reference summary. Recheck sleeve crossings and elbow flexion on that string.
+At 1.46 m, hold Forward + Near on ticks 1–8, tap Jab on 9, then request Back + Far on 33–45. Mirror for P2. No input or active window changed. The earlier crowded blocked 1–2–1 at 0.73 m retains its reference summary. Recheck sleeve crossings and elbow flexion on that string.
 
 **Contact.** In both slots the Striker's angled jab still hits on 20. Minimum CPU-skinned hand-to-face separation fell from 40.99 to 0.73 mm. The Grappler's 64.79 mm false hit became a miss. Stepping straight in still lands on 18 and 20 respectively for the Grappler and Striker, with 0.43 and 0.23 mm gaps. Face marker offsets fell from 44.08 and 56.77 to 0.11 and 0.38 mm. Standing still and retreat miss, guard blocks without damage. Jab on 5 still interrupts both entries. The Grappler counter moved from tick 14 to 15 and damage fell from 40.50 to 18.27. The Striker counter stays on 16. Both counter surfaces intersect slightly. Moving the attacking mesh along the wrist-to-head axis by 0.762 and 0.234 mm respectively separated them. This estimates clearance along one direction only.
 
