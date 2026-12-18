@@ -213,8 +213,7 @@ void ARingsideArena::BeginPlay() {
     }
     Session.game.frontEnd=true;
     if(!Session.rehearsing()&&Session.game.study==fl::Idle&&!State->Reel.Takes.Num()&&!FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) {
-        Session.game.mode=fl::Solo;
-        Session.command(fl::Menu::Roster);
+        Session.command(fl::Menu::Title);
     }
     Match=State;
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,&ARingsideArena::ConnectionChanged);

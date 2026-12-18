@@ -232,10 +232,10 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             if (index) line.appendChild(el('span', 'join', ','));
             chord.forEach(function (token, part) {
                 if (part) line.appendChild(el('span', 'join', '+'));
-                line.appendChild(el('kbd', '', keys[token].p1));
+                line.appendChild(el('kbd', '', keys[token].solo));
             });
         });
-        line.appendChild(el('span', 'other', 'P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
+        line.appendChild(el('span', 'other', 'Shared P1 ' + keyLine(input, 'p1') + ' · P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
         return line;
     }
     function rows(list, className) {
@@ -311,16 +311,16 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         section.id = fighter.slug + '-controls';
         section.appendChild(el('h3', '', 'Controls'));
         var table = el('table', 'keys'), header = el('tr');
-        ['Action', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
+        ['Action', 'Solo', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
         table.appendChild(header);
         data.controls.forEach(function (control) {
             if (control.token === 'Back' || control.token === 'Forward' || control.token === 'Sidestep') return;
             var line = el('tr');
-            [control.token, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
+            [control.token, control.solo, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
             table.appendChild(line);
         });
         section.appendChild(table);
-        section.appendChild(el('p', 'legend', 'Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
+        section.appendChild(el('p', 'legend', 'Solo uses the 1 Player layout. P1 and P2 share a keyboard in 2 Players. Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
         return section;
     }
     var pages = {};
@@ -330,7 +330,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         page.hidden = true;
         page.appendChild(el('h2', '', fighter.name));
         page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
-        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips play at game speed. Click one to pause.'));
+        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips show an earlier build. Use the tables for current timings. Click a clip to pause.'));
         page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
         fighter.groups.forEach(function (group) {
             if (!group.moves.length) return;

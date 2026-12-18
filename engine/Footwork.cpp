@@ -62,13 +62,33 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
     float stepTimeSpan=mix(.151f,.130f,ramp(.40f,1.42f,speed))-.019f*ramp(1.42f,2.15f,speed);
     stepTimeSpan-=.026f*ramp(1.f,2.5f,std::abs(turnRate));
     if(footwork.burst) stepTimeSpan=std::min(stepTimeSpan,.111f);
+    auto impairment=[&](int side) {
+        float knee=body.injury(sideSite(LKnee,side))*.01f;
+        return ramp(.16f,.90f,std::max(knee,.73f*body.leg(side)));
+    };
+    float asymmetry=impairment(0)-impairment(sideStride);
+    float target=reset||doll.active?0.f:asymmetry;
+    limp+=std::clamp(target-limp,-stepTime*5.f,stepTime*5.f);
+    float shift=0;
+    for(int i:{0,1}) {
+        const auto &foot=feet[i];
+        if(foot.walking&&!foot.grounded()) {
+            float transfer=ramp(.015f,.10f,length(foot.destination-foot.origin));
+            shift=(i?-1.f:1.f)*transfer*std::sin(pi*foot.phase)*std::abs(limp);
+        }
+    }
+    weightShift+=(shift-weightShift)*(stepTime*15.f);
+    auto swingTime=[&](int foot) {
+        float injury=foot?-limp:limp;
+        return stepTimeSpan+.123f*std::max(0.f,injury)+.011f*std::min(0.f,injury);
+    };
     Vec across=cross(up,forward);
     Vec desired[2],heading[2];
     float urgency[2]{};
     bool braking=!(input&directions);
     auto landing=[&](int index,float remaining) {
         Vec anchor=flat(feet[1-index].position);
-        float look=remaining+.48f*stepTimeSpan;
+        float look=remaining+.48f*swingTime(1-index);
         if(braking) look=std::min(look,speed/32.f);
         float turn=std::clamp(turnRate*look,-.55f,.55f);
         Vec facingNext=yaw(turn)*forward,side=cross(up,facingNext)*stats().lead;
@@ -129,6 +149,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
         foot.phase=0;foot.duration=duration;
         foot.walking=move==Idle;
         foot.rise=scale*(foot.walking?std::clamp(.014f+span*.073f,.018f,.048f):std::clamp(.022f+span*.135f,.025f,.086f));
+        if(foot.walking) foot.rise*=1-.49f*std::max(0.f,index?-limp:limp);
     };
     if(move!=Idle && stateAge<start(move)+moves[move].active) {
         float progress=ramp(1,start(move)+1,stateAge);
@@ -157,7 +178,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
     if(drift<.073f&&(speed<.42f||braking)&&!turning) return;
     if(drift>.12f||turning) {
         for(int i:{0,1}) {
-            Vec correction=landing(i,stepTimeSpan)-feet[i].position;
+            Vec correction=landing(i,swingTime(i))-feet[i].position;
             urgency[i]=length(correction)+.14f*length(feet[i].heading-heading[i]);
         }
         next=urgency[0]>urgency[1]?0:1;
@@ -165,10 +186,16 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
         Vec direction=forward+across*(stats().lead*.8f);
         next=dot(velocity,direction)>=0?lead:1-lead;
     }
+    if(std::abs(limp)>.35f&&!braking&&!turning&&speed>.17f) {
+        int hurt=limp>0?0:1;
+        Vec catchUp=landing(hurt,swingTime(hurt))-feet[hurt].position;
+        if(dot(catchUp,unit(velocity))>.11f&&urgency[1-hurt]<.16f) next=hurt;
+    }
     if(holdLead&&next==lead) return;
-    if(drift<.085f&&!braking) stepTimeSpan=std::min(stepTimeSpan,.118f);
-    Vec destination=landing(next,stepTimeSpan);
+    if(drift<.085f&&!braking) stepTimeSpan=std::min(stepTimeSpan,.118f+.029f*std::abs(limp));
+    float duration=swingTime(next);
+    Vec destination=landing(next,duration);
     Vec origin=feet[next].position;
-    step(next,origin+limit(destination-origin,std::min(.422f*scale,stepTimeSpan*3.15f)),stepTimeSpan);
+    step(next,origin+limit(destination-origin,std::min(.422f*scale,duration*3.15f)),duration);
 }
 }

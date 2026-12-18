@@ -38,24 +38,19 @@ float Body::peak(Site first,Site last) const {
 bool Body::critical() const {
     return trauma[Crown]>=100 || trauma[Cervical]>=100 || trauma[Spine]>=100 || trauma[Pelvis]>=100;
 }
-bool Body::can(Move action,int lead) const {
-    if (isPunch(action)) return arm(leadHand(action)?lead:sideStride-lead)<1;
-    if (isKick(action)) return !legsFailed();
-    return arm(0)<1 && arm(sideStride)<1 && hand(0)<1 && hand(sideStride)<1 && legs()<1;
-}
 int Body::delay(Move action,int lead) const {
     if(isKick(action)) {
         float support=ramp(.22f,1.f,leg(lead));
         float swing=ramp(.22f,1.f,leg(sideStride-lead));
-        return int(std::round(7*support+5*swing));
+        return int(std::round(2*support+2*swing));
     }
-    if(isPunch(action)) return int(std::round(4*ramp(.4f,1.f,hand(leadHand(action)?lead:sideStride-lead))));
+    if(isPunch(action)) return int(std::round(2*ramp(.4f,1.f,arm(leadHand(action)?lead:sideStride-lead))));
     return 0;
 }
 float Body::power(Move action,int lead) const {
     float strain=isPunch(action) ? arm(leadHand(action)?lead:sideStride-lead) : legs();
-    if (isKick(action)) strain=leg(lead)*1.23f+leg(sideStride-lead);
+    if (isKick(action)) strain=leg(lead)*.74f+leg(sideStride-lead)*.56f;
     if (action>=Trip) strain=std::max({strain,arm(0),arm(sideStride)});
-    return (1-.42f*strain)*(1-.36f*felt())*(1-.22f*peak(Ribs,Pelvis));
+    return std::max(.55f,(1-.30f*strain)*(1-.18f*felt())*(1-.15f*peak(Ribs,Pelvis)));
 }
 }

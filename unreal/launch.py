@@ -225,7 +225,7 @@ def launch():
     if args.drill is not None:
         queue = json.loads((project.parent / 'combat/queue.json').read_text())
         names = sorted({name for item in queue for name in item['drills']} |
-                       {'leg-reply', 'jab-reply', 'footwork', 'footwork-turn', 'footwork-entry', 'footwork-pad',
+                       {'knee-limp', 'recover', 'guard-reply', 'leg-reply', 'jab-reply', 'footwork', 'footwork-turn', 'footwork-entry', 'footwork-pad',
                         'get-up', 'ground-low', 'ground-roll', 'ground-prone', 'ground-escape'})
         if args.drill not in names:
             parser.error('Unknown drill. Choose from ' + ', '.join(names))

@@ -2,13 +2,25 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
-## Leg injury and continued fighting · Combined Mac preview, December 17 at 19:05 EST
+## Combined Mac game · December 18, 2026
 
-This snapshot adds the movement checkout’s hand and leg injury model to the local playable build. Kept the combined jab, landing support, mirrors, outfit labels and compact HUD. Starting health of 160 and a penalty of up to 20 points per leg at timeout are provisional. A one-health target at 1.05 m previously lost by knockout to a low kick on tick 1. Both fighters in both slots now stay up with one health. Forcing both knees to 100 in the native test ends the round and leaves the receiver down. This does not establish the duration of a contested match.
+Both Desktop game shortcuts opened the same installed executable through macOS. The title showed solo controls. The native session test exercised both keyboard layouts, all four lineups, the title, pause, training, attacks and rival recording. Six real-time injury drills reached their expected endings on the final package. The 10,072 simulation rows across five drills matched before and after the push kick update. Those drills exercise injury behavior, not the push kick.
 
-Run `python3 unreal/launch.py --drill leg-reply --fighter grappler --slot 1` and repeat with `jab-reply`. The defender steps on 41–48 and requests a low kick on 49. The Striker answers the low kick at 73% power with 17 startup ticks versus 96% and 16 after the jab. The Grappler answers at 60% and 16 versus 95% and 14. Both responses landed on each side. These are internal power multipliers.
+One launch failed in Unreal’s memory tracker before gameplay. The same study passed on retry. The launcher retries once on a segmentation fault during the first two seconds. This mitigates an unresolved startup crash. No physical controller was connected.
 
-The Mac package matched 12 real-time offscreen endings, including the angled counter, and eight fixed-step injury replays from ±32°. Inspected selected frames of both exchanges. The standard impact view crops the feet. Two launches crashed in Unreal memory tracking before gameplay. Both retried successfully. Use the local launcher with `-ansimalloc -NoLLM`. The cause is unresolved. No controller, Windows or complete visual sign-off.
+## Continued fighting and gray health · December 18, 2026
+
+A defender used to reach maximum hand injury and lose the grab after two or three guarded body kicks. Injury now accumulates more slowly. Maximum arm damage no longer drops the hand, bypasses the guard or prevents a grip. Punches start up to two ticks later, kicks up to four. The injury multiplier on power bottoms out at 55% before stamina. Injuries still affect the gait, guard resistance and timeout score. There is no automatic limb stoppage. The game models impairment without diagnosing a specific fracture.
+
+**Reproduce.** Run `python3 unreal/launch.py --drill guard-reply --loop` and reverse with `--fighter striker --slot 2`. After three blocks the Striker had 41.9 hand damage and grabbed on tick 223. The Grappler had 49.2 and grabbed on 221. Both previously reached 100 and failed to grab. In a separate simulation with shoulders, elbows, wrists, hands, fingers and knees set to maximum, both fighters in both slots landed jabs, crosses and kicks, blocked high and low and clinched at 0.72 m.
+
+**Recovery.** In `recover`, jab at 1.05 m and have the defender back out on ticks 38–100. After 120 simulation ticks without contact, standing out of range restores six health per second from the gray portion. In the dojo build the Grappler went from 160 to 127.80 to 137.46. The Striker went from 160 to 135.25 to 142.68. Both kept their injuries. Tested the 24-point cap, contact reset, range, attack, knockout, timeout, training rewind and reset.
+
+**Support.** In `knee-limp`, start at 1.35 m and kick on 1, 65, 129 and 193. Both defenders kept all 160 health, with 82.8–83.3 lead-leg injury. Retreat on 238–300, advance on 312–378, circle on 379–406 and guard on 407–436. During retreat, complete single-support intervals lasted 16 ticks on the sound leg and 8–9 on the hurt leg. Across both slots in motion the lower fitted sole stayed within 0.47 mm of the floor. Fitted stance width stayed above 175 mm. Peak planted travel through guard was 1.03 mm or less. These are surface measurements, not a measurement of forces.
+
+**Playback.** Completed 12 offscreen, game-speed runs in the packaged Mac app across both physiques, both slots and three angles. Checked the recovery bar and consecutive guard-to-grab frames from the package. The editor fitted 16,416 fighter poses in 13 drills including a miss, interruption, turn and get-up. In 226 repeat-strike setups with contact, 32 previously reached maximum hand damage by contact three. Zero did after tuning. Twenty setups still reached maximum torso damage within three hard, unguarded hits.
+
+**Limits.** The combined dojo package uses its fitted jab contact and newer menu. The movement checkout has different jab contact and an injury inspector. The shared combat comparison still reports 406 field differences against the older 100-health reference, which remains untouched. Regenerated the combined build’s frame data. The local guide marks its older footage. The clip check still flags 44 recordings. No physical pad was connected.
 
 ## MetaHuman takedowns · December 16, 2026
 
@@ -56,7 +68,13 @@ When a close body kick catches a push kick with the knee above the elbow, the re
 
 114 paired offscreen Metal runs at 60 Hz with both rigs and sides. Compared 6,316 saved frame pairs, 336 different at 33–44. Inspected selected match, reverse, overhead and oblique views through recovery, including walk-ins, close to long range, guards, duck, misses, interruptions and edges. Two late frames before and 24 after. Affected runs met deadlines with identical pixels on retry. Gavagan & Sayers figs. 3 and 5 for kick phases only. Mac, web and compact Wasm built. No live window, controller or browser playback.
 
-## Push kick · December 16, 2026, 11:15 a.m. EST
+## Push kick · December 18, 2026
+
+The local package blends the rear knee direction during lift and return. The thigh and calf rotate with the knee hinge during the kick and interruption. Run `./Play.command -FightStudy=7 -FightGap=1.32 -FightOrbit=-20`. Repeat with `-FightGuard`, then with a 2.10 m gap. Use `-FightSwap -FightOrbit=25` for the Striker.
+
+Both fighters completed the hit, standing guard and miss studies at game speed offscreen. Checked consecutive fixed-step images through extension, contact and return. The knee folded back without an obvious thigh twist. The miss extended farther than the close hit. The study camera crops the support foot. These checks do not cover every interruption or both attack slots. The earlier support measurements below predate the hinge change.
+
+**December 16 support tests**
 
 After hitstop, unwind the held support shoe around its forefoot over three ticks when the heel has room. Both mirrors, 02 at 1.02 m, idle 40, Right 1 vs Left + Low +5. At 28 the first quarter-tick ankle jump fell from 52.8 to 1.0 mm. Peak shoe vertex travel over the next six ticks fell from 75.9 to 36.9 mm/tick. Counter 20, replant 43, fresh jab 53. On 01 at 0.88 m, idle 53, Right + Near 10 vs Left + Low +3, peak support knee step fell from 51.3 to 24.0 mm. Hit 23, plant 46, jab 50.
 

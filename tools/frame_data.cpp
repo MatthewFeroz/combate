@@ -54,14 +54,10 @@ struct Group {
 constexpr const char *fighterNames[]={"Grappler","Striker"};
 constexpr const char *levels[]={"High","Mid","Low","Grab"};
 constexpr const char *tokens[]={"Back","Forward","Far","Near","Guard","Crouch","Jab","Cross","Low","Kick","Throw"};
-constexpr const char *keyboard[2][11]={
-    {"A","D","W","S","Space","L Shift","F","G","V","B","R"},
-    {"Left","Right","Up","Down","L","R Shift or ;","J","K","N","M","U"}
-};
 constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X","Y","A","B","LB"};
 constexpr Keys buttons[]={Low,Throw,Jab,Cross,Kick};
 static_assert(std::size(fighterNames)==std::size(athletes));
-static_assert(std::size(tokens)==std::size(keyboard[0])&&std::size(tokens)==std::size(gamepad));
+static_assert(std::size(tokens)==std::size(keyboardNames[Single])&&std::size(tokens)==std::size(gamepad));
 static_assert([] {
     int mask=0;
     for(Keys key:buttons) mask|=key;
@@ -794,23 +790,26 @@ int main(int count,char **arguments) {
     for(int bit=0;bit<2;bit++) {
         writer.out+="  {";
         writer.field("token",bit?"Right":"Left");
-        writer.field("p1",keyboard[0][bit]);
-        writer.field("p2",keyboard[1][bit]);
+        writer.field("solo",keyboardNames[Single][bit]);
+        writer.field("p1",keyboardNames[SharedLeft][bit]);
+        writer.field("p2",keyboardNames[SharedRight][bit]);
         writer.field("pad",gamepad[bit],true);
         writer.out+="},\n";
     }
     for(size_t bit=0;bit<std::size(tokens);bit++) {
         writer.out+="  {";
         writer.field("token",tokens[bit]);
-        writer.field("p1",bit<2?tokens[bit]:keyboard[0][bit]);
-        writer.field("p2",bit<2?tokens[bit]:keyboard[1][bit]);
+        writer.field("solo",bit<2?tokens[bit]:keyboardNames[Single][bit]);
+        writer.field("p1",bit<2?tokens[bit]:keyboardNames[SharedLeft][bit]);
+        writer.field("p2",bit<2?tokens[bit]:bit==5?"R Shift or ;":keyboardNames[SharedRight][bit]);
         writer.field("pad",bit<2?tokens[bit]:gamepad[bit],true);
         writer.out+="},\n";
     }
     writer.out+="  {";
     writer.field("token","Sidestep");
-    writer.field("p1",text("%s or %s",keyboard[0][2],keyboard[0][3]));
-    writer.field("p2",text("%s or %s",keyboard[1][2],keyboard[1][3]));
+    writer.field("solo",text("%s or %s",keyboardNames[Single][2],keyboardNames[Single][3]));
+    writer.field("p1",text("%s or %s",keyboardNames[SharedLeft][2],keyboardNames[SharedLeft][3]));
+    writer.field("p2",text("%s or %s",keyboardNames[SharedRight][2],keyboardNames[SharedRight][3]));
     writer.field("pad",text("%s or %s",gamepad[2],gamepad[3]),true);
     writer.out+="}\n ],\n \"fighters\":[\n";
     for(int id:{0,1}) {

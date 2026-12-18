@@ -51,7 +51,12 @@ Site Game::mainInjury(int player) const {
 }
 void Game::command(Menu command,int ticksBack) {
     if(command==Menu::None) return;
-    if(command==Menu::Roster||panel==Select) {
+    if(command==Menu::Title||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
+        mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
+        reset(true);panel=Title;menuRow=0;
+        return;
+    }
+    if(command==Menu::Roster||(panel==Select&&command!=Menu::Controls)) {
         if(command==Menu::Accept) {
             panel=Play;
             this->command(mode==Solo?Menu::Cpu:mode==Lab?Menu::Training:Menu::Local);
@@ -61,6 +66,7 @@ void Game::command(Menu command,int ticksBack) {
         if(command==Menu::Training) mode=Lab;
         if(command==Menu::Local) mode=Versus;
         if(command==Menu::Cpu) mode=Solo;
+        if(mode!=Lab) twoPlayers=mode==Versus;
         if(command==Menu::FirstFighter||command==Menu::SecondFighter) lineup[command==Menu::SecondFighter]^=1;
         else if(command!=Menu::Roster) return;
         view={};panel=Select;recording=false;study=Idle;countdown=0;hidden=false;
@@ -77,9 +83,21 @@ void Game::command(Menu command,int ticksBack) {
         return;
     }
     if(panel==Help&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
+    if(panel==Title) {
+        if(command==Menu::OnePlayer||command==Menu::TwoPlayers) twoPlayers=command==Menu::TwoPlayers;
+        if(command==Menu::Up||command==Menu::Down) menuRow=1-menuRow;
+        if(command==Menu::Accept) command=menuRow?Menu::Training:twoPlayers?Menu::Local:Menu::Cpu;
+        if(command!=Menu::Training&&command!=Menu::Local&&command!=Menu::Cpu) return;
+        if(frontEnd) {
+            mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
+            this->command(Menu::Roster);
+            return;
+        }
+    }
     if(command==Menu::Pause||command==Menu::Cancel) {panel=panel==Play?Pause:Play;menuRow=0;return;}
     if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu) {
         mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
+        if(mode!=Lab) twoPlayers=mode==Versus;
         view={};study=Idle;
         dummy=Manual;slow=volumes=false;hidden=false;reset(true);return;
     }
@@ -198,39 +216,31 @@ uint16_t Game::opponent() {
     float retreat=std::max(0.f,dot(other.velocity,self.forward));
     if(fight.last.move==Lead&&fight.last.attacker==0&&reaction()<36&&gap<1.34f&&other.move!=Idle&&choice<89)
         return botKeys=choice<62?Guard:Duck;
-    if(retreat>.45f&&gap<1.46f&&choice<55&&self.body.can(Push,self.leadSide())) return botKeys=forward|Kick;
+    if(retreat>.45f&&gap<1.46f&&choice<55) return botKeys=forward|Kick;
     if(gap>1.49f-.18f*retreat) return botKeys=forward;
     bool missed=fight.last.attacker==1&&fight.last.result==Miss;
     if(missed&&gap>.8f&&other.duck>.5f) return botKeys=forward;
-    if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&self.body.can(Lead,self.leadSide())&&choice<66) return botKeys=Jab;
+    if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&choice<66) return botKeys=Jab;
     if(expectLow&&other.phase()!=Return&&choice>=73) return botKeys=Duck|Guard;
     if(other.duck>.5f) {
-        bool kick=self.body.can(Round,self.leadSide());
-        if(kick&&gap<.76f) return botKeys=back|Low;
-        if(gap>(kick?1.35f:1.1f)-.21f*retreat) return botKeys=forward;
+        if(gap<.76f) return botKeys=back|Low;
+        if(gap>1.35f-.21f*retreat) return botKeys=forward;
         if(choice<12) return botKeys=Guard|Duck;
-        if(kick&&choice<59) return botKeys=Kick;
-        if(self.body.can(BodyCross,self.leadSide())) return botKeys=Duck|Cross;
-        return botKeys=kick?Kick:gap<1.f?back:choice%2?Far:Near;
+        return botKeys=choice<59?Kick:Duck|Cross;
     }
     if(choice<15) return botKeys=Guard;
     if(choice<23) return botKeys=gap<1.32f?back:forward;
     if(choice<33) return botKeys=choice%2?Far:Near;
-    if(gap<.76f&&choice<47&&self.body.can(ShortKnee,self.leadSide())) return botKeys=back|Low;
-    if(gap<.77f&&retreat<.48f&&choice<75&&self.body.can(Trip,self.leadSide())) {
+    if(gap<.76f&&choice<47) return botKeys=back|Low;
+    if(gap<.77f&&retreat<.48f&&choice<75) {
         if(self.judoka()&&choice<66) return botKeys=Throw|forward;
         return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
     }
-    if(gap>1.12f&&choice>=82&&self.body.can(Push,self.leadSide())) return botKeys=forward|Kick;
-    if(retreat>.48f&&gap<1.13f&&self.body.can(Drive,self.leadSide())) return botKeys=Cross;
+    if(gap>1.12f&&choice>=82) return botKeys=forward|Kick;
+    if(retreat>.48f&&gap<1.13f) return botKeys=Cross;
     if(gap>1.32f&&choice<74) return botKeys=forward;
-    constexpr Move options[]={Lead,Drive,Chop,Round};
     constexpr int buttons[]={Jab,Cross,Low,Kick};
-    for(int offset=0;offset<4;offset++) {
-        int index=(choice+offset)%4;
-        if(self.body.can(options[index],self.leadSide())) return botKeys=buttons[index];
-    }
-    return botKeys=Guard;
+    return botKeys=buttons[choice%4];
 }
 void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
@@ -253,12 +263,12 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     }
     if(fight.winner<0) {
         if(mode==Solo||(training()&&dummy!=Manual)) second=opponent();
+        if(recording&&!twoPlayers) {second|=first;first=0;}
         if(recording && recorded<int(tape.size())) tape[recorded++]=second;
     } else first=second=0;
     int serial=fight.serial;
     int before=fight.frame;
     bool landed[2]={fight.player[0].doll.landingImpulse>0,fight.player[1].doll.landingImpulse>0};
-    Site previous[2]={fight.player[0].body.recent,fight.player[1].body.recent};
     fight.tick(first,second);
     if(recording&&(recorded==int(tape.size())||fight.winner>=0)) {
         recording=false;dummy=Loop;cursor=0;
@@ -280,7 +290,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(hit.result!=Miss) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
             bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released;
-            bool snap=previous[0]!=fight.player[0].body.recent||previous[1]!=fight.player[1].body.recent;
+            bool snap=hit.result==Knockout&&fight.player[1-hit.attacker].body.critical();
             if(hit.result!=Thrown) {
                 cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
                 shake=amount*(guard?.23f:.78f);

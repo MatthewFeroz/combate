@@ -8,11 +8,13 @@ The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi
 
 ## Play in Unreal Engine 5.9
 
-See the [Unreal setup](unreal/README.md) for the first build. From a prepared checkout, run `python3 unreal/launch.py --play`. On a Mac with the current packaged build, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app`.
+See the [Unreal setup](unreal/README.md) for the first build. From a prepared checkout, run `python3 unreal/launch.py --play`. On this Mac, run [Play.command](Play.command). Both Desktop game shortcuts open the same local build. The title screen shows the active keyboard layout. Choose a mode and press Enter, choose fighters and press Enter again.
 
-Try the takedown in training. Press `7`, then `R` for an inside trip. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
+Use `fight-club/combined` in this checkout for local integration. Keep independent work isolated, then bring verified changes back here. The [Mac build instructions](unreal/README.md#rebuild-the-mac-app) switch all local launchers together. The public release is separate.
 
-Open the [live frame guide](https://matthewferoz.github.io/fight-club-frame-data/) for every move, punch string, clinch finish and ground option. Select [Grappler](https://matthewferoz.github.io/fight-club-frame-data/#grappler) or [Striker](https://matthewferoz.github.io/fight-club-frame-data/#striker) and tap a clip to pause it. Input counts as frame 1. Damage, reach and advantage depend on the starting pose and distance.
+Choose 2 Players and Training for this takedown drill. Press `7`, then `R` for an inside trip. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
+
+For current local controls and numbers, use the [local frame guide](frame-data/index.html). Its clips predate this build. Open the [published frame guide](https://matthewferoz.github.io/fight-club-frame-data/) for every move, punch string, clinch finish and ground option. Select [Grappler](https://matthewferoz.github.io/fight-club-frame-data/#grappler) or [Striker](https://matthewferoz.github.io/fight-club-frame-data/#striker) and tap a clip to pause it. Input counts as frame 1. Damage, reach and advantage depend on the starting pose and distance.
 
 For offline use, open [frame-data/index.html](frame-data/index.html) with its neighboring data file, images and clips. Follow [the guide checks](CONTRIBUTING.md#frame-guide) whenever moves change.
 
@@ -36,39 +38,41 @@ The button labels change as you move. Push toward your opponent for **Push** and
 
 ## Keyboard and gamepad
 
-`H` shows controls and frame data. `1` opens the lab, `2` starts local versus and `3` starts a CPU match. Versus and CPU are first to two rounds, with a 60-second game clock. `Esc` pauses and `Enter` confirms or rematches. Both players in versus use the same machine. Unreal also accepts Right Shift for P2 crouch.
+The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left / right to switch between **1 Player** and **2 Players**. Use `W` / `S` or up / down to choose a fight or **Training**, then press `Enter`. You can also click the toggle and your choice. Training uses the selected keyboard layout. On fighter select, use A or D for the left fighter, the arrow keys for the opponent and Enter to start. Esc returns to the title.
 
-| Action | P1 | P2 | Xbox / PlayStation |
-| --- | --- | --- | --- |
-| Left / right | A / D | ← / → | Stick or D-pad left / right |
-| Far / near | W / S | ↑ / ↓ | Stick or D-pad up / down |
-| Guard | Space | L | RT or RB / R2 or R1 |
-| Crouch | Left Shift | ; | LT / L2 |
-| Jab | F | J | X / Square |
-| Lead hook | Back + F | Back + J | Back + X / Square |
-| Cross | G | K | Y / Triangle |
-| Body cross | Left Shift + G | ; + K | LT + Y / L2 + Triangle |
-| Low kick | V | N | A / Cross |
-| Body kick | B | M | B / Circle |
-| Push kick | Forward + B | Forward + M | Forward + B / Circle |
-| Short knee | Back + V | Back + N | Back + A / Cross |
-| Inside trip / escape | R | U | LB / L1 |
-| Turn throw | Back + R | Back + U | Back + LB / L1 |
-| Clinch | Forward + R | Forward + U | Forward + LB / L1 |
+`H` shows the current controls and frame data. `Esc` pauses. Choose **Main menu** to change layouts. During play, the shortcuts `1`, `2` and `3` start training, local versus and a CPU match respectively. Matches are first to two rounds with a 60-second clock. Press `Enter` to rematch.
 
-Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. A broken limb can disable a move.
+| Action | Solo | Shared P1 | Shared P2 | Xbox / PlayStation |
+| --- | --- | --- | --- | --- |
+| Left / right | A / D | A / D | ← / → | Stick or D-pad left / right |
+| Far / near | W / S | W / S | ↑ / ↓ | Stick or D-pad up / down |
+| Guard | Space | Space | L | RT or RB / R2 or R1 |
+| Crouch | Left Shift | Left Shift | Right Shift or ; | LT / L2 |
+| Jab | J | F | J | X / Square |
+| Lead hook | Back + J | Back + F | Back + J | Back + X / Square |
+| Cross | K | G | K | Y / Triangle |
+| Body cross | Left Shift + K | Left Shift + G | ; + K | LT + Y / L2 + Triangle |
+| Low kick | U | V | N | A / Cross |
+| Body kick | I | B | M | B / Circle |
+| Push kick | Forward + I | Forward + B | Forward + M | Forward + B / Circle |
+| Short knee | Back + U | Back + V | Back + N | Back + A / Cross |
+| Inside trip / escape | L | R | U | LB / L1 |
+| Turn throw | Back + L | Back + R | Back + U | Back + LB / L1 |
+| Clinch | Forward + L | Forward + R | Forward + U | Forward + LB / L1 |
 
-Use two standard-layout pads where possible; a shared keyboard can drop simultaneous keys. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
+Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. You can use injured limbs to attack, defend and grab.
+
+Some keyboards drop simultaneous inputs. You can also use two standard-layout pads. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
 
 ## Boxing and defense
 
-- `1` means jab and `2` means cross. Try `1-1-2` (`F F G`) or `1-2-1` (`F G F`) in the lab. Release each button between taps. Back + jab throws a separate short hook.
+- `1` means jab and `2` means cross. Try `1-1-2` (`J J K`) or `1-2-1` (`J K J`) in solo training. Release each button between taps. Back + jab throws a separate short hook.
 - You can queue the next punch early. It starts 4–10 advancing ticks after contact, not during hitstop. A miss ends the chain. A string is an input sequence, not a guarantee that every punch lands.
 - Hold guard to block as soon as hitstun ends. In the regular lab, use `Y` to select **Guard > Jab**. Check `8` to see whether a jab could start between blocks. A frame trap catches that first available jab; a later counter is not proof of a trap.
 
 ## Close-range play
 
-Press `7`, then `D + R` to rehearse a clinch at 0.72 m. In normal play, close the gap and press forward + Throw. A catch needs hand engagement and a supporting foot. Duck or step out before contact, or tap Throw in the eight frames after a grip to break it.
+In training press `7`, then `D + L` solo or `D + R` on a shared keyboard to rehearse a clinch at 0.72 m. In normal play, close the gap and press forward + Throw. A catch needs hand engagement and a supporting foot. Duck or step out before contact, or tap Throw in the eight frames after a grip to break it.
 
 After a clinch, release the button and tap Low Kick for a knee or Throw for an inside trip. The Grappler can also use Jab for a foot sweep or Cross for a shoulder throw. These choices follow the fighter when you swap with `Q`. The defender can guard the knee or try another break when a throw starts. Waiting through the 46-frame choice window separates both players.
 
@@ -81,33 +85,37 @@ After a clinch, release the button and tap Low Kick for a knee or Throw for an i
 | Under the pin | Tap Throw during the first 21 ticks after entry to escape immediately. Once settled, use sidestep + Throw to bridge to that side. |
 | Contesting a bridge | The top player has 18 ticks to hold Guard and match the direction. This costs 10 stamina and works once. The defender can tap again for a second escape attempt. |
 
-Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 uses `Space` and `R` for Guard and Throw. P2 uses `L` and `U`. The regular round clock keeps running on the ground.
+Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 guards with `Space` and throws with `L` solo or `R` on a shared keyboard. P2 uses `L` and `U`. The regular round clock keeps running on the ground.
 
 ## Reading damage
 
-Fighters start with 160 health. Head and body strikes drain health. Low kicks damage the leg they hit and take stamina. A fighter at 1 health can still take a low kick without a knockout. A severe injury to one leg slows steps, reduces kick power and prevents grabs. You can still kick or throw a knee. Losing support in both legs ends the fight by injury stoppage. At timeout each leg costs up to 20 points of remaining health for scoring, based on its worst injury.
+Fighters start with 160 health. Head and body strikes and hard landings take health immediately. The gray part of the bar shows how much you can get back, up to 30% of the loss and 24 points total. After two seconds without contact, stay on your feet at least 1.70 m apart to recover six points per second. Attacking, stun and grappling interrupt recovery. Even a block restarts the two-second wait. Only solid health counts for surviving the next hit or scoring at timeout.
 
-Each fighter's worst injury appears under the health line. A hand or finger injury weakens punches and can prevent grabs. Severe shoulder, arm or wrist damage can disable strikes with that arm. Low stamina weakens attacks, slows movement and makes guard easier to break. Adrenaline temporarily reduces pain while injuries remain.
+Injuries last for the round. A hurt knee changes your gait. Low kicks damage the leg and cost stamina without draining health. At timeout each leg costs up to 20 points based on its worst injury. Severe arm and hand injuries weaken punches. You can still punch, kick, guard, clinch and escape at maximum limb damage. Injury adds at most two startup ticks to a punch and four to a kick. Low stamina also limits power and makes your guard easier to break. The fight can still end at zero health or from a critical skull, neck, spine, pelvis or eye injury.
+
+The HUD shows the most affected area in training and highlights major injuries in matches. Adrenaline temporarily reduces pain while injuries remain.
+
+Run `python3 unreal/launch.py --drill recover --loop` for a jab followed by a retreat. Try `guard-reply` for three guarded body kicks followed by a clinch, or `knee-limp` for four low kicks followed by a retreat, re-entry, sidestep and guard. Add `--fighter striker --slot 2` to injure the Grappler instead. The more damaged leg swings lower and spends less time supporting the fighter alone. The pelvis and shoulders follow the shift toward the stronger leg. Similar damage on both sides reduces speed without singling out a leg to favor.
 
 Try `python3 unreal/launch.py --drill leg-reply --loop` and `python3 unreal/launch.py --drill jab-reply --loop`. Both start at 1.05 m. The defender steps in and throws a low kick on the same input tick in each exchange. Use `--fighter striker --slot 2` to reverse the matchup. Any combat input takes over.
 
 ## Demo and lab
 
-For a quick live demo, open training with `1` and press `G` right after reset for a clean cross. Press `T`, hold P2's `L` and try the same attack against guard. Press `T` again, hold P2's `;` to duck and compare `G` with `Left Shift + G`. Use `8` to review the two input rows. Press `2` when you're ready to hand over the controllers.
+For this shared-keyboard demo, select **2 Players** on the title screen, select Training, confirm the lineup and press `G` right after reset for a clean cross. Press `T`, hold P2's `L` and try the same attack against guard. Press `T` again, hold P2's `;` to duck and compare `G` with `Left Shift + G`. Use `8` to review the two input rows. Press `2` when you're ready to hand over the controllers.
 
 1. Press `1`, `6`, then `7`. Move Study loops P1's body kick and stops on impact. `E` shows the contact shapes and joint guides. `,` goes back one tick, `.` advances one tick and `Esc` resumes. `X` switches between normal and quarter speed.
 2. Pick another P1 attack with a key, pad or the on-screen row. Try `R` and `A + R` to compare the two throws. Study sets a starting gap for each move. `Y` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
 3. `4` cycles the match camera, pair orbit, P1 and P2. In orbit, drag to rotate, right-drag to pan vertically and scroll to zoom. `5` toggles clay shading. Read the angles as measurements of the current game pose, not instructions to copy it.
-4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `Y` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start. A damaged dummy may be unable to perform its assigned attack.
+4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `Y` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. In solo training you control P2 with the solo keys while recording. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start.
 5. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.
 
 The simulation takes 60 input ticks per second and four physics slices per advancing tick. Startup counts frames before the first active frame. With nine frames of startup, the first possible contact is frame 10. The controls panel lists startup in P1 / P2 order. Contact can happen later or miss. `STOP` counts hitstop ticks, during which the game frame does not advance. The six-frame attack buffer accepts inputs during hitstop. Advantage is shown from the attacker's perspective. Training keeps up to 600 ticks of rewind history since the last reset. Advance from an earlier tick to branch.
 
 ## Motion references and limits
 
-Unreal maps the simulation pose to the assembled MetaHuman skeletons and runs their corrective animation. See the [rig review](workshop/RIG_REVIEW.md) for measured differences. Finger contacts use articulated capsules and the face uses a convex hull. `engine/Impact.cpp` tracks droplets and transfer against simplified body surfaces. A leg stoppage buckles the supporting leg. A short-knee stoppage folds the torso forward.
+Unreal maps the simulation pose to the assembled MetaHuman skeletons and runs their corrective animation. See the [rig review](workshop/RIG_REVIEW.md) for measured differences. Finger contacts use articulated capsules and the face uses a convex hull. `engine/Impact.cpp` tracks droplets and transfer against simplified body surfaces. A knockout can buckle an injured leg. A short-knee stoppage folds the torso forward.
 
-The poses are generated in-game, not stitched clips. `engine/Motion.cpp` defines normalized curves and paired throw paths. `engine/Pose.cpp` maps them to the two rigs. `engine/Footwork.cpp` plans steps and `engine/Fall.cpp` handles impact, settling and recovery. `engine/Contact.cpp` sweeps limb shapes between poses. The simulation uses a mix of constrained motion, joint targets, hulls, capsules and game rules, not a full musculoskeletal model. Damage, adrenaline, fracture thresholds and KO outcomes are gameplay abstractions, not medical predictions.
+The poses are generated in-game, not stitched clips. `engine/Motion.cpp` defines normalized curves and paired throw paths. `engine/Pose.cpp` maps them to the two rigs. `engine/Footwork.cpp` plans steps and `engine/Fall.cpp` handles impact, settling and recovery. `engine/Contact.cpp` sweeps limb shapes between poses. The simulation uses a mix of constrained motion, joint targets, hulls, capsules and game rules, not a full musculoskeletal model. Damage, adrenaline, injury thresholds and KO outcomes are gameplay abstractions, not medical predictions.
 
 - Figures 3 and 5 in [Gavagan & Sayers, PLOS ONE (2017)](https://doi.org/10.1371/journal.pone.0182645) show the kick phases and changing knee angle. The study used a head-height pad. The game adapts the phase ordering to two lower trajectories and replants the kicking foot. Its frame timings are not measurements from the paper.
 - [Wan & Liu, BMC Sports Science, Medicine and Rehabilitation (2026)](https://doi.org/10.1186/s13102-026-01738-1) compare lead and rear straights. The game separates reach, shoulder travel and torso turn for each attack. The displayed torso angle is relative to current facing, not the paper's full excursion measurement.

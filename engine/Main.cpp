@@ -27,8 +27,8 @@ void init() {
     game.boot(renderer.rigs);
 #ifdef __EMSCRIPTEN__
     touchMode=initTouch();
-    if(touchMode) game.command(Menu::Pause);
 #endif
+    game.command(touchMode?Menu::Pause:Menu::Title);
     audioStart();
     previous=Clock::now();
 }
@@ -51,6 +51,7 @@ void dispatch(Menu command,int ticksBack=1) {
         return;
     }
     Panel prior=game.panel;
+    bool shared=game.twoPlayers;
     uint32_t resets=game.resets;
     int available=game.available;
     game.command(command,ticksBack);
@@ -58,7 +59,8 @@ void dispatch(Menu command,int ticksBack=1) {
     if(game.panel!=prior||game.resets!=resets||command==Menu::PadSide||rewound) {
         pressed[0]=pressed[1]=0;accumulator=0;
         for(int index:{0,1}) {
-            keyboard[index]&=~attacks;
+            if(shared!=game.twoPlayers||game.panel==Title) keyboard[index]=0;
+            else keyboard[index]&=~attacks;
             consumed[index]|=previousPad[index]&attacks;
             controllers[index]=0;
         }
@@ -69,7 +71,7 @@ void pollPads() {
     int pads[2]{};
     readPads(pads);
     Menu navigation=Menu::None;
-    bool menu=game.panel==Pause||game.panel==Help;
+    bool menu=game.panel==Pause||game.panel==Help||game.panel==Title;
     for(int index:{0,1}) {
         int player=index^int(game.padSwap),keys=pads[index];
         if(rearm) {previousPad[index]=keys;consumed[index]=keys&attacks;}
@@ -91,8 +93,10 @@ void pollPads() {
             else if(!menu&&player==0&&game.study!=Idle&&(edge&attacks)&&!game.followUp(edge)) navigation=studyCommands[readMove(edge,keys,true)];
             else if((menu||game.complete())&&(edge&Low)) navigation=Menu::Accept;
             else if(menu&&edge&Kick) navigation=Menu::Cancel;
-            else if(menu&&edge&Far) navigation=Menu::Up;
-            else if(menu&&edge&Near) navigation=Menu::Down;
+            else if(game.panel==Title&&edge&Left) navigation=Menu::OnePlayer;
+            else if(game.panel==Title&&edge&Right) navigation=Menu::TwoPlayers;
+            else if(menu&&edge&(Far|Left)) navigation=Menu::Up;
+            else if(menu&&edge&(Near|Right)) navigation=Menu::Down;
         }
     }
     rearm=false;
@@ -139,6 +143,12 @@ void frame() {
 #endif
 }
 Menu shortcut(sapp_keycode key) {
+    if(game.panel==Title) {
+        if(key==SAPP_KEYCODE_LEFT||key==SAPP_KEYCODE_A) return Menu::OnePlayer;
+        if(key==SAPP_KEYCODE_RIGHT||key==SAPP_KEYCODE_D) return Menu::TwoPlayers;
+        if(key==SAPP_KEYCODE_W) return Menu::Up;
+        if(key==SAPP_KEYCODE_S) return Menu::Down;
+    }
     switch(key) {
         case SAPP_KEYCODE_1:return Menu::Training;
         case SAPP_KEYCODE_2:return Menu::Local;
@@ -153,8 +163,8 @@ Menu shortcut(sapp_keycode key) {
         case SAPP_KEYCODE_H:case SAPP_KEYCODE_SLASH:return Menu::Controls;
         case SAPP_KEYCODE_ESCAPE:return Menu::Pause;
         case SAPP_KEYCODE_ENTER:return Menu::Accept;
-        case SAPP_KEYCODE_UP:return Menu::Up;
-        case SAPP_KEYCODE_DOWN:return Menu::Down;
+        case SAPP_KEYCODE_UP:case SAPP_KEYCODE_LEFT:return Menu::Up;
+        case SAPP_KEYCODE_DOWN:case SAPP_KEYCODE_RIGHT:return Menu::Down;
         case SAPP_KEYCODE_T:return Menu::Reset;
         case SAPP_KEYCODE_Q:return Menu::Swap;
         case SAPP_KEYCODE_Y:return Menu::Dummy;
@@ -176,12 +186,10 @@ void keyEvent(sapp_keycode key,bool down) {
     if(touchMode&&touchPortrait()) return;
 #endif
     if(key==SAPP_KEYCODE_SEMICOLON) key=SAPP_KEYCODE_RIGHT_SHIFT;
-    constexpr sapp_keycode bindings[2][11]={
-        {SAPP_KEYCODE_A,SAPP_KEYCODE_D,SAPP_KEYCODE_W,SAPP_KEYCODE_S,SAPP_KEYCODE_SPACE,SAPP_KEYCODE_LEFT_SHIFT,SAPP_KEYCODE_F,SAPP_KEYCODE_G,SAPP_KEYCODE_V,SAPP_KEYCODE_B,SAPP_KEYCODE_R},
-        {SAPP_KEYCODE_LEFT,SAPP_KEYCODE_RIGHT,SAPP_KEYCODE_UP,SAPP_KEYCODE_DOWN,SAPP_KEYCODE_L,SAPP_KEYCODE_RIGHT_SHIFT,SAPP_KEYCODE_J,SAPP_KEYCODE_K,SAPP_KEYCODE_N,SAPP_KEYCODE_M,SAPP_KEYCODE_U}
-    };
+    static const auto bindings=keyboardMap(SAPP_KEYCODE_LEFT,SAPP_KEYCODE_RIGHT,SAPP_KEYCODE_UP,SAPP_KEYCODE_DOWN,
+        SAPP_KEYCODE_SPACE,SAPP_KEYCODE_LEFT_SHIFT,SAPP_KEYCODE_RIGHT_SHIFT,[](const char *name){return sapp_keycode(*name);});
     bool playing=game.panel==Play||game.panel==Stepping;
-    for(int player:{0,1}) for(int bit=0;bit<11;bit++) if(key==bindings[player][bit]) {
+    for(int player=0;player<game.keyboardPlayers();player++) for(int bit=0;bit<11;bit++) if(key==bindings[game.layout(player)][bit]) {
         uint16_t value=1<<bit;
         if(!down) keyboard[player]&=~value;
         else if(playing&&player==0&&game.study!=Idle&&(value&attacks)&&!game.followUp(value)) {
@@ -190,7 +198,7 @@ void keyEvent(sapp_keycode key,bool down) {
         } else if(playing) {
             keyboard[player]|=value;
             pressed[player]|=value&attacks?keyboard[player]:value;
-        } else if(game.panel==Pause&&!(value&attacks)) keyboard[player]|=value;
+        }
     }
     if(down) {
         Menu command=shortcut(key);

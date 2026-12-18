@@ -67,6 +67,9 @@ inline constexpr CombatDrill drills[]={
 };
 
 inline constexpr CombatDrill movementDrills[]={
+    {"knee-limp",1.35f,460,{{1,Low},{65,Low},{121,Right,128},{129,Low},{189,Right,192},{193,Low}},{{238,Right,300},{312,Left,378},{379,Near,406},{407,Guard,436}}},
+    {"recover",1.05f,278,{{1,Jab}},{{38,Right,100}}},
+    {"guard-reply",1.05f,264,{{1,Kick},{63,Right,72},{73,Kick},{135,Right,144},{145,Kick}},{{1,Guard,186},{187,Left,210},{211,Left|Throw}}},
     {"leg-reply",1.05f,126,{{1,Low}},{{41,Left,48},{49,Low}}},
     {"jab-reply",1.05f,126,{{1,Jab}},{{41,Left,48},{49,Low}}},
     {"footwork",2.16f,216,{{25,Right,48},{73,Left,96},{121,Near,148},{149,Far,179},{180,Right|Near,191}},{}},

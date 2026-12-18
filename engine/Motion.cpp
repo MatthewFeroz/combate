@@ -113,7 +113,7 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
         float height=std::clamp((fighter.aim.y-hip.y-.16f)/(upper+lower),.21f,.50f);
         auto direction=[&](float angle){return line*std::sin(angle)-up*std::cos(angle);};
         Vec drivePole=unit(line+up*motion.lift-across*.09f);
-        pole=knee?mix(drivePole,pole,1-ramp(0,.65f,motion.lift)):drivePole;
+        pole=mix(drivePole,pole,1-ramp(0,.65f,motion.lift));
         Vec travel;
         if(knee) {
             float thigh=mix(.98f,2.05f,motion.reach),shin=mix(-1.12f,-.71f,motion.reach);

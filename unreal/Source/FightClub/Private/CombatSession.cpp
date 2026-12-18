@@ -7,6 +7,7 @@ void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot,bo
     game.spacing=sequence.gap;
     game.lineup[slot]=fighter;
     game.lineup[1-slot]=1-fighter;
+    game.twoPlayers=true;
     command(Menu::Training);
     drill=&sequence;
     repeat=loop;
@@ -78,7 +79,7 @@ void CombatSession::tick(bool step) {
 
 int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     sample(first,second);
-    if(game.panel==Select) {
+    if(game.panel==Select||game.panel==Title) {
         ticks+=std::clamp(seconds,0.,.1)*ticksPerSecond;
         int count=int(ticks);
         ticks-=count;

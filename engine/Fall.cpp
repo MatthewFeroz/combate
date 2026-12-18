@@ -59,7 +59,7 @@ Vec floorHinge(Vec root,Vec end,Vec hinge,float floor) {
 bool Fight::canPin(int index) const {
     const Fighter &owner=player[index],&down=player[1-index];
     return winner<0&&pin.owner<0&&tie.owner<0&&!owner.doll.active&&owner.move==Idle&&!owner.stun&&!owner.guardStun&&
-        down.doll.canRoll()&&!down.doll.pinUsed&&down.doll.ground>=.08f&&down.vitality>0&&owner.body.can(Clinch,owner.leadSide())&&
+        down.doll.canRoll()&&!down.doll.pinUsed&&down.doll.ground>=.08f&&down.vitality>0&&
         separation()<=1.34f&&dot(owner.forward,unit(down.pos-owner.pos))>.62f;
 }
 static void startRoll(Fighter &down,Vec axis,int lane) {
@@ -293,6 +293,7 @@ Pose Fight::pinPose(float age) const {
     return pose;
 }
 static void landingLoad(Fighter &fighter,Site site,float amount) {
+    amount*=injuryScale;
     if(fighter.doll.thrownBy!=Idle) {
         amount*=1-.45f*fighter.doll.brace;
         amount=std::min(amount,99.f-fighter.body.trauma[site]);
@@ -310,7 +311,7 @@ static void landThrow(Fight &fight,int index,int slice,float speed) {
     landingLoad(fighter,sideSite(LShoulder,fighter.leadSide()),load*.70f);
     landingLoad(fighter,sideSite(LUpper,fighter.leadSide()),load*.49f);
     fighter.body.stress(.68f);
-    fighter.vitality-=damage;
+    fighter.takeDamage(damage);
     fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*speed/3.8f);
     fighter.regen=70;
     int riseSlices=int(std::ceil(riseTime/stepTime));
@@ -332,7 +333,7 @@ void Fight::fall(int index,Vec impulse,Move thrownBy) {
     const auto &received=trade.result!=Quiet&&trade.attacker!=index?trade:last;
     if(rising) doll.velocity=carried;
     bool knockout=received.result==Knockout&&received.attacker!=index&&received.frame==frame;
-    if(thrownBy==Idle&&(fighter.body.legsFailed()||(!rising&&knockout))) {
+    if(thrownBy==Idle&&!rising&&knockout) {
         if(fighter.body.legsFailed()) {
             doll.collapse=Collapse::Leg;
             doll.weakSide=fighter.body.recent>=RightThigh?sideStride:0;

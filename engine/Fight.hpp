@@ -7,6 +7,7 @@ namespace fl {
 constexpr int ticksPerSecond = 60, slices = 4;
 constexpr float stepTime = 1.f / (ticksPerSecond*slices), ringRadius = 4.55f;
 constexpr float gravity=9.81f, maxVitality=160.f;
+constexpr float injuryScale=100.f/maxVitality;
 enum Command : uint16_t {
     Left=1, Right=2, Far=4, Near=8, Guard=16, Duck=32,
     Jab=64, Cross=128, Low=256, Kick=512, Throw=1024
@@ -133,11 +134,9 @@ struct Body {
     float legs() const { return std::max(leg(0),leg(sideStride)); }
     bool visionLost() const {return trauma[LeftEye]>=100||trauma[RightEye]>=100;}
     bool legsFailed() const {return leg(0)>=1 && leg(sideStride)>=1;}
-    bool armsFailed() const {return arm(0)>=1 && arm(sideStride)>=1;}
     bool critical() const;
-    bool stopped() const {return critical()||legsFailed()||armsFailed();}
+    bool stopped() const {return critical()||visionLost();}
     int delay(Move action,int lead) const;
-    bool can(Move action,int lead) const;
     float power(Move action,int lead) const;
 };
 enum class Collapse { None, Leg, Fold };
@@ -191,12 +190,15 @@ struct Fighter {
     Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];
     Footwork footwork;
+    float limp=0,weightShift=0;
     float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100,lowAngle=0;
     float kneeRelease=0,clinchReach=0,tripTurn=0;
     static constexpr int tripFoldFrames=9;
     int tripFoldTicks=0;
     float tripFoldDepth=0,tripFoldAcross=0;
     float duck=0, block=0, legCheck=0, vitality=maxVitality, balance=100;
+    float recoverable=0;
+    void takeDamage(float damage);
     float twist=0, recoil=0, stumble=0, lean=0, movePower=1;
     float breathPhase=0,neckSnap=0,swayBack=0;
     int injuryDelay=0,stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
@@ -307,9 +309,6 @@ struct Fight {
     void landHands(int index,const Pose &before);
     void report(Impact impact);
     void checkFinish();
-    bool limbStop() const {
-        return winner>=0&&(player[0].body.legsFailed()||player[1].body.legsFailed()||player[0].body.armsFailed()||player[1].body.armsFailed());
-    }
     bool visionStop() const {return winner>=0&&((player[0].body.visionLost()&&player[0].vitality>0)||(player[1].body.visionLost()&&player[1].vitality>0));}
 };
 std::array<Capsule,10> targets(const Fighter &fighter,const Pose &pose);

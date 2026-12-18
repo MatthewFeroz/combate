@@ -2,11 +2,11 @@
 
 The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The legacy mesh files supply joint and support measurements. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
 
-On a Mac with the packaged game, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
+On a Mac with the packaged game, run `./Play.command` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
 
 ## Fighter select
 
-Use A or D to change the left fighter and the left or right arrow to change the opponent. Up and down choose Training, Local Versus or Vs CPU. Press Enter to start. You can also click the fighter names, mode and start button. Each controller changes its fighter with left or right. LB / L1 changes the other fighter. Confirm with A / Cross.
+Choose the keyboard layout and mode at the title, then press Enter. Use A or D to change the left fighter and the left or right arrow to change the opponent. Up and down choose Training, Local Versus or Vs CPU. Press Enter to start. You can also click the fighter names, mode and start button. Each controller changes its fighter with left or right. LB / L1 changes the other fighter. Confirm with A / Cross.
 
 Both sides can choose the same fighter. The second Grappler wears a blue gi and the second Striker wears ivory and teal. Outfits stay with their fighter when the camera turns and remain colored in Clay view. Control columns, training prompts and results use each outfit’s primary color. Escape or the controller menu button opens pause. Choose Fighter select to start over with a new matchup. In training, move right in pause to reach the training tools. The numbered shortcuts still work during play. Command-line studies, drills and clip captures bypass fighter select.
 
@@ -58,29 +58,22 @@ Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. Use `4` 
 
 ## Controls
 
-Start in training. `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `Y` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
+Choose one or two players at the title. In a match, `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `Y` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
 
-| Action | P1 | P2 |
-| --- | --- | --- |
-| Move | WASD | Arrow keys |
-| Guard / duck | Space / Left Shift | L / Right Shift |
-| Jab / cross | F / G | J / K |
-| Low / body kick | V / B | N / M |
-| Throw / escape | R | U |
+| Action | Solo | Shared P1 | Shared P2 |
+| --- | --- | --- | --- |
+| Move | WASD | WASD | Arrow keys |
+| Guard / duck | Space / Left Shift | Space / Left Shift | L / Right Shift |
+| Jab / cross | J / K | F / G | J / K |
+| Low / body kick | U / I | V / B | N / M |
+| Throw / escape | L | R | U |
 
 At close range, press toward the opponent plus Throw to clinch. The Grappler can choose Jab for a sweep or Cross for a shoulder throw. Both fighters can choose Low for a knee or Throw for a trip.
 
-Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
+Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In shared training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
 ## Rebuild the Mac app
 
-From the repository root after a successful editor build and material import, run the following command. Keep the archive separate from the original Metal build.
+The local integration branch is `fight-club/combined`. From this prepared project run `bash unreal/package-local.sh`. It prints an isolated candidate path. Before installing, test that executable with a fresh user directory and the Mac launch flags in [Play.command](../Play.command). Check the title, selection, both input layouts and gameplay. Exercise `-FightDrill=recover`, `-FightDrill=guard-reply` and `-FightDrill=knee-limp`. Use `-FightSwap` and `-FightP2` for the other fighter and slot.
 
-```sh
-bash "/Users/Shared/Epic Games/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
-  -project="$PWD/unreal/FightClub.uproject" -noP4 -platform=Mac -clientconfig=Development \
-  -build -cook -stage -pak -package -archive -archivedirectory="$PWD/dist/Unreal-MetaHuman-Takedowns" \
-  -map=/Engine/Maps/Entry -unattended -utf8output -NoCodeSign
-```
-
-The executable accepts `-FightStudy=10 -FightGap=0.8 -FightSwap` for a Striker turn throw. Add `-FightOrbit=32` for another angle. Use a fresh archive path while testing changes to keep the previous playable build available.
+After verification run `python3 unreal/install-local.py /path/to/candidate/Mac/FightClub.app`. This moves the candidate into `dist/builds` and switches `dist/Current` atomically. The Desktop shortcuts resolve through `dist/Combate.app` to [Play.command](../Play.command). An open match continues on its original build. Keep the previous directory until it is unused. No release, upload or other checkout is involved.
