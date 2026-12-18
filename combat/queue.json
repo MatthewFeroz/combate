@@ -6,7 +6,7 @@
     "goal": "Step off line, jab and give the player a choice of exit.",
     "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-interrupt-close", "jab-interrupt-wide", "jab-early", "jab-race", "jab-windup"],
-    "next": "Starting from the isolated shoulder unwind probe, keep the chest return on time and restore only the palm orientation clock. Test whether jab-early at 1.460 m loses its extra hand rotation on ticks 19–21 without increasing elbow travel or driving the knuckle forward. Check fitted 60 Hz and 240 Hz motion together at both speeds and slots, including reverse jab-interrupt at 1.390, 1.395 and 1.460 m and the straight counter. Reject a later jump, new skin crossings, foot drift or changes to guard, misses, answers, exits, damage or fresh inputs. Keep both timing probes out of normal play.",
+    "next": "From the isolated wrist demo, test a continuous fitted reach correction from the scored jab pose. Compare jab-early at 1.460 m on 19.1 and through recovery to the 30.679 mm fitted step, both entry speeds and slots. Reject a later elbow or wrist jump, loss of support, arm stretch, new cuts, forward knuckle, changed guard, misses, timing, damage, fresh inputs or exits. Recheck 108 angled scores, jab-interrupt and straight counters. Keep the diagnostic bypass out of the game.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
   },
   {
