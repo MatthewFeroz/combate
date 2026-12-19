@@ -5,6 +5,13 @@ namespace fl {
 using HandShape=std::array<Capsule,20>;
 HandShape handShape(const Rig &rig,const Pose &pose,int hand);
 std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose);
+std::array<Capsule,4> gripClothing(const Fighter &fighter,const Pose &pose);
+struct GripContact {
+    float gap=10.f,second=10.f;
+    Vec point,normal;
+    int digits=0;
+};
+GripContact fingerContact(const HandShape &shape,const std::array<Capsule,4> &zones,Vec fallback);
 float sasaeGap(const Fight &fight);
 bool secureGrip(const Fight &fight,int index,Vec &point);
 Site faceSite(const Rig &rig,const Pose &pose,Vec point);

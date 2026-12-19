@@ -65,6 +65,10 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
         int32 Drape=Part->GetMaterialIndex(TEXT("Drape"));
+        if(Name==TEXT("Fighter01")&&Drape==INDEX_NONE) {
+            UE_LOG(LogTemp,Error,TEXT("Out-of-date jacket in %s. Regenerate the fight gear."),*OutfitPath);
+            return false;
+        }
         if(Drape!=INDEX_NONE) {
             Garment=MakeShared<FFightGarment>();
             if(!Garment->Bind(*Part,Drape)) {
@@ -107,7 +111,7 @@ void FFighterSkeleton::Soak(const fl::Fight& Fight,int32 Slot) {
     const FVector Origin=(Rest[Limbs[0].Hip].GetLocation()+Rest[Limbs[1].Hip].GetLocation())*.5
         -Axes((Rig.bind[fl::Hip]+Rig.bind[fl::RHip])*.5f)*100;
     const bool Clean=!Surfaces.IsEmpty();
-    FLinearColor Values[36];
+    FLinearColor Values[36]{};
     int32 Spot=0;
     if(!Clean) for(const auto& Mark:Player.stains) {
         if(Mark.volume<=0) continue;

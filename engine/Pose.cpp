@@ -143,6 +143,56 @@ static Basis jointStep(Basis before,Basis next,float step) {
     return partialRotation(delta,step/std::acos(std::max(-1.f,cosine)))*before;
 }
 
+static void shoulderTurn(const Rig &rig,Pose &pose,const Pose &prior,int side,Vec collar) {
+    int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
+    Vec socket=pose.at[shoulder],upper=pose.at[elbow]-socket,reach=pose.at[wrist]-socket;
+    Vec bind=rig.bind[shoulder]-rig.skeleton[side?38:74];
+    Basis trunk=pose.rotation[Chest];
+    Basis base=align(trunk*bind,socket-collar)*trunk;
+    Vec humerus=base*(rig.bind[elbow]-rig.bind[shoulder]);
+    Vec radius=base*(rig.bind[wrist]-rig.bind[elbow]);
+    Basis rest=jointFrame(humerus,radius);
+    auto q=dualQuaternion({jointFrame(upper,reach)*rest.inverse(),{}});
+    Vec axis=unit(reach);
+    float w=q.scalar,v=dot(q.spin,rest.x);
+    float bend=dot(unit(upper),unit(reach-upper));
+    float stop=1.57f+.32f*(1-ramp(.15f,.76f,bend));
+    Vec previous=align(prior.at[wrist]-prior.at[shoulder],axis)*(prior.at[elbow]-prior.at[shoulder]);
+    float travel=.113f*length(cross(axis,upper));
+    Vec smooth=followHinge({},reach,upper,previous,travel);
+    bool excess=sq(v)>sq(w)*sq(std::tan(.5f*stop));
+    if(!excess&&length2(upper-smooth)<1.e-12f) return;
+    float best=-1.e6f;
+    Vec result=upper;
+    if(excess&&bend>.03f) for(float limit:{stop,-stop}) {
+        float tangent=std::tan(.5f*limit);
+        float a=v-w*tangent;
+        float b=dot(axis*w+cross(axis,q.spin),rest.x)+dot(axis,q.spin)*tangent;
+        if(a*a+b*b<1.e-9f) continue;
+        Vec candidate=turnAround(axis,2*std::atan2(-a,b))*upper;
+        float score=dot(candidate,previous+upper*.3f);
+        if(score>best) {best=score;result=candidate;}
+    }
+    result=excess?followHinge({},reach,result,previous,travel):smooth;
+    float extended=ramp(.03f,.55f,bend);
+    Vec oldForearm=reach-upper;
+    if(extended<1&&excess) {
+        result=partialRotation(align(upper,result),extended)*upper;
+        result=jointIK({},reach,result,length(upper),length(oldForearm));
+    }
+    if(extended<1) {
+        auto swing=dualQuaternion({jointFrame(result,reach)*rest.inverse(),{}});
+        if(swing.scalar<0) swing.spin=-swing.spin;
+        float twist=2*std::atan2(dot(swing.spin,rest.x),std::abs(swing.scalar));
+        float unwind=std::clamp(twist,-stop,stop)-twist;
+        reach=result+turnAround(unit(result),unwind)*(reach-result);
+        pose.at[wrist]=socket+reach;
+    }
+    pose.at[elbow]=socket+result;
+    pose.rotation[wrist]=align(oldForearm,reach-result)*pose.rotation[wrist];
+    rotateArm(pose,rig,side);
+}
+
 static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior,const Pose &start,int side) {
     int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     Vec socket=pose.at[shoulder],arm=pose.at[elbow]-socket;
@@ -150,7 +200,8 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
     float a=rig.span(shoulder,elbow),b=rig.span(elbow,wrist),sum=sq(a)+sq(b),product=2*a*b;
     constexpr float maxBend=147.f*pi/180;
     float shortest=std::sqrt(sum+product*std::cos(maxBend));
-    Vec fitted=fittedShoulder(body,rig,pose,side,socket);
+    Vec collar=collarPivot(body,rig,pose,side);
+    Vec fitted=collar+unit(socket-collar)*fittedBack[body.id].clavicle;
     if(body.doll.active&&length2(socket-fitted)>1.e-12f) {
         Vec pole=align(target-socket,target-fitted)*arm;
         pose.at[shoulder]=socket=fitted;
@@ -232,6 +283,8 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
         pose.at[wrist]=target;
         for(int j:{shoulder,elbow,wrist}) pose.rotation[j]=adjust*pose.rotation[j];
     }
+    shoulderTurn(rig,pose,prior,side,collar);
+    target=pose.at[wrist];
     auto wristCone=[&] {
         Vec hand=unit(pose.rotation[wrist]*rig.handAxis(side));
         Vec axis=unit(target-pose.at[elbow]);
@@ -239,6 +292,16 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
         if(length2(hand-bounded)>1.e-12f) pose.rotation[wrist]=align(hand,bounded)*pose.rotation[wrist];
     };
     wristCone();
+    auto palmRoll=[&]{
+        Basis rest=jointFrame(rig.handAxis(side),rig.palm[side?1:0]);
+        Basis hand=pose.rotation[wrist]*rest;
+        Vec fore=unit(target-pose.at[elbow]);
+        Vec neutral=align(fore,hand.x)*(pose.rotation[elbow]*rest.y);
+        float roll=std::atan2(dot(hand.x,cross(neutral,hand.y)),dot(neutral,hand.y));
+        constexpr float stop=1.78f;
+        if(std::abs(roll)>stop) pose.rotation[wrist]=turnAround(hand.x,std::copysign(stop,roll)-roll)*pose.rotation[wrist];
+    };
+    palmRoll();
     auto turnStop=[&](const Pose &previous,float step) {
         Basis before=previous.rotation[elbow].inverse()*previous.rotation[wrist];
         Basis next=pose.rotation[elbow].inverse()*pose.rotation[wrist];
@@ -747,6 +810,65 @@ static void carryArm(Pose &pose,const Pose &prior,const Rig &rig,int side,Vec go
     limitWrist(pose,prior,rig,side,.132f);
 }
 
+void Fight::fitGrip(int index,const Pose &prior,float time) {
+    auto &owner=player[index];
+    const auto &other=player[1-index];
+    const Rig &rig=rigs[owner.id];
+    Pose &pose=owner.pose;
+    bool caught=tie.owner==index;
+    float age=(caught?tie.age:owner.stateAge-owner.start(owner.move))+time-1;
+    float release=caught?(tie.move==Sasae?21.f:float(tie.duration()-4)):float(moves[owner.move].active);
+    float load=caught?1-ramp(release,tie.duration(),age):ramp(-6,-1,age)*(1-ramp(release,release+5,age));
+    if(load<=0) return;
+    auto zones=gripClothing(other,other.pose);
+    for(int side:{0,sideStride}) {
+        int elbow=Elbow+side,wrist=Wrist+side,shoulder=Shoulder+side;
+        Vec start=prior.at[wrist]+limit(pose.at[shoulder]-prior.at[shoulder],.011f);
+        int h=side!=0;
+        if(!caught) {
+            auto shape=handShape(rig,pose,h);
+            auto initial=fingerContact(shape,zones,-owner.forward);
+            if(initial.gap>=-.012f) continue;
+            Vec origin=pose.at[wrist];
+            Vec direction=unit(pose.at[shoulder]-origin-owner.forward*.33f+initial.normal*.31f);
+            float back=0;
+            for(int pass=0;pass<5;pass++) {
+                float press=std::clamp(initial.second-initial.gap+.003f,.012f,.018f);
+                float step=std::min(.16f-back,-initial.gap-press);
+                if(step<.0003f) break;
+                back+=step;
+                for(auto &pad:shape) { pad.from+=direction*step;pad.to+=direction*step; }
+                initial=fingerContact(shape,zones,-owner.forward);
+            }
+            Vec target=origin+direction*(back*load);
+            target=start+limit(target-start,stepTime*7.3f);
+            Vec pole=pose.at[elbow]-pose.at[shoulder];
+            float a=rig.span(shoulder,elbow),b=rig.span(elbow,wrist);
+            pose.at[wrist]=elbowRoom(pose.at[shoulder],target,a,b,owner.forward);
+            pose.at[elbow]=jointIK(pose.at[shoulder],pose.at[wrist],pole,a,b);
+            rotateArm(pose,rig,side);
+            continue;
+        }
+        pose.grip[h]=mix(pose.grip[h],other.judoka()?.61f:.48f,load);
+        auto surface=fingerContact(handShape(rig,pose,h),zones,-owner.forward);
+        Basis rest=jointFrame(rig.handAxis(side),rig.palm[h]);
+        Vec hand=unit(pose.at[wrist]-pose.at[elbow]);
+        Vec tangent=hand-surface.normal*(dot(hand,surface.normal)*.88f);
+        Basis press=jointFrame(tangent,-surface.normal)*rest.inverse();
+        pose.rotation[wrist]=blendBasis(pose.rotation[wrist],press,load*.83f);
+        limitWrist(pose,prior,rig,side,.132f);
+        for(int pass=0;pass<2;pass++) {
+            auto hit=fingerContact(handShape(rig,pose,side!=0),zones,-owner.forward);
+            float depth=std::clamp(hit.second-hit.gap+.001f,.003f,other.judoka()?.013f:.009f);
+            if(std::abs(hit.gap+depth)<.0005f) break;
+            Vec move=-hit.normal*((hit.gap+depth)*load);
+            Vec goal=start+limit(pose.at[wrist]+limit(move,.055f)-start,stepTime*7.3f);
+            Vec pole=pose.at[elbow]-pose.at[shoulder];
+            carryArm(pose,prior,rig,side,goal,pole,owner.forward);
+        }
+    }
+}
+
 void Fight::sasaeGrip(const Pose (&previous)[2],float age) {
     Fighter &owner=player[tie.owner],&other=player[1-tie.owner];
     const Pose &a=owner.pose,&b=other.pose;
@@ -1126,7 +1248,7 @@ Pose Fight::animate(int index,float fraction) const {
     if(tie.move==Sasae) heave=sasae.tip();
     float load=tied?ramp(2,10,heldAge)*(1-heave):0;
     float block=fighter.block, duck=mix(fighter.duck,ease(fighter.duck),.42f);
-    float resting=(1-coil)*(1-clinch)*(1-fighter.recoil)*(1-duck);
+    float resting=(1-coil)*(1-clinch)*(1-duck);
     float ready=resting*(1-.8f*block)*(1-motion.lift);
     auto swing=[&](int side) {
         const FootPlant &foot=fighter.feet[side/sideStride];
@@ -1139,7 +1261,7 @@ Pose Fight::animate(int index,float fraction) const {
     float pressure=1-ramp(.78f,1.98f,length(other.pos-fighter.pos));
     float close=(1-ramp(.61f,1.02f,length(other.pos-fighter.pos)))*(1-clinch);
     float pocket=(1-ramp(.695f,.96f,length(other.pos-fighter.pos)))*(1-clinch);
-    float makeRoom=pocket*(1-coil)*(1-duck)*(1-fighter.recoil);
+    float makeRoom=pocket*(1-coil)*(1-duck);
     float shift=resting*(sway*(fighter.id?.022f:.029f)-.011f*pressure)-.024f*wind;
     float inhale=breath*(1-.72f*coil)-coil*.5f;
     pose.expansion=inhale;
@@ -1237,6 +1359,12 @@ Pose Fight::animate(int index,float fraction) const {
         float pivot=motion.pivot;
         hips+=sign*(.23f*wind-(fighter.id?.13f:.34f)*pivot);
         root+=forward*(.026f*coil)+lateral*(sign*(.032f*wind-.038f*pivot));
+    }
+    float coupling=fighter.feet[0].grounded()&&fighter.feet[1].grounded()?.30f:.48f;
+    if(auto hit=received(index);hit&&fighter.reactionAge<24) {
+        float twistAtImpact=hit->yawResponse(fighter.interrupted.at[Root],stats);
+        float fade=1-ramp(4,19,fighter.reactionAge);
+        hips+=twistAtImpact*coupling*ramp(0,4,fighter.reactionAge)*fade;
     }
     rotation[Root]=frameBase*pitch(.69f*tilt)*yaw(hips)*roll(.108f*protect-sign*motion.pelvis*(action==Round?.25f:.11f));
     bool clinchKnee=action==ShortKnee&&fighter.fromClinch;

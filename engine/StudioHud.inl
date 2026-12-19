@@ -130,8 +130,8 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
             float cx=171+slot*96;
             label(text("P%d   L / R",slot+1),cx,465,slot?rgb(0xf58378):bone,.5f);
             for(int k=0;k<HingeCount;k++) {
-                float base=492+22*k;
-                if(!slot) ui.label(caps(hingeNames[k]),24,base,11.5f,subtle,Bold,0,1.2f);
+                float base=485+16*k;
+                if(!slot) ui.label(caps(hingeNames[k]),24,base,11.f,subtle,Bold,0,.55f);
                 for(int side:{0,1}) {
                     float deg=report&&report->sampled?report->joints[slot][side][k].angle:0;
                     ui.label(report&&report->sampled?text("%.0f",deg):"-",cx+(side?20:-20),base,15,

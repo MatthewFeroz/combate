@@ -23,7 +23,12 @@ struct FGarmentPattern {
     TArray<FWeight> Weights;
     TArray<FStitch> Edges;
     TArray<int32> Vertex,Node;
+    TBitArray<> Draped;
 };
+
+bool FGarmentPose::Covers(int32 Index) const {
+    return Pattern&&Pattern->Draped[Index];
+}
 
 void FGarmentPose::FSupport::Project(FVector3f& Point,float Weight) const {
     const float Along=FMath::Clamp(((Point-A)|Line)*Inverse,0.f,1.f);
@@ -64,12 +69,14 @@ void FGarmentPose::Solve(const TArray<FMatrix44f>& Bones,TArray<FVector3f>& Posi
             const auto& Node=Cut.Nodes[I];
             if(Node.Free<=0) continue;
             auto& P=Positions[I];
-            if(Pass==1||Pass==4) for(const auto& Pad:Touch) Pad.Project(P,Node.Free*.8f);
-            if(Pass%2) for(const auto& Part:Arms[Node.Side]) Part.Project(P,Node.Free);
+            if(Pass==1||Pass==4) for(const auto& Hand:Touch)
+                if((P-Hand.Center).SizeSquared()<Hand.RangeSquared)
+                    for(const auto& Pad:Hand.Pads) Pad.Project(P,Node.Free*.8f);
             const FVector3f Offset=P-Anchor[I];
             const float Span=Offset.SizeSquared();
-            const float Tether=Node.Free*4.2f;
+            const float Tether=Node.Free*6.f;
             if(Span>Tether*Tether) P=Anchor[I]+Offset*(Tether*FMath::InvSqrt(Span));
+            if(Pass%2) for(const auto& Part:Arms[Node.Side]) Part.Project(P,FMath::Min(1.f,Node.Free*2));
         }
     }
 }
@@ -94,6 +101,7 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
        !Buffers.PositionVertexBuffer.GetAllowCPUAccess()||!Buffers.StaticMeshVertexBuffer.GetNumTexCoords()||
        Buffers.ColorVertexBuffer.GetNumVertices()!=LOD.GetNumVertices()) return false;
     auto Pattern=MakeShared<FGarmentPattern>();
+    Pattern->Draped.Init(false,LOD.GetNumVertices());
     TMap<FIntVector,int32> Weld;
     TSet<FIntPoint> Seen;
     for(int32 SectionIndex=0;SectionIndex<LOD.RenderSections.Num();++SectionIndex) {
@@ -122,6 +130,7 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
                 Pattern->Nodes.Add({P,Start,Pattern->Weights.Num()-Start,P.X<0?1:0,Free});
             }
             Pattern->Vertex.Add(I);
+            Pattern->Draped[I]=true;
             Pattern->Node.Add(Index);
             UV.Add(FVector2D(Buffers.StaticMeshVertexBuffer.GetVertexUV(I,0)));
             Colors.Add(Buffers.ColorVertexBuffer.VertexColor(I));
@@ -155,6 +164,17 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
     Points.SetNumUninitialized(UV.Num());
     Normals.SetNumUninitialized(UV.Num());
     Tangents.SetNum(UV.Num());
+    TArray<float> Signs;
+    Signs.AddZeroed(UV.Num());
+    for(int32 T=0;T<Triangles.Num();T+=3) {
+        int32 A=Triangles[T],B=Triangles[T+1],C=Triangles[T+2];
+        const auto U=UV[B]-UV[A],V=UV[C]-UV[A];
+        float Det=float(U.X*V.Y-U.Y*V.X);
+        FVector2f D=FMath::Abs(Det)>1.e-9f?FVector2f(V.Y,-U.Y)/Det:FVector2f::ZeroVector;
+        Gradients.Add(D);
+        for(int32 I:{A,B,C}) Signs[I]+=Det;
+    }
+    for(int32 I=0;I<Signs.Num();++I) Tangents[I].bFlipTangentY=Signs[I]>0;
     UE_LOG(LogTemp,Display,TEXT("Combate garment %d welded points, %d links"),Pattern->Nodes.Num(),Pattern->Edges.Num());
     return true;
 }
@@ -176,17 +196,25 @@ void FFightGarment::Fit(const FFighterSkeleton& Actor,const fl::Fight& Fight,int
     for(int32 Side:{0,1}) {
         const auto& Arm=Actor.Limbs[Side];
         FVector3f Shoulder=Position(Arm.Shoulder),Elbow=Position(Arm.Elbow),Wrist=Position(Arm.Wrist);
-        Pose.Arms[Side][0]=Pad(Shoulder,Elbow,6.6f,5.2f);
-        Pose.Arms[Side][1]=Pad(Elbow,Wrist,5.2f,3.6f);
+        auto Biceps=FMath::Lerp(Shoulder,Elbow,.52f);
+        auto Forearm=FMath::Lerp(Elbow,Wrist,.39f);
+        Pose.Arms[Side][0]=Pad(Shoulder,Biceps,6.75f,8.48f);
+        Pose.Arms[Side][1]=Pad(Biceps,Elbow,8.48f,6.92f);
+        Pose.Arms[Side][2]=Pad(Elbow,Forearm,6.92f,6.75f);
+        Pose.Arms[Side][3]=Pad(Forearm,Wrist,6.75f,3.34f);
         int32 Offset=Side*fl::sideStride;
         FVector3f Palm=Local(Opponent.at[fl::Wrist+Offset]);
-        if(Palm.SizeSquared2D()>75*75||Palm.Z<65||Palm.Z>184) continue;
+        if(Palm.SizeSquared2D()>185*185) continue;
         const auto Fingers=fl::handShape(Fight.rigs[Rival.id],Opponent,Side);
-        Pose.Touch.Add(Pad(Local(Opponent.at[fl::Elbow+Offset]),Palm,4.8f,3.8f));
-        Pose.Touch.Add(Pad(Palm,Local(Fingers[8].to),4.f,4.2f));
-        for(int32 Digit:{0,1,2,3,4}) {
-            const auto* Link=&Fingers[4*Digit];
-            Pose.Touch.Add(Pad(Local(Link[1].from),Local(Link[3].to),100*Link[1].radius+.4f,1.05f));
+        auto& Hand=Pose.Touch.AddDefaulted_GetRef();
+        Hand.Center=Palm;
+        auto OtherElbow=Local(Opponent.at[fl::Elbow+Offset]);
+        Hand.RangeSquared=FMath::Square((Palm-OtherElbow).Size()+5.f);
+        Hand.Pads.Add(Pad(OtherElbow,Palm,4.8f,3.8f));
+        Hand.Pads.Add(Pad(Palm,Local(Fingers[8].to),3.5f,3.1f));
+        for(const auto& Link:Fingers) {
+            float R=100*Link.radius+.22f;
+            Hand.Pads.Add(Pad(Local(Link.from),Local(Link.to),R,R));
         }
     }
     if(!Render) return;
@@ -197,6 +225,8 @@ void FFightGarment::Fit(const FFighterSkeleton& Actor,const fl::Fight& Fight,int
     const auto& Nodes=Pose.Pattern->Node;
     Axes.Reset();
     Axes.AddZeroed(Sample.Num());
+    Along.Reset();
+    Along.AddZeroed(Nodes.Num());
     for(int32 I=0;I<Nodes.Num();++I) Points[I]=FVector(Sample[Nodes[I]]);
     for(int32 I=0;I<Triangles.Num();I+=3) {
         int32 A=Nodes[Triangles[I]],B=Nodes[Triangles[I+1]],C=Nodes[Triangles[I+2]];
@@ -204,11 +234,14 @@ void FFightGarment::Fit(const FFighterSkeleton& Actor,const fl::Fight& Fight,int
         Axes[A]+=Face;
         Axes[B]+=Face;
         Axes[C]+=Face;
+        const auto D=Gradients[I/3];
+        const auto T=(Sample[B]-Sample[A])*D.X+(Sample[C]-Sample[A])*D.Y;
+        for(int32 J=I;J<I+3;++J) Along[Triangles[J]]+=T;
     }
     for(int32 I=0;I<Nodes.Num();++I) {
         const FVector N=FVector(Axes[Nodes[I]].GetSafeNormal());
         Normals[I]=N;
-        Tangents[I].TangentX=((FMath::Abs(N.Z)<.98?FVector::UpVector:FVector::ForwardVector)^N).GetSafeNormal();
+        Tangents[I].TangentX=FVector::VectorPlaneProject(FVector(Along[I]),N).GetSafeNormal();
     }
     if(!Cloth->GetNumSections()) Cloth->CreateMeshSection(0,Points,Triangles,Normals,UV,Colors,Tangents,false);
     else Cloth->UpdateMeshSection(0,Points,Normals,{}, {},Tangents);

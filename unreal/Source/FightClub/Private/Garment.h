@@ -14,8 +14,14 @@ struct FGarmentPose {
         void Project(FVector3f& Point,float Weight) const;
     };
     TSharedPtr<const FGarmentPattern> Pattern;
-    FSupport Arms[2][2]{};
-    TArray<FSupport,TInlineAllocator<8>> Touch;
+    FSupport Arms[2][4]{};
+    struct FHand {
+        FVector3f Center;
+        float RangeSquared;
+        TArray<FSupport,TInlineAllocator<22>> Pads;
+    };
+    TArray<FHand,TInlineAllocator<2>> Touch;
+    bool Covers(int32 Index) const;
     void Solve(const TArray<FMatrix44f>& Bones,TArray<FVector3f>& Positions) const;
     void Apply(const TArray<FMatrix44f>& Bones,const FTransform3f& Stage,int32 Start,std::vector<fl::Vec>& Points) const;
 };
@@ -25,7 +31,8 @@ struct FFightGarment {
     TWeakObjectPtr<UProceduralMeshComponent> Cloth;
     FGarmentPose Pose;
     TArray<FVector> Points,Normals;
-    TArray<FVector3f> Axes;
+    TArray<FVector3f> Axes,Along;
+    TArray<FVector2f> Gradients;
     TArray<FVector2D> UV;
     TArray<int32> Triangles;
     TArray<FColor> Colors;

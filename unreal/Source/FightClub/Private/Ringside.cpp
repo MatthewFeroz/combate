@@ -179,15 +179,19 @@ void ARingsideArena::BeginPlay() {
     int32 Study=0;
     FString DrillName;
     if(FParse::Value(FCommandLine::Get(),TEXT("FightDrill="),DrillName)) {
-        if(const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName))) {
-            int32 Fighter=FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))?1:0;
-            int32 Slot=FParse::Param(FCommandLine::Get(),TEXT("FightP2"))?1:0;
-            Session.rehearse(*Drill,Fighter,Slot,FParse::Param(FCommandLine::Get(),TEXT("FightLoop")),
-                             FParse::Param(FCommandLine::Get(),TEXT("FightMirror")));
-            State->DrillWarmup=fl::ticksPerSecond;
-            UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
-                *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
-        } else UE_LOG(LogTemp,Error,TEXT("Unknown FightDrill %s"),*DrillName);
+        const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName));
+        int32 Fighter=FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))?1:0;
+        if(!Drill||(Drill->grapplerOnly&&Fighter)) {
+            UE_LOG(LogTemp,Error,TEXT("Cannot run FightDrill %s for fighter %d"),*DrillName,Fighter+1);
+            FPlatformMisc::RequestExitWithStatus(false,1);
+            return;
+        }
+        int32 Slot=FParse::Param(FCommandLine::Get(),TEXT("FightP2"))?1:0;
+        Session.rehearse(*Drill,Fighter,Slot,FParse::Param(FCommandLine::Get(),TEXT("FightLoop")),
+                         FParse::Param(FCommandLine::Get(),TEXT("FightMirror")));
+        State->DrillWarmup=fl::ticksPerSecond;
+        UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
+            *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
     } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::FootSweep) {
         if(FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))) Session.command(fl::Menu::Swap);
         if(FParse::Param(FCommandLine::Get(),TEXT("FightGuard"))) Session.command(fl::Menu::Dummy);

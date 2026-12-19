@@ -12,9 +12,9 @@ constexpr int zoneStride=RightArm-LeftArm;
 constexpr const char *zoneNames[]={"torso","head","L arm","L forearm","L hand","L thigh","L shin","L foot",
                                    "R arm","R forearm","R hand","R thigh","R shin","R foot"};
 constexpr int zone(int slot,int part) { return slot*ZoneCount+part; }
-enum Hinge { ArmBend, LegBend, HandBend, FootBend, HingeCount };
-constexpr const char *hingeNames[]={"elbow","knee","wrist","ankle"};
-constexpr int hingeLimit[]={150,155,85,65};
+enum Hinge { ArmBend, LegBend, HandBend, FootBend, ArmTwist, ForearmTwist, HingeCount };
+constexpr const char *hingeNames[]={"elbow","knee","wrist","ankle","arm twist","forearm twist"};
+constexpr int hingeLimit[]={150,155,85,65,115,110};
 struct Trace {
     Vec a,b;
 };

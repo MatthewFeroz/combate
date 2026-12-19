@@ -183,13 +183,14 @@ Pose Fight::pinDefense(float age) const {
     const Pose &start=down.interrupted;
     Pose pose=start;
     auto &joint=pose.at;
-    float gather=ramp(8,Pin::entry,age),drive=ramp(12,Pin::entry,age);
+    float drive=ramp(12,Pin::entry,age);
     float strain=drive*std::abs(pin.bridge)*(1-.28f*pin.pressure);
     Vec lateral=cross(up,down.forward),outside=pinSide(pin,down);
     Vec driveSide=cross(axis,up);
     float across=dot(driveSide,lateral)*pin.bridge*drive;
     joint[Root]+=up*(strain*.11f)+driveSide*(.082f*pin.bridge*drive);
     float pressure=ramp(5,Pin::entry-3,age);
+    float cover=ramp(6,14,age)*(1-ramp(14,22,age));
     float sign=dot(outside,lateral);
     float spine=length(rig.bind[Neck]-rig.bind[Root]);
     float lift=std::asin(std::clamp((.308f+.028f*strain-joint[Root].y)/spine,-1.f,1.f));
@@ -204,27 +205,29 @@ Pose Fight::pinDefense(float age) const {
     seatSpine(rig,pose,{});
     for(int bone:{Waist,Chest,Neck,Head})
         joint[bone]=mix(start.at[bone]+joint[Root]-start.at[Root],joint[bone],ramp(0,7,age));
-    float pass=std::sin(pi*ramp(0,Pin::entry,age));
-    Vec clear=-outside*(.26f*pass);
     for(int foot:{0,1}) {
         int side=foot*sideStride,hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
         Vec out=lateral*(foot?-1.f:1.f);
         bool near=dot(out,outside)>0;
+        float land=near?20.f:16.f;
+        float gather=ramp(near?7.f:4.f,land,age);
+        float pass=std::sin(pi*ramp(0,land,age));
+        Vec clear=-outside*((near?.26f:.138f)*pass);
         Vec offset=pose.rotation[Root]*(rig.bind[hip]-rig.bind[Root]);
         joint[hip]=joint[Root]+mix(start.at[hip]-start.at[Root],offset,pressure);
         Vec plant=down.pos+down.forward*(near?0.54f:.441f)+out*(near?0.16f:.24f);
         pose.rotation[ankle]=blendBasis(start.rotation[ankle],supine,gather);
         pose.forefoot[foot]=start.forefoot[foot]*(1-gather);
         plant.y=soleHeight(pose.rotation[ankle],rig,foot,pose.forefoot[foot]);
-        float arc=.054f*std::sin(pi*sat(age/Pin::entry));
+        float arc=.042f*pass;
         joint[ankle]=mix(start.at[ankle],plant,gather)+clear-down.forward*(.23f*pass)+up*arc;
         joint[ankle].y=std::max(joint[ankle].y,plant.y);
         Vec pole=mix(start.at[knee]-start.at[hip],up+out*(near?-0.06f:.29f),gather)+clear*1.35f;
         joint[knee]=jointIK(joint[hip],joint[ankle],pole,rig.span(hip,knee),rig.span(knee,ankle));
     }
-    Vec belt=down.pos+outside*.339f+up*(.512f+.045f*strain)-down.forward*(.55f+.03f*strain);
-    Vec collar=down.pos-outside*(down.id?.184f:.164f)-down.forward*.554f;
-    collar.y=.494f+strain*.057f+(owner.id?.006f:0.f);
+    Vec belt=down.pos+outside*.25f+up*(.614f+.045f*strain)+down.forward*((owner.judoka()?.076f:.018f)-.015f*strain);
+    Vec collar=down.pos-outside*(down.id?.182f:.162f)-down.forward*.588f;
+    collar.y=.565f+strain*.048f+(owner.id?.006f:0.f);
     auto frameArm=[&](Vec from,Vec to) {
         return partialRotation(align(from,to),ramp(4,18,age))*from;
     };
@@ -239,18 +242,23 @@ Pose Fight::pinDefense(float age) const {
         float span=rig.span(shoulder,elbow);
         Vec brace;
         if(near) {
-            brace=unit(out*.912f+up*.26f+down.forward)*span;
+            brace=unit(out*.16f+up*.27f+down.forward)*span;
         } else {
-            float seat=.351f+(down.id?.006f:0.f)+.04f*strain;
+            float seat=.392f+(down.id?.006f:0.f)+.044f*strain;
             float height=std::clamp(seat-joint[shoulder].y,-span,span);
-            brace=unit(out*1.01f+down.forward)*horizontalSpan(span,height)+up*height;
+            brace=unit(out*2.8f+down.forward)*horizontalSpan(span,height)+up*height;
         }
         Vec upper=frameArm(start.at[elbow]-start.at[shoulder],brace);
         float low=std::min(start.at[elbow].y,.088f)-joint[shoulder].y;
         if(upper.y<low) upper=unit(flat(upper),out)*horizontalSpan(span,low)+up*low;
         joint[elbow]=joint[shoulder]+upper;
         Vec post=(near?belt:collar)-joint[shoulder]-brace;
-        joint[wrist]=joint[elbow]+frameArm(start.at[wrist]-start.at[elbow],post);
+        if(near) post=mix(post,unit(-out*.76f+up*.31f+down.forward*.87f)*length(post),cover);
+        Vec lower=frameArm(start.at[wrist]-start.at[elbow],post);
+        float flex=std::acos(std::clamp(dot(unit(upper),unit(lower)),-1.f,1.f));
+        float space=down.judoka()?2.11f:2.25f;
+        if(flex>space) lower=partialRotation(align(lower,upper),(flex-space)/flex*ramp(2,12,age))*lower;
+        joint[wrist]=joint[elbow]+lower;
     }
     rotateLimbs(pose,rig);
     for(int hand:{0,1}) {
@@ -259,8 +267,9 @@ Pose Fight::pinDefense(float age) const {
         pose.rotation[wrist]=pose.rotation[elbow]*partialRotation(offset,1-ramp(3,17,age));
         Vec out=lateral*(hand?-1.f:1.f);
         bool near=dot(out,outside)>0;
-        Vec fingers=near?unit(up*.71f+out*.42f-down.forward*.36f):unit(-out*.82f+up*.28f-down.forward*.67f);
-        Vec normal=near?unit(out*.33f+up*.12f+down.forward):unit(-out-up-down.forward*.18f);
+        Vec fingers=near?unit(up*.16f+out*.96f-down.forward*.25f):unit(-out*.89f+up*.55f-down.forward*.32f);
+        Vec normal=near?unit(out*.12f+up*.12f-down.forward):unit(-out-up*.6f-down.forward*.28f);
+        if(near) fingers=unit(mix(fingers,-out*.68f+up*.15f+down.forward*.68f,cover));
         float engage=ramp(6,Pin::entry,age);
         Basis palm=jointFrame(fingers,normal)*jointFrame(rig.handAxis(side),rig.palm[hand]).inverse();
         pose.rotation[wrist]=partialRotation(palm*pose.rotation[wrist].inverse(),engage)*pose.rotation[wrist];
@@ -281,7 +290,9 @@ Pose Fight::pinPose(float age) const {
     Vec away=pinSide(pin,down);
     float turn=dot(cross(up,down.forward),away);
     float strain=drop*(std::abs(pin.bridge)-.52f*pin.pressure);
-    float seated=(down.id?.482f:.495f)-(owner.id?.017f:0.f);
+    float floor=owner.id?.093f:.101f;
+    float femur=rig.span(Hip,Knee);
+    float seated=floor+horizontalSpan(femur,femur*(owner.judoka()?.365f:.45f))-(kneeling*(rig.bind[Hip]-rig.bind[Root])).y;
     float leaving=pin.escaping?ramp(0,7,pin.releasing):0.f;
     auto clearance=[&](int side) {
         return start.at[Ankle+side].y-soleHeight(start.rotation[Ankle+side],rig,side!=0,start.forefoot[side!=0]);
@@ -311,7 +322,6 @@ Pose Fight::pinPose(float age) const {
         point-=(flat(stride)-allowed)*(1-ramp(transfer,transfer+4,t));
         return point;
     };
-    float floor=owner.id?.093f:.101f;
     Vec touchdown[2],seat[2];
     for(int foot:{0,1}) {
         int side=foot*sideStride,hip=Hip+side;
@@ -319,7 +329,7 @@ Pose Fight::pinPose(float age) const {
         Vec offset=kneeling*(rig.bind[hip]-rig.bind[Root]);
         Vec finalHip=pin.destination+up*seated+offset;
         Vec spread=unit(pin.heading*.08f+out);
-        if(dot(out,down.forward)<0) spread=unit(spread+pin.heading*.085f);
+        if(dot(out,down.forward)<0) spread=unit(spread+pin.heading*.84f);
         float reach=horizontalSpan(rig.span(hip,Knee+side),finalHip.y-floor);
         touchdown[foot]=flat(finalHip)+up*floor+spread*reach;
         seat[foot]=touchdown[foot]-offset;
@@ -336,6 +346,8 @@ Pose Fight::pinPose(float age) const {
     rotation[Root]=blendBasis(start.rotation[Root],kneeling,drop);
     for(int bone:{Waist,Chest,Neck,Head}) {
         float lean=bone==Waist?1.405f:bone==Chest?1.708f:bone==Neck?1.259f:.831f;
+        if(owner.judoka()) lean-=bone==Waist?.11f:bone==Chest?.015f:0;
+        if(bone==Neck||bone==Head) lean-=.402f*ramp(12,19,age);
         lean-=0.18f*strain*ramp(15,Pin::entry,age);
         lean+=.042f*strain+.19f*leaving*std::sin(pi*drop);
         Basis body=base*roll((turn*.234f+pin.bridge*0.036f)*(bone==Waist?.37f:1.f));
@@ -405,7 +417,7 @@ Pose Fight::pinPose(float age) const {
     Vec along=unit(away*1.32f-down.forward);
     Vec lock=mix(neck,blade,.66f)+along*.099f-away*(owner.id?.053f:.017f)-down.forward*.008f;
     lock.y=.058f+std::max(-.006f,strain*.038f);
-    float open=ramp(1,14,age),thread=ramp(13,21,age);
+    float open=ramp(0,17,age),thread=ramp(13,21,age);
     float arc=std::sin(pi*sat(age/Pin::entry));
     for(int hand:{0,1}) {
         int side=hand*sideStride,shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
@@ -415,33 +427,44 @@ Pose Fight::pinPose(float age) const {
         if(high) {
             reachOut+=away*.164f-up*.251f-down.forward*.156f;
             reachOut=mix(reachOut,under-joint[Chest]+away*.04f,thread*.95f);
-            reachOut+=away*(owner.id?.059f:.119f)-down.forward*.046f;
+            reachOut+=away*((owner.id?.059f:.119f)+.161f*thread)-down.forward*(.046f+(owner.id?.175f:.218f)*thread);
+            if(owner.judoka()) reachOut+=(away*.26f-down.forward*.118f-up*.3f)*thread;
         } else {
-            reachOut+=down.forward*.243f-up*.405f-away*(owner.id?.316f:.411f);
+            reachOut+=down.forward*(.243f+(owner.id?.245f:.305f)*thread)-up*.405f-away*(owner.id?.375f:.47f);
+            if(owner.judoka()) reachOut-=(away*.16f+up*.34f)*thread;
         }
         Vec offset=mix(start.at[shoulder]-start.at[Chest],reachOut,reach);
         joint[shoulder]=fittedShoulder(owner,rig,pose,side,shoulderSocket(pose,rig,side,offset));
-        float close=ramp(high?16:14,Pin::entry,age);
-        Vec anchor=lock;
-        if(!high) anchor+=up*(owner.id?.069f:.058f)-along*(owner.id?.18f:.167f);
-        Vec path=down.pos+away*(high?.341f:-.423f)+down.forward*(high?-.662f:-.107f)+up*(high?.168f:.223f);
-        Vec middle=mix(start.at[wrist],path,open)+away*((high?.23f:-.15f)*std::sin(pi*open));
+        float close=ramp(high?14:13,Pin::entry,age);
+        Vec anchor=lock-down.forward*(.039f*thread);
+        if(high) anchor+=(away*(owner.judoka()?.119f:.068f)-down.forward*(owner.judoka()?.102f:.057f))*thread;
+        else anchor+=up*(owner.id?.061f:.032f)-along*(owner.id?.185f:.174f)-away*((owner.judoka()?.084f:.008f)+.024f*down.id)*thread;
+        Vec path=down.pos+away*(high?.341f:-.557f)+down.forward*(high?-.662f:-.107f)+up*(high?.168f:.223f);
+        Vec middle=mix(start.at[wrist],path,open)+away*((high?.105f:-.085f)*std::sin(pi*open));
         Vec pole;
         if(high) {
             Vec entry=under+away*.066f;
             entry.y=.168f+.038f*strain;
-            middle=mix(middle,entry,ramp(13,17,age));
-            pole=under-joint[shoulder]+away*0.132f+down.forward*0.044f;
+            middle=mix(middle,entry,ramp(11,17,age));
+            pole=under-joint[shoulder]+away*.132f+down.forward*.044f+(away*.093f-down.forward*.147f)*thread;
         } else {
-            Vec wrap=down.pos-away*0.393f-down.forward*.065f+up*.241f;
+            Vec wrap=down.pos-away*.393f+down.forward*(.098f*thread-.065f)+up*.241f;
             pole=mix(-away*.52f+down.forward*.44f-up*.185f,(wrap-joint[shoulder])*2,ramp(11,20,age)*.94f);
         }
         Vec bend=mix(start.at[elbow]-start.at[shoulder],pole,reach);
-        Vec target=mix(middle,anchor,close)+up*(.17f*std::sin(pi*open)+.039f*std::sin(pi*close));
+        Vec target=mix(middle,anchor,close)+up*(.052f*std::sin(pi*open)+.039f*std::sin(pi*close));
         target+=away*((high?.106f:-.14f)*arc);
         target+=up*((high?-.016f:.028f)*std::sin(pi*close));
         float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist);
-        if(arc>.001f) target=softenReach(joint[shoulder],target,upper+lower+.001f-.007f*arc,.085f*arc);
+        if(owner.judoka()) {
+            Vec brace=down.pos+away*(high?.278f:-.308f)-down.forward*(high?.716f:.171f)+up*(high?.253f:.305f);
+            Vec hinge=joint[shoulder]+unit(brace-joint[shoulder])*upper;
+            Vec goal=high?anchor:down.pos-away*.346f-down.forward*.267f+up*.064f;
+            Vec contact=hinge+unit(goal-hinge)*lower;
+            target=mix(target,contact,close);
+            bend=mix(bend,hinge-joint[shoulder],close);
+        }
+        if(arc>.001f) target=softenReach(joint[shoulder],target,upper+lower+.001f-(high?.037f:.007f)*arc,.085f*arc);
         joint[wrist]=elbowRoom(joint[shoulder],target,upper,lower,out);
         joint[elbow]=jointIK(joint[shoulder],joint[wrist],bend,upper,lower);
         joint[elbow]=followHinge(joint[shoulder],joint[wrist],joint[elbow],owner.pose.at[elbow],.018f);
@@ -459,6 +482,10 @@ Pose Fight::pinPose(float age) const {
         else grip+=up*(high?-.309f:.342f)+crosswise*(high?-.006f:.139f);
         float twist=owner.id?(high?.38f:.141f):(high?.05f:-.055f);
         Vec normal=(high?up:-up)+crosswise*twist;
+        if(!high&&owner.judoka()) {
+            grip=-down.forward-away*.19f-up*.62f;
+            normal=away*.56f+down.forward*.62f-up;
+        }
         Vec forearm=unit(joint[wrist]-joint[elbow]);
         Vec fingers=unit(mix(forearm,unit(grip),thread));
         Basis rest=jointFrame(rig.handAxis(side),rig.palm[hand]);

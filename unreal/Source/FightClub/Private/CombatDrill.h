@@ -14,6 +14,7 @@ struct CombatDrill {
     float gap;
     int duration;
     Beat attack[6],defense[6];
+    bool grapplerOnly=false;
 
     constexpr std::array<uint16_t,2> input(int tick,int slot) const {
         auto read=[&](const auto& beats) {
@@ -124,8 +125,10 @@ inline constexpr auto exercises=[] {
         for(auto test:{Exercise::Open,Exercise::Defend,Exercise::Miss,Exercise::Interrupt}) {
             auto& drill=result[index];
             drill.name=exerciseNames[index++].data();
-            drill.gap=test==Exercise::Miss?2.65f:move.spacing;
+            drill.gap=test==Exercise::Miss?2.65f:
+                      test==Exercise::Interrupt?std::min(move.spacing,moves[Lead].spacing):move.spacing;
             drill.duration=duration;
+            drill.grapplerOnly=move.grapplerOnly;
             int start=test==Exercise::Interrupt?8:1;
             drill.attack[0]={start,move.keys};
             if(move.afterClinch) drill.attack[1]={start+18,move.afterClinch};

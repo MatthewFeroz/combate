@@ -295,6 +295,12 @@ struct Impact {
     int strikingPart=-1,guardPart=-1;
     bool shoe=false;
     float localDamage=0;
+    float yawResponse(Vec pivot,const Athlete &body) const {
+        float moment=cross(point-pivot,travel*impulse).y;
+        float inertia=body.kg*.55f*sq(.096f*body.height);
+        float response=(result==Blocked?.46f:1.f)*5.f/ticksPerSecond;
+        return std::clamp(response*moment/inertia,-.67f,.67f);
+    }
 };
 struct Drop {
     Vec position,velocity;
@@ -341,6 +347,11 @@ struct Fight {
     const Rig *rigs=nullptr;
     int frame=0, freeze=0, winner=-1, finishAge=0, serial=0;
     Impact last,trade,lastContact;
+    const Impact* received(int index) const {
+        if(lastContact.stunFrames>0&&lastContact.attacker!=index) return &lastContact;
+        if(trade.stunFrames>0&&trade.attacker!=index) return &trade;
+        return nullptr;
+    }
     Tie tie;
     int gripAge=0;
     Pin pin;
@@ -358,6 +369,7 @@ struct Fight {
     Pose animate(int index,float fraction) const;
     void shoulderGrip(const Pose (&previous)[2],float age);
     void holdArms(int index,const Pose &prior,const Pose &opponent);
+    void fitGrip(int index,const Pose &prior,float time);
     void updateKneeRelease(int index,Vec kneeStart);
     void clearKneeHands(int index,const Pose &previous);
     void guideClinchHand(int index,float age);

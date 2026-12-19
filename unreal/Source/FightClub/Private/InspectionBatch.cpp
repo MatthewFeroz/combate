@@ -38,7 +38,7 @@ bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,
     const bool StudyRig=FParse::Param(FCommandLine::Get(),TEXT("StudyRig"));
     FString Fabric=TEXT("tick,frame,slot,fighter,region,triangles,rest_cm2,mean_extension_pct,mean_compression_pct,area_above_120_pct,area_below_70_pct,peak_ratio,peak_x_m,peak_y_m,peak_z_m\n");
     FString Rig=TEXT("tick,frame,slot,fighter,bone,child,rest_mm,fitted_mm,start_error_mm,end_error_mm,start_x_m,start_y_m,start_z_m,end_x_m,end_y_m,end_z_m\n");
-    FString Frames=TEXT("tick,frame,freeze,slot,side,elbow_deg,knee_deg,wrist_deg,ankle_deg,sole_mm,patch_mm,shared_vertices,alerts,folds,heel_weight,forefoot_weight\n");
+    FString Frames=TEXT("tick,frame,freeze,slot,side,elbow_deg,knee_deg,wrist_deg,ankle_deg,sole_mm,patch_mm,shared_vertices,alerts,folds,heel_weight,forefoot_weight,upperarm_twist_deg,forearm_twist_deg\n");
     FString Issues=TEXT("tick,frame,kind,from,to,material,measure,unit,severe,fold,regions,segments,x_m,y_m,z_m\n");
     const TCHAR* Kinds[]={TEXT("bend"),TEXT("snap"),TEXT("crossing"),TEXT("mat")};
     for(int32 Index=First-Offset;Index<=Studio.length();Index++) {
@@ -60,10 +60,11 @@ bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,
         for(int32 Slot:{0,1}) for(int32 Side:{0,1}) {
             const auto& Joints=Frame.joints[Slot][Side];
             const auto& Foot=Frame.feet[Slot][Side];
-            Frames+=FString::Printf(TEXT("%d,%d,%d,%d,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%.4f,%.4f\n"),
+            Frames+=FString::Printf(TEXT("%d,%d,%d,%d,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f\n"),
                 Tick,Fight.frame,Fight.freeze,Slot+1,Side?TEXT("R"):TEXT("L"),Joints[0].angle,Joints[1].angle,
                 Joints[2].angle,Joints[3].angle,Foot.height,Foot.travel,Foot.shared,Count,Frame.count(true)-Count,
-                Frame.soleLoad[Slot][Side][0],Frame.soleLoad[Slot][Side][1]);
+                Frame.soleLoad[Slot][Side][0],Frame.soleLoad[Slot][Side][1],
+                Joints[fl::ArmTwist].angle,Joints[fl::ForearmTwist].angle);
         }
         for(const auto& Mark:Frame.marks) {
             FString From,To;

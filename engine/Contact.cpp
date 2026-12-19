@@ -48,6 +48,40 @@ std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose) {
         {pose.at[RShoulder],pose.at[RElbow],.065f*scale}}};
 }
 
+std::array<Capsule,4> gripClothing(const Fighter &fighter,const Pose &pose) {
+    auto zones=gripTargets(fighter,pose);
+    zones[0].radius+=fighter.judoka()?.039f:.018f;
+    zones[1].radius+=.027f;
+    for(int arm:{2,3}) zones[arm].radius+=fighter.judoka()?.028f:.006f;
+    return zones;
+}
+
+GripContact fingerContact(const HandShape &shape,const std::array<Capsule,4> &zones,Vec fallback) {
+    GripContact result;
+    float first=10.f;
+    for(int digit=0;digit<5;digit++) {
+        float nearest=10.f;
+        for(int segment=0;segment<4;segment++) {
+            const Capsule &pad=shape[4*digit+segment];
+            for(const auto &zone:zones) {
+                auto [s,t]=closestFractions(pad.from,pad.to,zone.from,zone.to);
+                Vec point=mix(pad.from,pad.to,s),axis=mix(zone.from,zone.to,t);
+                float gap=length(point-axis)-zone.radius-pad.radius;
+                if(segment>0) nearest=std::min(nearest,gap);
+                if(gap<result.gap) {
+                    result.normal=unit(point-axis,fallback);
+                    result.point=axis+result.normal*zone.radius;
+                    result.gap=gap;
+                }
+            }
+        }
+        result.second=std::min(result.second,std::max(first,nearest));
+        first=std::min(first,nearest);
+        result.digits+=nearest<=.002f;
+    }
+    return result;
+}
+
 bool secureGrip(const Fight &fight,int index,Vec &point) {
     const auto &fighter=fight.player[index],&other=fight.player[1-index];
     const auto &rig=fight.rigs[fighter.id];
@@ -61,40 +95,23 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
         if(fighter.feet[foot].grounded()&&length2(reach)<=sq(leg*.78f)) supported=true;
     }
     if(!supported) return false;
-    auto zones=gripTargets(other,opponent);
-    if(fighter.move==Sasae&&other.judoka()) for(int arm:{2,3}) zones[arm].radius+=.028f;
+    auto zones=gripClothing(other,opponent);
     Vec contactSum{};
     int samples=0;
-    bool grasped=false;
     for(int side:{fighter.leadSide(),sideStride-fighter.leadSide()}) {
         Vec shoulder=pose.at[Shoulder+side],wrist=pose.at[Wrist+side];
         float span=rig.span(Shoulder+side,Elbow+side)+rig.span(Elbow+side,Wrist+side);
         float reach=length(wrist-shoulder)/span;
         if(reach>.992f) return false;
         auto hand=handShape(rig,pose,side!=0);
-        float best=1.f;
-        int contacts=0;
-        for(int finger=0;finger<5;finger++) {
-            bool touches=false;
-            for(int segment=0;segment<(fighter.move==Sasae?4:2);segment++) {
-                const auto &part=hand[4*finger+segment];
-                for(const auto &zone:zones) {
-                    Vec axis=closest(part.to,zone.from,zone.to);
-                    float gap=length(part.to-axis)-zone.radius-part.radius;
-                    best=std::min(best,gap);
-                    if(gap>0) continue;
-                    touches=true;
-                    Vec normal=unit(part.to-axis,-fighter.forward);
-                    contactSum+=mix(axis+normal*zone.radius,part.to-normal*part.radius,.5f);
-                    samples++;
-                }
-            }
-            if(touches) contacts++;
+        auto contact=fingerContact(hand,zones,-fighter.forward);
+        if(contact.gap>length(rig.handAxis(side))*.5f) return false;
+        if(contact.digits>=2&&reach<.975f) {
+            contactSum+=contact.point;
+            samples++;
         }
-        if(best>length(rig.handAxis(side))*.5f) return false;
-        grasped|=contacts>=2&&reach<.975f;
     }
-    if(!grasped) return false;
+    if(!samples) return false;
     point=contactSum/float(samples);
     return true;
 }

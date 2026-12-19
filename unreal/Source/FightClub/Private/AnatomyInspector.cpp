@@ -19,6 +19,7 @@ struct FInfluence {
 struct FSourcePoint {
     FVector3f Rest;
     int32 First,Count,Zone;
+    bool Draped;
 };
 
 struct FSurfacePart {
@@ -31,6 +32,7 @@ struct FSurfaceModel {
     TArray<FInfluence> Weights;
     TArray<FSurfacePart> Parts;
     fl::surface::Tree Groups[fl::ZoneCount];
+    fl::surface::Tree Arm[fl::ZoneCount],Sleeve[fl::ZoneCount];
     fl::surface::FabricPanel Panels[fl::ZoneCount];
 
     bool Add(USkeletalMeshComponent* Component,const FFighterSkeleton& Actor) {
@@ -49,6 +51,7 @@ struct FSurfaceModel {
         const auto& Main=Actor.Body->GetSkeletalMeshAsset()->GetRefSkeleton();
         bool Face=Component==Actor.Face.Get();
         bool Cloth=!Face&&Component!=Actor.Body.Get();
+        const auto* Jacket=Actor.Garment&&Actor.Garment->Source.Get()==Component?&Actor.Garment->Pose:nullptr;
         TArray<int32> Group;
         for(int32 B=0;B<Ref.GetNum();++B) {
             int32 Index=&Ref==&Main?B:Main.FindBoneIndex(Ref.GetBoneName(B));
@@ -71,6 +74,7 @@ struct FSurfaceModel {
             if(Section.bDisabled||(Face&&Section.NumTriangles!=MainSection)) continue;
             for(uint32 I=Section.BaseVertexIndex;I<Section.BaseVertexIndex+Section.NumVertices;I++) {
                 auto& Vertex=Vertices[Base+I];
+                Vertex.Draped=Jacket&&Jacket->Covers(I);
                 Vertex.Rest=Points.VertexPosition(I);
                 Vertex.First=Weights.Num();
                 int32 Dominant=0;
@@ -91,7 +95,13 @@ struct FSurfaceModel {
             for(uint32 I=Section.BaseIndex;I<Section.BaseIndex+3*Section.NumTriangles;I+=3) {
                 int32 A=Base+Indices->Get(I),B=Base+Indices->Get(I+1),C=Base+Indices->Get(I+2);
                 int32 Zone=Vertices[B].Zone==Vertices[C].Zone?Vertices[B].Zone:Vertices[A].Zone;
-                Groups[Zone].faces.push_back({A,B,C,Cloth});
+                fl::surface::Triangle Triangle{A,B,C,Cloth};
+                Groups[Zone].faces.push_back(Triangle);
+                if(Actor.Garment&&(Zone==fl::LeftArm||Zone==fl::RightArm||
+                   Zone==fl::LeftForearmZone||Zone==fl::RightForearmZone)) {
+                    if(!Cloth) Arm[Zone].faces.push_back(Triangle);
+                    if(Vertices[A].Draped) Sleeve[Zone].faces.push_back(Triangle);
+                }
             }
         }
         Parts.Add({Base,Vertices.Num(),LastBone+1,Cloth});
@@ -102,6 +112,8 @@ struct FSurfaceModel {
         Rest.reserve(Vertices.Num());
         for(auto& V:Vertices) Rest.push_back(ToFight(V.Rest));
         for(auto& Tree:Groups) Tree.build(Rest);
+        for(auto& Tree:Arm) Tree.build(Rest);
+        for(auto& Tree:Sleeve) Tree.build(Rest);
         if(FParse::Param(FCommandLine::Get(),TEXT("StudyCloth")))
             for(int32 I=0;I<fl::ZoneCount;I++) Panels[I].bind(Groups[I],Rest);
     }
@@ -123,16 +135,19 @@ struct FSurfacePose {
         for(int32 K=0;K<Palettes.Num();++K) {
             const auto& Palette=Palettes[K];
             const auto& Part=Model->Parts[K];
+            if(Palette.Garment.Pattern) Palette.Garment.Apply(Palette.Bones,Palette.Stage,Part.First,Points);
             for(int32 I=Part.First;I<Part.End;I++) {
                 auto& V=Model->Vertices[I];
                 if(!V.Count) continue;
-                FVector3f P=FVector3f::ZeroVector;
-                for(int32 J=V.First;J<V.First+V.Count;J++) {
-                    const auto& Influence=Model->Weights[J];
-                    P+=FVector3f(Palette.Bones[Influence.Bone].TransformPosition(V.Rest))*Influence.Weight;
+                auto& World=Points[I];
+                if(!V.Draped) {
+                    FVector3f P=FVector3f::ZeroVector;
+                    for(int32 J=V.First;J<V.First+V.Count;J++) {
+                        const auto& Influence=Model->Weights[J];
+                        P+=FVector3f(Palette.Bones[Influence.Bone].TransformPosition(V.Rest))*Influence.Weight;
+                    }
+                    World=ToFight(Palette.Stage.TransformPosition(P));
                 }
-                fl::Vec World=ToFight(Palette.Stage.TransformPosition(P));
-                Points[I]=World;
                 if(!Part.Cloth&&(V.Zone==fl::LeftSole||V.Zone==fl::RightSole)) {
                     auto& Foot=Results.feet[Slot][V.Zone==fl::RightSole];
                     Foot.height=FMath::Min(Foot.height,1000*World.y);
@@ -143,9 +158,16 @@ struct FSurfacePose {
                     Fabric[V.Zone]=Part.Cloth;
                 }
             }
-            if(Palette.Garment.Pattern) Palette.Garment.Apply(Palette.Bones,Palette.Stage,Part.First,Points);
         }
         for(int32 I=0;I<fl::ZoneCount;I++) {
+            if(!Model->Arm[I].faces.empty()&&!Model->Sleeve[I].faces.empty()) {
+                fl::surface::Sheet Skin,Cloth;
+                Skin.fit(Model->Arm[I],Points);
+                Cloth.fit(Model->Sleeve[I],Points);
+                fl::surface::Crossing Cut;
+                Cut.compare(Skin,0,Cloth,0);
+                Cut.record(fl::zone(Slot,I),fl::zone(Slot,I),Results.marks);
+            }
             Sheets[I].fit(Model->Groups[I],Points);
             Model->Panels[I].measure(fl::zone(Slot,I),Points,Results.fabric);
             if(Lowest[I].y>=-.005f) continue;
@@ -195,7 +217,7 @@ struct FSurfaceRig {
 };
 
 float Angle(fl::Vec A,fl::Vec B) {
-    return FMath::RadiansToDegrees(FMath::Acos(fl::dot(fl::unit(A),fl::unit(B))));
+    return FMath::RadiansToDegrees(FMath::Atan2(fl::length(fl::cross(A,B)),fl::dot(A,B)));
 }
 
 void Joints(const FFighterSkeleton& Actor,int32 Slot,const FTransform& Stage,fl::FrameCheck& Frame) {
@@ -216,11 +238,22 @@ void Joints(const FFighterSkeleton& Actor,int32 Slot,const FTransform& Stage,fl:
             Check.angle=Bend;
             const auto Local=(Bones[A].GetRotation().Inverse()*Bones[B].GetRotation()).GetNormalized();
             Check.orientation={float(Local.X),float(Local.Y),float(Local.Z),float(Local.W)};
+            if(Kind==fl::ArmTwist||Kind==fl::ForearmTwist) {
+                const auto Bind=Actor.Rest[A].GetRotation().Inverse()*Actor.Rest[B].GetRotation();
+                const auto Delta=(Bind.Inverse()*Local).GetNormalized();
+                const FVector Line=Kind==fl::ArmTwist?Actor.Rest[C].GetLocation()-Actor.Rest[B].GetLocation():
+                    Actor.Rest[B].GetLocation()-Actor.Rest[A].GetLocation();
+                const auto Axis=Actor.Rest[B].GetRotation().UnrotateVector(Line.GetSafeNormal());
+                const double Spin=Delta.X*Axis.X+Delta.Y*Axis.Y+Delta.Z*Axis.Z;
+                Check.angle=float(FMath::RadiansToDegrees(2.*FMath::Atan2(FMath::Abs(Spin),FMath::Abs(Delta.W))));
+            }
         };
         Read(fl::ArmBend,L.Shoulder,L.Elbow,L.Wrist);
         Read(fl::LegBend,L.Hip,L.Knee,L.Ankle);
         Read(fl::HandBend,L.Elbow,L.Wrist,L.Finger[2][0]);
         Read(fl::FootBend,L.Knee,L.Ankle,L.Toe);
+        Read(fl::ArmTwist,L.Collar,L.Shoulder,L.Elbow);
+        Read(fl::ForearmTwist,L.Elbow,L.Wrist,L.Finger[2][0]);
     }
     Frame.sampled=true;
 }
@@ -244,7 +277,7 @@ void FinishFrame(fl::Inspection& Audit,int32 Index) {
             Frame.marks.push_back(MoveTemp(Mark));
         };
         if(Check.angle>fl::hingeLimit[H]) Add(fl::Finding::Bend,Check.angle);
-        if(Index) {
+        if(Index&&H!=fl::ForearmTwist) {
             const auto& Prior=Audit.frames[Index-1].joints[Slot][Side][H];
             float Delta=Check.change(Prior);
             if(Delta>45) Add(fl::Finding::Snap,Delta);
