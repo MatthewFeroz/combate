@@ -14,7 +14,7 @@ import tempfile
 import time
 import zlib
 
-from instances import saved_captures
+from instances import packaged_game, saved_captures
 import inspect_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +28,7 @@ def invocation(args):
         binary = ENGINE / 'Binaries' / editor
         command = [binary, ROOT / 'unreal/FightClub.uproject', '-game']
     else:
-        binary = args.app.resolve()
-        if binary.suffix == '.app':
-            binary /= 'Contents/MacOS/FightClub'
+        binary, _ = packaged_game(args.app)
         command = [binary]
     if not binary.is_file():
         raise ValueError('No game at ' + str(binary))
@@ -198,7 +196,7 @@ def inspect(args, sources, out):
         command.append('-GarmentPoses')
     sandbox = None
     if MAC and not args.editor:
-        sandbox = Path.home() / 'Library/Containers/com.YourCompany.FightClub/Data/tmp'
+        sandbox = packaged_game(args.app)[1] / 'tmp'
         if not sandbox.is_dir():
             sandbox = None
     with tempfile.TemporaryDirectory(prefix='combate-fit-', dir=sandbox) as tmp:
@@ -304,7 +302,7 @@ def main():
     if not args.frames and frames.camera(args):
         cli.error('camera settings require --frames')
     if not args.takes or args.takes == [Path('latest')]:
-        args.takes = saved_captures(args.instance)[:1]
+        args.takes = saved_captures(args.instance, None if args.editor else args.app)[:1]
         if not args.takes:
             cli.error('No saved exchanges here. Press Tab or F8 during a match first.')
     elif args.instance is not None:

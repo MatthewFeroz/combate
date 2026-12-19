@@ -49,9 +49,10 @@ def captures():
     from instances import saved_captures
     parser = argparse.ArgumentParser(description='List local Studio captures.')
     parser.add_argument('--instance', metavar='NAME')
+    parser.add_argument('--app', type=Path, help='Find the capture library of a specific Mac app')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
-    saved = saved_captures(args.instance)
+    saved = saved_captures(args.instance, args.app)
     if args.json:
         print(json.dumps([str(path) for path in saved]))
     elif saved:

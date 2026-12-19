@@ -1,0 +1,45 @@
+COMBATE    /    FIRST EXCHANGE
+Private Mac playtest    •    Apple silicon    •    macOS 14 or later
+
+Open Combate Playtest.app in Finder. Keep this copy local. It has a local
+signature only. If macOS blocks it, leave your security settings in place.
+
+YOUR FIRST MINUTE
+
+Press T at the title for First Exchange. Play each setup as often as you
+like. T tries it again, Return moves on and 1 switches to free training.
+
+  1   Stand still and tap K. Watch where the body kick lands.
+  2   Tap K again against a high guard. Compare the two health bars.
+  3   Kick against a moving guard. Watch the defender's feet and check
+      which part of the arm took the blow. Q swaps the two fighters.
+  4   Try K from farther out. Walk in with D, let go, then kick again.
+  5   Hold D and tap Y to sweep. Release both. Tap Y when PIN appears,
+      then hold Space to keep pressure. T sets up another try.
+
+For a CPU match, press Return twice from the title. A and D move you
+back and forward. W and S sidestep. Space guards, left Shift crouches.
+U and I punch, J and K kick. Y clinches. H shows the full move list.
+Esc opens the menu. Choose Main menu to return to the title.
+
+TWO PLAYERS ON ONE KEYBOARD
+
+At the title, press D for two players. Press Return twice to fight or T
+to try the guided setups together. Player two guards manually with L.
+
+                 Move     Punch   Kick    Grab   Guard    Crouch
+  Player one     WASD     F G     V B     R      Space    Left Shift
+  Player two     Arrows   J K     N M     U      L        Right Shift
+
+WHEN SOMETHING LOOKS WRONG
+
+Press Tab during play to save the last exchange locally. Press F7 or
+backslash to review it, or Tab at the title. In Fight Studio use the
+arrow keys to step, Space to play, N for the next event and Esc to go
+back. Press G to show the selected .cmb replay in Finder.
+The replay records the fight and inputs. It does not record your screen
+or microphone. Saves stay in this playtest's separate library.
+
+Known issues include sleeve overlap and limbs clipping during close
+contact and pins. An inspector highlight can also mark a fabric fold.
+When checking a replay, note the fighter, move and tick.

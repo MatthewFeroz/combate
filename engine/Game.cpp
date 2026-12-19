@@ -15,7 +15,9 @@ void Game::reset(bool all) {
     recording=false;shake=0;cue={};
     panel=underlay=Play;
     float sweat[2]={fight.player[0].sweat,fight.player[1].sweat};
-    fight.reset(fight.rigs,training()?(study==Idle?spacing:studySpacing):1.68f,lineup);
+    float gap=study==Idle?spacing:studySpacing;
+    if(lesson!=Lesson::Off) gap=lesson==Lesson::Sweep?.80f:lesson==Lesson::Range?1.91f:1.22f;
+    fight.reset(fight.rigs,training()?gap:1.68f,lineup);
     if(!all) for(int index:{0,1}) fight.player[index].sweat=sweat[index];
     if(training()) fight.tuning=trainingTuning;
 }
@@ -79,6 +81,26 @@ Site Game::mainInjury(int player) const {
 }
 void Game::command(Menu command,int ticksBack) {
     if(command==Menu::None) return;
+    if(frontEnd&&panel==Title&&command==Menu::FirstExchange) {
+        lesson=Lesson::BodyKick;
+        mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
+        reset(true);return;
+    }
+    if(lesson!=Lesson::Off) {
+        if(command==Menu::Accept&&(panel==Play||panel==Stepping)) {
+            if(lesson==Lesson::Sweep) {this->command(Menu::Training);return;}
+            lesson=Lesson(int(lesson)+1);
+            dummy=guardLesson()&&!twoPlayers&&!pad[1]?HighGuard:Manual;
+            reset(true);return;
+        }
+        if(command==Menu::Title||command==Menu::Roster||command==Menu::Training||
+           command==Menu::Local||command==Menu::Cpu||command==Menu::Record||
+           command==Menu::Dummy||command==Menu::Closer||command==Menu::Farther||
+           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudySweep)) {
+            lesson=Lesson::Off;
+            dummy=Manual;
+        }
+    }
     if(command==Menu::Title||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
         mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
         reset(true);panel=Title;menuRow=0;
@@ -114,7 +136,11 @@ void Game::command(Menu command,int ticksBack) {
     if(panel==Help&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
     if(panel==Title) {
         if(command==Menu::OnePlayer||command==Menu::TwoPlayers) twoPlayers=command==Menu::TwoPlayers;
-        if(command==Menu::Up||command==Menu::Down) menuRow=1-menuRow;
+        if(command==Menu::Up||command==Menu::Down) {
+            int rows=frontEnd?3:2;
+            menuRow=(menuRow+(command==Menu::Up?rows-1:1))%rows;
+        }
+        if(command==Menu::Accept&&menuRow==2) {this->command(Menu::FirstExchange);return;}
         if(command==Menu::Accept) command=menuRow?Menu::Training:twoPlayers?Menu::Local:Menu::Cpu;
         if(command!=Menu::Training&&command!=Menu::Local&&command!=Menu::Cpu) return;
         if(frontEnd) {
@@ -184,7 +210,10 @@ uint16_t Game::opponent(int slot) {
             if(cursor==0) self.input&=~attacks;
             int position=cursor;cursor=(cursor+1)%recorded;return tape[position];
         }
-        if(dummy==HighGuard) return Guard;
+        if(dummy==HighGuard) {
+            if(lesson==Lesson::MovingGuard&&other.move==Round&&other.stateAge>=9&&other.stateAge<19) return Guard|Far;
+            return Guard;
+        }
         if(dummy==LowGuard) return Duck|Guard;
         if(dummy==Crouch) return Duck;
         if(dummy==GuardJab) return self.guardStun==1?Jab:Guard;
@@ -291,6 +320,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(--countdown==0) cue={Bell,.50f,0};
         return;
     }
+    if(guardLesson()) dummy=twoPlayers||pad[1]?Manual:HighGuard;
     remember();
     bool restartLoop=training()&&dummy==Loop&&recorded&&cursor==0&&fight.winner<0;
     if(fight.winner<0) {

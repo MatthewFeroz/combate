@@ -6,6 +6,7 @@ import errno
 import math
 import os
 from pathlib import Path
+import plistlib
 import re
 import shlex
 from string import Template
@@ -21,6 +22,33 @@ WINDOWS = os.name == "nt"
 DATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) if WINDOWS else EPIC
 
 
+def packaged_game(path):
+    path = path.expanduser().resolve()
+    if sys.platform != 'darwin':
+        return path, SANDBOX
+    app = path if path.suffix == '.app' else next((p for p in path.parents if p.suffix == '.app'), None)
+    if not app:
+        return path, SANDBOX
+    info = app / 'Contents/Info.plist'
+    if not info.is_file():
+        return (app / 'Contents/MacOS/FightClub' if path == app else path), SANDBOX
+    data = plistlib.loads(info.read_bytes())
+    payload = data.get('CombatePayload') if path == app else None
+    if payload == 'com.matthewferoz.combate.playtest':
+        path = app = app / 'Contents/Helpers/Combate.app'
+        data = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+        if data.get('CFBundleIdentifier') != payload or app.resolve() != app:
+            raise ValueError(f'Invalid playtest helper at {app}')
+    name = data.get('CFBundleExecutable')
+    identity = data.get('CFBundleIdentifier')
+    if (not isinstance(identity, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', identity)
+            or identity in ('.', '..') or not isinstance(name, str)
+            or name in ('', '.', '..') or Path(name).name != name):
+        raise ValueError(f'Invalid Mac bundle metadata at {app}')
+    binary = app / 'Contents/MacOS' / name if path == app else path
+    return binary, Path.home() / 'Library/Containers' / identity / 'Data'
+
+
 def instance_dir(name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
         raise ValueError("instance names need 1–64 letters, digits, hyphens or underscores, starting with a letter or digit")
@@ -34,10 +62,15 @@ def capture_folder(instance=None):
     return settings / "Combate/Captures"
 
 
-def saved_captures(instance=None):
+def saved_captures(instance=None, app=None):
+    if instance is not None and app and packaged_game(app)[1] != SANDBOX:
+        raise ValueError('Omit --instance to read this app’s separate capture library.')
     directories = [capture_folder(instance)]
     if instance is None and not WINDOWS:
         directories.append(EPIC / "Combate/Captures")
+        if app is not None and sys.platform == 'darwin':
+            epic = packaged_game(app)[1] / 'Library/Application Support/Epic'
+            directories = [epic / 'Settings/Combate/Captures', epic / 'Combate/Captures']
     files = [p for d in directories for p in d.glob("*.cmb") if p.is_file()]
     return sorted(files, key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
 
@@ -91,8 +124,13 @@ def launch(args):
         if WINDOWS or args.instance is not None:
             raise ValueError("--sample supports unnamed Mac sessions only")
         game = sample_binary()
-    if game.suffix == ".app":
-        game /= "Contents/MacOS/FightClub"
+    sandbox = SANDBOX
+    if not args.editor:
+        game, sandbox = packaged_game(game)
+        if sandbox != SANDBOX and args.instance is not None:
+            raise ValueError('Named instances use the development sandbox. Omit --instance for this app.')
+        if game.name.endswith('-Mac-Shipping') and args.seconds is not None:
+            raise ValueError('Unreal Shipping ignores --seconds. Use --frames for a bounded run.')
     game = game.expanduser().resolve()
     if not args.dry_run and not game.is_file():
         raise ValueError(f"no game binary at {game}, use --app")
@@ -112,7 +150,7 @@ def launch(args):
         elif args.dry_run:
             directory = Path("<temporary>")
         else:
-            tmp = SANDBOX / "tmp"
+            tmp = sandbox / "tmp"
             parent = tmp if not WINDOWS and tmp.is_dir() else None
             directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="combate.", dir=parent)))
         command += [f"-UserDir={directory.as_posix()}/", "-windowed", "-ResX=1440", "-ResY=810"]

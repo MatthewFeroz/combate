@@ -47,12 +47,14 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
     if(Key==EKeys::Tab||Key==EKeys::F8) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
     if(Key==EKeys::Backslash||Key==EKeys::F7) return Menu::OpenCapture;
     if(Panel==fl::Title) {
+        if(Key==EKeys::T) return Menu::FirstExchange;
         if(Key==EKeys::Left||Key==EKeys::A) return Menu::OnePlayer;
         if(Key==EKeys::Right||Key==EKeys::D) return Menu::TwoPlayers;
         if(Key==EKeys::W) return Menu::Up;
         if(Key==EKeys::S) return Menu::Down;
     }
     if(Panel==fl::Studio) {
+        if(Key==EKeys::G) return Menu::RevealCapture;
         if(Key==EKeys::SpaceBar) return Menu::Accept;
         if(Key==EKeys::I) return Menu::Inspect;
         if(Key==EKeys::C) return Menu::Fabric;
@@ -133,6 +135,10 @@ uint16 FRingsideState::Keys(int32 Slot) const {
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
     if(Action==Menu::None) return;
     if(Action==Menu::Capture) {Captures.Save(Session.game);return;}
+    if(Action==Menu::RevealCapture) {
+        if(Session.game.panel==fl::Studio&&Session.game.studio.localFile) Captures.Reveal();
+        return;
+    }
     int32 Available=Session.game.available;
     bool Shared=Session.game.twoPlayers;
     bool InStudio=Session.game.panel==fl::Studio;

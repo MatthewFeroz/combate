@@ -7,12 +7,14 @@ namespace fl {
 enum Mode { Lab, Versus, Solo };
 enum Panel { Play, Pause, Help, Stepping, Title, Select, Studio };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
+enum class Lesson { Off, BodyKick, Guard, MovingGuard, Range, Sweep };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, Left, Right,
     Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
-    Capture, OpenCapture, BrowseCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    FirstExchange,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
@@ -49,12 +51,14 @@ struct Game {
     Panel panel=Play,underlay=Play;
     Dummy dummy=Manual;
     Move study=Idle;
+    Lesson lesson=Lesson::Off;
     std::array<int,2> lineup{0,1};
     bool frontEnd=false,twoPlayers=false;
     int keyboardPlayers() const {return twoPlayers?2:1;}
     KeyboardLayout layout(int player) const {return player?SharedRight:twoPlayers?SharedLeft:Single;}
     bool volumes=false,hidden=false,slow=false,muted=false,recording=false;
     bool pad[2]{},padSwap=false,scored=false;
+    bool guardLesson() const {return lesson==Lesson::Guard||lesson==Lesson::MovingGuard;}
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
     int cursor=0,recorded=0,think=0,botKeys=0;
     uint32_t seed=3721,resets=0;

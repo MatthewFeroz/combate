@@ -44,6 +44,7 @@ static void loadScene(Game& game,int scene) {
     auto &studio=game.studio;
     studio.refresh();
     studio.saved.clear();
+    studio.localFile=false;
     studio.mode=game.mode;
     studio.round=game.round;
     studio.scene=scene;
@@ -80,6 +81,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     static_cast<Exchange&>(s)=std::move(take);
     s.refresh();
     s.saved=std::move(name);
+    s.localFile=false;
     s.clip=index;
     s.clips=total;
     s.scene=0;

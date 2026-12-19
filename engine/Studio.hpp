@@ -43,7 +43,7 @@ struct StudioReplay : Exchange {
     Inspection audit;
     void refresh() {audit={};revision++;closeUp=false;}
     int scene=0,position=0,row=0;
-    bool original=false,running=false,slow=false,guides=false;
+    bool original=false,running=false,slow=false,guides=false,localFile=false;
     const std::vector<Fight>& frames() const {return original?recorded:preview;}
     const Fight& shown() const {return frames()[position];}
 };

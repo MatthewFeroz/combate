@@ -172,7 +172,8 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
         else ui.label("Preview only outside Training",24,600,15,gold);
     }
     control(24,h-89,135,35,"Tab   Capture",Menu::Capture);
-    control(165,h-89,143,35,"F7   Latest save",Menu::OpenCapture);
+    if(s.localFile) control(165,h-89,143,35,"G   Show file",Menu::RevealCapture);
+    else control(165,h-89,143,35,"F7   Latest save",Menu::OpenCapture);
     control(24,h-46,284,33,"Esc    Return",Menu::Cancel);
     for(int i:{0,1}) {
         auto &f=fight.player[i];

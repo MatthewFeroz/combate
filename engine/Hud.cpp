@@ -19,11 +19,12 @@ std::string caps(std::string_view source) {
     for(char &letter:result) letter=char(std::toupper(static_cast<unsigned char>(letter)));
     return result;
 }
-std::string siteLabel(Site site) {
+std::string siteName(Site site) {
     std::string name=siteNames[site];
     if(name.size()>2&&name[1]==' ') name=(name[0]=='L'?"Left":"Right")+name.substr(1);
-    return caps(name);
+    return name;
 }
+std::string siteLabel(Site site) {return caps(siteName(site));}
 Color fade(Color color,float amount) {return opacity(color,(color>>24)/255.f*amount);}
 Color injuryColor(float trauma) {return trauma>0?opacity(red,.5f+.5f*sat(trauma/75)):fade(ash,.7f);}
 void gradient(Canvas &ui,float top,float height,Color start,Color end) {
@@ -381,9 +382,18 @@ void title(Canvas &ui,const Game &game,Hud &hud) {
                  selected||item.contains(hud.mouse)?bone:quiet,Normal,0,5);
     }
     if(game.frontEnd) {
-        Widget saved{left,top+187,326,42,Menu::OpenCapture};
+        Widget saved{center+reach-235,top-118,235,44,Menu::OpenCapture};
         hud.widgets.push_back(saved);
-        ui.label("TAB    /    REVIEW CAPTURES",left+58,top+214,13,saved.contains(hud.mouse)?bone:ash,Bold,0,2);
+        ui.label("TAB    /    REVIEW CAPTURES",center+reach,top-89,13,saved.contains(hud.mouse)?bone:quiet,Bold,1,2);
+        Widget start{left,top+187,324,42,Menu::FirstExchange};
+        hud.widgets.push_back(start);
+        Color accent=rgb(0xf7bf73);
+        bool lit=game.menuRow==2||start.contains(hud.mouse);
+        ui.rect(left,top+187,324,42,lit?accent:fade(accent,.12f));
+        Color tint=lit?ink:accent;
+        frame(ui,left+10,top+197,23,22,tint);
+        ui.label("T",left+21.5f,top+213,13,tint,Bold,.5f);
+        ui.label("FIRST EXCHANGE",left+58,top+214,15,tint,Bold,0,2.5f);
     }
     float keys=center+8;
     hud.widgets.push_back({keys,top-10,reach-8,230,Menu::Controls});
@@ -403,9 +413,57 @@ void title(Canvas &ui,const Game &game,Hud &hud) {
         for(int row=0;row<5;row++) ui.label(values[row],x,top+57+row*34,16,bone,Normal,1,1);
     }
     ui.rect(left,top+239,2*reach,1,hair);
-    hints(game,ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER",game.frontEnd?"FIGHTERS":"START"}}},quiet,0);
+    hints(game,ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER",game.frontEnd&&game.menuRow!=2?"FIGHTERS":"START"}}},quiet,0);
     hud.widgets.push_back({center+reach-160,top+255,160,44,Menu::Controls});
     hints(game,ui,center+reach,top+284,{-1,{{"H","ALL MOVES"}}},bone,1);
+}
+void lessonPrompt(Canvas &ui,const Game &game) {
+    const auto &fight=game.fight;
+    const auto &hit=fight.last;
+    bool bodyKick=hit.attacker==0&&hit.move==Round;
+    const char *kick=game.pad[0]?"B / Circle":keyName(game.layout(0),Kick);
+    const char *grab=game.pad[0]?"LB / L1":keyName(game.layout(0),Throw);
+    const char *step=game.pad[0]?"forward":"D";
+    const char *guard=game.pad[1]?"RT / R2":keyName(SharedRight,Guard);
+    std::string cue;
+    switch(game.lesson) {
+        case Lesson::BodyKick:
+            cue=bodyKick&&hit.damage>0?text("Kick landed for %.0f damage. Next, try a guard.",hit.damage):
+                text("Stand still and tap %s for a body kick.",kick);
+            break;
+        case Lesson::Guard:
+        case Lesson::MovingGuard:
+            if(bodyKick&&hit.result==Blocked) cue=text("%s blocked the kick. %.0f damage.",hit.site==SiteCount?"Guard":siteName(hit.site).c_str(),hit.damage);
+            else if(game.lesson==Lesson::MovingGuard)
+                cue=game.dummy==HighGuard?text("Tap %s. Watch the defender step as the kick comes in.",kick):
+                    text("P1 taps %s. P2 holds %s and steps with Up.",kick,guard);
+            else cue=game.dummy==HighGuard?text("Tap %s again. Watch the guard absorb the kick.",kick):
+                text("P2 holds %s to guard. P1 taps %s to kick.",guard,kick);
+            break;
+        case Lesson::Range:
+            cue=bodyKick&&hit.damage>0?"In range. Next, close the distance for a sweep.":
+                bodyKick&&hit.result==Miss?text("Step in with %s, release it, then tap %s.",step,kick):
+                text("Try %s from here. Can you find the edge of your reach?",kick);
+            break;
+        case Lesson::Sweep:
+            if(fight.pin.owner>=0) cue="Follow the pin controls below.";
+            else if(fight.canPin(0)) cue=text("Tap %s now to pin.",grab);
+            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("In the clinch, hold %s and tap %s again.",step,grab);
+            else if(fight.player[1].doll.active&&(fight.player[1].doll.rollTime>=0||fight.player[1].doll.ground>=Doll::rollLimit))
+                cue="The pin window closed. Retry or continue to free training.";
+            else if(fight.player[1].doll.active||fight.tie.owner==0) cue=text("Release both. Tap %s when PIN appears.",grab);
+            else if(hit.result==Thrown||hit.result==Released||hit.result==Broken) cue="Back on your feet. Retry or continue to free training.";
+            else cue=text("Hold %s and tap %s to sweep. Release both.",step,grab);
+            break;
+        case Lesson::Off: return;
+    }
+    if(fight.winner>=0) cue="Stoppage. Retry or move on.";
+    constexpr Color gold=rgb(0xf7bf73);
+    float w=ui.measure(cue,15,Normal)+110;
+    ui.rect(30,97,w,34,opacity(ink,.87f));
+    ui.rect(30,97,3,34,gold);
+    ui.label(text("%02d / %02d",int(game.lesson),int(Lesson::Sweep)),47,119,12,gold,Bold,0,1.4f);
+    ui.label(cue,121,119,15,bone);
 }
 void roundCall(Canvas &ui,const Game &game) {
     float center=ui.width*.5f,mid=ui.height*.5f;
@@ -650,7 +708,7 @@ void Hud::notification(Presentation& renderer,const Game& game,const char* messa
     ui.rect(left,top,width,46,opacity(ink,.94f));
     ui.rect(left,top,3,46,rgb(0xf7bf73));
     ui.label(message,left+19,top+29,16,bone);
-    if(review) ui.label("F7    REVIEW  >",left+width-17,top+28,12,item.contains(mouse)?bone:rgb(0xf7bf73),Bold,1,1.1f);
+    if(review) ui.label("\\    REVIEW  >",left+width-17,top+28,12,item.contains(mouse)?bone:rgb(0xf7bf73),Bold,1,1.1f);
 }
 void Hud::layout(Presentation &renderer,const Game &game) {
     Canvas &ui=renderer.ui;
@@ -717,6 +775,13 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         float baseline=ui.height-16;
         if(game.training()) {
             if(game.frontEnd) button(ui.width-193,108,163,game.trainingTuning==Tuning{}?"0   Fight studio":"0   Studio tuned",Menu::Studio);
+            if(game.lesson!=Lesson::Off&&game.panel==Play&&!game.view.meter&&!game.slow) {
+                lessonPrompt(ui,game);
+                button(23,baseline,112,"T   Retry",Menu::Reset);
+                if(game.lesson!=Lesson::Sweep) button(135,baseline,168,"1   Free training",Menu::Training);
+                bool last=game.lesson==Lesson::Sweep;
+                button(ui.width-246,baseline,218,last?"Enter   Free training":"Enter   Next",Menu::Accept,false,rgb(0xf7bf73));
+            }
             if(!game.frontEnd) {
             constexpr const char *views[]={"4   Orbit","4   Pair","4   P1","4   P2"};
             float row=112;
