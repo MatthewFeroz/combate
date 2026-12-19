@@ -1197,8 +1197,7 @@ Pose Fight::animate(int index,float fraction) const {
     Basis frameBase=facing(fighter.forward);
     Vec lateral=frameBase.x, forward=fighter.forward;
     float time=(frame+fraction)/ticksPerSecond;
-    float cycle=fighter.breathPhase;
-    float breath=(std::sin(cycle)+.16f*std::sin(2*cycle))*(1+.48f*fighter.body.adrenaline);
+    float breath=fighter.breath();
     float cadence=time*(fighter.id?3.13f:4.38f)+fighter.id*1.36f;
     float sway=.68f*std::sin(cadence)+.32f*std::sin(cadence*.59f+1.3f);
     Move action=fighter.move;
@@ -2262,9 +2261,10 @@ Pose Fight::animate(int index,float fraction) const {
 std::array<Capsule,10> targets(const Fighter &fighter,const Pose &pose) {
     const auto &joint=pose.at;
     float scale=fighter.stats().height/1.8f;
-    Vec face=pose.chin(),sternum=joint[Chest]+pose.rotation[Chest].z*.075f;
+    float growth=.5f*fighter.ribTravel(pose);
+    Vec face=pose.chin(),sternum=joint[Chest]+pose.rotation[Chest].z*(.075f+growth);
     return {{ {face-up*.029f,face+up*.05f,.086f*scale},
-        {joint[Waist]+pose.rotation[Waist].z*.055f,sternum+up*.047f,.139f*scale},
+        {joint[Waist]+pose.rotation[Waist].z*(.055f+growth),sternum+up*.047f,.139f*scale+growth},
         {joint[Hip],joint[Knee],.099f*scale},{joint[Knee],joint[Ankle],.067f*scale},
         {joint[RHip],joint[RKnee],.099f*scale},{joint[RKnee],joint[RAnkle],.067f*scale},
         {joint[Elbow],joint[Wrist],.043f*scale},{joint[Wrist],pose.fist(0),.051f*scale},

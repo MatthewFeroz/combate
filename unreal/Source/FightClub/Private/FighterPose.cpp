@@ -5,6 +5,7 @@
 #include "BoneContainer.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "TwoBoneIK.h"
 #include "Motion.hpp"
 #include "DNAAssetUserData.h"
@@ -158,6 +159,26 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
             ++Digit;
         }
     }
+    if(!Ready) return false;
+    const auto* RenderData=Skin.GetSkeletalMeshAsset()->GetResourceForRendering();
+    if(!RenderData||RenderData->LODRenderData.IsEmpty()) return false;
+    const auto& Vertices=RenderData->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer;
+    for(int32 Band=0;Band<3;Band++) {
+        const auto& Bind=Rest[Trunk[Band+2]];
+        const auto Center=Bind.GetLocation();
+        double Front=0,Back=0;
+        if(Vertices.GetAllowCPUAccess()) for(uint32 V=0;V<Vertices.GetNumVertices();V++) {
+            FVector Delta=FVector(Vertices.VertexPosition(V))-Center;
+            if(FMath::Abs(Delta.X)>6.5||FMath::Abs(Delta.Z)>4.) continue;
+            Front=FMath::Max(Front,Delta.Y);
+            Back=FMath::Max(Back,-Delta.Y);
+        }
+        if(Front+Back<12||Front+Back>40) {Front=13;Back=10;}
+        const FVector Axis=Bind.InverseTransformVectorNoScale(FVector::RightVector);
+        const FVector Diagonal=Axis*Axis;
+        Ribs[Band].Stretch=Diagonal/(Diagonal.SizeSquared()*(Front+Back));
+        Ribs[Band].Back=Back/(Front+Back);
+    }
     UE_LOG(LogTemp,Display,TEXT("Combate MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
         *GetNameSafe(Skin.GetSkeletalMeshAsset()),Ref.GetNum(),*GetPathNameSafe(Data?Data->DNAAsset.Get():nullptr),
         *GetNameSafe(Skin.GetPostProcessInstance()),Shared.Num());
@@ -186,6 +207,7 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
     const FVector HipCenter=(Joint(fl::Hip)+Joint(fl::RHip))*.5;
     const FVector BindHips=(BindPoint(Limbs[0].Hip)+BindPoint(Limbs[1].Hip))*.5;
     const FVector Origin=HipCenter-Pelvis.RotateVector(BindHips-BindPoint(Trunk[0]));
+    for(int32 K=2;K<=5;K++) Local[Trunk[K]]=BindPose[Trunk[K]];
     Local[Trunk[0]].SetTranslation(Global[Ref.GetParentIndex(Trunk[0])].InverseTransformPosition(Origin));
     Turn(Trunk[0],Pelvis);
     Turn(Trunk[1],FQuat::Slerp(Pelvis,Waist,.4));
@@ -305,6 +327,24 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
         double Share=FMath::Max(Heel,Ball)/FMath::Max(.0001,Heel+Ball);
         Heel*=Share;
         Ball*=Share;
+    }
+    const double Excursion=100.*Fight.ribTravel(Slot,Pose);
+    if(Excursion!=0) {
+        FTransform Parent=Global[Trunk[1]];
+        for(int32 K=2;K<=5;K++) {
+            const int32 I=Trunk[K];
+            FTransform Target=Global[I];
+            if(K<5) {
+                const auto& Band=Ribs[K-2];
+                const double Travel=Excursion*(K==2?.48:K==3?1.:.9);
+                const double Anchor=Band.Back-(Fight.pin.owner==Slot?1.:0.);
+                const FQuat Spin=Target.GetRotation()*Rest[I].GetRotation().Inverse();
+                Target.AddToTranslation(Spin.RotateVector(FVector::RightVector)*(Travel*Anchor));
+                Target.SetScale3D(Target.GetScale3D()*(FVector::OneVector+Band.Stretch*Travel));
+            }
+            Local[I]=Target.GetRelativeTransform(Parent);
+            Parent=Target;
+        }
     }
     Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
     Drive(*Body.Get(),Local);

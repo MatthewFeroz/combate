@@ -35,6 +35,11 @@ struct FFighterSkeleton {
     };
     FFootPatch SoleContact[2][2];
     int32 Trunk[9];
+    struct FRibBand {
+        FVector Stretch=FVector::ZeroVector;
+        double Back=0;
+    };
+    FRibBand Ribs[3];
     TArray<FTransform> Rest,Local,Global,FaceLocal;
     TArray<TPair<int32,int32>> Shared;
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);

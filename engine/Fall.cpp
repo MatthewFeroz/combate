@@ -805,6 +805,7 @@ static Pose collapsePose(const Fighter &fighter,const Rig &rig) {
     const Doll &doll=fighter.doll;
     const Pose &start=doll.start;
     Pose pose=start;
+    pose.expansion=fighter.landedBreath();
     auto &joint=pose.at;
     auto &rotation=pose.rotation;
     Basis base=facing(doll.heading);
@@ -957,7 +958,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         float lift=.134f-joint[Neck].y;
         joint[Head]=joint[Neck]+up*lift+unit(flat(neck),fighter.forward)*std::sqrt(std::max(0.f,length2(neck)-sq(lift)));
     }
-    pose.expansion=guard.expansion*rise;
+    pose.expansion=0;
     for(int foot:{0,1}) {
         int side=foot*sideStride;
         int hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
@@ -1299,6 +1300,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         float correction=(.00065f-low)*(1-ramp(.48f,.55f,doll.ground));
         for(Vec &point:joint) point.y+=correction;
     }
+    pose.expansion=mix(fighter.landedBreath(),guard.expansion,rise);
     return pose;
 }
 }

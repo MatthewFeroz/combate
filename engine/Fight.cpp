@@ -91,13 +91,17 @@ static void prepareKneeCounter(Fighter &fighter,const Fighter &opponent) {
     fighter.earlyKneePlant=true;
     support.duration=(4.5f-age)/(remaining*ticksPerSecond);
 }
+static float advanceBreath(Fighter &fighter) {
+    float effort=(100-fighter.balance)*.01f+.71f*fighter.body.adrenaline+.42f*fighter.body.felt();
+    fighter.breathPhase+=((fighter.id?1.86f:2.15f)+1.18f*effort)/ticksPerSecond;
+    if(fighter.breathPhase>2*pi) fighter.breathPhase-=2*pi;
+    return effort;
+}
 static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &opponentRig,bool playable,const Tuning &tuning) {
     Body &body=fighter.body;
     if(fighter.doll.active&&fighter.vitality>0&&fighter.doll.ground>=riseTime) fighter.doll.active=false;
-    float effort=(100-fighter.balance)*.01f+.71f*body.adrenaline+.42f*body.felt();
-    fighter.breathPhase+=((fighter.id?1.86f:2.15f)+1.18f*effort)/ticksPerSecond;
+    float effort=advanceBreath(fighter);
     fighter.sweat=std::min(1.f,fighter.sweat+(.0015f+.012f*effort-.0008f*fighter.sweat)/ticksPerSecond);
-    if(fighter.breathPhase>2*pi) fighter.breathPhase-=2*pi;
     if (playable) body.tick();
     bool groundGrab=opponent.doll.active&&opponent.doll.ground<Doll::rollLimit&&isGrab(fighter.pending);
     auto &punches=fighter.punches;
@@ -1314,7 +1318,13 @@ void Fight::tick(uint16_t first,uint16_t second) {
     if (winner>=0) finishAge++;
     if(winner<0&&tie.owner<0&&pin.owner<0) groundInput();
     if(pin.owner>=0) {
+        int top=pin.owner;
+        for(auto &fighter:player) advanceBreath(fighter);
         if(winner<0) advancePin();
+        auto &down=player[1-top];
+        float load=ramp(5,Pin::entry,pin.age)*(.28f+.33f*pin.pressure);
+        down.pose.expansion=down.landedBreath()*(1-load);
+        player[top].pose.expansion=player[top].breath();
         for(auto &fighter:player) {fighter.pressed=0;fighter.buffer=0;}
         if(prior) advanceDrops(*prior);
         frame++;
