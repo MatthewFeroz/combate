@@ -36,21 +36,13 @@ ArmShape armShape(const Fighter &fighter,const Pose &pose,int side) {
     if(isPunch(fighter.move)&&(fighter.leadSide()==offset)==leadHand(fighter.move)) {
         float start=fighter.start(fighter.move);
         effort=std::max(effort,ramp(0,start,fighter.stateAge)*(1-ramp(start+2,start+12,fighter.stateAge)));
-    } else if(fighter.move>=Trip) effort=std::max(effort,pose.grip[side]);
+    } else if(isGrab(fighter.move)) effort=std::max(effort,pose.grip[side]);
     float recruitment=sat(.16f+.41f*pose.grip[side]+.48f*effort+.17f*fighter.body.adrenaline)*(1-.65f*fighter.body.arm(offset));
     float tension=mix(bend,sat(bend*recruitment+.24f*reach*effort),ramp(.1f,1,tone));
     return {bend,reach,pose.grip[side],tension};
 }
 
 namespace {
-struct SupportPoint {
-    int16_t position[3];
-    int8_t normal[3];
-    uint8_t bones[4],weights[4];
-    int8_t correction[5];
-};
-#include "support_mesh.h"
-
 float floorPoint(const SupportPoint &sample,const SkinTransform *palette,float expansion,const ArmShape &arm) {
     SkinTransform blend;
     for(int slot=0;slot<4&&sample.weights[slot];slot++) {
@@ -81,7 +73,7 @@ float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose) {
     for(int bone=0;bone<skinCount;bone++) transforms[bone]=dualQuaternion(palette[bone]);
     ArmShape arms[]={armShape(fighter,pose,0),armShape(fighter,pose,1)};
     float lowest=pose.at[Root].y;
-    auto points=fighter.id?std::span<const SupportPoint>(surface1):std::span<const SupportPoint>(surface0);
+    auto points=supportSurface(fighter.id);
     for(const auto &point:points) {
         int side=point.position[0]<=0;
         lowest=std::min(lowest,floorPoint(point,transforms,pose.expansion,arms[side]));
@@ -101,15 +93,17 @@ Palette deform(const Rig &rig,const Pose &pose) {
     auto place=[&](int index,Vec pivot,Basis rotation) {
         palette[index]={rotation,pivot-rotation*rest[index]};
     };
-    auto copy=[&](int index,int landmark) { place(index,pose.at[landmark],pose.rotation[landmark]); };
+    auto copy=[&](int index,int landmark) {
+        palette[index]={pose.rotation[landmark],pose.at[landmark]-pose.rotation[landmark]*rig.bind[landmark]};
+    };
     auto between=[&](int index,int first,int second,float fraction) {
         Basis axes=blendBasis(palette[first].rotation,palette[second].rotation,fraction);
         place(index,mix(palette[first].place(rest[index]),palette[second].place(rest[index]),fraction),axes);
     };
     copy(1,Root);copy(36,Waist);copy(37,Chest);
-    between(34,1,36,.19f);between(35,1,36,.56f);
+    between(34,1,36,.4f);between(35,1,36,.8f);
     copy(110,Neck);copy(113,Head);
-    between(111,110,113,.53f);between(112,37,110,.88f);
+    between(111,110,113,.33f);between(112,36,37,.65f);
     palette[114]=palette[113];
     auto twists=[&](int first,int count,int start,int end,Basis from,Basis to,float begin,float step) {
         Vec axis=unit(palette[end].place(rest[end])-palette[start].place(rest[start]));

@@ -25,15 +25,20 @@ void BuildHarbor(UProceduralMeshComponent& Mesh) {
 
 void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,const FTrainingMat& Floor,bool Clay) {
     using namespace fl;
-    if(Clay||!Fight.nextDrop) {
-        if(Mesh.GetNumSections()) Mesh.ClearAllMeshSections();
-        return;
-    }
     TArray<FVector> Positions,Normals;
     TArray<int32> Triangles;
     TArray<FColor> Colors;
+    auto Commit=[&](int32 Section) {
+        const auto* Existing=Mesh.GetProcMeshSection(Section);
+        const int32 Held=Existing?Existing->ProcVertexBuffer.Num():0;
+        if(Positions.IsEmpty()) {
+            if(Held) Mesh.ClearMeshSection(Section);
+        } else if(Held==Positions.Num()) Mesh.UpdateMeshSection(Section,Positions,Normals,{},Colors,{});
+        else Mesh.CreateMeshSection(Section,Positions,Triangles,Normals,{},Colors,{},false);
+        Positions.Reset();Normals.Reset();Triangles.Reset();Colors.Reset();
+    };
     constexpr int Sides=10;
-    for(const auto& Drop:Fight.drops) {
+    if(!Clay) for(const auto& Drop:Fight.drops) {
         if(!Drop.radius) continue;
         bool Landed=Drop.position.y<=0;
         Vec Normal=Landed?up:-Lens.ray;
@@ -55,8 +60,19 @@ void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl:
             if(Index>=2) Triangles.Append({Start,Start+Index-1,Start+Index});
         }
     }
-    if(Positions.IsEmpty()) Mesh.ClearAllMeshSections();
-    else if(Mesh.GetNumSections()&&Mesh.GetProcMeshSection(0)->ProcVertexBuffer.Num()==Positions.Num())
-        Mesh.UpdateMeshSection(0,Positions,Normals,{},Colors,{});
-    else Mesh.CreateMeshSection(0,Positions,Triangles,Normals,{},Colors,{},false);
+    Commit(0);
+    if(!Clay) for(const auto& Drop:Fight.spray) {
+        if(!Drop.radius) continue;
+        const Vec Streak=Drop.velocity*(.5f/ticksPerSecond);
+        const Vec Across=unit(cross(Lens.ray,Streak),Lens.axis)*(Drop.radius*.9f);
+        const int Start=Positions.Num();
+        const uint8 Fade=uint8(120*(1-ramp(12,45,float(Fight.frame-Drop.frame))));
+        for(const Vec Point:{Drop.position-Across,Drop.position+Across,Drop.position+Streak+Across,Drop.position+Streak-Across}) {
+            Positions.Add(Vector(toUnreal(Point))*100);
+            Normals.Add(Vector(toUnreal(-Lens.ray)));
+            Colors.Emplace(205,222,235,Fade);
+        }
+        Triangles.Append({Start,Start+1,Start+2,Start,Start+2,Start+3});
+    }
+    Commit(1);
 }

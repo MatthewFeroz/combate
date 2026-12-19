@@ -1,6 +1,7 @@
 #include "Contact.hpp"
 #include "Deform.hpp"
 #include "JabContact.hpp"
+#include "Fitted.hpp"
 #include "Motion.hpp"
 
 namespace fl {
@@ -47,6 +48,40 @@ std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose) {
         {pose.at[RShoulder],pose.at[RElbow],.065f*scale}}};
 }
 
+std::array<Capsule,4> gripClothing(const Fighter &fighter,const Pose &pose) {
+    auto zones=gripTargets(fighter,pose);
+    zones[0].radius+=fighter.judoka()?.039f:.018f;
+    zones[1].radius+=.027f;
+    for(int arm:{2,3}) zones[arm].radius+=fighter.judoka()?.028f:.006f;
+    return zones;
+}
+
+GripContact fingerContact(const HandShape &shape,const std::array<Capsule,4> &zones,Vec fallback) {
+    GripContact result;
+    float first=10.f;
+    for(int digit=0;digit<5;digit++) {
+        float nearest=10.f;
+        for(int segment=0;segment<4;segment++) {
+            const Capsule &pad=shape[4*digit+segment];
+            for(const auto &zone:zones) {
+                auto [s,t]=closestFractions(pad.from,pad.to,zone.from,zone.to);
+                Vec point=mix(pad.from,pad.to,s),axis=mix(zone.from,zone.to,t);
+                float gap=length(point-axis)-zone.radius-pad.radius;
+                if(segment>0) nearest=std::min(nearest,gap);
+                if(gap<result.gap) {
+                    result.normal=unit(point-axis,fallback);
+                    result.point=axis+result.normal*zone.radius;
+                    result.gap=gap;
+                }
+            }
+        }
+        result.second=std::min(result.second,std::max(first,nearest));
+        first=std::min(first,nearest);
+        result.digits+=nearest<=.002f;
+    }
+    return result;
+}
+
 bool secureGrip(const Fight &fight,int index,Vec &point) {
     const auto &fighter=fight.player[index],&other=fight.player[1-index];
     const auto &rig=fight.rigs[fighter.id];
@@ -60,37 +95,23 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
         if(fighter.feet[foot].grounded()&&length2(reach)<=sq(leg*.78f)) supported=true;
     }
     if(!supported) return false;
-    auto zones=gripTargets(other,opponent);
+    auto zones=gripClothing(other,opponent);
     Vec contactSum{};
     int samples=0;
     for(int side:{fighter.leadSide(),sideStride-fighter.leadSide()}) {
         Vec shoulder=pose.at[Shoulder+side],wrist=pose.at[Wrist+side];
         float span=rig.span(Shoulder+side,Elbow+side)+rig.span(Elbow+side,Wrist+side);
-        if(length2(wrist-shoulder)>sq(span*.94f)) return false;
+        float reach=length(wrist-shoulder)/span;
+        if(reach>.992f) return false;
         auto hand=handShape(rig,pose,side!=0);
-        float best=1.f;
-        int contacts=0;
-        bool lead=side==fighter.leadSide();
-        for(int finger=0;finger<5;finger++) {
-            bool touches=false;
-            for(int segment:{0,1}) {
-                const auto &part=hand[4*finger+segment];
-                for(const auto &zone:zones) {
-                    Vec axis=closest(part.to,zone.from,zone.to);
-                    float gap=length(part.to-axis)-zone.radius-part.radius;
-                    best=std::min(best,gap);
-                    if(gap>0) continue;
-                    touches=true;
-                    if(!lead) continue;
-                    Vec normal=unit(part.to-axis,-fighter.forward);
-                    contactSum+=mix(axis+normal*zone.radius,part.to-normal*part.radius,.5f);
-                    samples++;
-                }
-            }
-            if(touches) contacts++;
+        auto contact=fingerContact(hand,zones,-fighter.forward);
+        if(contact.gap>length(rig.handAxis(side))*.5f) return false;
+        if(contact.digits>=2&&reach<.975f) {
+            contactSum+=contact.point;
+            samples++;
         }
-        if(lead?contacts<2:best>length(rig.handAxis(side))*.5f) return false;
     }
+    if(!samples) return false;
     point=contactSum/float(samples);
     return true;
 }
@@ -99,6 +120,7 @@ namespace {
 struct LegProfile {
     Vec heel[24],arch[24],toes[24],ankle[24],shin[24],calf[24],knee[24];
 };
+struct KneeProfile {Vec lower[48],upper[48],joint[48],thigh[48];};
 #include "LegProfiles.inl"
 
 struct FittedLeg {
@@ -134,6 +156,24 @@ struct FittedLeg {
         shin={cross(vertical,forward),vertical,forward};
     }
 };
+struct KneeSurface {
+    Vec joint;
+    Basis thigh,calf;
+    float sign;
+    KneeSurface(const FittedLeg &leg,const Rig &rig,const Pose &pose,int side):joint(leg.knee),sign(leg.sign) {
+        auto fit=[&](int bone,Vec along) {
+            Basis turn=pose.rotation[bone+side];
+            return align(turn*(rig.bind[bone+side+1]-rig.bind[bone+side]),along)*turn;
+        };
+        thigh=fit(Hip,leg.knee-leg.hip);
+        calf=fit(Knee,leg.ankle-leg.knee);
+    }
+    Vec point(Vec mm) const {
+        mm.x*=sign;
+        Vec p=mm*.001f;
+        return joint+mix(calf*p,thigh*p,ramp(-.068f,.074f,p.y));
+    }
+};
 struct SurfaceSweep {
     ContactHull origin,travel;
     int count=64;
@@ -147,6 +187,25 @@ struct SurfaceSweep {
         for(int i=0;i<count;i++) {
             origin[i]=from.point(points[i],foot);
             travel[i]=to.point(points[i],foot)-origin[i];
+        }
+    }
+    template<int N>
+    SurfaceSweep(const KneeSurface &from,const KneeSurface &to,const Vec (&samples)[N],float padding=.001f)
+        :count(N),radius(padding) {
+        static_assert(N<=std::tuple_size_v<ContactHull>);
+        for(int i=0;i<N;i++) {
+            origin[i]=from.point(samples[i]);
+            travel[i]=to.point(samples[i])-origin[i];
+        }
+    }
+    template<int N,int M>
+    SurfaceSweep(const FittedLeg &from,const FittedLeg &to,const Vec (&lower)[N],const Vec (&upper)[M])
+        :SurfaceSweep(from,to,lower,false) {
+        static_assert(N+M<=std::tuple_size_v<ContactHull>);
+        for(int i=0;i<M;i++) {
+            origin[count]=from.point(upper[i],false);
+            travel[count]=to.point(upper[i],false)-origin[count];
+            count++;
         }
     }
     SurfaceSweep(const Pose &from,const Pose &to,int joint,const ContactHull *hull) {
@@ -297,35 +356,246 @@ Contact earliest(const SurfaceSweep &source,const SurfaceSweep &target,Vec axis)
 }
 }
 
+float sasaeGap(const Fight &fight) {
+    const Tie &tie=fight.tie;
+    const auto &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
+    FittedLeg foot(fight.rigs[owner.id],owner.pose,owner.id,sideStride-owner.leadSide());
+    FittedLeg leg(fight.rigs[other.id],other.pose,other.id,owner.leadSide());
+    const auto &profile=profiles[other.id];
+    SurfaceSweep shin(leg,leg,profile.ankle,profile.shin);
+    shin.radius=other.judoka()?.042f:.004f;
+    constexpr float span=.10f;
+    FittedLeg from=foot,to=foot;
+    from.ankle-=tie.direction*span;
+    to.ankle+=tie.direction*span;
+    float fraction=2;
+    const auto &sole=profiles[owner.id];
+    for(auto &part:{&sole.heel,&sole.arch,&sole.toes}) {
+        SurfaceSweep sweep(from,to,*part,true);
+        fraction=std::min(fraction,earliest(sweep,shin,tie.direction).fraction);
+    }
+    return (2*fraction-1)*span;
+}
+
+Contact sweepClash(const Fight &fight,const Pose (&prior)[2]) {
+    const auto &left=fight.player[0],&rightSide=fight.player[1];
+    auto trailing=[](const Fighter &f){return f.connected||f.phase()==Return;};
+    if(trailing(left)||trailing(rightSide)) {
+        const Fighter &stopped=trailing(left)?left:rightSide;
+        const Fighter &swing=trailing(left)?rightSide:left;
+        if(trailing(swing)||stopped.move!=Push||(swing.move!=Round&&swing.move!=Chop)) return {};
+        if(stopped.pose.at[Ankle+sideStride-stopped.leadSide()].y<.21f) return {};
+    }
+    bool arms=isPunch(left.move)&&isPunch(rightSide.move);
+    auto swinging=[](Move m){return m==Chop||m==Round||m==Push;};
+    if(!arms&&!(swinging(left.move)&&swinging(rightSide.move))) return {};
+    bool straight=left.move==Push||rightSide.move==Push;
+    for(auto &who:fight.player) if(who.stateAge<who.start(who.move)*(arms?.21f:straight?.20f:.38f)) return {};
+    const Rig &a=fight.rigs[left.id],&b=fight.rigs[rightSide.id];
+    auto limb=[&](const Fighter &f){return leadHand(f.move)?f.leadSide():sideStride-f.leadSide();};
+    int s=limb(left),t=limb(rightSide);
+    constexpr float thighSpan=.62f;
+    Vec axis=unit(rightSide.pos-left.pos);
+    Contact first;
+    auto test=[&](const SurfaceSweep &one,const SurfaceSweep &two) {
+        Contact hit=earliest(one,two,axis);
+        if(hit.fraction<first.fraction) {
+            first=hit;
+            first.point=nearestSurface(one,two,hit.fraction,axis);
+            if(!arms&&one.count==2&&two.count==2) {
+                first.thighWeight=1;
+                auto share=[&](const SurfaceSweep &leg) {
+                    Vec knee=leg.origin[0]+leg.travel[0]*hit.fraction;
+                    Vec shaft=leg.origin[1]+leg.travel[1]*hit.fraction-knee;
+                    float along=sat(dot(first.point-knee,shaft)/length2(shaft));
+                    first.thighWeight=std::min(first.thighWeight,ramp(0,leg.radius,along*length(shaft)));
+                    return thighSpan*along;
+                };
+                first.thighShare={share(one),share(two)};
+            }
+        }
+    };
+    if(arms) {
+        if(length2(left.pose.at[Wrist+s]-rightSide.pose.at[Wrist+t])>sq(.75f)) return {};
+        auto hand=[&](const Rig &rig,const Pose &pose,int side) {
+            auto fingers=handShape(rig,pose,side!=0);
+            std::array<Capsule,21> result;
+            std::copy(fingers.begin(),fingers.end(),result.begin());
+            for(auto &c:result) c.radius+=.004f;
+            result.back()={pose.at[Elbow+side],pose.at[Wrist+side],.049f};
+            return result;
+        };
+        auto a0=hand(a,prior[0],s),a1=hand(a,left.pose,s),b0=hand(b,prior[1],t),b1=hand(b,rightSide.pose,t);
+        for(size_t i=0;i<a0.size();i++) for(size_t j=0;j<b0.size();j++) test({a0[i],a1[i]},{b0[j],b1[j]});
+    } else {
+        if(!straight&&(left.pose.at[Ankle+s].y<.15f||rightSide.pose.at[Ankle+t].y<.15f)) return {};
+        auto leg=[&](int index,const Rig &rig,int side) {
+            const auto &who=fight.player[index];
+            const auto &profile=profiles[who.id];
+            FittedLeg from(rig,prior[index],who.id,side),to(rig,who.pose,who.id,side);
+            bool mixed=straight&&left.move!=rightSide.move;
+            auto thigh=[&](const FittedLeg &l) {
+                float radius=l.id?.079f:.101f;
+                return Capsule{l.knee,mix(l.knee,l.hip,thighSpan),radius+(mixed?.009f:0.f)};
+            };
+            return std::array<SurfaceSweep,8>{{
+                {from,to,profile.knee,false},
+                mixed?SurfaceSweep(from,to,profile.calf,profile.knee):SurfaceSweep(from,to,profile.calf,false),
+                mixed?SurfaceSweep(from,to,profile.shin,profile.calf):SurfaceSweep(from,to,profile.shin,false),
+                {from,to,profile.ankle,false},{from,to,profile.heel,true},{from,to,profile.arch,true},
+                {from,to,profile.toes,true},{thigh(from),thigh(to),.021f}}};
+        };
+        auto one=leg(0,a,s),two=leg(1,b,t);
+        for(auto &x:one) for(auto &y:two) test(x,y);
+    }
+    return first;
+}
+
+Capsule lowerTorso(const Pose &pose,int id,Vec hip) {
+    Vec base=mix(hip,pose.at[Root],.56f)+pose.rotation[Root].z*.036f;
+    Vec top=pose.at[Waist]+pose.rotation[Waist].z*.053f;
+    return {base,top,id?.150f:.167f};
+}
+Contact checkPush(const Fight &fight,const Pose (&prior)[2],int index) {
+    const auto &source=fight.player[index],&target=fight.player[1-index];
+    if(source.move!=Push||source.connected||source.phase()==Return||target.doll.active||
+       source.stateAge<source.start(Push)*.20f) return {};
+    const Rig &rig=fight.rigs[source.id],&opponent=fight.rigs[target.id];
+    int rear=sideStride-source.leadSide();
+    FittedLeg a(rig,prior[index],source.id,rear),b(rig,source.pose,source.id,rear);
+    const auto &out=profiles[source.id],&in=profiles[target.id];
+    auto thigh=[](const FittedLeg &leg) {
+        return Capsule{leg.knee,mix(leg.knee,leg.hip,.62f),leg.id?.079f:.101f};
+    };
+    SurfaceSweep knee(a,b,out.knee,false),shin(a,b,out.shin,false),upper(thigh(a),thigh(b),.021f);
+    SurfaceSweep foot(prior[index],source.pose,Ankle+rear,&rig.shoes[rear?1:0]);
+    Contact first;
+    for(int side:{0,sideStride}) {
+        bool moving=side!=target.leadSide()&&isKick(target.move)&&!target.connected;
+        if(moving&&target.move!=Round&&target.move!=Chop) continue;
+        Vec pivot=target.pose.at[Knee+side];
+        if(length2(pivot-b.knee)>sq(.81f)&&length2(pivot-b.ankle)>sq(.68f)) continue;
+        FittedLeg c(opponent,prior[1-index],target.id,side),d(opponent,target.pose,target.id,side);
+        auto test=[&](const SurfaceSweep &leg) {
+            for(auto *part:{&knee,&shin,&upper,&foot}) {
+                Vec direction=unit(leg.origin[0]-part->origin[0],source.forward);
+                Contact hit=earliest(*part,leg,direction);
+                if(hit.fraction>=first.fraction) continue;
+                first=hit;
+                first.point=nearestSurface(*part,leg,hit.fraction,direction);
+                first.shoe=part==&foot;
+                first.guardPart=side;
+            }
+        };
+        if(!moving) {
+            test({c,d,in.knee,false});
+            test({c,d,in.shin,false});
+            test({thigh(c),thigh(d),.021f});
+        }
+        auto socket=[](const FittedLeg &leg) {
+            return Capsule{mix(leg.hip,leg.knee,.44f),leg.hip,leg.id?.110f:.127f};
+        };
+        SurfaceSweep socketArea(socket(c),socket(d),.016f);
+        test(socketArea);
+        SurfaceSweep calf(a,b,out.calf,false);
+        auto obstruct=[&](const SurfaceSweep &part,const SurfaceSweep &body) {
+            Vec direction=unit(body.origin[0]-part.origin[0],source.forward);
+            Contact hit=earliest(part,body,direction);
+            if(hit.fraction>=first.fraction) return;
+            first=hit;
+            first.point=nearestSurface(part,body,hit.fraction,direction);
+            first.guardPart=side;
+        };
+        obstruct(calf,socketArea);
+        bool sweeping=target.move==Round||target.move==Chop;
+        SurfaceSweep trunk(lowerTorso(prior[1-index],c.id,c.hip),lowerTorso(target.pose,d.id,d.hip));
+        if(sweeping) trunk.radius+=.007f;
+        for(auto *limb:{&knee,&calf,&upper}) obstruct(*limb,trunk);
+        if(sweeping) {
+            trunk.radius-=.017f;
+            SurfaceSweep distal(a,b,out.ankle,out.shin);
+            for(auto *part:{&foot,&distal}) {
+                Vec direction=unit(trunk.origin[0]-part->origin[0],source.forward);
+                Contact hit=earliest(*part,trunk,direction);
+                if(hit.fraction>=first.fraction) continue;
+                first=hit;
+                float t=hit.fraction;
+                first.point=nearestSurface(*part,trunk,t,direction);
+                first.shoe=part==&foot;
+                first.guardPart=side;
+                Vec top=trunk.origin[0]+trunk.travel[0]*t;
+                Vec bottom=trunk.origin[1]+trunk.travel[1]*t;
+                float u=sat(dot(first.point-top,bottom-top)/std::max(.0001f,length2(bottom-top)));
+                first.normal=unit(first.point-mix(top,bottom,u),-source.forward);
+                float best=1.f;
+                for(int j=0;j<part->count;j++) {
+                    float gap=length2(part->origin[j]+part->travel[j]*t-first.point);
+                    if(gap>=best) continue;
+                    best=gap;
+                    first.relativeStep=part->travel[j]-mix(trunk.travel[0],trunk.travel[1],u);
+                }
+            }
+        }
+    }
+    return first;
+}
+
 Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
     const Fighter &target,const Rig &opponent,const Pose &from,int zone) {
     int rear=sideStride-source.leadSide(),side=zone>=4?sideStride:0;
     FittedLeg a(rig,before,source.id,rear),b(rig,source.pose,source.id,rear);
-    FittedLeg c(opponent,from,target.id,side),d(opponent,target.pose,target.id,side);
     const auto &out=profiles[source.id],&in=profiles[target.id];
-    SurfaceSweep ankle(a,b,out.ankle,false),shin(a,b,out.shin,false);
+    const auto &attack=fittedKnees[source.id],&defend=fittedKnees[target.id];
+    KneeSurface start(a,rig,before,rear),end(b,rig,source.pose,rear);
+    SurfaceSweep ankle(a,b,out.ankle,false),shin(start,end,attack.lower);
+    SurfaceSweep calf(start,end,attack.upper,.004f),knee(start,end,attack.joint,.006f);
     SurfaceSweep heel(a,b,out.heel,true),arch(a,b,out.arch,true),toes(a,b,out.toes,true);
+    heel.radius=arch.radius=toes.radius=.003f;
     Contact hit;
     auto sweep=[&](const SurfaceSweep &receiver) {
-        for(auto *striker:{&ankle,&shin,&heel,&arch,&toes}) {
+        for(auto *striker:{&ankle,&shin,&calf,&knee,&heel,&arch,&toes}) {
             Vec axis=unit(receiver.origin[0]-striker->origin[0],source.forward);
             Contact next=earliest(*striker,receiver,axis);
             if(next.fraction>=hit.fraction) continue;
             hit=next;
-            hit.shoe=striker!=&ankle&&striker!=&shin;
+            hit.shoe=striker==&heel||striker==&arch||striker==&toes;
             hit.point=nearestSurface(*striker,receiver,hit.fraction,axis);
         }
     };
+    if(zone>=6) {
+        int arm=zone>=8?sideStride:0;
+        if(zone%2) {
+            auto p=handShape(opponent,from,arm!=0),q=handShape(opponent,target.pose,arm!=0);
+            for(int i=0;i<int(p.size());i++) sweep({p[i],q[i]});
+        } else {
+            float radius=target.id?.052f:.055f;
+            auto forearm=[&](const Pose &pose) {
+                int s=Shoulder+arm,e=Elbow+arm,w=Wrist+arm;
+                Vec pivot=fittedShoulder(target,opponent,pose,arm,pose.at[s]);
+                Vec pole=align(pose.at[w]-pose.at[s],pose.at[w]-pivot)*(pose.at[e]-pose.at[s]);
+                Vec wrist=pose.at[w];
+                Vec elbow=jointIK(pivot,wrist,pole,opponent.span(s,e),opponent.span(e,w));
+                return Capsule{wrist,mix(elbow,wrist,.066f),radius};
+            };
+            sweep({forearm(from),forearm(target.pose),.009f});
+        }
+        return hit;
+    }
+    FittedLeg c(opponent,from,target.id,side),d(opponent,target.pose,target.id,side);
+    KneeSurface u(c,opponent,from,side),v(d,opponent,target.pose,side);
     if(zone%2) {
         sweep({c,d,in.ankle,false});
-        sweep({c,d,in.shin,false});
-        sweep({c,d,in.calf,false});
+        sweep({u,v,defend.lower});
+        sweep({u,v,defend.upper});
         sweep({c,d,in.heel,true});
         sweep({c,d,in.arch,true});
         sweep({c,d,in.toes,true});
     } else {
-        sweep({c,d,in.knee,false});
-        sweep({{c.knee,c.hip,.057f},{d.knee,d.hip,.057f},.047f});
+        sweep({u,v,defend.joint,.008f});
+        sweep({u,v,defend.thigh,target.doll.active?.001f:.009f});
+        float radius=target.id?.098f:.108f;
+        auto upper=[&](const FittedLeg &leg) {return Capsule{mix(leg.knee,leg.hip,.54f),leg.hip,radius};};
+        sweep({upper(c),upper(d),.012f});
     }
     return hit;
 }
@@ -367,8 +637,33 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
             };
             strike({thigh(before),thigh(after),.018f*scale},-1);
         }
-        if(fighter.move!=Push) strike({strikingLeg(fighter,before),strikingLeg(fighter,after)},-1);
+        bool bareArm=fighter.move==Round&&!covered&&(zone==6||zone==8);
+        if(fighter.move==Push||bareArm) {
+            FittedLeg fromLeg(rig,before,fighter.id,limb),toLeg(rig,after,fighter.id,limb);
+            const auto& parts=profiles[fighter.id];
+            if(bareArm) {
+                target.radius=targetId?.052f:.069f;
+                strike({fromLeg,toLeg,parts.calf,parts.knee},-1);
+                strike({fromLeg,toLeg,parts.shin,parts.calf},-1);
+                strike({fromLeg,toLeg,parts.ankle,parts.shin},-1);
+            } else {
+                strike({fromLeg,toLeg,parts.knee,false},-1);
+                strike({fromLeg,toLeg,parts.shin,false},-1);
+            }
+        } else strike({strikingLeg(fighter,before),strikingLeg(fighter,after)},-1);
         if(fighter.move!=ShortKnee) strike({before,after,Ankle+limb,&rig.shoes[limb?1:0]},-1,true);
+        if(fighter.move==Push&&zone==1&&fighter.stateAge>=fighter.start(Push)*.75f) {
+            auto belt=[&](const Pose &pose,int side) {
+                Capsule core=lowerTorso(pose,targetId,pose.at[Hip+side]);
+                core.from=mix(core.from,core.to,.02f);
+                core.radius-=.008f;
+                return core;
+            };
+            for(int side:{0,sideStride}) {
+                target=SurfaceSweep(belt(from,side),belt(to,side));
+                strike({before,after,Ankle+limb,&rig.shoes[limb?1:0]},-1,true);
+            }
+        }
     }
     return hit;
 }

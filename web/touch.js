@@ -117,7 +117,7 @@ function createFightControls(commands) {
             <b>Strike</b> Tap Jab, Cross, Low or Kick. Hold Duck for a body cross.<br>
             <b>Boxing</b> Move away + Jab for a hook. Try Jab, Jab, Cross or Jab, Cross, Jab. Hold Guard to cover gaps.<br>
             <b>Direction</b> Move toward your rival for a push kick, away for a knee with Low.<br>
-            <b>Grab</b> Tap to trip, move away to turn or move in to clinch. Then tap Low or Grab.<br>
+            <b>Grab</b> Tap for a clinch, move in for a sweep or move away for sasae. In a clinch, tap Low to knee or Grab to trip.<br>
             <b>Ground</b> Hold Guard to brace. Tap Grab to pin or escape. Guard holds a pin. Up or down + Grab turns out.<br>
             <b>Fighter 01 · Clinch</b> Tap Jab to sweep or Cross for a shoulder throw.
             <button id="back">Back</button>
@@ -139,7 +139,7 @@ function createFightControls(commands) {
         for (const button of buttons) button.classList.toggle('held', !!(held & +button.dataset.bit));
         const movement = grappling ? 0 : direction;
         const toward = movement & (facingRight ? 2 : 1), away = movement & (facingRight ? 1 : 2);
-        grab.textContent = toward ? 'Clinch' : away ? 'Turn' : 'Grab';
+        grab.textContent = grappling ? 'Grab' : toward ? 'Sweep' : away ? 'Sasae' : 'Clinch';
         jab.textContent = away ? 'Hook' : 'Jab';
         cross.textContent = !grappling && (held & 32) ? 'Body' : 'Cross';
         low.textContent = away ? 'Knee' : 'Low';

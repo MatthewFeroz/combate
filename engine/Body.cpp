@@ -50,7 +50,7 @@ int Body::delay(Move action,int lead) const {
 float Body::power(Move action,int lead) const {
     float strain=isPunch(action) ? arm(leadHand(action)?lead:sideStride-lead) : legs();
     if (isKick(action)) strain=leg(lead)*.74f+leg(sideStride-lead)*.56f;
-    if (action>=Trip) strain=std::max({strain,arm(0),arm(sideStride)});
+    if (isGrab(action)) strain=std::max({strain,arm(0),arm(sideStride)});
     return std::max(.55f,(1-.30f*strain)*(1-.18f*felt())*(1-.15f*peak(Ribs,Pelvis)));
 }
 }

@@ -1,4 +1,5 @@
 #include "FighterPose.h"
+#include "Garment.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "BoneContainer.h"
@@ -118,25 +119,42 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
         if(Other!=INDEX_NONE) Shared.Emplace(I,Other);
     }
     bool Ready=true;
-    auto Bone=[&](FName Name) {
+    auto Bone=[&](FName Name,int32 Parent) {
         int32 Index=Ref.FindBoneIndex(Name);
         if(Index==INDEX_NONE) {
             UE_LOG(LogTemp,Error,TEXT("No MetaHuman bone %s"),*Name.ToString());
             Ready=false;
+        } else if(Ref.GetParentIndex(Index)!=Parent) {
+            UE_LOG(LogTemp,Error,TEXT("Unexpected parent for %s, expected index %d, got %d"),
+                   *Name.ToString(),Parent,Ref.GetParentIndex(Index));
+            Ready=false;
         }
         return Index;
     };
-    int32 Part=0;
+    int32 Part=0,Previous=Bone(TEXT("root"),INDEX_NONE);
     for(const auto* Name:{TEXT("pelvis"),TEXT("spine_01"),TEXT("spine_02"),TEXT("spine_03"),TEXT("spine_04"),
-                          TEXT("spine_05"),TEXT("neck_01"),TEXT("neck_02"),TEXT("head")}) Trunk[Part++]=Bone(FName(Name));
+                          TEXT("spine_05"),TEXT("neck_01"),TEXT("neck_02"),TEXT("head")}) {
+        Previous=Bone(FName(Name),Previous);
+        Trunk[Part++]=Previous;
+    }
     for(int32 Side:{0,1}) {
         FSide& L=Limbs[Side];
-        auto Find=[&](FString Base){return Bone(FName(*(Base+(Side?TEXT("_r"):TEXT("_l")))));};
-        L.Collar=Find(TEXT("clavicle")); L.Shoulder=Find(TEXT("upperarm")); L.Elbow=Find(TEXT("lowerarm")); L.Wrist=Find(TEXT("hand"));
-        L.Hip=Find(TEXT("thigh")); L.Knee=Find(TEXT("calf")); L.Ankle=Find(TEXT("foot")); L.Toe=Find(TEXT("ball"));
+        auto Find=[&](FString Base,int32 Parent){return Bone(FName(*(Base+(Side?TEXT("_r"):TEXT("_l")))),Parent);};
+        L.Collar=Find(TEXT("clavicle"),Trunk[5]);
+        L.Shoulder=Find(TEXT("upperarm"),L.Collar);
+        L.Elbow=Find(TEXT("lowerarm"),L.Shoulder);
+        L.Wrist=Find(TEXT("hand"),L.Elbow);
+        L.Hip=Find(TEXT("thigh"),Trunk[0]);
+        L.Knee=Find(TEXT("calf"),L.Hip);
+        L.Ankle=Find(TEXT("foot"),L.Knee);
+        L.Toe=Find(TEXT("ball"),L.Ankle);
         int32 Digit=0;
         for(const auto* Stem:{TEXT("thumb"),TEXT("index"),TEXT("middle"),TEXT("ring"),TEXT("pinky")}) {
-            for(int32 I=0;I<3;++I) L.Finger[Digit][I]=Find(FString::Printf(TEXT("%s_0%d"),Stem,I+1));
+            int32 Parent=Digit?Find(FString(Stem)+TEXT("_metacarpal"),L.Wrist):L.Wrist;
+            for(int32 I=0;I<3;++I) {
+                Parent=Find(FString::Printf(TEXT("%s_0%d"),Stem,I+1),Parent);
+                L.Finger[Digit][I]=Parent;
+            }
             ++Digit;
         }
     }
@@ -146,7 +164,7 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
     return Ready&&!Shared.IsEmpty();
 }
 
-void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
+void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
     if(!Body.IsValid()||!Face.IsValid()) return;
     const auto& Player=Fight.player[Slot];
     const auto& Rig=Fight.rigs[Player.id];
@@ -246,27 +264,53 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
         FQuat Hinge(Align.UnrotateVector(FVector::ForwardVector),Pose.forefoot[Side]);
         FVector Ankle=Joint(H+2);
         const double Clearance=FMath::Max(0.,double(Pose.at[H+2].y-fl::soleHeight(Pose.rotation[H+2],Rig,Side,Pose.forefoot[Side]))*100.);
+        FVector Patches[2]={FVector::ZeroVector,FVector::ZeroVector};
+        double PatchWeight[2]{};
+        float Lowest[2]={FLT_MAX,FLT_MAX};
+        const double Compression=fl::forefootCompression(Player.id,Pose.forefoot[Side])*100.;
         if(Clearance<8) {
             const FVector3f Down(Foot.UnrotateVector(-FVector::UpVector));
+            const double Midfoot=.52*Toe.SizeSquared2D();
             float Support=-FLT_MAX;
             for(FVector3f Vertex:Soles[Side]) {
+                const int Pad=Vertex.X*Toe.X+Vertex.Y*Toe.Y>Midfoot;
                 if(Pose.forefoot[Side]>0) {
                     FVector Offset=FVector(Vertex)-Toe;
                     double Weight=FMath::SmoothStep(-2.7,2.,Align.RotateVector(Offset).Y);
                     Vertex+=FVector3f((Hinge.RotateVector(Offset)-Offset)*Weight);
                 }
-                Support=FMath::Max(Support,Vertex|Down);
+                float Height=-(Vertex|Down);
+                Support=FMath::Max(Support,-Height);
+                Lowest[Pad]=FMath::Min(Lowest[Pad],Height);
+                double Load=1.-FMath::SmoothStep(.2,1.8,Height+Ankle.Z+Player.pos.y*100.);
+                Patches[Pad]+=FVector(Vertex)*Load;
+                PatchWeight[Pad]+=Load;
             }
-            const double Ground=Support+fl::forefootCompression(Player.id,Pose.forefoot[Side])*100+.03+Clearance-Player.pos.y*100.;
+            const double Ground=Support+Compression+.03+Clearance-Player.pos.y*100.;
             Ankle.Z=FMath::Lerp(Ground,Ankle.Z,FMath::SmoothStep(0.,8.,Clearance));
         }
         Limb(L.Hip,L.Knee,L.Ankle,H,Ankle,false);
         Turn(L.Ankle,Foot);
         Turn(L.Toe,Foot*Hinge);
+        const FVector OriginAtFoot=Point(L.Ankle)+World(Player.pos)*100;
+        for(int Pad:{0,1}) {
+            auto& Patch=SoleContact[Side][Pad];
+            Patch.Load=0;
+            if(PatchWeight[Pad]<=0) continue;
+            Patch.Center=OriginAtFoot+Foot.RotateVector(Patches[Pad]/PatchWeight[Pad]);
+            Patch.Load=1.-FMath::SmoothStep(.2,1.8,OriginAtFoot.Z+Lowest[Pad]-Compression);
+        }
+        double& Heel=SoleContact[Side][0].Load;
+        double& Ball=SoleContact[Side][1].Load;
+        double Share=FMath::Max(Heel,Ball)/FMath::Max(.0001,Heel+Ball);
+        Heel*=Share;
+        Ball*=Share;
     }
     Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
     Drive(*Body.Get(),Local);
+    if(Garment) Garment->Fit(*this,Fight,Slot,Render);
     const auto Posed=Body->GetBoneSpaceTransformsView();
     for(const auto& Pair:Shared) FaceLocal[Pair.Key]=Posed[Pair.Value];
     Drive(*Face.Get(),FaceLocal,&Fight,Slot);
+    Soak(Fight,Slot);
 }

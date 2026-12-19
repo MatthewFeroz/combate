@@ -1,0 +1,50 @@
+#pragma once
+#include "Inspection.hpp"
+#include <string>
+#include <vector>
+
+namespace fl {
+struct ReplayInput {
+    uint16_t first=0,second=0;
+    bool restartLoop=false,timeout=false,clearFootwork=false;
+};
+struct Exchange {
+    static constexpr int capacity=10*ticksPerSecond;
+    std::vector<ReplayInput> inputs;
+    std::vector<Fight> recorded;
+    int marker=0,mode=0,round=1;
+    int length() const {return int(inputs.size());}
+};
+struct StudioReplay : Exchange {
+    static constexpr float sidebar=332;
+    struct Scene {const char *title,*drill;};
+    static constexpr Scene scenes[]={
+        {"Last exchange",nullptr},{"Jab and recover","recover"},{"Knee and limp","knee-limp"},
+        {"Footwork","footwork"},{"Guard and grab","guard-reply"},{"Step and jab","jab-step"},
+        {"Body kick","kick-hit"},{"Counter","jab-interrupt"},{"Throw and rise","get-up"},
+        {"Kick clash","kick-clash"},{"Jab clash","jab-clash"},{"Close jab string","jab-string"},{"Cover body kick","kick-guard"},
+        {"Roll under pressure","ground-roll"},{"Hook guard","hook-guard"},
+        {"Neutral clinch","clinch-trip"},{"Forward sweep","sweep"},{"Kick on the mat","down-kick"},
+        {"Roll on landing","roll-early"},{"Quick rise","quick-rise"},{"Stay down","stay-down"},
+        {"Push kick clash","push-meet"},{"Push against duck","push-duck"},{"Push to head","push-head"},
+        {"Short hook","hook-close"},{"Push interrupted","push-interrupt"},
+        {"Kick after sasae","turn-down-kick"},{"Roll clear","turn-roll-away"},{"Late roll","turn-roll-late"},
+        {"Roll on impact","turn-roll-tap"},{"Push versus body kick","push-vs-round"}
+    };
+    Tuning draft,preset;
+    float angle=0,zoom=1,tilt=0,lift=0;
+    bool hasPreset=false;
+    const char *notice=nullptr;
+    std::vector<Fight> preview;
+    std::string saved;
+    int clip=0,clips=0;
+    uint32_t revision=0;
+    bool inspecting=false,closeUp=false,canApply=true,fabric=false,markers=true;
+    Inspection audit;
+    void refresh() {audit={};revision++;closeUp=false;}
+    int scene=0,position=0,row=0;
+    bool original=false,running=false,slow=false,guides=false;
+    const std::vector<Fight>& frames() const {return original?recorded:preview;}
+    const Fight& shown() const {return frames()[position];}
+};
+}

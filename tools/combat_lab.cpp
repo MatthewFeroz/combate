@@ -3,20 +3,19 @@
 #include "Motion.hpp"
 #include <cstdio>
 #include <span>
+#include <charconv>
+#include "ExchangeFormat.h"
 
 using namespace fl;
 
 namespace {
-constexpr const char* results[]={"","miss","hit","block","crush","counter","break","land","ko","grab","pin","release"};
-static_assert(std::size(results)==Released+1);
+constexpr const char* results[]={"","miss","hit","block","crush","counter","break","land","ko","grab","pin","release","clash"};
+static_assert(std::size(results)==Clash+1);
 
 bool load(const char* path,Rig& rig) {
     FILE* file=std::fopen(path,"rb");
     if(!file) return false;
-    uint32_t counts[2]{};
-    bool valid=std::fread(counts,sizeof counts,1,file)==1&&counts[0]&&counts[1]&&counts[1]%3==0&&
-        std::fread(&rig,sizeof rig,1,file)==1&&std::fseek(file,0,SEEK_END)==0&&
-        std::ftell(file)==long(sizeof counts+sizeof rig)+long(counts[0])*48+long(counts[1])*4;
+    bool valid=std::fread(&rig,sizeof rig,1,file)==1&&std::fgetc(file)==EOF;
     std::fclose(file);
     return valid;
 }
@@ -39,11 +38,31 @@ float turn(Basis previous,Basis now) {
     return std::atan2(length(skew),d.x.x+d.y.y+d.z.z-1)*180/pi;
 }
 
-void sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fight& before,const Fight& fight) {
+float legGap(const Pose (&shown)[2],int a,int b) {
+    const auto &one=shown[0].at,&two=shown[1].at;
+    float nearest=length2(one[Knee+a]-two[Knee+b]);
+    for(int x:{Hip+a,Knee+a}) for(int y:{Hip+b,Knee+b}) {
+        auto [s,t]=closestFractions(one[x],one[x+1],two[y],two[y+1]);
+        nearest=std::min(nearest,length2(mix(one[x],one[x+1],s)-mix(two[y],two[y+1],t)));
+    }
+    return 1000*std::sqrt(nearest);
+}
+
+struct LegGaps {
+    float rears,opposite;
+};
+LegGaps legGaps(const Fight &fight,const Pose (&shown)[2]) {
+    int a=fight.player[0].leadSide(),b=fight.player[1].leadSide();
+    int rearA=sideStride-a,rearB=sideStride-b;
+    return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b))};
+}
+
+using Peaks=std::array<float,17>;
+bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fight& before,const Fight& fight,
+            const Pose& p,const Pose& q,LegGaps gap,Peaks* peaks=nullptr) {
     const Fighter& player=fight.player[index];
     const Rig& rig=fight.rigs[player.id];
     int lead=player.leadSide(),rear=sideStride-lead;
-    Pose p=fight.displayPose(index),q=before.displayPose(index);
     auto travel=[&](int bone) {return length(p.at[bone]-q.at[bone])*1000;};
     auto clearance=[&](int side) {
         return (p.at[Ankle+side].y-soleHeight(p.rotation[Ankle+side],rig,side/sideStride))*1000;
@@ -57,19 +76,43 @@ void sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
     auto arm=p.at[Elbow+lead]-p.at[Shoulder+lead],forearm=p.at[Wrist+lead]-p.at[Elbow+lead];
     const Impact& event=fight.last.attacker==index?fight.last:fight.trade;
     bool reported=fight.serial!=before.serial&&event.result!=Quiet;
+    auto upper=p.at[Elbow+rear]-p.at[Shoulder+rear],lower=p.at[Wrist+rear]-p.at[Elbow+rear];
+    auto localTurn=[&](int bone) {
+        auto local=[&](const Pose &pose,int side) {
+            int child=bone+side;
+            return pose.rotation[child-1].inverse()*pose.rotation[child];
+        };
+        return std::max(turn(local(q,lead),local(p,lead)),turn(local(q,rear),local(p,rear)));
+    };
+    bool rolled=index!=slot&&player.doll.active&&player.doll.rollTime>=0&&before.player[index].doll.rollTime<0;
+    Peaks values{travel(Elbow+lead),travel(Wrist+lead),degrees(arm,forearm),travel(Knee+rear),travel(Ankle+rear),
+                 travel(Elbow+rear),travel(Wrist+rear),degrees(upper,lower),travel(Knee+lead),travel(Ankle+lead),
+                 localTurn(Elbow),localTurn(Wrist),float(rolled?tick:0),localTurn(Knee),localTurn(Ankle),gap.rears,gap.opposite};
+    if(peaks) {
+        for(size_t i=0;i<values.size();i++) {
+            if(!std::isfinite(values[i])) return false;
+            if(i>=values.size()-2) (*peaks)[i]=tick==1?values[i]:std::min((*peaks)[i],values[i]);
+            else (*peaks)[i]=std::max((*peaks)[i],values[i]);
+        }
+        if(reported) std::printf("E\t%d\t%d\t%s\t%s\t%s\t%.4f\n",tick,index+1,moves[event.move].name,
+            results[event.result],event.site==SiteCount?"":siteNames[event.site],event.damage);
+        return std::isfinite(player.vitality)&&(!reported||std::isfinite(event.damage));
+    }
     std::printf("%s,%d,%d,%d,%d,%d,%d,%u,%s,%s,%d,%d,%d,%d,%d,",drill.name,id+1,slot+1,tick,
         fight.frame,fight.freeze,index+1,unsigned(player.input),moves[player.move].name,boxing[player.punches.route].label,
         player.stateAge,player.stun,player.guardStun,int(freshJab(fight,index)),fight.winner);
     std::printf("%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,",player.vitality,player.balance,
         player.body.felt(),player.body.adrenaline,fight.separation(),player.pos.x,player.pos.z,player.velocity.x,player.velocity.z);
     std::printf("%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,",
-        travel(Root),travel(Head),travel(Shoulder+lead),travel(Elbow+lead),travel(Wrist+lead),degrees(arm,forearm),
-        travel(Elbow+rear),travel(Knee+rear),travel(Ankle+rear),turn(q.rotation[Ankle+lead],p.rotation[Ankle+lead]),
+        travel(Root),travel(Head),travel(Shoulder+lead),values[0],values[1],values[2],
+        values[5],values[3],values[4],turn(q.rotation[Ankle+lead],p.rotation[Ankle+lead]),
         int(held),length(flat(ball(p)-ball(q)))*1000,clearance(lead),clearance(rear));
     if(reported) std::printf("%s,%s,%s,%.4f,%.4f,%.5f,%.5f,%.5f",results[event.result],moves[event.move].name,
         event.site==SiteCount?"":siteNames[event.site],event.damage,event.impulse,event.point.x,event.point.y,event.point.z);
     else std::printf(",,,,,,,");
-    std::putchar('\n');
+    std::printf(",%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f\n",
+        values[6],values[7],values[8],values[9],values[10],values[11],int(values[12]),values[13],values[14],gap.rears,gap.opposite);
+    return true;
 }
 
 bool run(const CombatDrill& drill,int id,int slot,const Rig (&rigs)[2]) {
@@ -83,29 +126,203 @@ bool run(const CombatDrill& drill,int id,int slot,const Rig (&rigs)[2]) {
         const Fight& before=game.past(1);
         const Fight& fight=game.fight;
         if(fight.serial-before.serial>1+(fight.trade.result!=Quiet)) return false;
-        for(int index:{slot,1-slot}) sample(drill,id,slot,tick,index,before,fight);
+        Pose shown[]={fight.displayPose(0),fight.displayPose(1)};
+        auto gap=legGaps(fight,shown);
+        for(int index:{slot,1-slot})
+            if(!sample(drill,id,slot,tick,index,before,fight,shown[index],before.displayPose(index),gap)) return false;
     }
     return game.panel==Stepping;
 }
+using Script=std::array<std::array<uint16_t,2>,Exchange::capacity>;
+
+bool readScript(CombatDrill& drill,Script& keys,bool piped) {
+    FILE* file=piped?stdin:std::fopen("scenario.txt","r");
+    if(!file) return false;
+    bool ok=std::fscanf(file,"%f %d",&drill.gap,&drill.duration)==2&&drill.gap>=.61f&&drill.gap<=3.02f&&
+        drill.duration>=1&&drill.duration<=Exchange::capacity;
+    for(int tick=0;ok&&tick<drill.duration;tick++) for(auto& mask:keys[tick]) {
+        unsigned word=0;
+        ok=ok&&std::fscanf(file,"%u",&word)==1&&word<2048;
+        mask=uint16_t(word);
+    }
+    if(!piped) std::fclose(file);
+    return ok;
+}
+
+void header() {
+    std::puts("drill,fighter,slot,tick,frame,freeze,player,input,move,route,age,stun,guard_stun,jab_next,winner,"
+              "health,stamina,pain,adrenaline,gap_m,x_m,z_m,vx_m_s,vz_m_s,"
+              "pelvis_mm,head_mm,shoulder_mm,elbow_mm,wrist_mm,flex_deg,rear_elbow_mm,knee_mm,ankle_mm,"
+              "pivot_deg,plant,ball_mm,lead_clearance_mm,rear_clearance_mm,"
+              "event,action,site,damage,impulse,contact_x_m,contact_y_m,contact_z_m,rear_wrist_mm,rear_flex_deg,lead_knee_mm,lead_ankle_mm,"
+              "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,rear_leg_gap_mm,rear_to_lead_mm");
+}
+
+enum class TrialMode {Scan,Record,Verify};
+bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false) {
+    CombatSession session;
+    auto& game=session.game;
+    std::copy_n(rigs,2,session.rigs);
+    game.boot(session.rigs);
+    CombatDrill generated{name,1.68f,Exchange::capacity,{},{}};
+    bool bots=std::string_view(name)=="bots",scripted=std::string_view(name).starts_with("pack-");
+    Script keys{};
+    if(scripted&&!readScript(generated,keys,piped)) return false;
+    auto* drill=bots||scripted?&generated:findDrill(name);
+    if(!drill||(drill->grapplerOnly&&id!=0)||unsigned(id)>1||unsigned(slot)>1||unsigned(rival)>1) return false;
+    Game partner;
+    game.lineup[slot]=id;
+    game.lineup[1-slot]=rival;
+    if(scripted) {
+        game.spacing=drill->gap;
+        game.reset(true);
+    } else if(bots) {
+        game.spacing=drill->gap;
+        game.reset(true);
+        game.dummy=partner.dummy=Spar;
+        game.seed=seed^(slot?0:0x9e3779b9U);
+        partner.seed=seed^(slot?0x9e3779b9U:0);
+    } else {
+        session.rehearse(*drill,id,slot);
+        game.lineup[1-slot]=rival;
+        game.reset(true);
+    }
+    int marker=0;
+    float largest=0;
+    Peaks peaks{};
+    for(int tick=1;tick<=drill->duration;tick++) {
+        if(scripted) game.tick(keys[tick-1][0],keys[tick-1][1]);
+        else if(bots) {
+            partner.fight=game.fight;
+            game.tick(partner.opponent(0),0);
+        } else if(session.advance(1./ticksPerSecond,0,0)!=1) return false;
+        if(game.available!=tick) return false;
+        auto& previous=game.past(1);
+        auto& now=game.fight;
+        if(now.serial-previous.serial>1+(now.trade.result!=Quiet)) return false;
+        Pose shown[]={now.displayPose(0),now.displayPose(1)};
+        auto gap=mode==TrialMode::Record?LegGaps{}:legGaps(now,shown);
+        for(int player:{slot,1-slot}) {
+            const Pose &p=shown[player];
+            auto q=previous.displayPose(player);
+            if(mode!=TrialMode::Record&&!sample(*drill,id,slot,tick,player,previous,now,p,q,gap,
+                                              mode==TrialMode::Scan?&peaks:nullptr)) return false;
+            for(int limb:{0,sideStride}) {
+                float travel=std::max(length(p.at[Knee+limb]-q.at[Knee+limb]),length(p.at[Elbow+limb]-q.at[Elbow+limb]));
+                if(travel>largest) {largest=travel;marker=tick;}
+            }
+        }
+    }
+    if(mode==TrialMode::Scan) {
+        std::printf("S\t%s\t%d\t%d\t%.4f\t%.4f",name,drill->duration,marker,game.fight.player[0].vitality,game.fight.player[1].vitality);
+        for(float peak:peaks) std::printf("\t%.4f",peak);
+        std::putchar('\n');
+        return true;
+    }
+    auto take=game.exchange();
+    take.marker=marker;
+    std::vector<uint32_t> raw,replayed;
+    if(!ExchangeFormat::write(take,raw)) return false;
+    if(mode==TrialMode::Record) {
+        FILE* stream=std::fopen(output,"wb");
+        if(!stream) return false;
+        bool complete=std::fwrite(raw.data(),sizeof(uint32_t),raw.size(),stream)==raw.size();
+        return !std::fclose(stream)&&complete;
+    }
+    FILE* stream=std::fopen(output,"rb");
+    if(!stream) return false;
+    std::vector<uint32_t> stored(raw.size());
+    bool complete=std::fread(stored.data(),sizeof(uint32_t),raw.size(),stream)==raw.size()&&std::fgetc(stream)==EOF;
+    std::fclose(stream);
+    Exchange loaded;
+    if(!complete||stored!=raw||!ExchangeFormat::read(loaded,stored,session.rigs)) {
+        std::fprintf(stderr,"Saved exchange differs from the requested trial\n");
+        return false;
+    }
+    session.review(std::move(loaded),"Lab",0,1);
+    session.command(Menu::Compare);
+    auto preview=game.exchange();
+    if(!ExchangeFormat::write(preview,replayed)||replayed!=raw) {
+        std::fprintf(stderr,"Replay differs from recorded simulation\n");
+        return false;
+    }
+    return true;
+}
+
 }
 
 int main(int argc,char** argv) {
-    if(argc>2||(argc==2&&!findDrill(argv[1]))) {
+    if(argc==2&&std::string_view(argv[1])=="--catalog") {
+        std::printf("%u %d\n",ExchangeFormat::version,Exchange::capacity);
+        auto show=[](const CombatDrill& d,const char* family,const char* type="drill") {
+            std::printf("%s %d %s %s %.9g",d.name,d.duration,family,type,d.gap);
+            for(int slot:{0,1}) {
+                std::array<uint16_t,2> preceding{};
+                for(int tick=1;tick<=d.duration;++tick) {
+                    auto pair=d.input(tick,slot);
+                    if(pair!=preceding) std::printf(",%d:%d:%d:%d",slot,tick,pair[0],pair[1]);
+                    preceding=pair;
+                }
+            }
+            std::putchar('\n');
+        };
+        for(const auto& d:drills) show(d,"combat");
+        for(const auto& d:movementDrills) show(d,"movement");
+        for(size_t i=0;i<exercises.size();++i) {
+            const auto& move=moves[1+i/exerciseCount];
+            const auto& d=exercises[i];
+            show(d,d.grapplerOnly?"move-grappler":"move",!isGrab(move.id)?"strike":
+                 move.id==Clinch?"clinch":move.afterClinch?"follow":"throw");
+        }
+        return 0;
+    }
+    bool verify=argc==8&&std::string_view(argv[1])=="--verify";
+    bool single=verify||(argc==8&&std::string_view(argv[1])=="--trial");
+    bool scan=argc==2&&std::string_view(argv[1])=="--scan";
+    bool recordSet=argc==2&&std::string_view(argv[1])=="--record-set";
+    bool verifySet=argc==2&&std::string_view(argv[1])=="--verify-set";
+    if(!scan&&!recordSet&&!verifySet&&!single&&(argc>2||(argc==2&&!findDrill(argv[1])))) {
         std::fprintf(stderr,"Choose a drill or omit the name to run all.\n");
         for(const auto& drill:drills) std::fprintf(stderr,"  %s\n",drill.name);
         for(const auto& drill:movementDrills) std::fprintf(stderr,"  %s\n",drill.name);
         return 1;
     }
     Rig rigs[2];
-    if(!load("assets/kai.mesh",rigs[0])||!load("assets/rook.mesh",rigs[1])) {
+    if(!load("assets/grappler.rig",rigs[0])||!load("assets/striker.rig",rigs[1])) {
         std::fprintf(stderr,"Missing or incompatible combat measurements. Run from the project root.\n");
         return 1;
     }
-    std::puts("drill,fighter,slot,tick,frame,freeze,player,input,move,route,age,stun,guard_stun,jab_next,winner,"
-              "health,stamina,pain,adrenaline,gap_m,x_m,z_m,vx_m_s,vz_m_s,"
-              "pelvis_mm,head_mm,shoulder_mm,elbow_mm,wrist_mm,flex_deg,rear_elbow_mm,knee_mm,ankle_mm,"
-              "pivot_deg,plant,ball_mm,lead_clearance_mm,rear_clearance_mm,"
-              "event,action,site,damage,impulse,contact_x_m,contact_y_m,contact_z_m");
+    if(scan||recordSet||verifySet) {
+        auto mode=scan?TrialMode::Scan:recordSet?TrialMode::Record:TrialMode::Verify;
+        char name[64]{};
+        int id,slot,rival;
+        unsigned seed;
+        for(int index=0;;++index) {
+            int count=std::scanf("%63s %d %d %d %u",name,&id,&slot,&rival,&seed);
+            if(count==EOF) break;
+            char file[48];
+            std::snprintf(file,sizeof(file),"take-%d.bin",index);
+            if(verifySet) header();
+            if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true)) {
+                std::fprintf(stderr,"Trial failed for %s at index %d\n",name,index);
+                return 2;
+            }
+            if(verifySet) std::putchar(0);
+        }
+        return std::ferror(stdin)||std::fflush(stdout)||std::ferror(stdout)?1:0;
+    }
+    header();
+    if(single) {
+        unsigned options[4]{};
+        for(int i=0;i<4;i++) {
+            std::string_view arg=argv[3+i];
+            auto end=arg.data()+arg.size();
+            auto [ptr,error]=std::from_chars(arg.data(),end,options[i]);
+            if(ptr!=end||error!=std::errc{}||(i<3&&options[i]>1)) return 1;
+        }
+        TrialMode mode=verify?TrialMode::Verify:TrialMode::Record;
+        return trial(rigs,argv[2],options[0],options[1],options[2],options[3],mode,argv[7])&&!std::fflush(stdout)&&!std::ferror(stdout)?0:2;
+    }
     auto trials=argc==2?std::span(findDrill(argv[1]),1):std::span(drills,std::size(drills));
     for(const auto& drill:trials) {
         for(int id:{0,1}) for(int slot:{0,1}) if(!run(drill,id,slot,rigs)) {

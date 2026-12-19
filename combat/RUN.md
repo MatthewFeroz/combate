@@ -1,5 +1,7 @@
 # One combat pass
 
+For short iterations, see [the Combate CLI](CLI.md). Use the approved Linux workers on Matthew’s Mac for parallel scenarios. Keep exploratory results separate from verified captures. Leave the reference baseline and shared queue alone when another editor owns them. A local-only task stops before PR or guide publication.
+
 Work in the existing Fight Club project thread on GPT-6.3 Astra. Keep the next decision, evidence and review in this thread. Never fan out into new threads or schedule additional runs.
 
 1. **Resume.** Read [project rules](../AGENTS.md), [contribution instructions](../CONTRIBUTING.md), [motion review](../MOTION_REVIEW.md) and [lab notes](README.md). Check the actual worktree, fetch the current base and main, check the branch difference and inspect uncommitted work. Preserve other editors' changes. If behind main, ask before updating. Until the playable branch lands, use the branch containing the MetaHumans and lab.

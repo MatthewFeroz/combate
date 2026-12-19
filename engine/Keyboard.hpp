@@ -5,7 +5,7 @@
 namespace fl {
 enum KeyboardLayout { Single, SharedLeft, SharedRight };
 constexpr const char *keyboardNames[][11]={
-    {"A","D","W","S","Space","L Shift","J","K","U","I","L"},
+    {"A","D","W","S","Space","L Shift","U","I","J","K","Y"},
     {"A","D","W","S","Space","L Shift","F","G","V","B","R"},
     {"Left","Right","Up","Down","L","R Shift","J","K","N","M","U"}
 };

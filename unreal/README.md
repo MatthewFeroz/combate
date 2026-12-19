@@ -1,8 +1,8 @@
 # Combate in Unreal
 
-The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The legacy mesh files supply joint and support measurements. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
+The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The two roster files in `assets/` supply each fighter’s joint measurements and sampled surfaces. During preparation, `launch.py` checks the rigs and generates the shared support mesh. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
 
-On a Mac with the packaged game, run `./Play.command` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
+On a Mac with the packaged game, run `./Play.command` from the project root. For a second game with separate saves use `./combate play --instance sparring`. See the [CLI guide](../combat/CLI.md) for capture, replay, inspection and testing. This local Development build runs without the editor. A fresh clone requires the build below.
 
 ## Fighter select
 
@@ -58,19 +58,19 @@ Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. Use `4` 
 
 ## Controls
 
-Choose one or two players at the title. In a match, `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `Y` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
+Choose one or two players at the title. In a match, `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `9` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
 
 | Action | Solo | Shared P1 | Shared P2 |
 | --- | --- | --- | --- |
 | Move | WASD | WASD | Arrow keys |
 | Guard / duck | Space / Left Shift | Space / Left Shift | L / Right Shift |
-| Jab / cross | J / K | F / G | J / K |
-| Low / body kick | U / I | V / B | N / M |
-| Throw / escape | L | R | U |
+| Jab / cross | U / I | F / G | J / K |
+| Low / body kick | J / K | V / B | N / M |
+| Throw / escape | Y | R | U |
 
-At close range, press toward the opponent plus Throw to clinch. The Grappler can choose Jab for a sweep or Cross for a shoulder throw. Both fighters can choose Low for a knee or Throw for a trip.
+At close range, press Throw alone to clinch, or toward + Throw for a foot sweep. Inside a clinch, toward + Throw also sweeps. The Grappler can choose Jab for a sweep or Cross for a shoulder throw. Both fighters can choose Low for a knee or Throw for a trip.
 
-Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In shared training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
+Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In shared training press `7`, then `D + R` for a sweep. P2 can hold `L` to brace, tap a sidestep near landing to roll, hold Duck to stay down or press left or right to rise faster. A standing fighter can kick a grounded opponent within reach. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
 ## Rebuild the Mac app
 
