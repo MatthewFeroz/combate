@@ -14,9 +14,11 @@ Use `fight-club/combined` in this checkout for local integration. Keep independe
 
 Choose 2 Players and Training for this takedown drill. Press `7`, then `D + R` for a foot sweep. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
 
-For current local controls and numbers, use the [local frame guide](frame-data/index.html). Its clips predate this build. Open the [published frame guide](https://matthewferoz.github.io/fight-club-frame-data/) for every move, punch string, clinch finish and ground option. Select [Grappler](https://matthewferoz.github.io/fight-club-frame-data/#grappler) or [Striker](https://matthewferoz.github.io/fight-club-frame-data/#striker) and tap a clip to pause it. Input counts as frame 1. Damage, reach and advantage depend on the starting pose and distance.
+Open the [published frame guide](https://matthewferoz.github.io/fight-club-frame-data/) or the [offline guide](frame-data/index.html) with its neighboring files. Choose a fighter and input layout. Tap a move to play or pause the development build recording and expand its details for timing and reach. Input counts as frame 1.
 
-For offline use, open [frame-data/index.html](frame-data/index.html) with its neighboring data file, images and clips. Follow [the guide checks](CONTRIBUTING.md#frame-guide) whenever moves change.
+In the [Interaction Lab](https://matthewferoz.github.io/fight-club-frame-data/#grappler-lab/body-kick/140/guard/jab), change the distance, defense and reply. At 1.40 m the Striker blocks the Grappler’s body kick on frame 22 and can act 16 frames earlier. The jab lands on frame 50. Step through the timeline to see how the result changes with another reply. Results depend on the initial pose and spacing.
+
+Compare saved snapshots locally in the lab. With a configured CombateLab client, `node tools/frame_history.mjs` creates a separate private copy under `dist` with the latest paired test results. Keep that copy private. Follow [the guide checks](CONTRIBUTING.md#frame-guide) whenever moves change.
 
 Use the [Combate CLI](combat/CLI.md) to launch a drill, reproduce a saved exchange or split tests across machines. Try `./combate play --drill push-meet --fighter striker --mirror --loop` in the installed game. The [Combat Lab](combat/README.md) also tracks the historical reference exchanges.
 

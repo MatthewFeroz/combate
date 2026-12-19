@@ -29,7 +29,7 @@ check-frame-data: $(BUILD)/frame_data
 publish-frame-data: $(BUILD)/frame_data
 	"$(PYTHON)" tools/frame_guide.py "$<" --publish
 
-$(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+$(BUILD)/frame_data: tools/frame_data.cpp tools/frame_exchanges.inl unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
 
 SESSION = unreal/Source/FightClub/Private
