@@ -1,4 +1,5 @@
 #include "FighterPose.h"
+#include "Garment.h"
 #include "Components/LODSyncComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -63,9 +64,64 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         Part->SetForcedLOD(1);
         UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
+        int32 Drape=Part->GetMaterialIndex(TEXT("Drape"));
+        if(Drape!=INDEX_NONE) {
+            Garment=MakeShared<FFightGarment>();
+            if(!Garment->Bind(*Part,Drape)) {
+                UE_LOG(LogTemp,Error,TEXT("Could not bind the draped panels of %s"),*OutfitPath);
+                return false;
+            }
+        }
         Dressed=true;
     }
+    auto* Film=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Fluids.M_Fluids"));
+    if(!Film) {
+        UE_LOG(LogTemp,Error,TEXT("Missing the sweat and blood layer"));
+        return false;
+    }
+    for(auto* Part:Parts) {
+        if(!Part->GetSkeletalMeshAsset()) continue;
+        auto* Layer=UMaterialInstanceDynamic::Create(Film,Part);
+        Layer->SetScalarParameterValue(TEXT("Cloth"),Part!=Body.Get()&&Part!=Face.Get());
+        if(Part==Face.Get()) {
+            const auto Names=Part->GetMaterialSlotNames();
+            for(int32 Slot=0;Slot<Names.Num();++Slot)
+                if(Names[Slot].ToString().Contains(TEXT("head"))) Part->SetOverlayMaterial(Layer,true,Slot);
+        } else Part->SetOverlayMaterial(Layer);
+        if(Garment&&Garment->Source.Get()==Part) Garment->Cloth->SetOverlayMaterial(Layer);
+        Fluids.Add(Layer);
+    }
     return Dressed&&Bind(*Body.Get(),*Face.Get());
+}
+
+void FFighterSkeleton::Soak(const fl::Fight& Fight,int32 Slot) {
+    static const TArray<FName> Names=[] {
+        TArray<FName> Result;
+        for(const TCHAR* Key:{TEXT("Stain"),TEXT("Smear"),TEXT("Side")})
+            for(int32 Index=0;Index<12;++Index) Result.Emplace(*FString::Printf(TEXT("%s%d"),Key,Index));
+        return Result;
+    }();
+    const auto& Player=Fight.player[Slot];
+    const auto& Rig=Fight.rigs[Player.id];
+    auto Axes=[](fl::Vec V){return FVector(V.x,V.z,V.y);};
+    const FVector Origin=(Rest[Limbs[0].Hip].GetLocation()+Rest[Limbs[1].Hip].GetLocation())*.5
+        -Axes((Rig.bind[fl::Hip]+Rig.bind[fl::RHip])*.5f)*100;
+    const bool Clean=!Surfaces.IsEmpty();
+    FLinearColor Values[36];
+    int32 Spot=0;
+    if(!Clean) for(const auto& Mark:Player.stains) {
+        if(Mark.volume<=0) continue;
+        const FVector Place=Axes(Mark.origin)*100+Origin,Trail=Axes(Mark.trail)*100,Normal=Axes(Mark.normal);
+        Values[Spot]=FLinearColor(Place.X,Place.Y,Place.Z,FMath::Min(2.1f,.14f+.17f*FMath::Sqrt(Mark.volume)));
+        Values[12+Spot]=FLinearColor(Trail.X,Trail.Y,Trail.Z,float(Fight.frame-Mark.frame)/fl::ticksPerSecond);
+        Values[24+Spot]=FLinearColor(Normal.X,Normal.Y,Normal.Z,fl::sat(Mark.volume/6.f));
+        ++Spot;
+    }
+    for(const auto& Entry:Fluids) if(auto* Layer=Entry.Get()) {
+        Layer->SetScalarParameterValue(TEXT("Sweat"),Clean?0.f:Player.sweat);
+        Layer->SetScalarParameterValue(TEXT("Height"),Player.stats().height*100);
+        for(int32 Index=0;Index<36;++Index) Layer->SetVectorParameterValue(Names[Index],Values[Index]);
+    }
 }
 
 void FFighterSkeleton::SetClay(UMaterialInterface* Material) {

@@ -86,14 +86,21 @@ def import_outfit(name, material):
     if not template:
         raise RuntimeError(f'Missing fitted layer for {name}')
     data = json.loads((source / f'{name}.kit').read_text())
-    buffers = unreal.GeometryScriptSimpleMeshBuffers()
-    buffers.vertices = [unreal.Vector(*point) for point in data['positions']]
-    buffers.triangles = [unreal.IntVector(*triangle) for triangle in data['triangles']]
-    buffers.vertex_colors = [unreal.LinearColor(*color) for color in data['colors']]
-    buffers.uv0 = [unreal.Vector2D(*uv) for uv in data['uv']]
-    buffers.normals = [unreal.Vector(*normal) for normal in data['normals']]
     mesh = unreal.DynamicMesh()
-    mesh.append_buffers_to_mesh(buffers)
+    slots = ['Cloth']
+    ranges = [(0, 0)]
+    if 'drape' in data:
+        slots.append('Drape')
+        ranges.append(data['drape'])
+    ranges.append((len(data['positions']), len(data['triangles'])))
+    for index, ((start, first), (end, last)) in enumerate(zip(ranges, ranges[1:])):
+        buffers = unreal.GeometryScriptSimpleMeshBuffers()
+        buffers.vertices = [unreal.Vector(*point) for point in data['positions'][start:end]]
+        buffers.triangles = [unreal.IntVector(a-start, b-start, c-start) for a, b, c in data['triangles'][first:last]]
+        buffers.vertex_colors = [unreal.LinearColor(*color) for color in data['colors'][start:end]]
+        buffers.uv0 = [unreal.Vector2D(*uv) for uv in data['uv'][start:end]]
+        buffers.normals = [unreal.Vector(*normal) for normal in data['normals'][start:end]]
+        mesh.append_buffers_to_mesh(buffers, material_id=index)
     if mesh.get_triangle_count() != len(data['triangles']):
         raise RuntimeError(f'Mesh construction failed for {name}')
     base = unreal.DynamicMesh()
@@ -113,7 +120,7 @@ def import_outfit(name, material):
         create = unreal.GeometryScriptCreateNewSkeletalMeshAssetOptions()
         create.enable_recompute_tangents = True
         create.use_mesh_bone_proportions = True
-        create.materials = {'Cloth': material}
+        create.materials = {slot: material for slot in slots}
         asset, status = unreal.GeometryScript_NewAssetUtils.create_new_skeletal_mesh_asset_from_mesh(
             mesh, template.get_editor_property('skeleton'), path, create)
         if not asset or status != unreal.GeometryScriptOutcomePins.SUCCESS:
@@ -121,8 +128,8 @@ def import_outfit(name, material):
     options = unreal.GeometryScriptCopyMeshToAssetOptions()
     options.enable_recompute_tangents = True
     options.replace_materials = True
-    options.new_materials = [material]
-    options.new_material_slot_names = ['Cloth']
+    options.new_materials = [material] * len(slots)
+    options.new_material_slot_names = slots
     _, status = unreal.GeometryScript_AssetUtils.copy_mesh_to_skeletal_mesh(
         mesh, asset, options, unreal.GeometryScriptMeshWriteLOD())
     if status != unreal.GeometryScriptOutcomePins.SUCCESS or not editor.save_loaded_asset(asset, only_if_is_dirty=False):

@@ -8,6 +8,14 @@ Treat Combate as a combat simulation, not an arcade game. Physical credibility t
 - Give each worker the goal, exact checkout and source state, relevant decisions and constraints, reproduction inputs, ownership boundary, verification method and done condition. Share necessary context, never secrets. Require direct observations, remaining gaps and cleanup of its own temporary work.
 - Assign one writer per file or shared output. Isolate competing builds and probes, preserving uncommitted work. The main agent owns implementation, design decisions, integration and final verification. Keep progressing while workers run, then reproduce consequential findings and check the combined build.
 
+## Fast iteration
+
+In Matthew’s checkout, use the approved private Boat Linux workers for C++ trials. Start with `./combate boat files` to see the inputs and `./combate boat scan --drill NAME --mirrors --json` for fast measurements. Record verified exchanges with `./combate boat test FOLDER` and the same selection. For repeated runs, open a warm pool with `./combate boat start` and release it with `./combate boat stop`. Check `./combate boat status` before handing off. If the workers are unavailable, report that before putting a heavy workload on this Mac. For other checkouts without remote authorization, `./combate scan` and `./combate test` run locally. See [the agent commands](combat/CLI.md).
+
+Use Python 3.15 when available and the selected interpreter for child scripts. Keep simulations and measurement in C++. Use the installed game for short playback and fitted inspection. Check for source differences with `./combate doctor` before treating an installed result as evidence for the checkout.
+
+Batch changes before building on Matthew’s Mac. Use the installed game for recorded poses. Rebuild without asking when a reproduced gameplay or presentation problem needs new executable code, the relevant Linux replays pass on both fighters, slots and mirrors, and the Mac has spare capacity. Run `./combate build-check --run FOLDER --fix NAME` first. Wait for nominal thermal state, normal memory pressure, light load and no active game or Unreal build. Keep one low-priority two-job package at a time. Skip builds for small tuning, tools or docs. Check the candidate at game speed before switching the shortcuts.
+
 ## Simulation checks
 
 - Start with support, mass, momentum and gravity. Carry position and velocity through impacts, releases and landings. Explain any intentional discontinuity.

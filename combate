@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for python in python3.15 /opt/homebrew/bin/python3.15 /usr/local/bin/python3.15 python3; do
+    if command -v "$python" >/dev/null 2>&1; then
+        exec "$python" "$root/combat/cli.py" "$@"
+    fi
+done
+echo "Combate needs Python 3.9 or newer." >&2
+exit 1

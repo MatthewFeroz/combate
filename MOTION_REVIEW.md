@@ -2,6 +2,24 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Throw recovery and clinch knee · December 18, 2026
+
+Use the [throw checks](dist/Review/Daylight/Throw%20checks/README.md) or the Desktop folder **Combate Throw Replays**. For the late turn, start at 72 cm with the Striker facing the Grappler, press back and grab on tick 1, then have the other fighter grab on 25. Check the plant and direction of the step through ticks 31–47. For the re-clinch use two Strikers at 72 cm, grab on 1, low on 23 and the opponent’s grab on 25. Watch both shins on ticks 31–42. The [36-situation pack](combat/packs/throw_recovery.json) also covers moving grips, misses, blocks, the inside trip, sweeps, shoulder throws and full turns.
+
+The turn now uses the rear plant and releases over the shorter arc. An interrupted knee retracts and the free foot comes down during the sweep. The falling fighter’s feet track the pelvis through the turn. The trip brings the rear foot forward before it folds underneath. Across the same 288 takes and 25,856 fitted poses per version, leg-to-leg crossing ticks (own or opponent) fell from 2,570 to zero, snaps from 44 to zero and floor alerts from six to zero. The largest one-tick displacement of a shared sole vertex in 24 turn escapes fell from 285.01 to 6.91 mm. These are fitted contact estimates. The updated set still has 10,420 ticks with some non-fold intersection between fighters, including arms, clothing and torso. See [breakdown](dist/Review/Daylight/Throw%20checks/Totals.csv).
+
+The 72 cm clinch knee now scores 38.5 for Grappler and 35.9 for Striker, who hits one tick later. Geometry changed the site and force. The measured cards, 48 local Studio replays and both knee stills are in the review. The web guide check fails on missing media. It also has 46 stale recordings.
+
+On Mac build mac-6n6_twx1, 64 fresh simulations covered 5,328 poses. No leg crossings, snap, bend or mat warnings. Fitted knee and ankle centers agreed with the Linux takes to 0.001 mm at CSV precision. The largest hand difference was 105.13 mm on tick 24 of the P2 mirror Grappler turn break at 72 cm. It fell below 1 mm by tick 28. Inspect the hand entering the grip. Eight real-time drills and eight Studio resimulations averaged 59.87–60.02 fps offscreen at 960 × 540 with a 60 fps cap. No physical pad was connected.
+
+## Side control and fitted arms · December 18, 2026
+
+Run `./combate play --drill turn-pin --fighter striker --slot 2 --orbit 76 --tilt 15 --lift -.31 --range 1.12 --loop`. Swap the fighter and slot or add `--mirror`. The top fighter now reaches across the ribs. The bottom player frames at shoulder and hip, draws in both feet, then bridges or turns. Support releases as the escape begins.
+
+In the two standard sweep-to-pin takes, compare ticks 68 through 99. The previous installed version crossed the fighters’ leg meshes on all 64 held ticks. This version had none. An intermediate study raised one sole 440 mm. Both soles now rest at 0.30 mm with no measured contact displacement in the hold. In 16 comparison takes, the largest elbow discrepancy between the requested joint and the fitted body fell from 83.18 to 4.64 mm. The closer wrap increased non-fold crossing reports from 7,373 to 8,880 in 2,297 frames. Inspect the arms, torso and sleeves during entry and release. Span alone cannot tell how deeply they intersect.
+
+Use `./combate inspect --rig --fabric CAPTURE.cmb` to separate errors in the requested joint targets from garment distortion. The local review in `dist/Review/Daylight` includes the release notes, paired views, measured joints, garment samples, a scenario pack and 48 new Studio replays. The web guide footage predates these changes. Both Desktop launchers opened the installed version. A separate offscreen export failed at engine startup and passed on retry. No physical pad was present.
+
 ## Combined Mac game · December 18, 2026
 
 Both Desktop game shortcuts opened the same installed executable through macOS. The title showed solo controls. The native session test exercised both keyboard layouts, all four lineups, the title, pause, training, attacks and rival recording. Six real-time injury drills reached their expected endings on the final package. The 10,072 simulation rows across five drills matched before and after the push kick update. Those drills exercise injury behavior, not the push kick.

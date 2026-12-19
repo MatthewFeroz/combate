@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "break-turn-throw",
+      "gap_m": 0.70,
+      "ticks": 72,
+      "attacker": [{"tick": 8, "press": ["back", "throw"]}],
+      "defender": [{"tick": 27, "press": ["throw"]}],
+      "expect": {"events": ["grab", "break"], "no_damage": true}
+    },
+    {
+      "name": "bridge-away-from-post",
+      "gap_m": 0.70,
+      "ticks": 285,
+      "attacker": [
+        {"tick": 8, "press": ["back", "throw"]},
+        {"tick": 72, "press": ["throw"]},
+        {"tick": 73, "until": 136, "press": ["guard", "near"]}
+      ],
+      "defender": [{"tick": 108, "press": ["throw", "near"]}],
+      "expect": {"events": ["grab", "land", "grab", "pin", "break"]}
+    },
+    {
+      "name": "bridge-into-post",
+      "gap_m": 0.70,
+      "ticks": 285,
+      "attacker": [
+        {"tick": 8, "press": ["back", "throw"]},
+        {"tick": 72, "press": ["throw"]},
+        {"tick": 73, "until": 136, "press": ["guard", "near"]}
+      ],
+      "defender": [{"tick": 108, "press": ["throw", "far"]}],
+      "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
+    }
+  ]
+}

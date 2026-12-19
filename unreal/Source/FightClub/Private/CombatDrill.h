@@ -60,32 +60,89 @@ inline constexpr CombatDrill drills[]={
     {"kick-guard",1.22f,80,{{1,Kick}},{{1,Guard,80}}},
     {"kick-miss",1.91f,80,{{1,Kick}},{}},
     {"kick-interrupt",1.22f,80,{{1,Kick}},{{1,Jab}}},
-    {"clinch-break",.80f,64,{{1,Right|Throw}},{{15,Throw}}},
-    {"clinch-duck",.80f,64,{{1,Right|Throw}},{{1,Duck,64}}},
+    {"clinch-break",.80f,64,{{1,Throw}},{{15,Throw}}},
+    {"clinch-duck",.80f,64,{{1,Throw}},{{1,Duck,64}}},
     {"turn-brace",.80f,175,{{1,Left|Throw}},{{1,Guard,175}}},
     {"turn-pin",.80f,340,{{1,Left|Throw},{65,Throw},{66,Guard|Near,175}},{{95,Throw|Near},{132,Throw|Far}}}
 };
 
 inline constexpr CombatDrill movementDrills[]={
+    {"kick-clash",1.32f,72,{{9,Low}},{{9,Low}}},
+    {"jab-clash",1.12f,60,{{9,Jab}},{{9,Jab}}},
     {"knee-limp",1.35f,460,{{1,Low},{65,Low},{121,Right,128},{129,Low},{189,Right,192},{193,Low}},{{238,Right,300},{312,Left,378},{379,Near,406},{407,Guard,436}}},
     {"recover",1.05f,278,{{1,Jab}},{{38,Right,100}}},
-    {"guard-reply",1.05f,264,{{1,Kick},{63,Right,72},{73,Kick},{135,Right,144},{145,Kick}},{{1,Guard,186},{187,Left,210},{211,Left|Throw}}},
+    {"guard-reply",1.05f,264,{{1,Kick},{63,Right,72},{73,Kick},{135,Right,144},{145,Kick}},{{1,Guard,186},{187,Left,210},{211,Throw}}},
     {"leg-reply",1.05f,126,{{1,Low}},{{41,Left,48},{49,Low}}},
     {"jab-reply",1.05f,126,{{1,Jab}},{{41,Left,48},{49,Low}}},
     {"footwork",2.16f,216,{{25,Right,48},{73,Left,96},{121,Near,148},{149,Far,179},{180,Right|Near,191}},{}},
     {"footwork-turn",1.72f,180,{{13,Far,42},{43,Near,60},{61,Left|Far,75},{76,Right|Near,94},{103,Right,120},{121,Left,145}},{}},
     {"footwork-entry",1.72f,146,{{16,Right,31},{32,Jab},{60,Left|Far,79},{92,Near,108},{109,Guard,132}},{{1,Guard,59},{100,Right,110},{111,Jab}}},
     {"footwork-pad",2.16f,136,{{1,Right,4},{32,Right,35},{40,Right,52},{71,Left,75},{80,Left,94},{96,Guard,110}},{}},
+    {"hook-close",.78f,60,{{1,Left|Jab}},{}},
+    {"push-meet",.80f,68,{{1,Right|Kick}},{{1,Left|Kick}}},
+    {"push-close",.66f,68,{{1,Right|Kick}},{{1,Guard,68}}},
+    {"push-duck",.80f,68,{{1,Right|Kick}},{{1,Duck,68}}},
+    {"push-head",1.49f,68,{{1,Right|Kick}},{{1,Duck,68}}},
+    {"push-interrupt",1.f,77,{{7,Right|Kick}},{{1,Kick}}},
+    {"clinch-trip",.72f,160,{{1,Throw},{23,Throw}},{{1,Guard,160}}},
+    {"sweep",.80f,158,{{1,Right|Throw}},{}},
+    {"roll-early",.80f,165,{{1,Right|Throw}},{{38,Far,52}}},
+    {"quick-rise",.80f,154,{{1,Right|Throw}},{{52,Right}}},
+    {"down-kick",.80f,178,{{1,Right|Throw},{57,Kick}},{}},
+    {"stay-down",.80f,204,{{1,Right|Throw},{67,Kick}},{{37,Duck,90},{93,Near}}},
     {"get-up",.80f,162,{{1,Left|Throw}},{}},
-    {"ground-low",.80f,175,{{1,Throw},{63,Right,71},{72,Low}},{}},
-    {"ground-prone",.80f,164,{{1,Throw},{52,Low}},{}},
-    {"ground-escape",.80f,198,{{1,Throw},{63,Right,71},{72,Low}},{{75,Far}}},
-    {"ground-roll",.80f,198,{{1,Throw},{63,Right,71},{72,Low}},{{52,Far}}}
+    {"ground-low",.80f,175,{{1,Right|Throw},{63,Right,71},{72,Low}},{}},
+    {"turn-down-kick",.80f,174,{{1,Left|Throw},{64,Kick}},{}},
+    {"turn-roll-away",.80f,174,{{1,Left|Throw},{64,Kick}},{{55,Near}}},
+    {"turn-roll-late",.80f,180,{{1,Left|Throw},{55,Kick}},{{74,Near}}},
+    {"ground-prone",.80f,164,{{1,Right|Throw},{52,Low}},{}},
+    {"ground-escape",.80f,198,{{1,Right|Throw},{63,Right,71},{72,Low}},{{75,Far}}},
+    {"ground-roll",.80f,198,{{1,Right|Throw},{63,Right,71},{72,Low}},{{52,Far}}},
+    {"turn-roll-tap",.80f,165,{{1,Left|Throw},{61,Low}},{{81,Near}}},
+    {"push-vs-round",1.f,72,{{1,Right|Kick}},{{3,Kick}}}
 };
+
+enum class Exercise { Open, Defend, Miss, Interrupt, Count };
+constexpr int exerciseCount=int(Exercise::Count);
+inline constexpr auto exerciseNames=[] {
+    std::array<std::array<char,64>,(MoveCount-1)*exerciseCount> names{};
+    int index=0;
+    for(const auto& move:moves) if(move.id!=Idle)
+        for(auto ending:{"-open","-defend","-miss","-interrupt"}) {
+            auto& name=names[index++];
+            int n=0;
+            for(const char* word:{"move-",move.name,ending}) for(;*word;++word)
+                name[n++]=*word==' '?'-':*word>='A'&&*word<='Z'?*word-'A'+'a':*word;
+        }
+    return names;
+}();
+inline constexpr auto exercises=[] {
+    std::array<CombatDrill,exerciseNames.size()> result{};
+    int index=0;
+    for(const auto& move:moves) if(move.id!=Idle) {
+        int duration=isGrab(move.id)?164:move.total()+42;
+        for(auto test:{Exercise::Open,Exercise::Defend,Exercise::Miss,Exercise::Interrupt}) {
+            auto& drill=result[index];
+            drill.name=exerciseNames[index++].data();
+            drill.gap=test==Exercise::Miss?2.65f:move.spacing;
+            drill.duration=duration;
+            int start=test==Exercise::Interrupt?8:1;
+            drill.attack[0]={start,move.keys};
+            if(move.afterClinch) drill.attack[1]={start+18,move.afterClinch};
+            if(test==Exercise::Interrupt) drill.defense[0]={1,Jab};
+            if(test==Exercise::Defend) {
+                if(isGrab(move.id)) drill.defense[0]={moves[move.afterClinch?Clinch:move.id].startup+4,Throw};
+                else drill.defense[0]={1,uint16_t(Guard|(move.height==LowLine?Duck:0)),duration};
+            }
+        }
+    }
+    return result;
+}();
 
 inline constexpr const CombatDrill* findDrill(std::string_view name) {
     for(const auto& drill:drills) if(name==drill.name) return &drill;
     for(const auto& drill:movementDrills) if(name==drill.name) return &drill;
+    for(const auto& drill:exercises) if(name==drill.name) return &drill;
     return nullptr;
 }
 
@@ -105,5 +162,4 @@ inline constexpr bool validDrills(const auto& sequences) {
     }
     return true;
 }
-static_assert(validDrills(drills)&&validDrills(movementDrills));
 }

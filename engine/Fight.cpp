@@ -1,3 +1,4 @@
+#include "Deform.hpp"
 #include "Fight.hpp"
 #include "JabContact.hpp"
 #include "Motion.hpp"
@@ -27,20 +28,14 @@ void Fight::reset(const Rig *models,float distance,std::array<int,2> lineup) {
         fighter.breathPhase=fighter.id?2.46f:-.57f;
         fighter.forward=index?-right:right;
         fighter.pos=-fighter.forward*(distance*.5f);
-        fighter.plant(distance,true);
+    }
+    for(int index:{0,1}) {
+        auto &other=player[1-index];
+        const auto *opposing=player[index].stats().lead==other.stats().lead?nullptr:&other.feet[other.leadSide()/sideStride];
+        player[index].plant(distance,true,false,0,opposing);
     }
     for (int index:{0,1}) player[index].pose=animate(index,0);
     alignGaze();
-}
-Move readMove(uint16_t press,uint16_t input,bool facesRight) {
-    int direction=input&(Left|Right);
-    bool forward=direction==(facesRight?Right:Left),back=direction==(facesRight?Left:Right);
-    if (press&Throw) return forward?Clinch:back?Turn:Trip;
-    if (press&Cross) return input&Duck?BodyCross:Drive;
-    if (press&Jab) return back?Hook:Lead;
-    if (press&Kick) return forward?Push:Round;
-    if (press&Low) return back?ShortKnee:Chop;
-    return Idle;
 }
 bool StringInput::queue(Move request,int age) {
     if(route==Unlinked||finish!=Unlinked||(contact>=0&&age-contact>latest)) return false;
@@ -51,8 +46,8 @@ bool StringInput::queue(Move request,int age) {
     else finish=follow;
     return true;
 }
-static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis) {
-    Move request=readMove(input&~fighter.input,input,dot(fighter.forward,axis)>0);
+static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
+    Move request=readMove(input&~fighter.input,input,dot((input&Throw)?toward:fighter.forward,axis)>0);
     fighter.pressed|=input&~fighter.input;
     fighter.input=input;
     if(request==Idle) return;
@@ -60,7 +55,8 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis) {
         fighter.buffer=0;
         return;
     }
-    fighter.pending=request;fighter.buffer=6;
+    fighter.pending=request;
+    fighter.buffer=isGrab(request)||fighter.move==Clinch?10:6;
 }
 static void shortenClinchStep(Fighter &fighter,const Fighter &opponent) {
     FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
@@ -95,14 +91,15 @@ static void prepareKneeCounter(Fighter &fighter,const Fighter &opponent) {
     fighter.earlyKneePlant=true;
     support.duration=(4.5f-age)/(remaining*ticksPerSecond);
 }
-static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &opponentRig,bool playable) {
+static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &opponentRig,bool playable,const Tuning &tuning) {
     Body &body=fighter.body;
     if(fighter.doll.active&&fighter.vitality>0&&fighter.doll.ground>=riseTime) fighter.doll.active=false;
     float effort=(100-fighter.balance)*.01f+.71f*body.adrenaline+.42f*body.felt();
     fighter.breathPhase+=((fighter.id?1.86f:2.15f)+1.18f*effort)/ticksPerSecond;
+    fighter.sweat=std::min(1.f,fighter.sweat+(.0015f+.012f*effort-.0008f*fighter.sweat)/ticksPerSecond);
     if(fighter.breathPhase>2*pi) fighter.breathPhase-=2*pi;
     if (playable) body.tick();
-    bool groundGrab=opponent.doll.active&&opponent.doll.ground<.48f&&fighter.pending>=Trip;
+    bool groundGrab=opponent.doll.active&&opponent.doll.ground<Doll::rollLimit&&isGrab(fighter.pending);
     auto &punches=fighter.punches;
     bool link=punches.ready(fighter.stateAge);
     bool fresh=fighter.move==Idle&&fighter.buffer&&!groundGrab;
@@ -113,15 +110,25 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             fighter.move=boxing[punches.route].move;
         } else {
             fighter.move=fighter.pending;
+            if(opponent.doll.active&&opponent.doll.ground>=0&&opponent.doll.ground<.68f&&
+               isKick(fighter.move)) fighter.move=(fighter.move==Round||fighter.move==Push)?Round:Chop;
             punches={fighter.move==Lead?FirstJab:Unlinked};
         }
         fighter.stateAge=0; fighter.buffer=0; fighter.connected=false;
         fighter.injuryDelay=body.delay(fighter.move,fighter.leadSide());
+        fighter.enterTurn=0;
+        if(isGrab(fighter.move)) {
+            float angle=std::acos(std::clamp(dot(fighter.forward,unit(opponent.pos-fighter.pos)),-1.f,1.f));
+            fighter.enterTurn=int(std::ceil(std::max(0.f,angle-.40f)/.087f));
+            fighter.injuryDelay+=fighter.enterTurn;
+        }
         fighter.contactAge=-1;
+        fighter.contactKnee={};
         fighter.earlyKneePlant=false;
         fighter.shoeObstructed=false;
         fighter.interruptedMove=Idle;
         fighter.shinCarry={};
+        fighter.rebound={};
         fighter.movePower=(.52f+.48f*ramp(0,53,fighter.balance))*body.power(fighter.move,fighter.leadSide());
         float gap=length(opponent.pos-fighter.pos);
         fighter.moveRange=gap;
@@ -144,7 +151,8 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         }
         if(link) stepScale=ramp(.72f,1.23f,gap);
         fighter.stepDistance=moves[fighter.move].step*fighter.movePower*stepScale;
-        fighter.aim=opponent.pos+opponent.forward*(.173f*opponent.stats().height/1.8f);
+        float face=opponentRig.bind[Head].z+opponentRig.eyeLine.z+.0622f*opponent.stats().height/1.77f;
+        fighter.aim=opponent.pos+opponent.forward*face;
         fighter.aim.y=opponentRig.bind[Head].y-(fighter.move==Lead&&!link?.009f:.043f);
         if(fighter.move==BodyCross) {
             fighter.aim.y=opponentRig.bind[Chest].y-.16f;
@@ -152,12 +160,17 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             fighter.aim=mix(fighter.aim,head-up*.03f,1-ramp(.02f,.22f,head.y-fighter.aim.y));
         }
         fighter.lowAngle=0;
-        if(fighter.move==Chop) {
+        bool downKick=fighter.move==Round&&opponent.doll.active&&opponent.doll.ground>=0&&opponent.doll.ground<.68f;
+        if(fighter.move==Chop||downKick) {
             int lead=opponent.leadSide();
             fighter.aim=opponent.pose.at[Knee+lead];
             if(opponent.doll.active&&opponent.doll.ground>=0) {
                 fighter.lowAngle=1-ramp(.75f,1.3f,opponent.doll.ground);
-                fighter.aim=mix(fighter.aim,opponent.pose.at[Ankle+lead],.6f*fighter.lowAngle);
+                if(downKick) {
+                    Vec near=opponent.pose.at[Knee+lead],other=opponent.pose.at[Knee+sideStride-lead];
+                    if(length2(other-fighter.pos)<length2(near-fighter.pos)) near=other;
+                    fighter.aim=mix(near,opponent.pose.at[Root],.23f);
+                } else fighter.aim=mix(fighter.aim,opponent.pose.at[Ankle+lead],.6f*fighter.lowAngle);
                 FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
                 float remaining=step.duration*(1-step.phase);
                 if(remaining>4.f/ticksPerSecond) {
@@ -169,9 +182,9 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
                 }
             }
         }
-        if(fighter.move==Round||linearKick(fighter.move)) fighter.aim=opponent.pose.at[Chest];
+        if((fighter.move==Round&&!downKick)||linearKick(fighter.move)) fighter.aim=opponent.pose.at[Chest];
         if(fighter.move!=Lead) fighter.velocity*=isKick(fighter.move)?.22f:.51f;
-        fighter.balance=std::max(0.f,fighter.balance-moves[fighter.move].cost);
+        fighter.balance=std::max(0.f,fighter.balance-moves[fighter.move].cost*tuning.scale(Tuning::Cost));
         fighter.regen=34;
     }
     if (fighter.buffer) fighter.buffer--;
@@ -200,20 +213,22 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         fighter.swayBack*=.91f;fighter.neckSnap*=.853f;
     }
     if (fighter.regen>0) fighter.regen--;
-    else if (free) fighter.balance=std::min(100.f,fighter.balance+(fighter.guarding?.23f:.49f)*(1-.51f*body.felt())*(1-.35f*body.peak(Ribs,Pelvis)));
+    else if (free) fighter.balance=std::min(100.f,fighter.balance+(fighter.guarding?.23f:.49f)*(1-.51f*body.felt())*(1-.35f*body.peak(Ribs,Pelvis))*tuning.scale(Tuning::Regen));
 }
 void Fighter::face(Vec offset,float maxTurn) {
     float angle=std::atan2(dot(offset,cross(up,forward)),dot(offset,forward));
     forward=unit(yaw(std::clamp(angle,-maxTurn,maxTurn))*forward);
 }
-static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playable) {
+static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playable,const Tuning &tuning) {
     bool mobile=playable && !fighter.stun && !fighter.guardStun;
     if(mobile&&fighter.move==Idle) {
         Vec span=(fighter.feet[0].position-fighter.feet[1].position)*fighter.stats().lead;
         float direction=dot(toTarget,cross(up,fighter.forward))*fighter.stats().lead;
         float margin=direction>0?dot(span,cross(up,fighter.forward))*fighter.stats().lead-.156f:dot(span,fighter.forward)-.248f;
         fighter.face(toTarget,std::clamp(margin,0.f,.0165f));
-    } else if(mobile&&fighter.stateAge<3&&!(fighter.move==Chop&&fighter.lowAngle>0)) fighter.face(toTarget,.048f);
+    } else if(mobile&&isGrab(fighter.move)&&fighter.stateAge<fighter.start(fighter.move)) {
+        fighter.face(toTarget,.025f);
+    } else if(mobile&&fighter.stateAge<3&&!fighter.downKick()) fighter.face(toTarget,.048f);
     uint16_t keys=fighter.input;
     Vec line=unit(toTarget,axis);
     if(dot(line,axis)<0) line=-line;
@@ -222,11 +237,12 @@ static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playab
     bool walking=mobile && fighter.move==Idle;
     if (!walking) wish={};
     float burst=ramp(0,4,fighter.footwork.burst);
-    float pace=fighter.stats().speed*((fighter.id?.63f:.56f)+.30f*burst);
+    float pace=fighter.stats().speed*((fighter.id?.63f:.56f)+.30f*burst)*tuning.scale(Tuning::Pace);
     pace*=(1-.50f*fighter.duck)*(fighter.guarding?.55f:1.f)*(.69f+.31f*ramp(0,40,fighter.balance));
     if ((keys&(Left|Right))&&dot(wish,fighter.forward)<0) pace*=.80f;
     bool braking=dot(fighter.velocity,wish*pace-fighter.velocity)<0;
     float accel=mobile ? (walking?(braking?16.f:13.5f+6.5f*burst):9.f) : 7.f;
+    if(walking&&!braking) accel*=tuning.scale(Tuning::Acceleration);
     if(walking&&lateral!=0) {
         float circling=.46f+.35f*ramp(.52f,1.64f,length(toTarget));
         float across=dot(unit(wish,line),cross(line,up));
@@ -254,7 +270,8 @@ static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playab
     fighter.pos+=fighter.velocity*stepTime;
     if (mobile && fighter.move!=Idle && !fighter.connected) {
         float age=fighter.stateAge+slice/float(slices), start=fighter.start(fighter.move);
-        float push=ramp(1,start+1,age+1.f/slices)-ramp(1,start+1,age);
+        float begin=1+fighter.enterTurn;
+        float push=ramp(begin,start+1,age+1.f/slices)-ramp(begin,start+1,age);
         fighter.pos+=fighter.forward*(push*fighter.stepDistance);
     }
 }
@@ -277,6 +294,33 @@ static void boundary(Fighter &fighter) {
         fighter.velocity-=normal*(std::max(0.f,dot(fighter.velocity,normal))*1.1f);
     }
 }
+
+static void stepAround(const Fighter &down,FootPlant &foot,float pivot) {
+    if(foot.grounded()||!foot.walking||foot.phase>.82f||down.doll.ground<0||down.doll.ground>.62f) return;
+    Vec aim=foot.destination;
+    Vec forward=foot.endHeading;
+    Vec arc=(forward-yaw(pivot)*forward)*.15f;
+    for(int side:{0,sideStride}) {
+        Vec ankle=down.pose.at[Ankle+side];
+        if(ankle.y>.245f) continue;
+        Vec shin=mix(ankle,down.pose.at[Knee+side],.32f);
+        Vec toes=ankle+down.pose.rotation[Ankle+side].z*.172f;
+        for(Vec obstacle:{ankle,shin,toes}) {
+            float weight=1-ramp(.23f,.32f,obstacle.y);
+            Vec center=flat(obstacle);
+            for(Vec check:{Vec{},forward*.10f,forward*.18f,arc}) {
+                Vec delta=aim+check-center;
+                constexpr float radius=.209f;
+                if(length2(delta)>sq(radius)) continue;
+                Vec normal=unit(flat(foot.origin-center),-forward);
+                normal=unit(unit(delta,normal)+normal*.55f,normal);
+                aim+=normal*((radius-dot(delta,normal))*weight);
+            }
+        }
+    }
+    float steer=1-ramp(.48f,.82f,foot.phase);
+    foot.destination+=limit(aim-foot.destination,stepTime*5.9f*steer);
+}
 static void clearDowned(Fighter &standing,const Fighter &down) {
     float spread=ramp(.015f,.26f,down.doll.timer)*(1-ramp(.36f,.86f,down.doll.ground));
     Vec spine=down.forward*spread;
@@ -284,6 +328,13 @@ static void clearDowned(Fighter &standing,const Fighter &down) {
     Vec delta=standing.pos-nearest;
     Vec normal=unit(delta,unit(standing.pos-down.pos,-standing.forward));
     float gap=.62f-length(delta);
+    if(down.doll.thrownBy==Sasae&&down.doll.rollTime>=0&&down.doll.ground>.24f) {
+        Vec knee=down.pose.at[Knee+down.leadSide()];
+        Vec support=standing.pose.at[Knee+standing.leadSide()];
+        float reach=ramp(.24f,.49f,down.doll.ground)*(1-ramp(1.0f,1.35f,down.doll.ground));
+        float pressure=ramp(.47f,.24f,length(flat(knee-support)))*reach;
+        gap+=pressure*.24f;
+    }
     if(gap<=0) return;
     if(length2(standing.pos+normal*gap)>sq(ringRadius)) {
         Vec tangent=cross(up,unit(standing.pos));
@@ -356,9 +407,21 @@ static void clearRaisedShoe(Fighter &fighter,const Rig &rig,const Pose &before,f
     if(!fighter.shoeObstructed) return;
     Vec goal=prior+limit(shoe-fighter.forward*retract-prior,footStep);
     float thigh=rig.span(hip,knee),shin=rig.span(knee,ankle);
+    float minimum=std::sqrt(sq(thigh)+sq(shin)+2*thigh*shin*std::cos(143.f*pi/180));
+    float rise=minimum-length(goal-root);
+    goal-=up*(.5f*(rise+std::sqrt(sq(rise)+sq(.017f))));
     Vec desired=jointIK(root,goal,bend-root,thigh,shin);
     Vec joint=root+unit(before.at[knee]+limit(desired-before.at[knee],kneeStep)-root)*thigh;
-    goal=joint+unit(goal-joint,-up)*shin;
+    Vec leg=unit(joint-root);
+    Vec lower=unit(goal-joint,-up);
+    float cosine=dot(leg,lower);
+    constexpr float bendLimit=-.809017f;
+    if(cosine<bendLimit) {
+        Vec across=unit(cross(before.at[knee]-before.at[hip],before.at[ankle]-before.at[knee]),pose.rotation[knee].x);
+        Vec back=unit(cross(across,leg),-up);
+        lower=leg*bendLimit+back*std::sqrt(1-sq(bendLimit));
+    }
+    goal=joint+lower*shin;
     pose.rotation[hip]=align(bend-root,joint-root)*pose.rotation[hip];
     pose.rotation[knee]=align(shoe-bend,goal-joint)*pose.rotation[knee];
     pose.at[knee]=joint;
@@ -377,7 +440,7 @@ static void yieldJab(Fighter &fighter,const Fighter &target,const Rig &rig) {
     fighter.jabDeflection+=wrist-start;
 }
 static void continueStrike(Fighter &fighter,const Rig &rig,const Pose &before,Vec kneeStart) {
-    if(fighter.move==Idle||fighter.move>=Trip) return;
+    if(fighter.move==Idle||isGrab(fighter.move)) return;
     Pose &pose=fighter.pose;
     float travel=1;
     constexpr float wristStep=stepTime*13.8f;
@@ -387,7 +450,8 @@ static void continueStrike(Fighter &fighter,const Rig &rig,const Pose &before,Ve
         if(side==lead) step+=fighter.jabDeflection;
         travel=std::max(travel,length2(step)/sq(wristStep));
         travel=std::max(travel,length2(pose.at[Ankle+side]-before.at[Ankle+side])/sq(stepTime*16.8f));
-        if(fighter.move==Push) travel=std::max(travel,length2(pose.at[Knee+side]-before.at[Knee+side])/sq(stepTime*10.5f));
+        if(fighter.move==Push||(fighter.fromClinch&&fighter.move==ShortKnee))
+            travel=std::max(travel,length2(pose.at[Knee+side]-before.at[Knee+side])/sq(stepTime*10.5f));
     }
     if(travel>1) stopAt(pose,before,1/std::sqrt(travel));
     if(length2(fighter.jabDeflection)>0) {
@@ -404,23 +468,305 @@ static void continueStrike(Fighter &fighter,const Rig &rig,const Pose &before,Ve
         }
     }
 }
+static void rotateChain(Pose &pose,int pivot,int end,Basis rotation) {
+    Vec origin=pose.at[pivot];
+    for(int joint=pivot;joint<=end;joint++) {
+        pose.at[joint]=origin+rotation*(pose.at[joint]-origin);
+        pose.rotation[joint]=rotation*pose.rotation[joint];
+    }
+}
+static void turnLeg(Pose &pose,int side,Vec correction) {
+    float angle=length(correction);
+    if(angle>.00001f) rotateChain(pose,Hip+side,Ankle+side,turnAround(correction/angle,std::min(.072f,angle)));
+}
+static void absorbKick(Fighter &source,Fighter &target) {
+    int knee=Knee+sideStride-source.leadSide();
+    Vec bend=source.pose.at[knee];
+    const Pose &body=target.pose;
+    Vec hip=body.at[Root]+body.rotation[Root].z*.035f;
+    Vec rib=body.at[Chest]+body.rotation[Chest].z*.04f;
+    Vec offset=closest(bend,hip,rib)-bend;
+    float gap=(target.id?.318f:.347f)-length(offset);
+    if(gap<=0) return;
+    Vec normal=unit(flat(offset),source.forward);
+    Vec base=source.pose.at[knee-1];
+    Vec turn=cross(bend-base,-unit(offset,normal));
+    float lift=ramp(.14f,.29f,source.pose.at[knee+1].y);
+    if(lift>0&&length2(turn)>1.e-5f) {
+        Basis adjustment=turnAround(unit(turn),std::min(.145f,gap/length(turn))*lift);
+        rotateChain(source.pose,knee-1,knee+1,adjustment);
+    }
+    float rate=std::min(2.2f,24.f*gap)-dot(target.velocity-source.velocity,normal);
+    if(rate<=0) return;
+    float share=target.stats().kg/(source.stats().kg+target.stats().kg);
+    Vec response=normal*std::min(.32f,rate);
+    source.velocity-=response*share;
+    target.velocity+=response*(1-share);
+}
+static void recoverLeg(Fighter &fighter,const Rig &rig,const Pose &prior,float lift) {
+    if(!fighter.connected&&fighter.move!=Idle) return;
+    Pose &pose=fighter.pose;
+    auto &p=pose.at;
+    const auto &old=prior.at;
+    int lead=fighter.leadSide(),side=sideStride-lead,hip=Hip+side,knee=Knee+side,foot=Ankle+side;
+    if(fighter.move==Push&&lift>0) {
+        Vec out=unit(flat(p[hip]-p[Hip+lead]));
+        Vec ball=p[foot]+pose.rotation[foot]*ballPivot(fighter.id);
+        Vec base=closest(ball,p[Knee+lead],p[Ankle+lead]);
+        float crowding=1-ramp(.17f,.29f,length(ball-base));
+        float gap=(.109f-dot(ball-base,out))*crowding*lift;
+        Vec twist=cross(ball-p[hip],out);
+        if(gap>0&&length2(twist)>.01f) turnLeg(pose,side,twist*(gap/length2(twist)));
+    }
+    for(int joint:{hip,knee}) {
+        Vec leg=p[joint+1]-p[joint],before=old[joint+1]-old[joint];
+        if(joint==hip&&fighter.move==Idle&&lift>0) {
+            Vec target=old[knee]+limit(p[knee]-old[knee],.029f)-p[hip];
+            rotateChain(pose,hip,foot,partialRotation(align(leg,target),ramp(.10f,.18f,old[foot].y)));
+            continue;
+        }
+        float angle=std::acos(std::clamp(dot(unit(before),unit(leg)),-1.f,1.f));
+        float cap=joint==hip?.078f:.112f;
+        if(angle>cap) rotateChain(pose,joint,foot,partialRotation(align(leg,before),1-cap/angle));
+    }
+    Vec thigh=unit(p[knee]-p[hip]),shin=unit(p[foot]-p[knee]);
+    float flex=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
+    if(flex>2.50f) rotateChain(pose,knee,foot,turnAround(unit(cross(shin,thigh)),flex-2.50f));
+    Vec axis=unit(p[foot]-p[knee]),toe=unit(pose.rotation[foot]*ballPivot(fighter.id));
+    float cosine=dot(axis,toe),bounded=std::clamp(cosine,-.18f,.97f);
+    if(bounded!=cosine) {
+        Vec target=axis*bounded+unit(toe-axis*cosine,fighter.forward)*std::sqrt(1-sq(bounded));
+        pose.rotation[foot]=align(toe,target)*pose.rotation[foot];
+    }
+    int shoe=side/sideStride;
+    float y=soleHeight(pose.rotation[foot],rig,shoe,pose.forefoot[shoe]);
+    if(p[foot].y<y) {
+        Vec upper=p[knee]-p[hip],lower=p[foot]-p[knee];
+        p[foot].y=y;
+        p[knee]=jointIK(p[hip],p[foot],upper,length(upper),length(lower));
+        pose.rotation[hip]=align(upper,p[knee]-p[hip])*pose.rotation[hip];
+        pose.rotation[knee]=align(lower,p[foot]-p[knee])*pose.rotation[knee];
+    }
+}
+static void limitPush(Fighter &body,const Fighter &other,const Rig &rig,const Pose &old,const Pose &previous) {
+    int side=sideStride-body.leadSide(),hip=Hip+side,knee=Knee+side,foot=Ankle+side;
+    Pose &pose=body.pose;
+    const Pose &opponent=other.pose;
+    if(pose.at[foot].y<.185f) return;
+    int lead=other.leadSide();
+    float load=ramp(.185f,.35f,pose.at[foot].y);
+    for(int pass=0;pass<5;pass++) {
+        float deepest=.0001f;
+        Vec swing,flex;
+        auto check=[&](Vec one,Vec two,Vec priorOne,Vec priorTwo,float radius) {
+            auto contact=[&](Vec point,Vec prior,float width) {
+                Vec center=closest(point,one,two),delta=point-center;
+                if(length2(delta)>=sq(width+.02f)) return;
+                Vec offset=prior-closest(prior,priorOne,priorTwo);
+                Vec normal=unit(offset,-body.forward);
+                float gap=std::min(width,length(offset)+.005f)-dot(delta,normal);
+                if(gap<=deepest) return;
+                swing=cross(point-pose.at[hip],normal);
+                flex=cross(point-pose.at[knee],normal);
+                deepest=gap;
+            };
+            Vec bend=pose.at[knee],ankle=pose.at[foot];
+            float along=closestFractions(bend,ankle,one,two)[0];
+            contact(mix(bend,ankle,along),mix(old.at[knee],old.at[foot],along),radius+.066f);
+            if(length2(pose.at[foot]-closest(pose.at[foot],one,two))>sq(radius+.32f)) return;
+            for(Vec sample:rig.shoes[side?1:0]) {
+                Vec point=pose.at[foot]+pose.rotation[foot]*sample;
+                Vec prior=old.at[foot]+old.rotation[foot]*sample;
+                contact(point,prior,radius);
+            }
+        };
+        for(int s:{0,sideStride}) {
+            Capsule now=lowerTorso(opponent,other.id,opponent.at[Hip+s]);
+            Capsule before=lowerTorso(previous,other.id,previous.at[Hip+s]);
+            check(now.from,now.to,before.from,before.to,now.radius+.005f);
+        }
+        for(int j:{Hip+lead,Knee+lead}) {
+            float radius=j==Hip+lead?(other.id?.115f:.125f):.079f;
+            check(opponent.at[j],opponent.at[j+1],previous.at[j],previous.at[j+1],radius);
+        }
+        if(deepest<=.0001f) break;
+        float scale=load*deepest/(length2(swing)+.5f*length2(flex)+.001f);
+        auto rotate=[&](int pivot,Vec axis) {
+            float turn=length(axis);
+            if(turn>.00001f) rotateChain(pose,pivot,foot,turnAround(axis/turn,std::min(.035f,turn)));
+        };
+        rotate(hip,swing*scale);
+        rotate(knee,flex*(.5f*scale));
+    }
+}
+static void separateKicks(Fight &fight,const Pose (&prior)[2]) {
+    auto &a=fight.player[0],&b=fight.player[1];
+    auto action=[](const Fighter &f) {
+        return f.move==Idle&&f.reactionAge<20?f.interruptedMove:f.move;
+    };
+    auto crossed=[](Move one,Move two) {return one==Push&&(two==Round||two==Chop);};
+    if(!crossed(action(a),action(b))&&!crossed(action(b),action(a))) return;
+    if(a.doll.active||b.doll.active) return;
+    if(a.move==Push&&a.connected&&length2(a.rebound)>0) absorbKick(a,b);
+    if(b.move==Push&&b.connected&&length2(b.rebound)>0) absorbKick(b,a);
+    auto limitPath=[&](int i) {
+        auto &body=fight.player[i];
+        if(body.move==Push&&body.connected)
+            limitPush(body,fight.player[1-i],fight.rigs[body.id],prior[i],prior[1-i]);
+    };
+    if(a.move!=Idle&&b.move!=Idle&&(!a.connected||!b.connected)) {
+        for(int i:{0,1}) limitPath(i);
+        return;
+    }
+    int sides[]={sideStride-a.leadSide(),sideStride-b.leadSide()};
+    float lift[2];
+    for(int i:{0,1}) {
+        int ankle=Ankle+sides[i];
+        lift[i]=ramp(.105f,.24f,std::min(prior[i].at[ankle].y,fight.player[i].pose.at[ankle].y));
+    }
+    for(int pass=0;pass<5;pass++) {
+        float deepest=0;
+        Vec ca,cb;
+        for(int j:{Hip,Knee}) for(int k:{Hip,Knee}) {
+            int x=j+sides[0],y=k+sides[1];
+            auto [alpha,beta]=closestFractions(a.pose.at[x],a.pose.at[x+1],b.pose.at[y],b.pose.at[y+1]);
+            Vec pa=mix(a.pose.at[x],a.pose.at[x+1],alpha),pb=mix(b.pose.at[y],b.pose.at[y+1],beta);
+            Vec start=mix(prior[0].at[x],prior[0].at[x+1],alpha)-mix(prior[1].at[y],prior[1].at[y+1],beta);
+            Vec normal=unit(start,-a.forward);
+            float radius=(j==Hip?(a.id?.122f:.140f):.103f)+(k==Hip?(b.id?.122f:.140f):.103f);
+            float depth=std::min(radius,length(start)+.009f)-dot(pa-pb,normal);
+            if(depth<=deepest) continue;
+            deepest=depth;
+            ca=cross(pa-a.pose.at[Hip+sides[0]],normal)*lift[0];
+            cb=cross(pb-b.pose.at[Hip+sides[1]],-normal)*lift[1];
+        }
+        if(deepest<=0) break;
+        float scale=deepest/(length2(ca)+length2(cb)+.001f);
+        turnLeg(a.pose,sides[0],ca*scale);
+        turnLeg(b.pose,sides[1],cb*scale);
+    }
+    for(int i:{0,1}) {
+        auto &fighter=fight.player[i];
+        const Rig &rig=fight.rigs[fighter.id];
+        limitPath(i);
+        recoverLeg(fighter,rig,prior[i],lift[i]);
+    }
+}
+static void meetStrike(Fight &fight,const Pose (&prior)[2],Contact contact,int slice) {
+    auto& a=fight.player[0];
+    auto& b=fight.player[1];
+    const bool kick=isKick(a.move);
+    Vec velocity[2],centers[2];
+    float mass[2],drive[2];
+    for(int i:{0,1}) {
+        auto& f=fight.player[i];
+        int side=leadHand(f.move)?f.leadSide():sideStride-f.leadSide();
+        int middle=(kick?Knee:Elbow)+side;
+        auto center=[&](const Pose &pose) {
+            if(!kick) return mix(pose.at[Wrist+side],pose.fist(side),.75f);
+            Vec knee=pose.at[middle];
+            return closest(contact.point,knee,pose.at[middle+1]);
+        };
+        centers[i]=mix(center(prior[i]),center(f.pose),contact.fraction);
+        velocity[i]=(tip(f,f.pose)-tip(f,prior[i]))/stepTime;
+        if(kick&&(a.move==Push||b.move==Push)) {
+            Vec leg=f.pose.at[middle+1]-f.pose.at[middle];
+            float t=sat(dot(contact.point-f.pose.at[middle],leg)/length2(leg));
+            velocity[i]=mix(f.pose.at[middle]-prior[i].at[middle],f.pose.at[middle+1]-prior[i].at[middle+1],t)/stepTime;
+        }
+        mass[i]=f.stats().kg*moves[f.move].mass;
+        drive[i]=mass[i]*std::max(0.f,dot(velocity[i],f.forward));
+        if(contact.thighWeight>0) {
+            auto thigh=[&](const Pose &pose){return mix(pose.at[middle],pose.at[Hip+side],contact.thighShare[i]);};
+            Vec before=thigh(prior[i]),after=thigh(f.pose);
+            centers[i]=mix(centers[i],mix(before,after,contact.fraction),contact.thighWeight);
+            velocity[i]=mix(velocity[i],(after-before)/stepTime,contact.thighWeight);
+        }
+    }
+    Vec relative=velocity[0]-velocity[1],axis=unit(relative,a.forward);
+    Vec normal=unit(centers[1]-centers[0],axis);
+    bool glance=!kick&&dot(axis,normal)<.80f;
+    int leading=drive[1]>drive[0]?1:0;
+    if(a.connected||a.phase()==Return) leading=1;
+    else if(b.connected||b.phase()==Return) leading=0;
+    float closing=std::max(.2f,dot(relative,normal));
+    float impulse=1.14f*closing*mass[0]*mass[1]/(mass[0]+mass[1]);
+    if(glance) normal=unit(normal-axis*dot(normal,axis),normal);
+    for(int i:{0,1}) {
+        if(glance&&i==leading) continue;
+        auto& f=fight.player[i];
+        stopAt(f.pose,prior[i],contact.fraction);
+        f.connected=true;
+        f.contactAge=f.stateAge+(slice+contact.fraction)/slices;
+        float speed=impulse/mass[i];
+        speed/=1-contact.thighWeight*contact.thighShare[i];
+        Vec away=i?normal:-normal;
+        f.velocity+=(contact.thighWeight>0?flat(away):away)*(impulse*.34f/f.stats().kg);
+        f.rebound=away*std::min(kick?3.4f:3.f,speed*(kick?.58f:.5f));
+        if(kick) {
+            int side=sideStride-f.leadSide();
+            f.contactPoint=f.pose.at[Ankle+side]-f.pose.at[Hip+side];
+            f.contactKnee=f.pose.at[Knee+side]-f.pose.at[Hip+side];
+            if(f.move==Push) f.contactShoe=f.pose.rotation[Ankle+side];
+            if(contact.thighWeight>0&&contact.fraction<1) {
+                Basis deflect=kickDeflection(f,stepTime*(1-contact.fraction));
+                Vec hip=f.pose.at[Hip+side];
+                f.pose.at[Knee+side]=hip+deflect*f.contactKnee;
+                f.pose.at[Ankle+side]=hip+deflect*f.contactPoint;
+                for(int joint:{Hip+side,Knee+side,Ankle+side}) f.pose.rotation[joint]=deflect*f.pose.rotation[joint];
+            }
+        } else if(f.move==Hook) {
+            int side=f.leadSide();
+            f.contactPoint=f.pose.at[Wrist+side]-f.pose.at[Shoulder+side];
+            f.contactElbow=f.pose.at[Elbow+side]-f.pose.at[Shoulder+side];
+        } else f.contactPoint=tip(f,f.pose);
+    }
+    if(!glance) fight.report({Clash,fight.player[leading].move,None,leading,0,0,0,impulse,contact.point,SiteCount,contact.fraction});
+}
+static float jamPush(Fight &fight,const Pose (&prior)[2],int index,Contact check,int slice) {
+    auto &f=fight.player[index],&other=fight.player[1-index];
+    int side=sideStride-f.leadSide(),limb=check.guardPart;
+    auto &pose=f.pose;
+    Vec point=check.point;
+    Vec axis=closest(point,other.pose.at[Knee+limb],other.pose.at[Hip+limb]);
+    Vec away=unit(point-axis,-f.forward);
+    Vec delta=check.shoe?pose.at[Ankle+side]-prior[index].at[Ankle+side]:pose.at[Knee+side]-prior[index].at[Knee+side];
+    Vec relative=delta/stepTime-other.velocity;
+    if(length2(check.normal)>0) {
+        away=check.normal;
+        relative=check.relativeStep/stepTime;
+    }
+    float speed=std::max(.0f,-dot(away,relative));
+    float impulse=f.stats().kg*moves[Push].mass*speed;
+    stopAt(pose,prior[index],check.fraction);
+    f.connected=true;
+    f.contactAge=f.stateAge+(slice+check.fraction)/slices;
+    f.contactPoint=pose.at[Ankle+side]-pose.at[Hip+side];
+    f.contactKnee=pose.at[Knee+side]-pose.at[Hip+side];
+    f.contactShoe=pose.rotation[Ankle+side];
+    f.rebound=unit(away-f.forward*.45f,-f.forward)*std::clamp(speed*.72f,.7f,3.9f);
+    Vec push=flat(away)*(impulse*.43f);
+    f.velocity+=push/f.stats().kg;
+    other.velocity-=push/other.stats().kg;
+    return impulse;
+}
 static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
     const Fighter &source=fight.player[index],&target=fight.player[1-index];
     const Pose &oldSource=old[index],&oldTarget=old[1-index];
     const Rig *rigs=fight.rigs;
-    bool preparing=source.phase()==Windup&&source.move<Trip&&source.stateAge>=source.start(source.move)*.54f;
-    if (source.connected||(!preparing&&source.phase()!=Live)||(target.doll.active&&source.move>=Trip)) return {};
+    bool preparing=source.phase()==Windup&&!isGrab(source.move)&&source.stateAge>=source.start(source.move)*(source.move==Push?.31f:.54f);
+    if (source.connected||(!preparing&&source.phase()!=Live)||(target.doll.active&&isGrab(source.move))) return {};
     Move move=source.move;
     const Action &action=moves[move];
     Vec offset=target.pos-source.pos;
     float aim=dot(source.forward,unit(offset));
-    if (aim<.45f) return {};
     if (action.height==Grab) {
-        if (aim<.79f || target.duck>.55f || target.stun||target.guardStun) return {};
+        if (target.duck>.55f || target.stun||target.guardStun) return {};
         Vec point;
         if(!secureGrip(fight,index,point)) return {};
         return {Grabbed,move,Torso,index,0,0,0,0,point};
     }
+    if(aim<.45f) return {};
     Vec tipNow=tip(source,source.pose),tipBefore=tip(source,oldSource);
     auto volumes=targets(target,target.pose),previous=targets(target,oldTarget);
     int first=action.height==LowLine?2:action.height==Mid?1:0;
@@ -429,14 +775,18 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
     if(kick) {legNow=strikingLeg(source,source.pose);legBefore=strikingLeg(source,oldSource);}
     bool faces=dot(target.forward,unit(-offset))>.42f;
     bool cover=target.guarding&&faces;
+    bool lowSweep=source.downKick()&&target.doll.active;
     Impact earliest;
     for(int order=0;order<10;order++) {
         int part=(order+6)%10;
         bool intercept=part>=6;
         int shield=part>=8?sideStride:0;
+        bool exposed=intercept&&!cover&&part%2==0&&move==Round&&!lowSweep&&target.move==Push;
         if(intercept) {
-            if(!cover||first==2||target.duck>.5f) continue;
-        } else if(first==2?part<2:first==1?part>1:part!=0) continue;
+            if(!lowSweep&&!exposed&&(!cover||first==2||target.duck>.5f)) continue;
+        } else if(first==2?part<2:first==1?!lowSweep&&part>1:part!=0) continue;
+        int line=lowSweep&&!intercept&&part>=2?2:first;
+        if(lowSweep&&intercept) line=1;
         auto &zone=volumes[part];
         float radius=zone.radius+tipRadius(move);
         Vec middle=(zone.from+zone.to)*.5f;
@@ -444,9 +794,9 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         float bound=radius+.5f*length(zone.to-zone.from)+(kick?.25f:.14f)+length(tipNow-tipBefore);
         if(length2(middle-nearStrike)>sq(bound)) continue;
         int side=part>=4 ? sideStride:0;
-        bool covered=intercept||(first==2&&cover&&target.duck>.5f);
-        bool downLow=move==Chop&&target.doll.active;
-        Contact surface=downLow?sweepLow(source,rigs[source.id],oldSource,target,rigs[target.id],oldTarget,part):
+        bool covered=(intercept&&cover)||(line==2&&cover&&target.duck>.5f);
+        bool downLow=(target.doll.active&&line==2)||(lowSweep&&intercept);
+        Contact surface=(downLow||(move==Chop&&side==target.leadSide()))?sweepLow(source,rigs[source.id],oldSource,target,rigs[target.id],oldTarget,part):
             sweepStrike(source,rigs[source.id],oldSource,target.id,rigs[target.id],oldTarget,target.pose,part,previous[part],zone,covered);
         float fraction=surface.fraction;
         if(fraction>1||(earliest.result&&fraction>=earliest.fraction)) continue;
@@ -467,7 +817,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         Vec before=shin?mix(legBefore.from,legBefore.to,ratio):tipBefore;
         Vec center=mix(closest(before,previous[part].from,previous[part].to),closest(now,zone.from,zone.to),fraction);
         Vec error=mix(before,now,fraction)-center;
-        Vec approach=kick?unit(now-before,source.forward):source.forward;
+        Vec approach=(kick||move==Hook)?unit(now-before,source.forward):source.forward;
         float alignment=length(error-approach*dot(error,approach));
         bool counter=target.phase()==Windup||target.phase()==Live;
         float clean=covered?1.f:1-.55f*ramp(.28f,1.f,alignment/radius);
@@ -484,39 +834,48 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         bool fittedJab=move==Lead&&part==0;
         Vec limb=(fittedJab?surface.fistStep+source.jabDeflection:now-before)/stepTime-source.velocity;
         float drive=std::max(dot(limb,source.forward),.66f*length(limb));
+        if(move==Hook) {
+            Vec toward=unit(center-contact,approach);
+            float closing=sat(dot(approach,toward));
+            drive=length(limb)*(.46f+.54f*closing);
+            relative=dot(source.velocity-receiving,approach);
+        }
         float speed=std::clamp(.86f*drive+2.58f,3.9f,move==Lead?8.5f:10.5f);
         float effective=source.stats().kg*action.mass;
-        float support=target.stats().kg*(first==0?.27f:.48f);
+        float support=target.stats().kg*(line==0||(move==Push&&part==0)?.27f:.48f);
         float impulse=effective*support/(effective+support)*std::max(2.5f,speed+relative);
         impulse*=clean*sweet*source.movePower*boxing[source.punches.route].force;
-        float factor=first==0?1.69f:part==0?1.41f:first==1?.94f:.67f;
-        if(move==Push) factor*=.62f;
+        float factor=line==0?1.69f:part==0?1.41f:line==1?.94f:.33f;
+        if(move==Push) {
+            if(!surface.shoe) factor*=.68f*ramp(0.f,6.f,drive);
+            else if(part!=0) factor*=.62f;
+        }
         if(move==Drive) factor+=.143f*ramp(1.005f,1.09f,sweet);
         float damage=std::min(135.f,impulse*factor*(counter?1.32f:1.f)*(1+.21f*target.body.felt())/target.stats().toughness);
         Result result=counter?Counter:Hit;
-        Site site=part==0?Crown:first==1?(now.y<target.pose.at[Waist].y?Pelvis:Ribs):
+        Site site=part==0?Crown:line==1?(now.y<target.pose.at[Waist].y?Pelvis:Ribs):
             sideSite(std::abs(now.y-target.pose.at[Knee+side].y)<.085f?LKnee:part%2?LShin:LThigh,side);
-        if(first==2&&target.doll.active)
+        if(line==2&&target.doll.active)
             site=sideSite(length(contact-target.pose.at[Knee+side])<.12f?LKnee:
                 length(contact-target.pose.at[Ankle+side])<.10f?LAnkle:part%2?LShin:LThigh,side);
         if (covered) {
-            float weakness=first==2?target.body.leg(side):target.body.arm(shield)+.55f*target.body.arm(sideStride-shield);
+            float weakness=line==2?target.body.leg(side):target.body.arm(shield)+.55f*target.body.arm(sideStride-shield);
             bool crushed=target.balance<=impulse*(.64f+.24f*weakness);
             result=crushed?Crushed:Blocked;
             damage*=crushed?.38f:0.f;
-            if(intercept) {
-                Vec elbow=mix(previous[part].from,zone.from,fraction);
-                site=sideSite(part%2?LHand:length2(contact-elbow)<sq(.075f)?LElbow:LForearm,shield);
-            }
         }
-        if(first==2||intercept) damage=0;
+        if(intercept) {
+            Vec elbow=mix(previous[part].from,zone.from,fraction);
+            site=sideSite(part%2?LHand:length2(contact-elbow)<sq(.075f)?LElbow:LForearm,shield);
+        }
+        if(intercept||(line==2&&(move!=Chop||covered))) damage=0;
         int stun=result==Blocked?(move==Lead?10:13):result==Crushed?37:move==Lead?15:move==Chop||move==Hook?19:24;
         if(result==Hit||result==Counter) {
             if(source.punches.route!=Unlinked) stun=boxing[source.punches.route].hitstun;
         }
         if (counter&&!covered) stun+=6;
         int advantage=stun-source.remaining()+1;
-        earliest={result,move,part==0?Skull:Region(first),index,0,advantage,damage,impulse,contact,site,fraction,source.punches.route,stun};
+        earliest={result,move,part==0?Skull:Region(line),index,0,advantage,damage,impulse,contact,site,fraction,source.punches.route,stun};
         Vec relativeStep=now-before-((zone.from+zone.to)-(previous[part].from+previous[part].to))*.5f;
         earliest.travel=unit(fittedJab?surface.relativeStep:relativeStep,source.forward);
         earliest.strikingPart=surface.strikingPart;
@@ -529,8 +888,10 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
 void Fight::report(Impact impact) {
     impact.frame=frame;
     bool simultaneous=last.frame==frame&&last.hits>0&&impact.hits>0&&last.attacker!=impact.attacker;
-    trade=simultaneous?last:Impact{};
+    bool sameTick=last.frame==frame&&last.attacker!=impact.attacker&&last.result!=Quiet;
+    trade=sameTick?last:Impact{};
     last=impact;
+    if(sameTick&&last.result==Miss&&trade.result!=Miss) std::swap(last,trade);
     if(simultaneous) {
         if((trade.result==Knockout&&last.result!=Knockout)||
            ((trade.result==Knockout)==(last.result==Knockout)&&trade.damage>last.damage)) std::swap(last,trade);
@@ -542,6 +903,7 @@ void Fight::report(Impact impact) {
 }
 static void cancelMove(Fighter &fighter) {
     fighter.fromClinch=false;
+    fighter.rebound={};
     fighter.jabDeflection={};
     fighter.punches={};
     fighter.move=Idle; fighter.stateAge=0; fighter.connected=true; fighter.guarding=false;
@@ -553,20 +915,20 @@ void Fighter::interrupt() {
     if(tripFoldTicks<tripFoldFrames) tripFoldTicks=0;
     cancelMove(*this);buffer=0;
 }
-static void distribute(Fighter &source,Fighter &target,const Impact &impact) {
+static void distribute(Fighter &source,Fighter &target,const Impact &impact,float injury) {
     Body &striker=source.body,&receiver=target.body;
     int side=leadHand(impact.move)?source.leadSide():sideStride-source.leadSide();
     striker.stress(.10f+impact.impulse*.0026f);
     receiver.stress(.16f+impact.impulse*.0068f);
     bool blocked=impact.result==Blocked||impact.result==Crushed;
-    float force=impact.impulse*injuryScale;
+    float force=impact.impulse*injuryScale*injury;
     float recoil=force*.55f;
     if (isPunch(impact.move)) {
         striker.loadFinger(side,impact.strikingPart,recoil*(blocked?1.15f:.90f));
         striker.load(sideSite(LHand,side),recoil*(blocked?.54f:.32f));
         striker.load(sideSite(LWrist,side),recoil*.52f);
         striker.load(sideSite(LElbow,side),recoil*.16f);
-    } else if(impact.move==ShortKnee) {
+    } else if(impact.move==ShortKnee||(impact.move==Push&&!impact.shoe)) {
         striker.load(sideSite(LKnee,side),recoil*(blocked?.41f:.17f));
     } else {
         striker.load(sideSite(LFoot,side),recoil*(blocked?.66f:.30f));
@@ -584,6 +946,11 @@ static void distribute(Fighter &source,Fighter &target,const Impact &impact) {
         receiver.load(sideSite(LShoulder,arm),load*.27f);
         receiver.load(sideSite(LWrist,arm),load*.37f);
         if(impact.site!=sideSite(LHand,arm)) receiver.load(sideSite(LHand,arm),load*.22f);
+    } else if(impact.site==LForearm||impact.site==RightForearm||impact.site==LElbow||impact.site==RightElbow||
+              impact.site==LHand||impact.site==RightHand) {
+        int arm=impact.site>=RightShoulder?sideStride:0;
+        receiver.load(sideSite(LUpper,arm),load*.39f);
+        receiver.load(sideSite(LShoulder,arm),load*.27f);
     } else if (impact.region==Skull) {
         if(eyeSite(impact.site)) receiver.load(Crown,load*.78f);
         receiver.load(Cervical,load*.42f);
@@ -607,7 +974,13 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         Vec hip=source.pose.at[Hip+rear];
         source.contactPoint=source.pose.at[Ankle+rear]-hip;
         source.contactKnee=source.pose.at[Knee+rear]-hip;
+        if(source.fromClinch&&impact.move==ShortKnee) source.aim=source.pose.at[Knee+rear];
         if(impact.move==Push) source.contactShoe=source.pose.rotation[Ankle+rear];
+        if(impact.move==Chop&&!target.doll.active) {
+            Vec away=unit(source.pose.at[Knee+rear]-impact.point,-source.forward);
+            float speed=impact.impulse/(source.stats().kg*moves[impact.move].mass);
+            source.rebound=unit(away*.8f-impact.travel)*std::min(speed*.75f,3.4f);
+        }
     } else if(impact.move==Hook) {
         int lead=source.leadSide();
         Vec shoulder=source.pose.at[Shoulder+lead];
@@ -627,6 +1000,7 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         impact.gap=std::max(0,fight.frame-prior.frame-prior.stunFrames);
         impact.trap=prior.result==Blocked&&impact.result==Counter&&target.move==Lead&&target.phase()==Windup&&target.stateAge+1==impact.gap;
     }
+    impact.damage*=fight.tuning.scale(Tuning::Damage);
     if(!block) {
         bool combo=sameSide&&target.stun&&prior.hits>0;
         impact.hits=combo?prior.hits+1:1;
@@ -634,9 +1008,9 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
     }
     fight.react(impact);
     float previous=target.body.injury(impact.site);
-    distribute(source,target,impact);
+    distribute(source,target,impact,fight.tuning.scale(Tuning::Injury));
     impact.localDamage=target.body.injury(impact.site)-previous;
-    target.takeDamage(impact.damage);
+    target.takeDamage(impact.damage,fight.tuning.scale(Tuning::Gray));
     target.balance=std::max(0.f,target.balance-impact.impulse*(block?.64f:impact.region==Base?.89f:.33f));
     target.regen=block?51:42;
     Vec direction=source.forward;
@@ -647,7 +1021,8 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         direction=unit(travel+source.forward*std::max(0.f,.20f-approach),source.forward);
     }
     float shove=impact.impulse*(block?1.25f:2.20f);
-    if(impact.move==Push) shove*=2.75f;
+    bool bracedPush=impact.move==Push&&!isKick(target.interruptedMove);
+    if(impact.move==Push) shove*=impact.shoe?(bracedPush?2.75f:1.75f):.88f;
     if(target.doll.active) {
         auto& down=target.doll;
         Vec incoming=impact.travel*(impact.impulse/target.stats().kg);
@@ -656,13 +1031,18 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
             int leg=impact.site>=RightThigh;
             down.deflectionSpeed[leg]+=limit(incoming*3.2f,2.5f);
         }
+        if(source.downKick()) {
+            Vec away=unit(source.pose.at[Hip+sideStride-source.leadSide()]-impact.point,-source.forward);
+            float speed=impact.impulse/(source.stats().kg*moves[impact.move].mass);
+            source.rebound=unit(away*.4f-impact.travel)*std::min(speed*.63f,3.4f);
+        }
         int pending=int(std::ceil((riseTime-std::max(0.f,down.ground))/stepTime));
         if(down.rollTime>=0&&down.rollTime<rollDuration) pending+=int(std::ceil((rollDuration-down.rollTime)/stepTime));
         int remaining=(pending+slices-1)/slices;
         impact.advantage=std::max(impact.stunFrames,remaining)-source.remaining()+1;
     } else {
         target.velocity+=direction*(shove/target.stats().kg);
-        target.velocity=limit(target.velocity,impact.move==Push?3.46f:2.72f);
+        target.velocity=limit(target.velocity,bracedPush?3.46f:2.72f);
     }
     source.velocity-=direction*(shove*(block?.61f:.24f)/source.stats().kg);
     int stun=impact.stunFrames+1;
@@ -688,18 +1068,18 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         target.swayBack*=back;
         target.neckSnap*=back;
         target.recoil*=back;
-        target.twist=std::clamp(moment*2.4f,-.52f,.52f)*load;
-        target.lean=-.47f*lateral*load;
+        target.twist=std::clamp(moment*3.4f,-.72f,.72f)*load;
+        target.lean=-.54f*lateral*load;
     }
     if (target.vitality<=0||target.body.critical()) impact.result=Knockout;
     int hitstop=impact.result==Knockout?10:(block||hook)?3:impact.move==Lead?4:7;
     fight.freeze=std::max(fight.freeze,hitstop);
     fight.report(impact);
 }
-void Fighter::takeDamage(float damage) {
+void Fighter::takeDamage(float damage,float gray) {
     float lost=std::min(damage,vitality);
     vitality-=lost;
-    recoverable=vitality>0?std::min(24.f,recoverable+.30f*lost):0.f;
+    recoverable=vitality>0?std::min(24.f,recoverable+gray*lost):0.f;
 }
 void Fight::checkFinish() {
     if (winner>=0) return;
@@ -737,6 +1117,22 @@ static void breakHold(Fight &fight) {
     for (auto &fighter:fight.player) {
         fighter.interrupt();fighter.stun=11;fighter.velocity=-fighter.forward*1.6f;
     }
+    if(move==Sasae&&fight.tie.age>0) {
+        Fighter &thrower=fight.player[owner];
+        thrower.interruptedMove=Sasae;
+        int lead=thrower.leadSide()/sideStride;
+        Vec away=unit(thrower.pos-fight.player[1-owner].pos,-thrower.forward);
+        thrower.velocity=away*1.6f;
+        for(int foot:{0,1}) {
+            FootPlant &plant=thrower.feet[foot];
+            int ankle=Ankle+foot*sideStride;
+            if(foot!=lead) {
+                plant.position=flat(thrower.pose.at[ankle]);
+                plant.heading=unit(flat(thrower.pose.rotation[ankle].z),plant.heading);
+            }
+            plant.phase=1;
+        }
+    }
     fight.tie={}; fight.freeze=4;
     fight.report({Broken,move,Torso,owner,0,0,0,0,(fight.player[0].pos+fight.player[1].pos)*.5f+up*1.25f});
 }
@@ -746,7 +1142,10 @@ static void handleTie(Fight &fight) {
     bool escape=(other.pressed&Throw);
     if (tie.age<Tie::escapeFrames&&escape) { breakHold(fight); return; }
     if(tie.move==Clinch) {
-        if(owner.pressed&Throw) tie.choice=Trip;
+        if(owner.pressed&Throw) {
+            bool forward=dot(other.pos-owner.pos,fight.axis)>0;
+            tie.choice=readMove(Throw,owner.input,forward)==FootSweep?FootSweep:Trip;
+        }
         else if(owner.pressed&Low) tie.choice=ShortKnee;
         else if(owner.judoka()&&(owner.pressed&Jab)) tie.choice=FootSweep;
         else if(owner.judoka()&&(owner.pressed&Cross)) tie.choice=ShoulderThrow;
@@ -754,7 +1153,7 @@ static void handleTie(Fight &fight) {
         if(++tie.age<=Tie::escapeFrames) return;
         if(tie.age>Tie::choiceFrames) {breakHold(fight);return;}
         if(tie.choice==Idle) return;
-        if(tie.choice==ShoulderThrow) {
+        if(tie.choice!=ShortKnee) {
             Pose first=fight.displayPose(0);
             fight.player[1].pose=fight.displayPose(1);
             fight.player[0].pose=first;
@@ -777,10 +1176,18 @@ static void handleTie(Fight &fight) {
                 tie.anchor=(owner.pos+other.pos)*.5f;
                 for(int index:{0,1}) for(int foot:{0,1}) tie.soles[index][foot]=fight.player[index].pose.at[Ankle+foot*sideStride];
             }
-            owner.balance=std::max(0.f,owner.balance-moves[tie.move].cost);
+            owner.balance=std::max(0.f,owner.balance-moves[tie.move].cost*fight.tuning.scale(Tuning::Cost));
             if(escape) breakHold(fight);
         }
         return;
+    }
+    if(tie.move==Sasae&&tie.age==Tie::blockFrame) {
+        int planted=owner.leadSide();
+        float floor=soleHeight(owner.pose.rotation[Ankle+planted],fight.rigs[owner.id],planted!=0);
+        if(owner.pose.at[Ankle+planted].y>floor+.006f||std::abs(sasaeGap(fight))>.008f) {
+            breakHold(fight);
+            return;
+        }
     }
     if(tie.age<tie.duration()) {
         if(tie.age==tie.duration()-1) {
@@ -795,6 +1202,12 @@ static void handleTie(Fight &fight) {
         return;
     }
     bool sweep=tie.move==FootSweep,shoulder=tie.move==ShoulderThrow;
+    if(fight.gripAge>0) {
+        Pose pose=fight.displayPose(0);
+        fight.player[1].pose=fight.displayPose(1);
+        fight.player[0].pose=pose;
+        fight.gripAge=0;
+    }
     Vec velocity=(other.pose.at[Root]-tie.priorRoot)*ticksPerSecond;
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
@@ -803,17 +1216,17 @@ static void handleTie(Fight &fight) {
         other.doll.shoeSpeed[foot]=(other.doll.shoes[foot]-tie.priorShoes[foot])*ticksPerSecond;
         other.doll.handSpeed[foot]=(other.doll.hands[foot]-tie.priorWrists[foot])*ticksPerSecond;
     }
-    other.doll.landingDamage=(sweep?32.f:shoulder?58.f:tie.move==Turn?49.f:39.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?32.f:shoulder?58.f:tie.move==Sasae?42.f:39.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
-    owner.velocity=-direction*(sweep?.43f:1.36f);
+    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:1.36f);
     for(int foot:{0,1}) {
         int ankle=Ankle+sideStride*foot;
         FootPlant &plant=owner.feet[foot];
         plant={};plant.position=flat(owner.pose.at[ankle]);
         plant.heading=unit(flat(owner.pose.rotation[ankle].z),owner.forward);
     }
-    owner.stun=sweep?11:shoulder?22:Tie::releaseStun;
+    owner.stun=sweep?11:shoulder?22:tie.move==Sasae?13:Tie::releaseStun;
     fight.tie={};
 }
 static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
@@ -837,8 +1250,55 @@ static bool holdPushSupport(const Fighter &fighter,const Fighter &other,const Ri
     Vec pivot=support.position+support.heading*(.149f*fighter.stats().height/1.8f);
     return clearOfShoes(pivot,other,.215f);
 }
+static float guardClearance(const Fighter &fighter,const Rig &rig,Vec head,int hand,Vec axis) {
+    const auto &pose=fighter.pose;
+    if(length2(pose.fist(hand*sideStride)-head)>sq(.28f)) return 0;
+    auto shape=handShape(rig,pose,hand);
+    float depth=0;
+    for(auto& feature:jab::roster[fighter.id].head) if(feature.radius>0) {
+        Vec point=head+pose.rotation[Head]*feature.center*.001f;
+        for(auto& part:shape) {
+            Vec delta=closest(point,part.from,part.to)-point;
+            float radius=feature.radius*.001f+part.radius+.009f;
+            float gap=sq(radius)-length2(delta);
+            if(gap<=0) continue;
+            float along=std::max(0.f,dot(axis,delta));
+            depth=std::max(depth,std::sqrt(sq(along)+gap)-along);
+        }
+    }
+    return depth;
+}
+static void clearGuard(Fighter &fighter,const Rig &rig,const Fighter &other,const Pose &prior) {
+    auto &pose=fighter.pose;
+    bool watching=other.doll.active&&(fighter.move==Idle||fighter.move==Chop||fighter.downKick());
+    if(!watching&&(fighter.block<=0||fighter.move!=Idle)) return;
+    Vec head=jab::head(pose,fighter.id);
+    if(watching) {
+        for(int hand:{0,1}) {
+            int side=hand*sideStride;
+            Vec out=cross(up,fighter.forward)*(hand?-1.f:1.f);
+            Vec axis=unit(out+fighter.forward*.3f);
+            for(int pass=0;pass<2;pass++) {
+                float depth=guardClearance(fighter,rig,head,hand,axis);
+                if(depth<=0) break;
+                Vec pole=pose.at[Elbow+side]-pose.at[Shoulder+side];
+                guideArm(pose,rig,side,pose.fist(side)+axis*std::min(.055f,depth),pole,1);
+            }
+        }
+    } else {
+        float gap=std::max(guardClearance(fighter,rig,head,0,fighter.forward),guardClearance(fighter,rig,head,1,fighter.forward));
+        float tuck=std::min(.37f,gap/.081f)*fighter.block*(1-fighter.duck);
+        auto &neck=pose.rotation[Neck];
+        Vec axis=cross(up,fighter.forward);
+        float priorBend=std::atan2(dot(axis,cross(prior.rotation[Neck].y,neck.y)),dot(prior.rotation[Neck].y,neck.y));
+        float bend=std::clamp(tuck,std::max(0.f,priorBend-.035f),std::max(0.f,priorBend+.042f));
+        if(bend>0) neck=turnAround(axis,-bend)*neck;
+    }
+}
 void Fight::tick(uint16_t first,uint16_t second) {
-    bufferCommand(player[0],first,axis); bufferCommand(player[1],second,axis);
+    Vec toward=player[1].pos-player[0].pos;
+    bufferCommand(player[0],first,axis,toward);
+    bufferCommand(player[1],second,axis,-toward);
     if (freeze) { freeze--; return; }
     std::optional<std::array<Pose,2>> prior;
     if(flowing) prior.emplace(std::array<Pose,2>{player[0].pose,player[1].pose});
@@ -852,20 +1312,17 @@ void Fight::tick(uint16_t first,uint16_t second) {
         return;
     }
     if (tie.owner!=-1) handleTie(*this);
-    if(tie.move==Clinch) gripAge=std::min(tie.age,Tie::escapeFrames);
-    else if(tie.move==Trip) {
-        if(tie.age>Tie::escapeFrames/2) gripAge=std::min(gripAge+2,Tie::escapeFrames);
-    } else gripAge=std::max(0,gripAge-1);
+    gripAge=tie.owner>=0?0:std::max(0,gripAge-1);
     Vec kneeStart[2];
     for(int index:{0,1}) {
         auto &fighter=player[index];
         auto &opponent=player[1-index];
         fighter.pressed=0;
         if(fighter.tripFoldTicks>0) fighter.tripFoldTicks--;
-        beginFrame(fighter,opponent,rigs[opponent.id],winner<0&&tie.owner<0);
+        beginFrame(fighter,opponent,rigs[opponent.id],winner<0&&tie.owner<0,tuning);
         if(fighter.recoverable>0&&winner<0&&tie.owner<0&&!fighter.doll.active&&fighter.move==Idle&&
            !fighter.stun&&!fighter.guardStun&&frame-lastContact.frame>=2*ticksPerSecond&&separation()>=1.70f) {
-            float recovered=std::min(fighter.recoverable,6.f/ticksPerSecond);
+            float recovered=std::min(fighter.recoverable,float(tuning.value[Tuning::Healing])/ticksPerSecond);
             fighter.vitality=std::min(maxVitality,fighter.vitality+recovered);
             fighter.recoverable-=recovered;
         }
@@ -877,6 +1334,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if(fighter.move==ShortKnee) kneeStart[index]=tip(fighter,fighter.pose);
     }
     for(int index:{0,1}) if(player[index].move==ShortKnee) prepareKneeCounter(player[index],player[1-index]);
+    Pose initial[]={player[0].pose,player[1].pose};
     for (int slice=0;slice<slices;slice++) {
         Vec priorPosition[2]={player[0].pos,player[1].pos};
         if(tie.owner>=0) placeClinch(*this,tie.motionAge(tie.age-1+(slice+1.f)/slices));
@@ -884,7 +1342,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for (int index:{0,1}) {
             Fighter &fighter=player[index];
             if (fighter.doll.active) solveDoll(index,index?-line:line,slice);
-            else if (tie.owner<0) advance(fighter,axis,index?-line:line,slice,winner<0);
+            else if (tie.owner<0) advance(fighter,axis,index?-line:line,slice,winner<0,tuning);
         }
         checkFinish();
         if(tie.owner<0) {
@@ -897,11 +1355,20 @@ void Fight::tick(uint16_t first,uint16_t second) {
         Vec approach=player[0].velocity-player[1].velocity;
         float forecast=separation()-std::clamp(dot(unit(line),approach)*.115f,0.f,.32f);
         float turnRate=-dot(approach,cross(up,line))/std::max(.25f,length2(line));
+        const FootPlant leadFeet[]={player[0].feet[player[0].leadSide()/sideStride],player[1].feet[player[1].leadSide()/sideStride]};
         for (int index:{0,1}) {
             Fighter &fighter=player[index];
             fighter.reactionAge=std::min(100.f,fighter.reactionAge+1.f/slices);
             if(tie.owner>=0||(fighter.doll.active&&fighter.doll.ground>=bracePlant&&fighter.doll.ground<1.2f)) continue;
+            if(last.result==Broken&&fighter.interruptedMove==Sasae&&fighter.stun&&fighter.reactionAge<=10) {
+                fighter.face(index?-line:line,.033f);
+                continue;
+            }
             float rate=turnRate;
+            if(fighter.enterTurn>0&&isGrab(fighter.move)&&fighter.stateAge<fighter.enterTurn) {
+                float turn=dot(unit(index?-line:line),cross(up,fighter.forward));
+                rate=std::copysign(5.6f,turn);
+            }
             if(fighter.move==Idle&&!fighter.doll.active) {
                 Vec toward=unit(index?-line:line);
                 rate+=dot(toward,cross(up,fighter.forward))*8.f;
@@ -912,15 +1379,24 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 Vec heel=fighter.interrupted.at[Ankle+fighter.leadSide()];
                 fighter.recoverPushPivot=hold&&clearOfShoes(heel,other,.15f);
             }
-            fighter.plant(forecast,fighter.doll.active&&fighter.doll.ground<bracePlant,hold,rate);
+            fighter.plant(forecast,fighter.doll.active&&fighter.doll.ground<bracePlant,hold,rate,
+                          fighter.stats().lead==other.stats().lead?nullptr:&leadFeet[1-index]);
+            if(other.doll.active&&!fighter.doll.active) {
+                int lead=fighter.leadSide()/sideStride;
+                stepAround(other,fighter.feet[lead],1.42f*fighter.stats().lead);
+                stepAround(other,fighter.feet[1-lead],0);
+            }
         }
         float time=(slice+1.f)/slices;
         Pose next=animate(0,time);
         player[1].pose=animate(1,time);
         player[0].pose=next;
         if(tie.move==ShoulderThrow) shoulderGrip(old,tie.motionAge(tie.age-1+time));
-        if(tie.move==Turn) turnLift(tie.age-1+time);
+        if(tie.move==Sasae) propStep(tie.age-1+time);
         for(int index:{0,1}) guideTripLeg(index,time);
+        if(tie.move==Sasae) sasaeGrip(old,tie.age-1+time);
+        else if(tie.owner>=0&&tie.move!=ShoulderThrow)
+            for(int index:{0,1}) holdArms(index,old[index],old[1-index]);
         float retract[2];
         for(int index:{0,1}) retract[index]=shoeObstruction(player[index],player[1-index],rigs[player[index].id],old[index]);
         alignGaze();
@@ -933,25 +1409,51 @@ void Fight::tick(uint16_t first,uint16_t second) {
             Basis prior=old[index].rotation[Head];
             float delta=length(head.z-prior.z);
             if(delta>.074f) head=blendBasis(prior,head,.074f/delta);
+            if(!fighter.doll.active) {
+                if(tie.owner<0&&pin.owner<0) clearGuard(fighter,rigs[fighter.id],player[1-index],old[index]);
+                seatHead(rigs[fighter.id],fighter.pose);
+            }
             clearRaisedShoe(fighter,rigs[fighter.id],old[index],retract[index]);
             continueStrike(fighter,rigs[fighter.id],old[index],kneeStart[index]);
         }
+        separateKicks(*this,old);
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
+        for(int index:{0,1}) {
+            auto &body=player[index];
+            jointLimits(body,rigs[body.id],body.pose,old[index],initial[index]);
+        }
         if (winner>=0||tie.owner>=0||freeze) continue;
         Impact impacts[2]={testContact(*this,0,old),testContact(*this,1,old)};
+        Contact clash=sweepClash(*this,old);
+        Contact check[2]={checkPush(*this,old,0),checkPush(*this,old,1)};
+        float jam=std::min(check[0].fraction,check[1].fraction);
+        if(jam<=1&&jam<clash.fraction&&jam<=impacts[0].fraction&&jam<=impacts[1].fraction) {
+            int first=check[0].fraction<=check[1].fraction?0:1;
+            float impulse=jamPush(*this,old,first,check[first],slice);
+            report({Clash,Push,Base,first,0,0,0,impulse,check[first].point,SiteCount,jam});
+            impacts[first]={};
+            int other=1-first;
+            if(check[other].fraction<=1&&check[other].fraction<=impacts[other].fraction) {
+                jamPush(*this,old,other,check[other],slice);
+                continue;
+            }
+            if(!impacts[other].result) continue;
+            impacts[other]=testContact(*this,other,old);
+        } else if(clash.fraction<=1&&
+           (player[0].phase()==Windup||clash.fraction<=impacts[0].fraction)&&
+           (player[1].phase()==Windup||clash.fraction<=impacts[1].fraction)) {
+            meetStrike(*this,old,clash,slice);
+            continue;
+        }
         bool yielding[2]{};
-        for(int index:{0,1}) if(impacts[index].result&&player[index].phase()==Windup) {
+        for(int index:{0,1}) {
             Fighter &source=player[index];
+            if(!impacts[index].result||source.phase()!=Windup||source.move==Push||source.move==Hook) continue;
+            if(source.downKick()&&player[1-index].doll.active) continue;
             int ankle=Ankle+sideStride-source.leadSide();
             Vec intended=source.pose.at[ankle];
-            if(source.move==Hook) {
-                int side=source.leadSide();
-                float fraction=impacts[index].fraction;
-                Vec target=mix(old[index].fist(side),source.pose.fist(side),fraction);
-                Vec pole=old[index].at[Elbow+side]-source.pose.at[Shoulder+side];
-                guideArm(source.pose,rigs[source.id],side,target,pole,1);
-            } else stopAt(source.pose,old[index],impacts[index].fraction);
-            if(source.move==Round&&source.phase()==Windup) {
+            stopAt(source.pose,old[index],impacts[index].fraction);
+            if(source.move==Round&&!source.downKick()&&player[1-index].move!=Push) {
                 Capsule shin=strikingLeg(source,source.pose);
                 Vec lever=shin.from-shin.to;
                 float leverage=sat(dot(impacts[index].point-shin.to,lever)/std::max(.0001f,length2(lever)));
@@ -973,7 +1475,15 @@ void Fight::tick(uint16_t first,uint16_t second) {
             int owner=grab1?1:0;
             tie={};tie.owner=owner;tie.move=player[owner].move;
             tie.anchor=(player[0].pos+player[1].pos)*.5f;tie.direction=player[owner].forward;
-            bool tech=player[1-owner].move>=Trip && player[1-owner].stateAge<6;
+            auto& grabber=player[owner];
+            if(tie.move==Clinch&&grabber.buffer) {
+                Move next=grabber.pending;
+                if(isGrab(next)) tie.choice=next==FootSweep?FootSweep:Trip;
+                else if(next==Chop) tie.choice=ShortKnee;
+                else if(grabber.judoka()&&next==Lead) tie.choice=FootSweep;
+                else if(grabber.judoka()&&next==Drive) tie.choice=ShoulderThrow;
+            }
+            bool tech=isGrab(player[1-owner].move) && player[1-owner].stateAge<6;
             for(int index:{0,1}) {
                 auto &fighter=player[index];
                 tie.origin[index]=fighter.pos;tie.heading[index]=fighter.forward;
@@ -998,7 +1508,9 @@ void Fight::tick(uint16_t first,uint16_t second) {
                     }
                 }
                 if(fighter.fromClinch) guideClinchHand(index,fighter.stateAge+time);
+                bool knee=tie.move==Clinch&&fighter.fromClinch&&fighter.move==ShortKnee;
                 fighter.interrupt();fighter.velocity={};
+                if(knee) fighter.interruptedMove=ShortKnee;
             }
             if (tech) breakHold(*this); else report(impacts[owner]);
             break;
@@ -1021,7 +1533,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             fighter.stateAge++;
             if(fighter.fromClinch) guideClinchHand(index,fighter.stateAge);
             if (!fighter.connected && fighter.stateAge==fighter.start(fighter.move)+moves[fighter.move].active) {
-                if(fighter.move==Chop&&fighter.lowAngle>0) {
+                if(fighter.downKick()) {
                     int rear=sideStride-fighter.leadSide();
                     fighter.contactPoint=fighter.pose.at[Ankle+rear]-fighter.pose.at[Hip+rear];
                     fighter.contactKnee=fighter.pose.at[Knee+rear]-fighter.pose.at[Hip+rear];

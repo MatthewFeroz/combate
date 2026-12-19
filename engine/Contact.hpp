@@ -5,6 +5,7 @@ namespace fl {
 using HandShape=std::array<Capsule,20>;
 HandShape handShape(const Rig &rig,const Pose &pose,int hand);
 std::array<Capsule,4> gripTargets(const Fighter &fighter,const Pose &pose);
+float sasaeGap(const Fight &fight);
 bool secureGrip(const Fight &fight,int index,Vec &point);
 Site faceSite(const Rig &rig,const Pose &pose,Vec point);
 struct Contact {
@@ -13,7 +14,13 @@ struct Contact {
     bool shoe=false;
     int strikingPart=-1,guardPart=-1;
     Vec fistStep{},relativeStep{};
+    std::array<float,2> thighShare{};
+    float thighWeight=0;
+    Vec normal{};
 };
+Capsule lowerTorso(const Pose &pose,int id,Vec hip);
+Contact sweepClash(const Fight &fight,const Pose (&prior)[2]);
+Contact checkPush(const Fight &fight,const Pose (&prior)[2],int index);
 Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
     const Fighter &target,const Rig &opponent,const Pose &from,int zone);
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,

@@ -52,10 +52,11 @@ void Footwork::read(uint16_t keys,float balance) {
     if(held>=3||burst) window=0;
 }
 
-void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
+void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const FootPlant *opposingLead) {
     float scale=stats().height/1.8f;
     int lead=leadSide()/sideStride;
     bool kick=isKick(move);
+    bool pivot=isGrab(move)&&stateAge<enterTurn;
     float speed=length(velocity);
     float stride=ramp(.25f,1.65f,speed);
     float lane=1-ramp(.84f,1.08f,gap);
@@ -95,6 +96,13 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
         Vec center=pos+yaw(turn*.5f)*velocity*look;
         float sign=index==lead?1.f:-1.f;
         Vec separation=(center+yaw(turn)*(desired[index]-pos)-anchor)*sign;
+        if(index==lead&&opposingLead) {
+            Vec offset=separation+anchor-flat(opposingLead->position)+(heading[index]-opposingLead->heading)*.11f;
+            Vec lateral=cross(up,facingNext);
+            float conflict=.18f+dot(offset,lateral);
+            float weight=1-ramp(.14f,.32f,std::abs(dot(offset,facingNext)));
+            separation-=lateral*(std::clamp(conflict,0.f,.09f)*weight);
+        }
         float depth=std::clamp(dot(separation,facingNext),scale*.294f,scale*.719f);
         float width=std::clamp(dot(separation,side),scale*.196f,scale*.52f);
         Vec span=facingNext*depth+side*width;
@@ -107,14 +115,24 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
         float hand=index?-1.f:1.f;
         float depth=(id?.218f:.253f)*(index==lead?1.f:-1.f)*(1-.085f*stride);
         float width=(id?.171f:.148f)-(index==lead?.032f*lane:0.f);
+        float split=index==lead&&opposingLead?1-ramp(.87f,1.04f,gap):0;
+        if(split>0) {
+            float oldWidth=width;
+            width=mix(width,id?.26f:.06f,split);
+            if(gap>.76f) {
+                float ahead=gap/scale-depth;
+                float arc=ahead-std::sqrt(std::max(.05f,sq(ahead)+sq(oldWidth)-sq(width)));
+                depth+=arc*ramp(.76f,.90f,gap);
+            }
+        }
         desired[index]=pos+(across*(hand*width)+forward*depth)*scale;
-        heading[index]=yaw(hand*(index==lead?.06f:id?.49f:.76f))*forward;
+        heading[index]=yaw(hand*(index==lead?mix(.06f,id?.26f:-.18f,split):id?.49f:.76f))*forward;
         if(reset||(kick&&index!=lead&&stateAge>=start(move)-2&&stateAge<=start(move)+moves[move].active)) {
             foot={};foot.position=desired[index];foot.heading=heading[index];
             continue;
         }
         if(!foot.grounded()) {
-            if(move==Idle) {
+            if(move==Idle||pivot) {
                 float remaining=foot.duration*(1-foot.phase);
                 Vec predicted=landing(index,remaining);
                 predicted=foot.origin+limit(predicted-foot.origin,std::min(.422f*scale,foot.duration*3.15f));
@@ -147,18 +165,38 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
         foot.origin=flat(foot.position);foot.destination=flat(destination);
         foot.startHeading=foot.heading;foot.endHeading=heading[index];
         foot.phase=0;foot.duration=duration;
-        foot.walking=move==Idle;
+        foot.walking=move==Idle||pivot;
         foot.rise=scale*(foot.walking?std::clamp(.014f+span*.073f,.018f,.048f):std::clamp(.022f+span*.135f,.025f,.086f));
         if(foot.walking) foot.rise*=1-.49f*std::max(0.f,index?-limp:limp);
     };
-    if(move!=Idle && stateAge<start(move)+moves[move].active) {
+    if(move!=Idle&&!pivot&&stateAge<start(move)+moves[move].active) {
         float progress=ramp(1,start(move)+1,stateAge);
         Vec shift=forward*(stepDistance*(1-progress))+velocity*.049f;
         int rear=1-lead;
+        if(fromClinch&&move==ShortKnee&&stateAge==0) {
+            Vec base=feet[lead].position;
+            Vec outside=across*stats().lead;
+            float lane=std::clamp(dot(base-pos,outside),.13f*scale,(opposingLead?.28f:.18f)*scale);
+            Vec anchor=pos+outside*lane-forward*(.055f*scale);
+            step(lead,base+limit(anchor-base,.268f*scale),3.75f/ticksPerSecond);
+            return;
+        }
+        if(isGrab(move)&&stateAge>=std::max(1,enterTurn)&&gap<.88f) {
+            float support=length(flat(feet[lead].position-pos-forward*gap));
+            float remaining=(start(move)+1.f-stateAge)/ticksPerSecond;
+            if(support>.64f*scale&&remaining>.073f) {
+                float duration=std::min(.11f,remaining);
+                Vec plant=desired[lead]+shift;
+                step(lead,feet[lead].position+limit(plant-feet[lead].position,duration*3.8f),duration);
+                return;
+            }
+        }
         if(!kick&&length(feet[rear].position-pos-shift)>.484f*scale&&stateAge<start(move)-3) {
             step(rear,desired[rear]+shift*.74f,.089f);
-        } else if(stateAge==0&&(stepDistance>.028f||urgency[lead]>.10f)) {
-            float duration=kick?(move==Chop?4.f:5.f)/ticksPerSecond:std::clamp((start(move)-2.f)/60,.107f,.165f);
+        } else if(stateAge==enterTurn&&(stepDistance>.028f||urgency[lead]>.10f)) {
+            float duration=std::clamp((start(move)-2.f)/60,.107f,.165f);
+            if(kick) duration=(move==Chop?4.f:5.f)/ticksPerSecond;
+            if(isGrab(move)&&enterTurn>0) duration=.128f;
             Vec plant=desired[lead]+shift;
             if(kick) plant-=forward*(.115f*scale);
             step(lead,plant,duration);
@@ -169,7 +207,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate) {
     }
     int next=urgency[0]>urgency[1]?0:1;
     if(kick) return;
-    if(move!=Idle) {
+    if(move!=Idle&&!pivot) {
         if(urgency[next]>.049f) step(next,desired[next]+limit(velocity*stepTimeSpan*1.36f,.247f),stepTimeSpan);
         return;
     }

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "stop-in-jab-range",
+      "gap_m": 1.40,
+      "ticks": 75,
+      "attacker": [{"tick": 28, "press": ["jab"]}],
+      "defender": [{"tick": 1, "until": 13, "press": ["forward"]}],
+      "expect": {"events": ["hit"]}
+    },
+    {
+      "name": "reverse-out-of-range",
+      "gap_m": 1.40,
+      "ticks": 75,
+      "attacker": [{"tick": 28, "press": ["jab"]}],
+      "defender": [
+        {"tick": 1, "until": 13, "press": ["forward"]},
+        {"tick": 14, "until": 35, "press": ["back"]}
+      ],
+      "expect": {"events": ["miss"], "no_damage": true}
+    },
+    {
+      "name": "lateral-reversals",
+      "gap_m": 1.95,
+      "ticks": 88,
+      "attacker": [
+        {"tick": 1, "until": 11, "press": ["near"]},
+        {"tick": 12, "until": 22, "press": ["far"]},
+        {"tick": 23, "until": 33, "press": ["near"]},
+        {"tick": 34, "until": 44, "press": ["far"]}
+      ],
+      "defender": [
+        {"tick": 9, "until": 18, "press": ["forward"]},
+        {"tick": 19, "until": 28, "press": ["back"]}
+      ],
+      "expect": {"events": [], "no_damage": true, "max_knee_step_mm": 75}
+    }
+  ]
+}

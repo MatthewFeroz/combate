@@ -16,6 +16,7 @@ using Keys=uint16_t;
 
 Rig rigs[2];
 int problems=0;
+bool clipInputs=false;
 
 std::string text(const char *format,...) {
     char data[320];
@@ -32,9 +33,7 @@ void problem(const std::string &message) {
 bool loadRig(const char *path,Rig &rig) {
     std::FILE *file=std::fopen(path,"rb");
     if(!file) return false;
-    uint32_t counts[2];
-    bool complete=std::fread(counts,sizeof counts,1,file)==1&&std::fread(&rig,sizeof rig,1,file)==1&&
-        std::fseek(file,0,SEEK_END)==0&&std::ftell(file)==long(sizeof counts+sizeof rig)+long(counts[0])*48+long(counts[1])*4;
+    bool complete=std::fread(&rig,sizeof rig,1,file)==1&&std::fgetc(file)==EOF;
     std::fclose(file);
     return complete;
 }
@@ -78,10 +77,7 @@ std::string span(int low,int high) {return low==high?"":text("%s to %s",signedFr
 int centimeters(float meters) {return int(std::lround(meters*100));}
 
 Keys command(Move move) {
-    constexpr Keys holds[]={0,Right,Left,Duck};
-    for(Keys hold:holds) for(Keys button:buttons) if(readMove(button,button|hold,true)==move) return button|hold;
-    problem(text("no input reaches %s",moves[move].name));
-    return 0;
+    return moves[move].keys;
 }
 bool punches(Route goal,Route from,std::vector<Keys> &sequence) {
     if(size_t(from)>=std::size(boxing)||sequence.size()>std::size(boxing)) return false;
@@ -256,6 +252,7 @@ Keys properGuard(const StrikePlan &plan,const Script &attack,int patience) {
 }
 Sweep sweep(const StrikePlan &plan,Keys guard) {
     Sweep result;
+    if(clipInputs) return result;
     Script attack=taps(plan.sequence);
     int patience=2*int(plan.sequence.size());
     for(int gap=lab.nearest;gap<=lab.farthest;gap++) {
@@ -310,9 +307,9 @@ void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patie
     } else card.timings.push_back({"On block","-","","no guard stops it at the sample gap"});
     if(landed(hit.result)) {
         std::string range=measured.hit.count&&measured.hit.least!=measured.hit.most?text("%.1f to %.1f",measured.hit.least,measured.hit.most):"";
+        card.details.push_back({"Damage",text(knockout?"%.1f KO":"%.1f",hit.impact.damage),knockout?"ko":"",range});
         if(hit.impact.region==Base)
-            card.details.push_back({"Leg injury",text("%.1f",hit.impact.localDamage),"","No health loss"});
-        else card.details.push_back({"Damage",text(knockout?"%.1f KO":"%.1f",hit.impact.damage),knockout?"ko":"",range});
+            card.details.push_back({"Leg injury",text("%.1f",hit.impact.localDamage),"",""});
         if(plan.sequence.size()>1) {
             card.details.push_back({"String damage",text("%.1f",hit.stringDamage),"",text("%d punches landed",hit.landedPunches)});
             std::string opening=text("%d",std::max(0,hit.impact.gap));
@@ -387,7 +384,7 @@ Grapple grapple(int id,float gap,Hold hold) {
             if(impact.result==Broken&&!result.broken) result.broken=bout.tick;
             if(impact.attacker!=0) continue;
             if(impact.result==Grabbed&&!result.grip) result.grip=bout.tick;
-            if((impact.result==Thrown||impact.result==Knockout)&&impact.move>=Trip&&!result.landing) {
+            if((impact.result==Thrown||impact.result==Knockout)&&isGrab(impact.move)&&!result.landing) {
                 result.landing=bout.tick;
                 result.damage=impact.damage;
                 result.engine=impact.advantage;
@@ -420,6 +417,7 @@ Window breakWindow(int id,float gap,Hold hold,int anchor) {
 }
 Range grabReach(int id,Keys entry) {
     Range reach;
+    if(clipInputs) return reach;
     for(int gap=lab.nearest;gap<=lab.farthest;gap++) if(grapple(id,gap*.01f,{.entry=entry,.limit=80}).grip) reach.add(gap,0,0);
     return reach;
 }
@@ -486,7 +484,7 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
             problem(text("%s clinch input %u differs between Move Study and play",fighterNames[id],unsigned(button)));
         if(!chosen.start) continue;
         covered[chosen.finish]=true;
-        bool standing=size_t(chosen.finish)<std::size(studyCommands);
+        bool standing=chosen.finish!=Trip&&size_t(chosen.finish)<std::size(studyCommands);
         std::string name=standing?text("Clinch %s",lower(moves[chosen.finish].name).c_str()):moves[chosen.finish].name;
         Card card{slugOf(name),name,"In the clinch",{button}};
         std::string sample=text("%.2f m",gap);
@@ -511,9 +509,9 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
 }
 void groundCards(int id,Group &group) {
     int rival=1-id;
-    Keys entry=command(Trip);
-    float gap=lab.studyGap(Trip);
-    std::string setup=lower(moves[Trip].name);
+    Keys entry=command(FootSweep);
+    float gap=lab.studyGap(FootSweep);
+    std::string setup=lower(moves[FootSweep].name);
     std::string taken=text("after the opponent's %s lands",setup.c_str()),given=text("after your %s lands",setup.c_str());
 
     Grapple suffered=grapple(rival,gap,{.entry=entry});
@@ -591,13 +589,13 @@ void groundCards(int id,Group &group) {
         if(guardUp) card.timings.push_back({"Guard",text("%d F",guardUp-landing),"active","after landing, holding Guard"});
         card.details.push_back({"Sample",text("%.2f m",gap),"",taken});
         group.cards.push_back(card);
-    } else problem(text("%s does not land on %s, ground rows skipped",moves[Trip].name,fighterNames[id]));
+    } else problem(text("%s does not land on %s, ground rows skipped",moves[FootSweep].name,fighterNames[id]));
 
     for(int side:{0,1}) {
         int owner=side?rival:id;
         Grapple thrown=grapple(owner,gap,{.entry=entry});
         if(!thrown.landing||!thrown.acts[1]) {
-            problem(text("no pin setup after %s's trip",fighterNames[owner]));
+            problem(text("no pin setup after %s's sweep",fighterNames[owner]));
             continue;
         }
         int opens=0,window=0,pinned=0,escaped=0;
@@ -610,7 +608,7 @@ void groundCards(int id,Group &group) {
             window++;
         }
         if(!opens) {
-            problem(text("no pin window after %s's trip",fighterNames[owner]));
+            problem(text("no pin window after %s's sweep",fighterNames[owner]));
             continue;
         }
         if(!side) {
@@ -749,8 +747,9 @@ struct Writer {
 }
 
 int main(int count,char **arguments) {
-    if(!loadRig("assets/kai.mesh",rigs[0])||!loadRig("assets/rook.mesh",rigs[1])) {
-        std::fprintf(stderr,"frame_data: run from the project root; assets/kai.mesh and assets/rook.mesh must match fl::Rig\n");
+    clipInputs=count>1&&std::string(arguments[1])=="--clips";
+    if(!loadRig("assets/grappler.rig",rigs[0])||!loadRig("assets/striker.rig",rigs[1])) {
+        std::fprintf(stderr,"frame_data: run from the project root; assets/grappler.rig and assets/striker.rig must match fl::Rig\n");
         return 1;
     }
     lab.measure();
@@ -764,6 +763,7 @@ int main(int count,char **arguments) {
         Group strikes{"strikes","Strikes"},strings{"strings","Linked punches"},grabs{"grabs","Grabs"};
         Group clinch{"clinch","Clinch finishes"},ground{"ground","Breaks and ground"};
         for(size_t move=Idle+1;move<std::size(studyCommands);move++) {
+            if(move==Trip) continue;
             if(moves[move].height==Grab) grabs.cards.push_back(grabCard(id,Move(move)));
             else strikes.cards.push_back(strikeCard(id,Move(move)));
             covered[move]=true;
@@ -780,7 +780,7 @@ int main(int count,char **arguments) {
         for(const Group &other:roster[1-id]) for(const Card &match:other.cards) shared|=match.slug==card.slug;
         if(!shared) card.notes.insert(card.notes.begin(),text("%s only.",fighterNames[id]));
     }
-    if(count>1&&std::string(arguments[1])=="--clips") return clips();
+    if(clipInputs) return clips();
     Fighter fresh;
     Writer writer;
     writer.out+="window.FRAME_DATA={\n";

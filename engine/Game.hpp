@@ -1,19 +1,22 @@
 #pragma once
 #include "Keyboard.hpp"
+#include "Studio.hpp"
 #include <vector>
 
 namespace fl {
 enum Mode { Lab, Versus, Solo };
-enum Panel { Play, Pause, Help, Stepping, Title, Select };
+enum Panel { Play, Pause, Help, Stepping, Title, Select, Studio };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, Left, Right,
     Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
-    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
+    Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
+    Capture, OpenCapture, BrowseCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };
-constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch};
-static_assert(std::size(studyCommands)==Clinch+1);
+constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
+static_assert(std::size(studyCommands)==FootSweep+1);
 struct LabView {
     int focus=0;
     bool clay=false,catchHit=false,meter=false;
@@ -34,10 +37,14 @@ struct LabFrame {
     int cursor,recorded,think,botKeys;
     uint32_t seed;
     bool recording;
+    ReplayInput keys{};
 };
 struct Game {
     Fight fight;
     LabView view;
+    Tuning trainingTuning;
+    StudioReplay studio;
+    const Fight &displayed() const {return panel==Studio?studio.shown():fight;}
     Mode mode=Lab;
     Panel panel=Play,underlay=Play;
     Dummy dummy=Manual;
@@ -51,13 +58,14 @@ struct Game {
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
     int cursor=0,recorded=0,think=0,botKeys=0;
     uint32_t seed=3721,resets=0;
-    std::array<uint16_t,600> tape{};
+    std::array<uint16_t,Exchange::capacity> tape{};
     std::vector<LabFrame> history;
+    Exchange lastRound;
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
     static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
-    static constexpr Menu trainingItems[]={Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
+    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
     int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
     Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
     void boot(const Rig *models);
@@ -65,9 +73,10 @@ struct Game {
     void command(Menu command,int ticksBack=1);
     void tick(uint16_t first,uint16_t second,bool step=false);
     void remember();
+    Exchange exchange() const;
     const Fight &past(int ticksBack) const;
     void rewind(int ticksBack=1);
-    uint16_t opponent();
+    uint16_t opponent(int slot=1);
     bool complete() const {return wins[0]>=2||wins[1]>=2;}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}

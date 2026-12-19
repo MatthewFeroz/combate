@@ -1,0 +1,133 @@
+#include "RingsideState.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace {
+FString Zone(int32 Index) {
+    return FString::Printf(TEXT("P%d %s"),Index/fl::ZoneCount+1,UTF8_TO_TCHAR(fl::zoneNames[Index%fl::ZoneCount]));
+}
+
+void ReportRig(FString& Data,int32 Tick,const fl::Fight& Fight,const fl::FrameCheck& Frame) {
+    for(int32 Slot:{0,1}) {
+        const auto Pose=Fight.displayPose(Slot);
+        for(int32 Side:{0,1}) {
+            const auto& Joints=Frame.joints[Slot][Side];
+            const TCHAR* Suffix=Side?TEXT("r"):TEXT("l");
+            auto Segment=[&](const TCHAR* Bone,const TCHAR* Child,int32 First,fl::Vec A,fl::Vec B,float Rest) {
+                int32 Start=First+Side*fl::sideStride;
+                Data+=FString::Printf(TEXT("%d,%d,%d,%s,%s_%s,%s_%s,%.4f,%.4f,%.4f,%.4f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n"),
+                    Tick,Fight.frame,Slot+1,UTF8_TO_TCHAR(fl::athletes[Fight.player[Slot].id].name),Bone,Suffix,Child,Suffix,
+                    1000*Rest,1000*fl::length(B-A),1000*fl::length(A-Pose.at[Start]),1000*fl::length(B-Pose.at[Start+1]),
+                    A.x,A.y,A.z,B.x,B.y,B.z);
+            };
+            const auto& Arm=Joints[fl::ArmBend];
+            const auto& Leg=Joints[fl::LegBend];
+            Segment(TEXT("upperarm"),TEXT("lowerarm"),fl::Shoulder,Arm.origin,Arm.pivot,Arm.upperLength);
+            Segment(TEXT("lowerarm"),TEXT("hand"),fl::Elbow,Arm.pivot,Arm.end,Arm.lowerLength);
+            Segment(TEXT("thigh"),TEXT("calf"),fl::Hip,Leg.origin,Leg.pivot,Leg.upperLength);
+            Segment(TEXT("calf"),TEXT("foot"),fl::Knee,Leg.pivot,Leg.end,Leg.lowerLength);
+        }
+    }
+}
+
+bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,int32 Offset) {
+    const bool StudyCloth=FParse::Param(FCommandLine::Get(),TEXT("StudyCloth"));
+    const bool StudyRig=FParse::Param(FCommandLine::Get(),TEXT("StudyRig"));
+    FString Fabric=TEXT("tick,frame,slot,fighter,region,triangles,rest_cm2,mean_extension_pct,mean_compression_pct,area_above_120_pct,area_below_70_pct,peak_ratio,peak_x_m,peak_y_m,peak_z_m\n");
+    FString Rig=TEXT("tick,frame,slot,fighter,bone,child,rest_mm,fitted_mm,start_error_mm,end_error_mm,start_x_m,start_y_m,start_z_m,end_x_m,end_y_m,end_z_m\n");
+    FString Frames=TEXT("tick,frame,freeze,slot,side,elbow_deg,knee_deg,wrist_deg,ankle_deg,sole_mm,patch_mm,shared_vertices,alerts,folds,heel_weight,forefoot_weight\n");
+    FString Issues=TEXT("tick,frame,kind,from,to,material,measure,unit,severe,fold,regions,segments,x_m,y_m,z_m\n");
+    const TCHAR* Kinds[]={TEXT("bend"),TEXT("snap"),TEXT("crossing"),TEXT("mat")};
+    for(int32 Index=First-Offset;Index<=Studio.length();Index++) {
+        int32 Tick=Index+Offset;
+        const auto& Frame=Studio.audit.frames[Index];
+        const auto& Fight=Studio.frames()[Index];
+        if(!Frame.finished) return false;
+        if(StudyRig) ReportRig(Rig,Tick,Fight,Frame);
+        for(const auto& Sample:Frame.fabric) {
+            int32 Slot=Sample.region/fl::ZoneCount;
+            double Scale=100/Sample.area;
+            Fabric+=FString::Printf(TEXT("%d,%d,%d,%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.6f,%.6f,%.6f,%.6f\n"),
+                Tick,Fight.frame,Slot+1,UTF8_TO_TCHAR(fl::athletes[Fight.player[Slot].id].name),
+                UTF8_TO_TCHAR(fl::zoneNames[Sample.region%fl::ZoneCount]),Sample.triangles,10000*Sample.area,
+                Scale*Sample.extension,Scale*Sample.contraction,Scale*Sample.extended,Scale*Sample.compressed,
+                Sample.peak,Sample.point.x,Sample.point.y,Sample.point.z);
+        }
+        int32 Count=Frame.count(false);
+        for(int32 Slot:{0,1}) for(int32 Side:{0,1}) {
+            const auto& Joints=Frame.joints[Slot][Side];
+            const auto& Foot=Frame.feet[Slot][Side];
+            Frames+=FString::Printf(TEXT("%d,%d,%d,%d,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,%.4f,%.4f\n"),
+                Tick,Fight.frame,Fight.freeze,Slot+1,Side?TEXT("R"):TEXT("L"),Joints[0].angle,Joints[1].angle,
+                Joints[2].angle,Joints[3].angle,Foot.height,Foot.travel,Foot.shared,Count,Frame.count(true)-Count,
+                Frame.soleLoad[Slot][Side][0],Frame.soleLoad[Slot][Side][1]);
+        }
+        for(const auto& Mark:Frame.marks) {
+            FString From,To;
+            if(Mark.joint()) From=FString::Printf(TEXT("P%d %s %s"),Mark.first/2+1,Mark.first%2?TEXT("R"):TEXT("L"),
+                                                 UTF8_TO_TCHAR(fl::hingeNames[Mark.second]));
+            else {
+                From=Zone(Mark.first);
+                To=Mark.type==fl::Finding::Floor?TEXT("floor"):Zone(Mark.second);
+            }
+            const TCHAR* Material=Mark.joint()?TEXT(""):Mark.gear?(Mark.skin?TEXT("skin+kit"):TEXT("kit")):TEXT("skin");
+            const TCHAR* Unit=Mark.joint()?TEXT("deg"):Mark.type==fl::Finding::Floor?TEXT("mm below"):TEXT("mm span");
+            Issues+=FString::Printf(TEXT("%d,%d,%s,%s,%s,%s,%.4f,%s,%d,%d,%d,%d,%.6f,%.6f,%.6f\n"),
+                Tick,Fight.frame,Kinds[int32(Mark.type)],*From,*To,Material,Mark.measure,Unit,int32(Mark.severe()),
+                int32(Mark.clothFold()),Mark.regions,Mark.lines,Mark.point.x,Mark.point.y,Mark.point.z);
+        }
+    }
+    auto Save=[](const FString& Data,const FString& Name) {
+        return FFileHelper::SaveStringToFile(Data,*Name,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+                                             &IFileManager::Get(),FILEWRITE_NoReplaceExisting);
+    };
+    return (!StudyCloth||Save(Fabric,Stem+TEXT(".fabric.csv")))&&(!StudyRig||Save(Rig,Stem+TEXT(".rig.csv")))&&
+           Save(Issues,Stem+TEXT(".issues.csv"))&&Save(Frames,Stem+TEXT(".frames.csv"));
+}
+}
+
+bool FRingsideState::InspectBatch(const FTransform& Stage) {
+    FString Directory=FPaths::ProjectSavedDir()/TEXT("Captures");
+    TArray<FString> Names;
+    IFileManager::Get().FindFiles(Names,*(Directory/TEXT("*.cmb")),true,false);
+    Names.Sort();
+    for(const auto& Name:Names) {
+        FString Path=Directory/Name;
+        if(!Captures.Load(Session,Path,"Batch")) return false;
+        if(FParse::Param(FCommandLine::Get(),TEXT("Resimulate"))) Session.command(fl::Menu::Compare);
+        auto& Studio=Session.game.studio;
+        int32 First=0,Last=Studio.length();
+        FParse::Value(FCommandLine::Get(),TEXT("InspectFirst="),First);
+        FParse::Value(FCommandLine::Get(),TEXT("InspectLast="),Last);
+        if(First<0||Last<First||Last>Studio.length()) return false;
+        const int32 Offset=FMath::Max(0,First-1);
+        if(Offset||Last<Studio.length()) {
+            auto& Poses=Studio.original?Studio.recorded:Studio.preview;
+            Poses.resize(Last+1);
+            Poses.erase(Poses.begin(),Poses.begin()+Offset);
+            Studio.inputs.resize(Last-Offset);
+            Studio.position=0;
+            Studio.refresh();
+        }
+        FString Stem=Directory/FPaths::GetBaseFilename(Name);
+        TUniquePtr<FArchive> Garment;
+        if(FParse::Param(FCommandLine::Get(),TEXT("GarmentPoses"))) {
+            Garment.Reset(IFileManager::Get().CreateFileWriter(*(Stem+TEXT(".garment")),FILEWRITE_NoReplaceExisting));
+            if(!Garment) return false;
+            uint32 Version=1;
+            *Garment<<Version;
+        }
+        double Start=FPlatformTime::Seconds();
+        while(Studio.audit.complete<=Studio.length()) {
+            if(FPlatformTime::Seconds()-Start>90||Studio.audit.unavailable) return false;
+            if(!Inspect(Stage,Garment.Get(),First)) FPlatformProcess::SleepNoStats(.0005f);
+        }
+        if(Garment&&!Garment->Close()) return false;
+        if(Studio.audit.unavailable||!WriteReport(Studio,Stem,First,Offset)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Inspected %s, %d ticks in %.3f s"),*Name,Studio.audit.complete,FPlatformTime::Seconds()-Start);
+    }
+    return !Names.IsEmpty();
+}

@@ -31,6 +31,15 @@ ARingsideArena::ARingsideArena() {
     Camera->SetupAttachment(RootComponent);
     Camera->bConstrainAspectRatio=false;
     Camera->SetFieldOfView(66.f);
+    auto& Grade=Camera->PostProcessSettings;
+    Grade.bOverride_VignetteIntensity=true;
+    Grade.VignetteIntensity=.36f;
+    Grade.bOverride_AmbientOcclusionIntensity=true;
+    Grade.AmbientOcclusionIntensity=.86f;
+    Grade.bOverride_AmbientOcclusionRadiusInWS=true;
+    Grade.AmbientOcclusionRadiusInWS=true;
+    Grade.bOverride_AmbientOcclusionRadius=true;
+    Grade.AmbientOcclusionRadius=24.f;
     auto Surface=[this](const TCHAR* Name) {
         auto* Mesh=CreateDefaultSubobject<UProceduralMeshComponent>(FName(Name));
         Mesh->SetupAttachment(RootComponent);
@@ -46,20 +55,23 @@ ARingsideArena::ARingsideArena() {
     auto* Key=CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Key"));
     Key->SetupAttachment(RootComponent);
     Key->SetMobility(EComponentMobility::Movable);
-    Key->SetRelativeRotation(FRotator(-49,0,0));
-    Key->SetLightColor(FLinearColor(1,.94f,.86f));
-    Key->SetIntensity(3.65f);
-    Key->SetLightSourceAngle(3.f);
+    Key->SetRelativeRotation(FRotator(-28,59,0));
+    Key->SetLightColor(FLinearColor(1,.82f,.63f));
+    Key->SetIntensity(4.6f);
+    Key->SetLightSourceAngle(2.2f);
+    Key->SetDynamicShadowDistanceMovableLight(1540.f);
+    Key->SetDynamicShadowCascades(3);
+    Key->SetShadowBias(.32f);
     Key->SetCastDeepShadow(true);
     Key->SetLightingChannels(true,true,false);
     Key->ContactShadowLengthInWS=true;
-    Key->ContactShadowLength=3.f;
+    Key->ContactShadowLength=6.f;
     auto* Sky=CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
     Sky->SetupAttachment(RootComponent);
     Sky->SetMobility(EComponentMobility::Movable);
     Sky->SetRelativeLocation(FVector(0,0,200));
     Sky->SkyDistanceThreshold=350.f;
-    Sky->SetIntensity(.35f);
+    Sky->SetIntensity(.28f);
     auto Panel=[this](const TCHAR* Name,FVector Position,FLinearColor Color,float Lux) {
         auto* Lamp=CreateDefaultSubobject<URectLightComponent>(FName(Name));
         Lamp->SetupAttachment(RootComponent);
@@ -72,13 +84,13 @@ ARingsideArena::ARingsideArena() {
         Lamp->SetLightColor(Color);
         Lamp->SetIntensityUnits(ELightUnits::Candelas);
         Lamp->SetIntensity(Lux*Aim.SizeSquared()*.0001);
-        Lamp->SetSpecularScale(.18f);
+        Lamp->SetSpecularScale(.30f);
         Lamp->SetCastShadows(false);
     };
-    Panel(TEXT("WindowLeft"),FVector(-320,-540,215),FLinearColor(.78f,.89f,1),2.35f);
-    Panel(TEXT("WindowRight"),FVector(-320,540,215),FLinearColor(.78f,.89f,1),2.35f);
-    Panel(TEXT("Rim"),FVector(420,0,350),FLinearColor(1,.82f,.64f),2.25f);
-    Panel(TEXT("MatBounce"),FVector(-240,0,-190),FLinearColor(1,.86f,.73f),.8f);
+    Panel(TEXT("WindowLeft"),FVector(-380,-510,285),FLinearColor(.88f,.94f,1),.85f);
+    Panel(TEXT("WindowRight"),FVector(-375,520,260),FLinearColor(.69f,.84f,1),2.05f);
+    Panel(TEXT("Rim"),FVector(425,120,310),FLinearColor(1,.79f,.57f),3.15f);
+    Panel(TEXT("MatBounce"),FVector(-240,0,-190),FLinearColor(.78f,.9f,1),.48f);
 }
 
 void ARingsideArena::BeginPlay() {
@@ -134,9 +146,11 @@ void ARingsideArena::BeginPlay() {
     auto* Background=LoadObject<UMaterialInterface>(nullptr,Harbor?
         TEXT("/Game/Arena/M_Harbor.M_Harbor"):TEXT("/Game/Arena/M_Dojo.M_Dojo"));
     auto* Pigment=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Marks.M_Marks"));
-    if(!Background||!Pigment) return;
+    auto* Mist=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Spray.M_Spray"));
+    if(!Background||!Pigment||!Mist) return;
     Backdrop->SetMaterial(0,Background);
     Marks->SetMaterial(0,Pigment);
+    Marks->SetMaterial(1,Mist);
     if(Harbor) {
         const FColor White(255,255,255,202);
         Mat->CreateMeshSection(0,{{-600,-600,0},{-600,600,0},{600,600,0},{600,-600,0}},{0,1,2,0,2,3},
@@ -168,12 +182,13 @@ void ARingsideArena::BeginPlay() {
         if(const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName))) {
             int32 Fighter=FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))?1:0;
             int32 Slot=FParse::Param(FCommandLine::Get(),TEXT("FightP2"))?1:0;
-            Session.rehearse(*Drill,Fighter,Slot,FParse::Param(FCommandLine::Get(),TEXT("FightLoop")));
+            Session.rehearse(*Drill,Fighter,Slot,FParse::Param(FCommandLine::Get(),TEXT("FightLoop")),
+                             FParse::Param(FCommandLine::Get(),TEXT("FightMirror")));
             State->DrillWarmup=fl::ticksPerSecond;
             UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
                 *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
         } else UE_LOG(LogTemp,Error,TEXT("Unknown FightDrill %s"),*DrillName);
-    } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::Clinch) {
+    } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::FootSweep) {
         if(FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))) Session.command(fl::Menu::Swap);
         if(FParse::Param(FCommandLine::Get(),TEXT("FightGuard"))) Session.command(fl::Menu::Dummy);
         Session.command(fl::studyCommands[Study]);
@@ -183,37 +198,101 @@ void ARingsideArena::BeginPlay() {
             Session.command(fl::Menu::Reset);
         }
     }
-    if(Session.game.study!=fl::Idle||Session.rehearsing()) {
+    FString Script;
+    auto& Reel=State->Reel;
+    bool Frames=FParse::Value(FCommandLine::Get(),TEXT("FightFrames="),Reel.Folder);
+    if(Frames&&FParse::Value(FCommandLine::Get(),TEXT("FightClips="),Script)) {
+        TArray<FString> Lines;
+        FFileHelper::LoadFileToStringArray(Lines,*Script);
+        for(const FString& Line:Lines) {
+            TArray<FString> Part;
+            if(Line.ParseIntoArrayWS(Part)<4||Part[3].Len()%8) continue;
+            bool Valid=!Part[0].IsEmpty()&&!Part[3].IsEmpty();
+            for(TCHAR C:Part[0]) if(!FChar::IsAlnum(C)&&C!='-'&&C!='_') Valid=false;
+            for(TCHAR C:Part[3]) if(!FChar::IsHexDigit(C)) Valid=false;
+            if(!Valid) continue;
+            FClipTake Take;
+            Take.Name=Part[0];
+            if(Part[1]==TEXT("1")||Part[1]==TEXT("10")) Take.Lineup={1,0};
+            else if(Part[1]==TEXT("00")) Take.Lineup={0,0};
+            else if(Part[1]==TEXT("11")) Take.Lineup={1,1};
+            else if(Part[1]!=TEXT("0")&&Part[1]!=TEXT("01")) continue;
+            Take.Gap=FCString::Atof(*Part[2]);
+            if(!(Take.Gap>=.61f&&Take.Gap<=3.02f)) continue;
+            for(int32 Index=0;Index<Part[3].Len();Index+=4) Take.Keys.Add(uint16(FParse::HexNumber(*Part[3].Mid(Index,4))));
+            Reel.Takes.Add(MoveTemp(Take));
+        }
+        if(Reel.Takes.Num()!=Lines.Num()||Reel.Takes.IsEmpty()) {
+            UE_LOG(LogTemp,Error,TEXT("Invalid FightClips script %s"),*Script);
+            FPlatformMisc::RequestExitWithStatus(false,1);
+            return;
+        }
+        Reel.Frame=-FClipReel::Warm-FClipReel::Hold;
+    }
+    Session.game.frontEnd=true;
+    if(!Session.rehearsing()&&Session.game.study==fl::Idle&&!State->Reel.Takes.Num()&&!FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) {
+        if(FParse::Param(FCommandLine::Get(),TEXT("FightStudio"))) {
+            Session.command(fl::Menu::Studio);
+            int32 Scene=1,Position=0;
+            if(FParse::Value(FCommandLine::Get(),TEXT("StudioScene="),Scene)&&Scene>1&&Scene<int32(std::size(fl::StudioReplay::scenes)))
+                Session.command(fl::Menu::Scene,Scene-1);
+            if(FParse::Value(FCommandLine::Get(),TEXT("StudioTick="),Position))
+                Session.command(fl::Menu::Timeline,Position);
+        } else Session.command(fl::Menu::Title);
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("ReviewExchange"))) {
+        if(State->Captures.Load(Session,FPaths::ProjectSavedDir()/TEXT("Review.cmb"),"Combat Lab")) {
+            int32 Tick=0;
+            if(FParse::Value(FCommandLine::Get(),TEXT("ReviewTick="),Tick)) Session.command(fl::Menu::Timeline,Tick);
+            if(FParse::Param(FCommandLine::Get(),TEXT("Resimulate"))) Session.command(fl::Menu::Compare);
+            if(FParse::Param(FCommandLine::Get(),TEXT("FightLoop"))&&!Session.game.studio.running)
+                Session.command(fl::Menu::Accept);
+            const auto& Take=Session.game.studio;
+            UE_LOG(LogTemp,Display,TEXT("Review exchange tick %d/%d, original %d"),Take.position,Take.length(),int(Take.original));
+        }
+    } else if(FParse::Param(FCommandLine::Get(),TEXT("ReviewCapture"))) State->Captures.Open(Session);
+    if(FParse::Param(FCommandLine::Get(),TEXT("StudioInspect"))&&Session.game.panel==fl::Studio&&!Session.game.studio.inspecting)
+        Session.command(fl::Menu::Inspect);
+    if(Frames) {
+        if(Reel.Takes.IsEmpty()) {
+            bool Review=Session.game.panel==fl::Studio;
+            const auto* Drill=fl::findDrill(TCHAR_TO_UTF8(*DrillName));
+            int32 Duration=Review?Session.game.studio.length():Drill?Drill->duration:0;
+            Reel.Last=Duration;
+            FParse::Value(FCommandLine::Get(),TEXT("FirstTick="),Reel.First);
+            FParse::Value(FCommandLine::Get(),TEXT("LastTick="),Reel.Last);
+            if(Duration<=0||Reel.First<0||Reel.Last<Reel.First||Reel.Last>Duration) {
+                UE_LOG(LogTemp,Error,TEXT("Invalid frame range %d to %d for %d ticks"),Reel.First,Reel.Last,Duration);
+                FPlatformMisc::RequestExitWithStatus(false,1);
+                return;
+            }
+            Reel.Frame=-FClipReel::Warm;
+            if(Review) {
+                Session.game.studio.inspecting=false;
+                Session.command(fl::Menu::Timeline,0);
+            }
+        }
+        FApp::SetFixedDeltaTime(1./fl::ticksPerSecond);
+        FApp::SetUseFixedTimeStep(true);
+    }
+    if(Session.game.study!=fl::Idle||Session.rehearsing()||Reel.Window()) {
         float Degrees=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("FightOrbit="),Degrees)) {
-            Session.command(fl::Menu::Orbit);
-            Session.game.view.azimuth=FMath::DegreesToRadians(Degrees);
+            Session.game.view.focus=1;
+            auto& View=Session.game.view;
+            View.azimuth=FMath::DegreesToRadians(Degrees);
+            float Value=0;
+            if(FParse::Value(FCommandLine::Get(),TEXT("FightTilt="),Value))
+                View.elevation=FMath::Clamp(FMath::DegreesToRadians(Value),-.82f,1.32f);
+            if(FParse::Value(FCommandLine::Get(),TEXT("FightRange="),Value))
+                View.range=FMath::Clamp(Value,.32f,2.6f);
+            if(FParse::Value(FCommandLine::Get(),TEXT("FightLift="),Value))
+                View.offset=FMath::Clamp(Value,-1.3f,.57f);
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("FightStop"))) {
             Session.command(fl::Menu::Catch);
             State->Capture=FParse::Param(FCommandLine::Get(),TEXT("FightCapture"));
         }
-    }
-    FString Script;
-    if(FParse::Value(FCommandLine::Get(),TEXT("FightClips="),Script)&&FParse::Value(FCommandLine::Get(),TEXT("FightFrames="),State->Reel.Folder)) {
-        TArray<FString> Lines;
-        FFileHelper::LoadFileToStringArray(Lines,*Script);
-        for(const FString& Line:Lines) {
-            TArray<FString> Part;
-            if(Line.ParseIntoArrayWS(Part)<4) continue;
-            auto& Take=State->Reel.Takes.AddDefaulted_GetRef();
-            Take.Name=Part[0];
-            Take.Swap=Part[1]==TEXT("1");
-            Take.Gap=FCString::Atof(*Part[2]);
-            for(int32 Index=0;Index+4<=Part[3].Len();Index+=4) Take.Keys.Add(uint16(FParse::HexNumber(*Part[3].Mid(Index,4))));
-        }
-        State->Reel.Frame=-FClipReel::Warm-FClipReel::Hold;
-        FApp::SetFixedDeltaTime(1./fl::ticksPerSecond);
-        FApp::SetUseFixedTimeStep(true);
-    }
-    Session.game.frontEnd=true;
-    if(!Session.rehearsing()&&Session.game.study==fl::Idle&&!State->Reel.Takes.Num()&&!FParse::Param(FCommandLine::Get(),TEXT("FightMeasure"))) {
-        Session.command(fl::Menu::Title);
     }
     Match=State;
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,&ARingsideArena::ConnectionChanged);
@@ -245,8 +324,14 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         Player->bShowMouseCursor=true;
         Player->SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false));
         State.Ready=true;
+        if(FParse::Param(FCommandLine::Get(),TEXT("InspectBatch"))&&FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))&&
+           FParse::Param(FCommandLine::Get(),TEXT("IsolatedCaptures"))) {
+            bool Ok=State.InspectBatch(GetActorTransform());
+            FPlatformMisc::RequestExitWithStatus(false,Ok?0:1);
+            return;
+        }
     }
-    if(State.Reel.Takes.Num()) {
+    if(State.Reel.Takes.Num()||State.Reel.Window()) {
         Film();
         return;
     }
@@ -282,13 +367,37 @@ void ARingsideArena::Film() {
     auto& Reel=State.Reel;
     auto& Fight=State.Session.game.fight;
     if(FScreenshotRequest::IsScreenshotRequested()) return;
+    if(Reel.Window()) {
+        if(Reel.Frame>Reel.Last) {
+            if(Reel.Frame++==Reel.Last+6) FPlatformMisc::RequestExit(false);
+            return;
+        }
+        auto& Session=State.Session;
+        if(Reel.Frame>0) {
+            if(Session.game.panel==fl::Studio) Session.command(fl::Menu::Timeline,Reel.Frame);
+            else {
+                Session.advance(1./fl::ticksPerSecond,0,0);
+                Session.sounds.clear();
+                if(Session.game.available!=Reel.Frame) {
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+            }
+        }
+        Present(1.f/fl::ticksPerSecond,true);
+        if(Reel.Frame>=Reel.First)
+            FScreenshotRequest::RequestScreenshot(Reel.Folder/FString::Printf(TEXT("%04d.png"),Reel.Frame),false,false);
+        if(Reel.Frame++==Reel.Last) FFileHelper::SaveStringToFile(
+            FString::Printf(TEXT("%d %d\n"),Reel.First,Reel.Last),*(Reel.Folder/TEXT("take.txt")));
+        return;
+    }
     if(Reel.Take>=Reel.Takes.Num()) {
         if(++Reel.Frame==FClipReel::Drain) FPlatformMisc::RequestExit(false);
         return;
     }
     const auto& Take=Reel.Takes[Reel.Take];
     if(Reel.Frame==-FClipReel::Warm-FClipReel::Hold) {
-        Fight.reset(State.Session.rigs,Take.Gap,Take.Swap);
+        Fight.reset(State.Session.rigs,Take.Gap,Take.Lineup);
         State.Display.distance=Reel.Range=0;
         Reel.Serial=Fight.serial;
         Reel.Reports.Reset();
@@ -341,7 +450,13 @@ void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSecond
 void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     auto& State=*Match;
     const auto& Game=State.Session.game;
-    const auto& Fight=Game.fight;
+    const auto& Fight=Game.displayed();
+    Refresh|=State.Inspect(GetActorTransform());
+    if(Game.resets!=State.Resets) {
+        State.Display.distance=0;
+        State.Resets=Game.resets;
+        State.Floor.Frame=-1;
+    }
     if(Refresh) {
         const int32 First=Fight.player[0].id,Second=Fight.player[1].id;
         const int32 Opponent=Second+(First==Second?2:0);
@@ -351,13 +466,8 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
         }
         State.Skeleton[First].Present(Fight,0);
         State.Skeleton[Opponent].Present(Fight,1);
+        State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
-    if(Game.resets!=State.Resets) {
-        State.Display.distance=0;
-        State.Resets=Game.resets;
-        State.Floor.Frame=-1;
-    }
-    if(Refresh) State.Floor.Update(*Mat,Fight);
     Backdrop->SetVisibility(!Game.view.clay);
     if(State.Display.clay!=Game.view.clay)
         for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr);
@@ -365,9 +475,36 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(auto* Client=GetWorld()->GetGameViewport()) Client->GetViewportSize(Size);
     if(Size.X<=0||Size.Y<=0) return;
     if(Game.panel==fl::Play) State.Elapsed+=DeltaSeconds;
-    State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Game.view);
+    bool Studio=Game.panel==fl::Studio&&!State.Reel.Window();
+    State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Studio?fl::LabView{}:Game.view);
+    if(Studio) {
+        auto& Lens=State.Display.lens;
+        const auto& UI=State.Display.ui;
+        const auto& StudioView=Game.studio;
+        auto Turn=fl::yaw(StudioView.angle);
+        const auto* Detail=StudioView.closeUp?StudioView.audit.focus(StudioView.position):nullptr;
+        auto Offset=Lens.eye-Lens.center;
+        float Pitch=FMath::Atan2(Offset.y,fl::length(fl::flat(Offset)))+StudioView.tilt;
+        Lens.axis=Turn*Lens.axis;
+        auto Away=fl::cross(Lens.axis,fl::up)*FMath::Cos(Pitch)+fl::up*FMath::Sin(Pitch);
+        if(Detail) Lens.center=Detail->point;
+        Lens.center.y+=StudioView.lift;
+        Lens.eye=Lens.center+Away*fl::length(Offset);
+        Lens.ray=-Away;
+        Lens.vertical=fl::unit(fl::cross(Lens.axis,Lens.ray));
+        float Scale=.73f*StudioView.zoom*(Detail?2.35f:1.f);
+        Lens.zoomX*=Scale;
+        Lens.zoomY*=Scale;
+        float Depth=fl::length(Lens.eye-Lens.center);
+        Lens.eye-=Lens.axis*(Depth*fl::StudioReplay::sidebar/(UI.width*Lens.zoomX));
+        Lens.eye-=Lens.vertical*(Depth*57/(UI.height*Lens.zoomY));
+    }
     if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
-    else State.Hud.layout(State.Display,Game);
+    else if(!State.Reel.Window()) {
+        State.Captures.Update();
+        State.Hud.layout(State.Display,Game);
+        if(State.Captures.Notice) State.Hud.notification(State.Display,Game,State.Captures.Notice,State.Captures.CanOpen);
+    }
     const auto& Lens=State.Display.lens;
     UpdateMarks(*Marks,Fight,Lens,State.Floor,Game.view.clay);
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(1.f/Lens.zoomX)));

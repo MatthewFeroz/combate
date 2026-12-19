@@ -2,7 +2,7 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps, ImageFilter
 
 project = Path(__file__).resolve().parent
 assets = project.parent / 'assets'
@@ -46,22 +46,37 @@ def ring():
     mat.save(output / 'T_Ring.tga')
 
 
+def tatami():
+    size, repeat_mm, ribs, lanes = 1024, 200, 96, 8
+    rng = random.Random(1706)
+    depth = bytearray(size*size)
+    grain = bytearray(size*size)
+    for y in range(size):
+        phase = (y+.5)*ribs/size
+        for x in range(size):
+            across = (x+.5)*lanes/size
+            lane = int(across)
+            u = across-lane
+            seam = math.exp(-((u-.5)/.46)**16)
+            wander = .042*math.sin(math.tau*(5*across+phase*4/ribs)) + .02*math.sin(math.tau*(13*across-phase*7/ribs))
+            row = phase+.5*(lane%2)+wander+.20*(u-.5)**2
+            rib = (.5-.5*math.cos(math.tau*row))**1.6
+            noise = rng.uniform(-1, 1)
+            i = y*size+x
+            depth[i] = round(255*(.14+.64*rib*seam+.63*(1-seam)+.032*noise))
+            grain[i] = round(128+37*noise+9*math.sin(math.tau*(across+phase*9/ribs)))
+    field = Image.frombytes('L', (size, size), bytes(depth))
+
+    def gradient(x, y):
+        a, b = ImageChops.offset(field, -x, -y), ImageChops.offset(field, x, y)
+        return ImageChops.subtract(a, b, scale=4*repeat_mm/(.32*size), offset=128)
+
+    emboss = Image.merge('RGBA', (field, gradient(1, 0), gradient(0, 1), Image.frombytes('L', field.size, bytes(grain))))
+    emboss.save(output / 'T_Tatami.tga')
+
+
 def dojo():
     rng = random.Random(31)
-    mat = Image.new('RGB', (2048, 2048), '#283842')
-    draw = ImageDraw.Draw(mat, 'RGBA')
-    for radius, color in [(722, '#d9d1b8'), (710, '#263844'), (704, '#92a7a6')]:
-        draw.ellipse((1024-radius, 1024-radius, 1024+radius, 1024+radius), fill=color)
-    for y in range(-1, 13):
-        for x in range(-1, 13, 2):
-            left, top = round((x+y%2)*2048/12), round(y*2048/12)
-            draw.rectangle((left, top, left+341, top+170), (255, 252, 235, rng.randrange(10)))
-            for d, ink in [(0, (8, 16, 20, 92)), (2, (255, 255, 245, 44))]:
-                draw.line((left+d, top+170, left+d, top+d, left+341, top+d), ink, 2)
-    for y in range(0, 2048, 4):
-        draw.line((0, y, 2048, y), (20, 30, 32, 9))
-    mat.save(output / 'T_Tatami.tga')
-
     wall = Image.new('RGB', (2048, 2048), '#e2dac4')
     draw = ImageDraw.Draw(wall, 'RGBA')
     draw.ellipse((949, 212, 1099, 498), '#b54a35')
@@ -88,6 +103,7 @@ if __name__ == '__main__':
     atlas = Image.new('RGBA', (2048, 1024), 'white')
     atlas.putalpha(Image.open(assets / 'type.png'))
     atlas.save(output / 'T_Overlay.tga')
+    tatami()
     dojo()
     ring()
     harbor()
