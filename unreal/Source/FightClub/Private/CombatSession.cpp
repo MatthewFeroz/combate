@@ -91,8 +91,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.running=s.slow=s.guides=false;
     s.canApply=game.training()&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
     s.notice=nullptr;
-    s.angle=s.tilt=s.lift=0;
-    s.zoom=1;
+    s.recenter();
     simulateTake(s.preview,s.recorded.front(),s,s.draft);
     game.panel=Studio;
     studioTicks=0;
@@ -155,11 +154,11 @@ void CombatSession::studioCommand(Menu action,int arg) {
             s.running=false;
         }
     }
-    if(action==Menu::ResetView) {
-        s.angle=s.tilt=s.lift=0;
-        s.zoom=1;
-        s.closeUp=false;
-    }
+    if(action==Menu::ResetView) s.recenter();
+    if(action==Menu::OrbitLeft||action==Menu::OrbitRight) s.orbit((action==Menu::OrbitLeft?-1:1)*pi/15,0);
+    if(action==Menu::TiltUp||action==Menu::TiltDown) s.orbit(0,(action==Menu::TiltUp?1:-1)*pi/30);
+    if(action==Menu::RaiseView||action==Menu::LowerView) s.pan(action==Menu::RaiseView?.12f:-.12f);
+    if(action==Menu::ZoomIn||action==Menu::ZoomOut) s.magnify(action==Menu::ZoomIn?1.12f:1/1.12f);
     if(action==Menu::Bookmark) {action=Menu::Timeline;arg=s.marker;}
     if(s.inspecting&&(action==Menu::Up||action==Menu::Down)) {
         arg=action==Menu::Up?-1:1;

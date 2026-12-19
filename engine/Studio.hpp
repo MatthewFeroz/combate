@@ -42,6 +42,13 @@ struct StudioReplay : Exchange {
     bool inspecting=false,closeUp=false,canApply=true,fabric=false,markers=true;
     Inspection audit;
     void refresh() {audit={};revision++;closeUp=false;}
+    void recenter() {angle=tilt=lift=0;zoom=1;closeUp=false;}
+    void orbit(float horizontal,float vertical) {
+        angle=std::remainder(angle+horizontal,2*pi);
+        tilt=std::clamp(tilt+vertical,-.55f,1.16f);
+    }
+    void pan(float amount) {lift=std::clamp(lift+amount/zoom,-1.5f,1.5f);}
+    void magnify(float factor) {zoom=std::clamp(zoom*factor,.65f,2.4f);}
     int scene=0,position=0,row=0;
     bool original=false,running=false,slow=false,guides=false,localFile=false;
     const std::vector<Fight>& frames() const {return original?recorded:preview;}

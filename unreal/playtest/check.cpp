@@ -23,6 +23,42 @@ static void start(CombatSession& session,int a,int b,bool shared) {
     session.command(shared?Menu::TwoPlayers:Menu::OnePlayer);
 }
 
+static void camera(CombatSession& session) {
+    auto& studio=session.game.studio;
+    const auto position=studio.position;
+    const auto revision=studio.revision;
+    const auto draft=studio.draft;
+    auto lens=[&](float aspect) {
+        Presentation renderer;
+        renderer.prepare(studio.shown(),0,0,0,aspect);
+        renderer.frameStudio(studio);
+        const auto& l=renderer.lens;
+        assert(l.eye.y>=.08999f&&l.vertical.y>0&&std::abs(length(l.ray)-1)<.00001f);
+        auto aim=l.project(l.center,renderer.ui);
+        assert(std::abs(aim.x-(renderer.ui.width+studio.sidebar)*.5f)<.001f);
+        assert(std::abs(aim.y-(renderer.ui.height-57)*.5f)<.001f);
+        return l;
+    };
+    auto initial=lens(16.f/9);
+    for(auto step:{Menu::OrbitRight,Menu::TiltUp,Menu::RaiseView,Menu::ZoomIn}) session.command(step);
+    auto moved=lens(16.f/9);
+    assert(moved.ray.y<initial.ray.y&&moved.center.y>initial.center.y&&moved.zoomX>initial.zoomX);
+    assert(length(moved.axis-initial.axis)>.1f);
+    for(auto step:{Menu::OrbitLeft,Menu::TiltDown,Menu::LowerView,Menu::ZoomOut})
+        for(int i=0;i<35;i++) session.command(step);
+    assert(studio.tilt==-.55f&&studio.zoom==.65f&&studio.lift==-1.5f);
+    for(float aspect:{4.f/3,16.f/9,21.f/9}) lens(aspect);
+    for(auto step:{Menu::OrbitRight,Menu::TiltUp,Menu::RaiseView,Menu::ZoomIn})
+        for(int i=0;i<35;i++) session.command(step);
+    assert(studio.tilt==1.16f&&studio.zoom==2.4f&&studio.lift==1.5f);
+    for(float aspect:{4.f/3,16.f/9,21.f/9}) lens(aspect);
+    studio.closeUp=true;
+    session.command(Menu::ResetView);
+    auto reset=lens(16.f/9);
+    assert(!studio.closeUp&&reset.zoomX==initial.zoomX&&length(reset.eye-initial.eye)==0);
+    assert(studio.position==position&&studio.revision==revision&&studio.draft==draft&&studio.original&&!studio.running);
+}
+
 static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     auto& game=session.game;
     assert(game.panel==Play&&game.lesson==lesson&&game.training());
@@ -51,6 +87,7 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     assert(ExchangeFormat::read(loaded,original,session.rigs));
     session.review(std::move(loaded),"Playtest",0,1);
     assert(game.studio.inspecting&&game.studio.original);
+    camera(session);
     session.command(Menu::Compare);
     auto preview=game.exchange();
     assert(ExchangeFormat::write(preview,replay)&&original==replay);
@@ -158,5 +195,5 @@ int main(int argc,char** argv) {
         session.advance(1./60,Jab,0);
         assert(game.fight.player[0].move==Lead);
     }
-    std::puts("120 first exchanges at 30/60/120 Hz passed, including original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
+    std::puts("120 first exchanges at 30/60/120 Hz passed, including camera bounds and reset, original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
 }

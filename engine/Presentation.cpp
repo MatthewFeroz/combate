@@ -47,6 +47,25 @@ Point Camera::project(Vec target,const Canvas &ui) const {
     float depth=std::max(.01f,dot(delta,ray));
     return {(.5f+.5f*dot(delta,axis)*zoomX/depth)*ui.width,(.5f-.5f*dot(delta,vertical)*zoomY/depth)*ui.height};
 }
+void Presentation::frameStudio(const StudioReplay &studio) {
+    const auto *detail=studio.closeUp?studio.audit.focus(studio.position):nullptr;
+    Vec offset=lens.eye-lens.center;
+    float depth=length(offset);
+    if(detail) lens.center=detail->point;
+    lens.center.y=std::max(.04f,lens.center.y+studio.lift);
+    float scale=.73f*studio.zoom*(detail?2.35f:1.f);
+    lens.zoomX*=scale;
+    lens.zoomY*=scale;
+    float vertical=57/(ui.height*lens.zoomY);
+    float lowest=std::atan(vertical)+std::asin(std::clamp((.09f-lens.center.y)/(depth*std::hypot(1.f,vertical)),-1.f,1.f));
+    float pitch=std::clamp(std::atan2(offset.y,length(flat(offset)))+studio.tilt,lowest,1.52f);
+    lens.axis=yaw(studio.angle)*lens.axis;
+    lens.ray=-cross(lens.axis,up)*std::cos(pitch)-up*std::sin(pitch);
+    lens.vertical=unit(cross(lens.axis,lens.ray));
+    lens.eye=lens.center-lens.ray*depth;
+    lens.eye-=lens.axis*(depth*StudioReplay::sidebar/(ui.width*lens.zoomX));
+    lens.eye-=lens.vertical*(depth*vertical);
+}
 void Presentation::prepare(const Fight &fight,float time,float dt,float shake,float aspect,const LabView &lab) {
     ui.vertices.clear();
     clay=lab.clay;

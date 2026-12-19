@@ -54,6 +54,12 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         if(Key==EKeys::S) return Menu::Down;
     }
     if(Panel==fl::Studio) {
+        if(Key==EKeys::A) return Menu::OrbitLeft;
+        if(Key==EKeys::D) return Menu::OrbitRight;
+        if(Key==EKeys::W) return Menu::TiltUp;
+        if(Key==EKeys::S) return Menu::TiltDown;
+        if(Key==EKeys::Q) return Menu::RaiseView;
+        if(Key==EKeys::Z) return Menu::LowerView;
         if(Key==EKeys::G) return Menu::RevealCapture;
         if(Key==EKeys::SpaceBar) return Menu::Accept;
         if(Key==EKeys::I) return Menu::Inspect;
@@ -189,11 +195,8 @@ void FRingsideState::Pointer(UGameViewportClient* Client) {
             if(Tick!=Studio.position) Dispatch(Menu::Timeline,Tick);
         }
         float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
-        if(Dragging) {
-            Studio.angle-=(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f;
-            Studio.tilt=FMath::Clamp(Studio.tilt+Delta*3.f,-.55f,1.16f);
-        }
-        if(Panning) Studio.lift=FMath::Clamp(Studio.lift+Delta*2.f/Studio.zoom,-1.5f,1.5f);
+        if(Dragging) Studio.orbit(-(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f,Delta*3.f);
+        if(Panning) Studio.pan(Delta*2.f);
         return;
     }
     auto& View=Session.game.view;
@@ -233,13 +236,14 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     }
     if(Key==EKeys::MouseScrollUp||Key==EKeys::MouseScrollDown) {
         if(Game.panel==fl::Studio) {
-            if(Down) Game.studio.zoom=FMath::Clamp(Game.studio.zoom*(Key==EKeys::MouseScrollUp?1.08f:1/1.08f),.65f,2.4f);
+            if(Down) Game.studio.magnify(Key==EKeys::MouseScrollUp?1.08f:1/1.08f);
             return true;
         }
         if(Down&&Game.view.focus) Game.view.zoom(Key==EKeys::MouseScrollUp?.086f:-.086f);
         return true;
     }
-    bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right);
+    bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right||Key==EKeys::W||Key==EKeys::A||
+        Key==EKeys::S||Key==EKeys::D||Key==EKeys::Q||Key==EKeys::Z||Key==EKeys::Equals||Key==EKeys::Hyphen);
     if(Args.Event==IE_Repeat&&(Key==EKeys::Tab||Key==EKeys::F8||Key==EKeys::F7||Key==EKeys::Backslash||
        Key==EKeys::Gamepad_LeftThumbstick||Key==EKeys::Gamepad_RightThumbstick)) return true;
     if(Args.Event==IE_Repeat&&!Adjusting&&Key!=EKeys::Period&&Key!=EKeys::Comma) return false;

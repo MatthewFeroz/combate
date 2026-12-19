@@ -14,6 +14,7 @@ enum class Menu {
     Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };

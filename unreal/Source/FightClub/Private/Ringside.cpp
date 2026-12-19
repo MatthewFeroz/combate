@@ -540,28 +540,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(Game.panel==fl::Play) State.Elapsed+=DeltaSeconds;
     bool Studio=Game.panel==fl::Studio&&!State.Reel.Window();
     State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Studio?fl::LabView{}:Game.view);
-    if(Studio) {
-        auto& Lens=State.Display.lens;
-        const auto& UI=State.Display.ui;
-        const auto& StudioView=Game.studio;
-        auto Turn=fl::yaw(StudioView.angle);
-        const auto* Detail=StudioView.closeUp?StudioView.audit.focus(StudioView.position):nullptr;
-        auto Offset=Lens.eye-Lens.center;
-        float Pitch=FMath::Atan2(Offset.y,fl::length(fl::flat(Offset)))+StudioView.tilt;
-        Lens.axis=Turn*Lens.axis;
-        auto Away=fl::cross(Lens.axis,fl::up)*FMath::Cos(Pitch)+fl::up*FMath::Sin(Pitch);
-        if(Detail) Lens.center=Detail->point;
-        Lens.center.y+=StudioView.lift;
-        Lens.eye=Lens.center+Away*fl::length(Offset);
-        Lens.ray=-Away;
-        Lens.vertical=fl::unit(fl::cross(Lens.axis,Lens.ray));
-        float Scale=.73f*StudioView.zoom*(Detail?2.35f:1.f);
-        Lens.zoomX*=Scale;
-        Lens.zoomY*=Scale;
-        float Depth=fl::length(Lens.eye-Lens.center);
-        Lens.eye-=Lens.axis*(Depth*fl::StudioReplay::sidebar/(UI.width*Lens.zoomX));
-        Lens.eye-=Lens.vertical*(Depth*57/(UI.height*Lens.zoomY));
-    }
+    if(Studio) State.Display.frameStudio(Game.studio);
     if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
     else if(!State.Reel.Window()) {
         State.Captures.Update();

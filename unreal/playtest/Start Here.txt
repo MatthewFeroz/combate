@@ -35,8 +35,10 @@ WHEN SOMETHING LOOKS WRONG
 
 Press Tab during play to save the last exchange locally. Press F7 or
 backslash to review it, or Tab at the title. In Fight Studio use the
-arrow keys to step, Space to play, N for the next event and Esc to go
-back. Press G to show the selected .cmb replay in Finder.
+comma and period to step, Space to play and N for the next event.
+A and D turn the camera. W and S tilt it. Use Q and Z to raise and
+lower the view, - and = to zoom, and R to recenter. Press G to show
+the selected .cmb replay in Finder or Esc to go back.
 The replay records the fight and inputs. It does not record your screen
 or microphone. Saves stay in this playtest's separate library.
 

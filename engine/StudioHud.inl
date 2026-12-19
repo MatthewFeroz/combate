@@ -198,7 +198,7 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
         } else ui.label(text("Stamina %.0f     Gray %.1f     Leg %.0f%%",f.balance,f.recoverable,100*f.body.legs()),left,66,14,subtle);
     }
     float mid=(w+x)*.5f;
-    label(s.original?"A   ORIGINAL":"B   PREVIEW",mid,30,s.original?bone:gold,.5f);
+    label(s.original?"ORIGINAL":"PREVIEW",mid,30,s.original?bone:gold,.5f);
     ui.label(text("%.2f m",fight.separation()),mid,61,19,bone,Normal,.5f);
     float left=x+24,right=w-24;
     bool saved=!s.saved.empty();
@@ -236,13 +236,12 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     tool(91,s.running?"Pause":"Play loop",Menu::Accept,s.running);
     tool(52,",   -1",Menu::Previous);
     tool(52,".   +1",Menu::Step);
-    tool(94,"Next event",Menu::NextEvent);
+    tool(82,"N   Event",Menu::NextEvent);
     tool(69,"X   1/4",Menu::Slow,s.slow);
     tool(128,s.original?"B   Preview":"B   Original",Menu::Compare);
     tool(98,"E   Volumes",Menu::Volumes,s.guides);
     tool(87,"R   Recenter",Menu::ResetView);
-    if(s.inspecting) {
-        tool(94,s.markers?"V   Hide":"V   Marks",Menu::Markers);
-        ui.label("Drag / zoom",right,bar+115,12,subtle,Normal,1);
-    } else ui.label("Drag orbit / scroll zoom",right,bar+115,13,subtle,Normal,1);
+    if(s.inspecting) tool(86,s.markers?"V   Hide":"V   Marks",Menu::Markers);
+    ui.label("WASD   Orbit",right,bar+106,12,subtle,Normal,1);
+    ui.label("- / =   Zoom",right,bar+122,12,subtle,Normal,1);
 }
