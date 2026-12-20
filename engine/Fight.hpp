@@ -203,8 +203,12 @@ struct Doll {
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
     float rollTime=-1,rollSign=0;
     int rollLane=0,rollBuffer=0;
+    int riseTap=0,tapWindow=0;
     bool rising=false;
-    static constexpr float rollLimit=.48f,rearPlant=.97f;
+    bool shoulderRoll() const {return rollTime>=0&&(rollLane==Left||rollLane==Right);}
+    bool forwardRoll() const {return rollLane==Right;}
+    static constexpr float rollLimit=.48f,rearPlant=.97f,sideDuration=.49f;
+    float rollLength() const {return shoulderRoll()?(forwardRoll()?1.17f:1.18f):sideDuration;}
     bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&(keys&Duck)&&ground>=.21f&&ground<.27f;}
     Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
