@@ -109,6 +109,23 @@ bool test(const Rig (&rigs)[2]) {
     }
     check("limb lengths within 0.05 mm",maxError<=.05f);
     for(int slot:{0,1}) {
+        for(int id:{0,1}) for(int mm:{690,700,710}) {
+            Fight fight;
+            fight.reset(rigs,mm/1000.f,std::array{id,id});
+            int clash=0;
+            for(int tick=1;tick<=30;tick++) {
+                int push=tick==9?facingKeys(Right|Kick,!slot):0;
+                int round=tick==1?Kick:0;
+                auto serial=fight.serial;
+                fight.tick(slot?round:push,slot?push:round);
+                if(fight.serial!=serial&&fight.last.result==Clash&&fight.last.move==Push) clash=tick;
+            }
+            const auto &hit=fight.last;
+            bool counter=hit.result==Counter&&hit.move==Round&&hit.attacker==1-slot;
+            bool body=(hit.site==Pelvis||hit.site==Ribs)&&hit.damage>0&&fight.player[slot].vitality<maxVitality;
+            bool arm=hit.site==RightElbow&&hit.localDamage>0&&fight.player[slot].vitality==maxVitality;
+            check("body kick reaches torso or exposed elbow first",counter&&clash>0&&(id?arm:body));
+        }
         auto crossAt=[&](int attacker,int target,int mm,bool retreat=false) {
             Fight fight;
             fight.reset(rigs,mm/1000.f,slot?std::array{target,attacker}:std::array{attacker,target});

@@ -887,12 +887,18 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
     bool faces=dot(target.forward,unit(-offset))>.42f;
     bool cover=target.guarding&&faces;
     bool lowSweep=source.downKick()&&target.doll.active;
+    bool exposedKick=move==Round&&!lowSweep&&!cover&&target.move==Push;
+    if(exposedKick) {
+        int knee=Knee+sideStride-source.leadSide();
+        legBefore.from=oldSource.at[knee];
+        legNow.from=source.pose.at[knee];
+    }
     Impact earliest;
     for(int order=0;order<10;order++) {
         int part=(order+6)%10;
         bool intercept=part>=6;
         int shield=part>=8?sideStride:0;
-        bool exposed=intercept&&!cover&&part%2==0&&move==Round&&!lowSweep&&target.move==Push;
+        bool exposed=intercept&&part%2==0&&exposedKick;
         if(intercept) {
             if(!lowSweep&&!exposed&&(!cover||first==2||target.duck>.5f)) continue;
         } else if(first==2?part<2:first==1?!lowSweep&&part>1:part!=0) continue;
@@ -908,11 +914,11 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
         bool covered=(intercept&&cover)||(line==2&&cover&&target.duck>.5f);
         bool downLow=(target.doll.active&&line==2)||(lowSweep&&intercept);
         Contact surface=(downLow||(move==Chop&&side==target.leadSide()))?sweepLow(source,rigs[source.id],oldSource,target,rigs[target.id],oldTarget,part):
-            sweepStrike(source,rigs[source.id],oldSource,target.id,rigs[target.id],oldTarget,target.pose,part,previous[part],zone,covered);
+            sweepStrike(source,rigs[source.id],oldSource,target.id,rigs[target.id],oldTarget,target.pose,part,previous[part],zone,covered,exposedKick&&part!=0);
         float fraction=surface.fraction;
         if(fraction>1||(earliest.result&&fraction>=earliest.fraction)) continue;
         Vec contact=surface.point;
-        if(kick&&!surface.shoe&&!downLow&&part>0&&!(intercept&&part%2)) {
+        if(kick&&!surface.shoe&&!downLow&&!exposedKick&&part>0&&!(intercept&&part%2)) {
             Vec near=mix(legBefore.from,legNow.from,fraction),far=mix(legBefore.to,legNow.to,fraction);
             Vec initial=mix(previous[part].from,zone.from,fraction),final=mix(previous[part].to,zone.to,fraction);
             Vec onBody=closest(contact,initial,final),onLeg;

@@ -31,5 +31,5 @@ Contact checkPush(const Fight &fight,const Pose (&prior)[2],int index);
 Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
     const Fighter &target,const Rig &opponent,const Pose &from,int zone);
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);
+    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered,bool fittedShin);
 }

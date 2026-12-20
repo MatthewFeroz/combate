@@ -604,7 +604,7 @@ Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
 }
 
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered) {
+    int targetId,const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered,bool fittedShin) {
     if(fighter.move==Lead&&zone==0) return jab::sweep(fighter,before,targetId,from,to);
     const Pose &after=fighter.pose;
     int limb=leadHand(fighter.move)?fighter.leadSide():sideStride-fighter.leadSide();
@@ -621,7 +621,8 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
         auto test=[&](const SurfaceSweep &receiver,int guard) {
             Contact next=earliest(source,receiver,axis);
             if(next.fraction>=hit.fraction) return;
-            if(shoe&&covered&&(fighter.move==Chop||zone>=6)) next.point=nearestSurface(source,receiver,next.fraction,axis);
+            if((fittedShin&&!shoe)||(shoe&&covered&&(fighter.move==Chop||zone>=6)))
+                next.point=nearestSurface(source,receiver,next.fraction,axis);
             hit={next.point,next.fraction,shoe,part,guard};
         };
         if(guardHand) {
@@ -640,12 +641,11 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
             };
             strike({thigh(before),thigh(after),.018f*scale},-1);
         }
-        bool bareArm=fighter.move==Round&&!covered&&(zone==6||zone==8);
-        if(fighter.move==Push||bareArm) {
+        if(fighter.move==Push||fittedShin) {
             FittedLeg fromLeg(rig,before,fighter.id,limb),toLeg(rig,after,fighter.id,limb);
             const auto& parts=profiles[fighter.id];
-            if(bareArm) {
-                target.radius=targetId?.052f:.069f;
+            if(fittedShin) {
+                if(zone>=6) target.radius=targetId?.052f:.069f;
                 strike({fromLeg,toLeg,parts.calf,parts.knee},-1);
                 strike({fromLeg,toLeg,parts.shin,parts.calf},-1);
                 strike({fromLeg,toLeg,parts.ankle,parts.shin},-1);
