@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EXCHANGE_TITLE · Combate</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d12;color:#edf2f6;font:15px system-ui,sans-serif}
+main{max-width:1160px;margin:4vh auto;padding:0 3vw}
+header,nav,footer,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header{justify-content:space-between}strong{font-size:22px;font-weight:950;font-style:italic;letter-spacing:-1px}
+h1{font-size:15px;font-weight:550;letter-spacing:.02em;overflow-wrap:anywhere;color:#bdc9d4;margin:6px 0 15px}
+small,footer{font-size:13px;color:#9da9b6}
+section{overflow:hidden;border:1px solid #303a46;border-radius:12px;background:#101720}
+canvas{width:100%;display:block;aspect-ratio:16/9}
+button,select{border-radius:6px;border:1px solid #303c48;background:#19232e;color:inherit;padding:8px 13px;font:inherit;cursor:pointer}
+button:hover,select:hover{background:#334354}
+[aria-pressed=true],#play{background:#fb7849;border-color:#fb7849;color:#1a0d08;font-weight:650}
+#play{min-width:75px}
+input{cursor:pointer;accent-color:#fb7849;width:100%;margin:0}
+.controls{padding:16px;gap:13px}output{margin-left:auto;font:14px ui-monospace,monospace}
+footer{margin:14px 0;gap:16px}b{color:#fb7849}i{color:#25eef7}a{color:#c7d2df}#note{margin-left:auto}
+@media(max-width:650px){main{margin:16px auto}button,select{padding:7px 9px;font-size:13px}.controls{gap:7px}#note{margin:0}}
+</style>
+<main>
+<header><strong>COMBATE <small>CPU PREVIEW</small></strong><nav aria-label="Camera"></nav></header>
+<h1>EXCHANGE_TITLE</h1>
+<section>
+<canvas aria-label="Recorded exchange"></canvas>
+<div class="controls">
+<input type="range" min="0" value="0" aria-label="Scrub replay">
+<button id="play">Play</button><button id="back" aria-label="Previous frame">←</button>
+<button id="next" aria-label="Next frame">→</button><button id="event">Next event</button>
+<select aria-label="Playback speed"><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
+<output></output>
+</div>
+</section>
+<footer><span><i>◯</i> Recorded contact</span><span><b>●</b> Mesh crossing</span><a href="contact-sheet.png">Contact sheet</a><a href="crossings.csv">Crossings</a><a href="frames.csv">Frames</a>
+<span id="note">Approximate skin, clothing and facial motion</span></footer>
+</main>
+<script>
+const {ticks,views,events,fps,previous}=EXCHANGE_DATA
+const get=s=>document.querySelector(s), canvas=get('canvas'), ctx=canvas.getContext('2d')
+const slider=get('input'), play=get('#play'), speed=get('select')
+if(previous){canvas.style.aspectRatio='32/9';get('#note').textContent='Before / After · approximate skin, clothing and face'}
+let view, position=0, running=false, start, offset, frames=[], baseline=[], generation=0, animation=0
+slider.max=ticks.length-1
+function show(i){
+  position=Math.max(0,Math.min(i,ticks.length-1))
+  slider.value=position
+  const image=frames[position]
+  if(image?.naturalWidth){
+    const w=image.naturalWidth, h=image.naturalHeight, width=previous?w*2:w
+    if(canvas.width!==width){canvas.width=width;canvas.height=h}
+    if(previous&&baseline[position]?.naturalWidth)ctx.drawImage(baseline[position],0,0,w,h)
+    ctx.drawImage(image,previous?w:0,0)
+    if(previous){
+      ctx.fillStyle='#ffffff';ctx.font='bold 16px system-ui'
+      ctx.fillText('BEFORE',16,28);ctx.fillText('AFTER',w+16,28)
+    }
+  }
+  get('output').textContent='Tick '+ticks[position]+' / '+ticks.at(-1)
+}
+function pause(){cancelAnimationFrame(animation);running=false;play.textContent='Play'}
+function seek(i){pause();show(i)}
+function animate(now){
+  if(!running)return
+  const t=offset+Math.floor((now-start)*fps*speed.value/1000)
+  if(t>ticks.at(-1)){show(ticks.length-1);pause();return}
+  let i=position
+  while(i+1<ticks.length&&ticks[i+1]<=t)i++
+  if(i!==position)show(i)
+  animation=requestAnimationFrame(animate)
+}
+function toggle(){
+  if(running){pause();return}
+  if(position===ticks.length-1)show(0)
+  offset=ticks[position];start=performance.now();running=true;play.textContent='Pause';animation=requestAnimationFrame(animate)
+}
+async function camera(name){
+  pause();view=name
+  const id=++generation
+  for(const button of get('nav').children)button.setAttribute('aria-pressed',button.textContent===view)
+  play.disabled=true
+  const load=prefix=>ticks.map(t=>{const img=new Image();img.src=prefix+view+'/'+String(t).padStart(4,'0')+'.png';return img})
+  frames=load('')
+  baseline=previous?load(previous):[]
+  try{
+    await frames[position].decode()
+    if(id!==generation)return
+    show(position)
+    await Promise.all([...frames,...baseline].map(img=>img.decode()))
+    if(id===generation){show(position);play.disabled=false}
+  }catch{if(id===generation)get('output').textContent='Could not load frames'}
+}
+for(const name of Object.keys(views)){
+  const button=document.createElement('button');button.textContent=name;button.onclick=()=>camera(name);get('nav').append(button)
+}
+play.onclick=toggle
+get('#back').onclick=()=>seek(position-1)
+get('#next').onclick=()=>seek(position+1)
+get('#event').disabled=!events.length
+get('#event').onclick=()=>seek(ticks.indexOf(events.find(t=>t>ticks[position])??events[0]))
+slider.oninput=()=>seek(+slider.value)
+speed.onchange=()=>{offset=ticks[position];start=performance.now()}
+document.onkeydown=e=>{
+  if(e.target===speed)return
+  if(e.code==='Space'){e.preventDefault();if(!play.disabled)toggle()}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(position+(e.key==='ArrowRight'?1:-1))}
+}
+camera(Object.keys(views)[0])
+</script>
+</html>

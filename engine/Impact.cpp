@@ -107,6 +107,18 @@ void Fight::react(const Impact &hit) {
     Vec local=head.inverse()*(hit.point-pose.at[Head]);
     Vec normal=unit(local-Vec{0,.067f,.018f}*rig.faceScale(),front);
     Vec outward=head*normal;
+    if(float wet=target.sweat*hit.impulse;wet>4) {
+        uint32_t mist=uint32_t(frame+7)*22695477u+hit.attacker;
+        auto roll=[&](){mist=mist*1664525u+1013904223u;return float(mist>>8)/16777216.f;};
+        Vec carry=unit(hit.travel,-outward);
+        for(int count=std::min(18,int(wet*.3f));count>0;count--) {
+            Vec fan=unit(Vec{roll()-.5f,roll()-.2f,roll()-.5f},up);
+            Vec direction=unit(carry*(.55f+.5f*roll())+fan*(.75f*roll()),carry);
+            Vec velocity=target.velocity+direction*(hit.impulse*(.04f+.07f*roll()));
+            spray[nextSpray++%spray.size()]={pose.at[Head]+direction*(.085f*rig.faceScale()),velocity,.0005f+.0009f*roll(),frame};
+        }
+        flowing=true;
+    }
     float compression=sat(-dot(outward,hit.travel));
     Vec slide=tangent(hit.travel,outward);
     float shear=length(slide);
@@ -226,6 +238,15 @@ void Fight::advanceDrops(const std::array<Pose,2> &before) {
             drop.position.y=0;
             drop.frame=frame;
         }
+    }
+    for(auto &drop:spray) {
+        if(drop.radius<=0) continue;
+        flowing=true;
+        if(drop.frame==frame) continue;
+        Vec accel=-up*gravity-drop.velocity*(.00020f*length(drop.velocity)/drop.radius);
+        drop.position+=drop.velocity*dt+accel*(.5f*dt*dt);
+        drop.velocity+=accel*dt;
+        if(drop.position.y<=0||frame-drop.frame>45) drop.radius=0;
     }
 }
 }

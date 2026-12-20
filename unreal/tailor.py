@@ -140,7 +140,31 @@ class Suit:
             n[:, 0] = n[:, -1] = unit(n[:, 0] + n[:, -1])
         self.add(points, f, color, weights, np.stack((u, v), axis=-1) / 12, n)
 
-    def save(self, path):
+    def check_jacket(self):
+        p = np.vstack([layer[0] for layer in self.layers])
+        w = np.vstack([layer[3] for layer in self.layers])
+        start = np.cumsum([0] + [len(layer[0]) for layer in self.layers])
+        f = np.vstack([layer[1]+offset for layer, offset in zip(self.layers, start)])
+        _, first, welded = np.unique(p.round(4), axis=0, return_index=True, return_inverse=True)
+        if np.max(np.abs(w[first[welded]]-w)) > .0001:
+            raise ValueError('Split rig bindings at a jacket seam')
+        faces = welded[f]
+        edge = np.column_stack((faces.ravel(), np.roll(faces, 1, axis=1).ravel()))
+        pairs, count = np.unique(np.sort(edge, axis=1), axis=0, return_counts=True)
+        border = pairs[count == 1]
+        boundary = coo_matrix((np.ones(len(border)), (border[:, 0], border[:, 1])), shape=(len(first),)*2)
+        _, group = connected_components(boundary, directed=False)
+        graph = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=boundary.shape)
+        panels = connected_components(graph, directed=False, return_labels=False)
+        if panels != 1 or np.any(count > 2) or len(np.unique(group[border])) != 2:
+            raise ValueError('Expected one sewn jacket with two open cuffs')
+
+    def save(self, path, drape=None):
+        seam = None
+        if drape:
+            drape.check_jacket()
+            seam = [sum(len(p) for p, *_ in self.layers), sum(len(f) for _, f, *_ in self.layers)]
+            self.layers.extend(drape.layers)
         layers = list(zip(*self.layers))
         p, color, w, uv, n = (np.concatenate(layers[k]) for k in (0, 2, 3, 4, 5))
         starts = np.cumsum([0] + [len(x) for x in layers[0]])
@@ -156,6 +180,8 @@ class Suit:
             influences.append(list(zip(idx.tolist(), (row[idx] / row[idx].sum()).round(7).astype(float).tolist())))
         data = dict(positions=p.round(5).tolist(), triangles=f.tolist(), colors=np.clip(color, 0, 1).round(5).tolist(),
                     weights=influences, uv=uv.round(5).tolist(), normals=n.round(5).tolist())
+        if seam:
+            data['drape'] = seam
         path.write_text(json.dumps(data, separators=(',', ':')))
         print(f'{path.name}   {len(p)} vertices   {len(f)} triangles')
 
@@ -245,17 +271,59 @@ def inseam(kit, body, top):
     kit.ease_seams(.71 * (sleeve + inside))
 
 
-def fabric_tube(suit, body, kit, top, side, arm):
+def cut_sleeves(kit, top):
+    p, f = kit.p, kit.f
+    adjacency = coo_matrix((np.ones(f.size), (f.ravel(), np.roll(f, 1, axis=1).ravel())), shape=(len(p),)*2)
+    count, panel = connected_components(adjacency, directed=False)
+    outer = np.ones(count, dtype=bool)
+    np.logical_and.at(outer, panel, top & (np.abs(p[:, 0]) > .9*abs(kit.bones['upperarm_l'][0])))
+    keep = ~outer[panel]
+    torso = f[keep[f[:, 0]]]
+    points, first, welded = np.unique(p.round(4), axis=0, return_index=True, return_inverse=True)
+    edges = np.stack((welded[torso], welded[np.roll(torso, -1, axis=1)]), axis=-1).reshape(-1, 2)
+    edges, degree = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    rim = edges[degree == 1]
+    openings = {}
+    for side, suffix in ((1, 'l'), (-1, 'r')):
+        shoulder = kit.bones['upperarm_' + suffix]
+        axis = unit(kit.bones['lowerarm_' + suffix] - shoulder)
+        across = unit(np.cross(axis, [0, 1, 0]))
+        armhole = rim[(side*points[rim[:, 0], 0] > 0) & (points[rim[:, 0], 2] > kit.bones['spine_04'][2])]
+        nodes = np.unique(armhole)
+        local = points[nodes] - shoulder
+        angle = np.arctan2(local @ np.cross(axis, across), local @ across)
+        ordered = nodes[np.argsort(angle)]
+        loop = np.column_stack((ordered, np.roll(ordered, -1)))
+        if len(nodes) < 12 or set(map(tuple, np.sort(loop, axis=1))) != set(map(tuple, armhole)):
+            raise ValueError(f'Expected a single open armhole on {suffix}')
+        openings[side] = first[ordered]
+    side = smooth(11, 18, np.abs(p[:, 0]))*smooth(102, 115, p[:, 2])*smooth(148, 139, p[:, 2])
+    mask = keep & (side > 0)
+    field = kit.fit(p[mask], keep & top, k=120, radius=5)
+    kit.w[mask] = mix(kit.w[mask], field, side[mask])
+    pivot = kit.bones['spine_05'][2]
+    height = p[:, 2].copy()
+    gusset = side*smooth(13, 21, np.abs(p[:, 0]))*smooth(11, 4, np.abs(p[:, 1]+2))
+    p[:, 2] += 3.6*gusset*smooth(pivot+9, pivot-5, height)
+    return keep, torso, openings
+
+
+def fabric_tube(suit, body, kit, top, side, opening=None):
+    arm = opening is not None
     suffix = 'l' if side > 0 else 'r'
     def joint(name):
         return body.bones[name + '_' + suffix]
     if arm:
         a, b, c = joint('upperarm'), joint('lowerarm'), joint('hand')
-        curve = [a + .18*(b - a), a + .56*(b - a), b, b + .35*(c - b), b + .91*(c - b)]
-        path = PchipInterpolator([0, .18, .42, .68, 1], curve)
+        shoulder = a + .18*(b - a)
+        cuff = b + .91*(c - b)
+        def path(t):
+            bend = t - .465
+            blend = np.clip((bend + .28)/.56, 0, 1)
+            upper, lower = (b-shoulder)/.465, (cuff-b)/.535
+            return b + bend[:, None]*upper + (.28*blend**2 + np.maximum(0, bend-.28))[:, None]*(lower-upper)
         shape = [[0, 4.42, 4.76], [.16, 8.3, 7.78], [.44, 8.05, 7.95], [.67, 7.55, 7.35], [1, 6.38, 6.14]]
         keep = body.arm(suffix) > .65
-        join = top & (kit.arm(suffix) > .54)
         scale = 1
     else:
         a, b, c = joint('thigh'), joint('calf'), joint('foot')
@@ -266,9 +334,16 @@ def fabric_tube(suit, body, kit, top, side, arm):
         join = kit.leg == side
         scale = 1.39
     t = np.unique(np.r_[np.linspace(0, 1, int(39*scale)), .944, .95, .965, .985, .994, .999])
-    theta = np.linspace(0, np.pi*2, 49)
+    if arm:
+        hole = np.r_[opening, opening[:1]]
+        axis = unit(b - a)
+        across = unit(np.cross(axis, [0, 1, 0]))
+        theta = np.arctan2((kit.p[hole] - a) @ np.cross(axis, across), (kit.p[hole] - a) @ across)
+        theta[-1] += 2*np.pi
+    else:
+        theta = np.linspace(0, np.pi*2, 49)
     center = path(t)
-    along = unit(path.derivative()(t))
+    along = unit(path(t+.001)-path(t-.001)) if arm else unit(path.derivative()(t))
     cross = unit(np.cross(along, [0, 1, 0]))
     second = np.cross(along, cross)
     u = np.cos(theta)[None, :, None] * cross[:, None]
@@ -283,12 +358,26 @@ def fabric_tube(suit, body, kit, top, side, arm):
     long_fold = (.22*roll + .13*np.sin(8*angle + side*6*s))
     bias = 1.42*np.sin(angle*2.0 + 3.47*s + side)
     crease = .45*np.sin(43*s*scale + bias + angle*2)*flex
-    crease += .22*np.sin(28*s*scale - 2.8*angle + side)*flex
+    crease += .22*np.sin(28*s*scale - 3*angle + side)*flex
     crease += .17*np.sin(44*s*scale - angle*2)*np.exp(-((s-.8)/.12)**2)
     hem = smooth(.94, .966, s) - smooth(.989, 1, s)
     folds = (long_fold + crease)*smooth(1, .92, s) + .16*hem
     points = (center[:, None] + u*radius[:, None, :1] + v*radius[:, None, 1:] + ray*folds[..., None])
-    weights = mix(kit.fit(points, join), body.fit(points, keep, k=16, radius=2.5), smooth(.11, .29, s))
+    if arm:
+        end = np.searchsorted(t, .25)
+        seam = kit.p[hole]
+        blend = np.linspace(0, 1, end+1)[:, None]
+        allowance = 1.8 + .3*side*np.cos(angle)
+        points[:end+1] = mix(seam, points[end], blend) + ray[:end+1]*(4*blend*(1-blend)*allowance)[..., None]
+        weights = body.fit(points, keep, k=24, radius=3.4)
+        weights = .55*weights + .45*weights[:, :-1].mean(axis=1, keepdims=True)
+        weights[:end+1] = mix(kit.w[hole], weights[end], blend)
+        points[0] = seam
+        weights[0] = kit.w[hole]
+    else:
+        weights = mix(kit.fit(points, join), body.fit(points, keep, k=16, radius=2.5), smooth(.11, .29, s))
+    points[:, -1] = points[:, 0]
+    weights[:, -1] = weights[:, 0]
     color = shade(cotton, .99 + folds*.15 - .13*hem - .18*np.exp(-((s-.95)*210)**2))
     if not arm:
         side_seam = np.exp(-((np.abs(np.cos(angle))-1)*190)**2)
@@ -464,7 +553,7 @@ def badge(suit, kit, top, gi):
 
 def lining(suit, body):
     x, y, z = body.p.T
-    covered = ((z > 55) & (z < 74)) | ((z > 98) & (np.abs(x) < 37))
+    covered = (z > 55) & (z < 74)
     faces = body.f[covered[body.f].all(axis=1)]
     indices, mapped = np.unique(faces, return_inverse=True)
     normal = body.n[indices]
@@ -496,19 +585,23 @@ def dress(name):
     colors = jacket(kit, top, gi)
     if gi:
         inseam(kit, body, top)
-    suit.add(kit.p, kit.f, colors, kit.w)
-    if gi:
+        keep, faces, sleeves = cut_sleeves(kit, top)
+        drape = Suit()
+        for garment, mask in ((suit, ~top), (drape, keep & top)):
+            triangles = faces[mask[faces[:, 0]]]
+            garment.add(kit.p[mask], np.cumsum(mask)[triangles] - 1, colors[mask], kit.w[mask])
         lining(suit, body)
         for side in (1, -1):
-            for arm in (False, True):
-                fabric_tube(suit, body, kit, top, side, arm)
+            fabric_tube(suit, body, kit, top, side)
+            fabric_tube(drape, body, kit, top, side, sleeves[side])
         lapels(suit, kit, top, gi_skirt(suit, kit, top))
     else:
+        suit.add(kit.p, kit.f, colors, kit.w)
         for side in (1, -1):
             wraps(suit, body, side)
     belt(suit, kit, top, gi)
     badge(suit, kit, top, gi)
-    suit.save(folder/f'{name}.kit')
+    suit.save(folder/f'{name}.kit', drape if gi else None)
 
 
 if __name__ == '__main__':

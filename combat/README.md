@@ -1,6 +1,6 @@
 # Fight Club combat lab
 
-Use one development thread to turn a specific observation into a playable exchange for the Grappler or Striker. Keep [the queue](queue.json) and the measured results in Git so the next session can resume with the same inputs.
+Use one coordinator to turn a specific observation into a playable exchange for the Grappler or Striker. Start independent agents together and share [parallel CPU previews](CLI.md#review-moves-in-parallel) from the same simulation. Keep [the queue](queue.json) and the measured results in Git so the next session can resume with the same inputs.
 
 ## Try the first exchange
 
@@ -105,7 +105,7 @@ The simulation tests both strikes against eligible targets and stops at the earl
 
 Create original moves for the game's own fictional fighters. Cite the public observation, its source and any relevant timestamp. Label game-specific choices separately. Use the [movement references](../README.md#motion-references-and-limits) for applicable phases and [rig findings](../workshop/RIG_REVIEW.md) for fitting limits. Keep third-party characters, extracted motions and assets out of the project.
 
-## Single-thread handoff
+## Coordinator handoff
 
 Use [the run instructions](RUN.md) in the pinned project thread with Codex GPT-6.3 Astra. The proposed cadence is once daily at 09:00 New York time. It is inactive. Any future T3 trigger belongs in that thread with `bindToCurrentThread=true`, `freshSession=false` and `sendMode=queue`. Allow one pending change. Skip stale deliveries instead of catching up in a burst.
 

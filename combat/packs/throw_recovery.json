@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "knee-reclinch-72",
+      "gap_m": 0.72,
+      "ticks": 68,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 25, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "late-turn-break-72",
+      "gap_m": 0.72,
+      "ticks": 68,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [{"tick": 25, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 170, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Sasae", "Sasae"]}
+    },
+    {
+      "name": "knee-reclinch-80",
+      "gap_m": 0.8,
+      "ticks": 68,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 25, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "late-turn-break-80",
+      "gap_m": 0.8,
+      "ticks": 68,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [{"tick": 25, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 170, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Sasae", "Sasae"]}
+    },
+    {
+      "name": "moving-turn-break-80",
+      "gap_m": 0.8,
+      "ticks": 97,
+      "attacker": [{"tick": 18, "until": 29, "press": ["forward", "far"]}, {"tick": 30, "press": ["back", "throw"]}],
+      "defender": [{"tick": 54, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 170, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Sasae", "Sasae"]}
+    },
+    {
+      "name": "clinch-72-24",
+      "gap_m": 0.72,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 24, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "move-side-6-80",
+      "gap_m": 0.8,
+      "ticks": 92,
+      "attacker": [{"tick": 1, "press": ["forward", "near"], "until": 6}, {"tick": 7, "press": ["throw"]}, {"tick": 29, "press": ["low"]}],
+      "defender": [{"tick": 31, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "move-straight-12-72",
+      "gap_m": 0.72,
+      "ticks": 92,
+      "attacker": [{"tick": 1, "press": ["forward"], "until": 12}, {"tick": 13, "press": ["throw"]}, {"tick": 35, "press": ["low"]}],
+      "defender": [{"tick": 37, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "move-cut-12-80",
+      "gap_m": 0.8,
+      "ticks": 92,
+      "attacker": [{"tick": 1, "press": ["forward", "far"], "until": 12}, {"tick": 13, "press": ["throw"]}, {"tick": 35, "press": ["low"]}],
+      "defender": [{"tick": 37, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175}
+    },
+    {
+      "name": "knee-idle-72",
+      "gap_m": 0.72,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "actions": ["Clinch", "Short knee"], "events": ["grab", "hit"], "min_damage": 25}
+    },
+    {
+      "name": "knee-block-72",
+      "gap_m": 0.72,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 23, "press": ["guard"], "until": 58}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "actions": ["Clinch", "Short knee"], "events": ["grab", "block"], "no_damage": true}
+    },
+    {
+      "name": "knee-slip-72",
+      "gap_m": 0.72,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 23, "press": ["far"], "until": 45}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "actions": ["Clinch", "Short knee"], "events": ["grab", "hit"], "min_damage": 15}
+    },
+    {
+      "name": "knee-retreat-72",
+      "gap_m": 0.72,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 23, "press": ["back"], "until": 48}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 200, "actions": ["Clinch", "Short knee"]}
+    },
+    {
+      "name": "knee-sweep-80",
+      "gap_m": 0.8,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 25, "press": ["forward", "throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "min_damage": 10}
+    },
+    {
+      "name": "clinch-72-27",
+      "gap_m": 0.72,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 27, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Clinch", "Short knee"], "events": ["grab", "counter"]}
+    },
+    {
+      "name": "clinch-72-29",
+      "gap_m": 0.72,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 29, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Clinch", "Short knee"], "events": ["grab", "counter"]}
+    },
+    {
+      "name": "clinch-72-33",
+      "gap_m": 0.72,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 33, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Clinch", "Short knee"], "events": ["grab", "counter"]}
+    },
+    {
+      "name": "clinch-80-31",
+      "gap_m": 0.8,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 31, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Clinch", "Short knee"], "events": ["grab", "counter"]}
+    },
+    {
+      "name": "knee-turn-72",
+      "gap_m": 0.72,
+      "ticks": 79,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
+      "defender": [{"tick": 25, "press": ["back", "throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "actions": ["Clinch", "Short knee"], "events": ["grab", "counter"]}
+    },
+    {
+      "name": "neutral-sweep",
+      "gap_m": 0.72,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["forward", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "direct-sweep",
+      "gap_m": 0.72,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["forward", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "inside-trip",
+      "gap_m": 0.72,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "full-turn",
+      "gap_m": 0.72,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "shoulder-toss",
+      "gap_m": 0.72,
+      "ticks": 117,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42}
+    },
+    {
+      "name": "early-knee",
+      "gap_m": 0.72,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 13, "press": ["low"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "hit"], "min_damage": 5}
+    },
+    {
+      "name": "guard-throw",
+      "gap_m": 0.8,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [{"press": ["guard"], "tick": 1, "until": 59}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "early-escape",
+      "gap_m": 0.8,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [{"tick": 19, "press": ["throw"]}],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "break"], "no_damage": true}
+    },
+    {
+      "name": "inside-trip-65",
+      "gap_m": 0.65,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "inside-trip-80",
+      "gap_m": 0.8,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "inside-trip-90",
+      "gap_m": 0.9,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "full-turn-65",
+      "gap_m": 0.65,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "full-turn-80",
+      "gap_m": 0.8,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "full-turn-90",
+      "gap_m": 0.9,
+      "ticks": 93,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "events": ["grab", "land"], "min_damage": 5}
+    },
+    {
+      "name": "shoulder-toss-65",
+      "gap_m": 0.65,
+      "ticks": 117,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42}
+    },
+    {
+      "name": "shoulder-toss-80",
+      "gap_m": 0.8,
+      "ticks": 117,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42}
+    },
+    {
+      "name": "shoulder-toss-90",
+      "gap_m": 0.9,
+      "ticks": 117,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
+      "defender": [],
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42}
+    }
+  ]
+}

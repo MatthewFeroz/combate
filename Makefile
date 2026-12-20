@@ -1,4 +1,5 @@
 CXX = clang++
+PYTHON ?= $(shell command -v python3.15 || command -v python3)
 BUILD = .build
 OUTPUT ?= dist
 CPPFLAGS = -std=c++20 -O3 -ffp-contract=off -Iengine -Ivendor -I$(BUILD)
@@ -23,24 +24,24 @@ frame-data: $(BUILD)/frame_data
 		$(BUILD)/frame_data > "$$out"; chmod 644 "$$out"; mv "$$out" frame-data/data.js
 
 check-frame-data: $(BUILD)/frame_data
-	python3 tools/frame_guide.py "$<"
+	"$(PYTHON)" tools/frame_guide.py "$<"
 
 publish-frame-data: $(BUILD)/frame_data
-	python3 tools/frame_guide.py "$<" --publish
+	"$(PYTHON)" tools/frame_guide.py "$<" --publish
 
 $(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
 
 SESSION = unreal/Source/FightClub/Private
-LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp
-$(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp
+$(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/ExchangeFormat.h $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) -I$(SESSION) $(LAB_SOURCES) -o $@
 
 $(BUILD)/movement: tools/movement.cpp $(SESSION)/MovementSample.h $(SESSION)/CombatSession.cpp $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SESSION)/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) -O1 -I$(SESSION) $< $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp -o $@
 
 combat-lab: $(BUILD)/combat_lab
-	python3 combat/lab.py --build "$(BUILD)"
+	"$(PYTHON)" combat/lab.py --build "$(BUILD)"
 	$(MAKE) check-frame-data
 
 lakebed: $(BUILD)/capsule.mjs $(BUILD)/packing/node_modules/meshoptimizer/index.js tools/lakebed.py tools/compact.mjs $(ASSETS)
@@ -66,7 +67,7 @@ $(BUILD)/faultline.js: $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) web/Plat
 
 $(OUTPUT)/index.html: $(BUILD)/faultline.js web/shell.html tools/package.py
 	mkdir -p $(OUTPUT)
-	python3 tools/package.py $< $@
+	"$(PYTHON)" tools/package.py $< $@
 
 $(BUILD):
 	mkdir -p $@
@@ -75,10 +76,10 @@ $(BUILD)/shaders.h: engine/Stage.glsl | $(BUILD)
 	$(SHDC) -i $< -o $@ -l metal_macos:glsl300es
 
 $(BUILD)/Render.o: $(BUILD)/shaders.h
-$(BUILD)/support_mesh.h: tools/support.py assets/kai.mesh assets/rook.mesh | $(BUILD)
-	python3 $^ $@
+$(BUILD)/support_mesh.h: tools/support.py assets/grappler.surface assets/striker.surface | $(BUILD)
+	"$(PYTHON)" $^ $@
 
-$(BUILD)/Deform.o: $(BUILD)/support_mesh.h
+$(BUILD)/SupportMesh.o: $(BUILD)/support_mesh.h
 $(BUILD)/Platform.o: mac/Platform.mm engine/Platform.hpp engine/Fight.hpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(METAL) -c $< -o $@
 $(BUILD)/Backend.o: engine/Backend.cpp | $(BUILD)

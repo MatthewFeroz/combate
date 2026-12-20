@@ -6,7 +6,7 @@ void Game::boot(const Rig *models) {
     reset(true);
 }
 void Game::reset(bool all) {
-    if(all) { wins[0]=wins[1]=0;round=1; }
+    if(all) { wins[0]=wins[1]=0;round=1;lastRound={}; }
     else round++;
     scored=false; timer=3600;countdown=training()?0:95;
     resets++;
@@ -14,7 +14,10 @@ void Game::reset(bool all) {
     seed=mode==Solo?seed*1664525u+1013904223u:3721*round;
     recording=false;shake=0;cue={};
     panel=underlay=Play;
+    float sweat[2]={fight.player[0].sweat,fight.player[1].sweat};
     fight.reset(fight.rigs,training()?(study==Idle?spacing:studySpacing):1.68f,lineup);
+    if(!all) for(int index:{0,1}) fight.player[index].sweat=sweat[index];
+    if(training()) fight.tuning=trainingTuning;
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
@@ -23,6 +26,31 @@ void Game::remember() {
     else history[head]=sample;
     head=(head+1)%int(tape.size());
     available=std::min(available+1,int(tape.size()));
+}
+Exchange Game::exchange() const {
+    Exchange take;
+    if(panel==Studio) {
+        take.inputs=studio.inputs;
+        take.recorded=studio.frames();
+        take.marker=studio.position;
+        take.mode=studio.mode;
+        take.round=studio.round;
+    } else if(!training()&&lastRound.length()&&(countdown||(!available&&round>1)||fight.finishAge>155)) {
+        return lastRound;
+    } else if(panel!=Title&&panel!=Select&&panel!=Help&&available) {
+        take.mode=int(mode);
+        take.round=round;
+        take.marker=available;
+        take.inputs.reserve(available);
+        take.recorded.reserve(available+1);
+        for(int i=available;i>0;i--) {
+            const auto& row=history[(head+int(tape.size())-i)%int(tape.size())];
+            take.inputs.push_back(row.keys);
+            take.recorded.push_back(row.fight);
+        }
+        take.recorded.push_back(fight);
+    }
+    return take;
 }
 const Fight &Game::past(int ticksBack) const {
     if(!ticksBack) return fight;
@@ -33,7 +61,7 @@ void Game::rewind(int ticksBack) {
     head=(head+int(tape.size())-ticksBack)%int(tape.size());
     available-=ticksBack;
     const LabFrame &prior=history[head];
-    fight=prior.fight;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
+    fight=prior.fight;fight.tuning=trainingTuning;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
     think=prior.think;botKeys=prior.botKeys;seed=prior.seed;recording=prior.recording;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
@@ -69,6 +97,7 @@ void Game::command(Menu command,int ticksBack) {
         if(mode!=Lab) twoPlayers=mode==Versus;
         if(command==Menu::FirstFighter||command==Menu::SecondFighter) lineup[command==Menu::SecondFighter]^=1;
         else if(command!=Menu::Roster) return;
+        head=available=0;lastRound={};
         view={};panel=Select;recording=false;study=Idle;countdown=0;hidden=false;
         fight.reset(fight.rigs,2.35f,lineup);
         resets++;
@@ -117,10 +146,10 @@ void Game::command(Menu command,int ticksBack) {
     if(!training()) return;
     if(command==Menu::Previous) {rewind(ticksBack);return;}
     if(command==Menu::Meter) view.meter=!view.meter;
-    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyClinch)) {
+    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudySweep)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
-        studySpacing=study>=Trip||study==ShortKnee?.72f:study==Hook?.86f:study==Lead?1.12f:study==Push?1.32f:1.22f;
+        studySpacing=moves[study].spacing;
         if(dummy>Crouch) dummy=Manual;
         reset(true);return;
     }
@@ -148,8 +177,8 @@ void Game::command(Menu command,int ticksBack) {
         else {reset(true);recorded=0;recording=true;dummy=Manual;}
     }
 }
-uint16_t Game::opponent() {
-    Fighter &self=fight.player[1],&other=fight.player[0];
+uint16_t Game::opponent(int slot) {
+    Fighter &self=fight.player[slot],&other=fight.player[1-slot];
     if(mode==Lab && dummy!=Spar) {
         if(dummy==Loop&&recorded) {
             if(cursor==0) self.input&=~attacks;
@@ -166,7 +195,7 @@ uint16_t Game::opponent() {
     if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         if(pin.escaping) return botKeys=0;
-        if(pin.owner==1) {
+        if(pin.owner==slot) {
             if(self.balance<12) return botKeys=Throw;
             bool react=pin.bridgeAge>=10&&seed%3!=0;
             return botKeys=Guard|(react?pin.lane:0);
@@ -178,7 +207,7 @@ uint16_t Game::opponent() {
     }
     if(fight.tie.owner>=0) {
         int age=fight.tie.age;
-        if(fight.tie.owner==1) {
+        if(fight.tie.owner==slot) {
             if(fight.tie.move!=Clinch||age!=12+int(seed%13)) return botKeys=0;
             constexpr int choices[]={Throw,Low,Jab,Cross};
             return botKeys=choices[(seed>>8)%(self.judoka()?4:2)];
@@ -204,21 +233,23 @@ uint16_t Game::opponent() {
     int back=forward==Right?Left:Right;
     float gap=fight.separation();
     if(other.doll.active) {
-        if(fight.canPin(1)&&choice<65) return botKeys=Throw;
+        if(fight.canPin(slot)&&choice<65) return botKeys=Throw;
+        if(other.doll.ground>=0&&other.doll.ground<.64f&&gap<1.24f&&choice<88)
+            return botKeys=choice%2?Low:Kick;
         if(other.doll.ground>1.22f&&gap<1.1f&&choice<58) return botKeys=Jab;
         return botKeys=gap>1.13f?forward:Guard;
     }
-    bool expectLow=(fight.last.attacker==0&&fight.last.move==Chop)||self.body.legs()>.3f;
+    bool expectLow=(fight.last.attacker==1-slot&&fight.last.move==Chop)||self.body.legs()>.3f;
     if(other.move!=Idle&&other.stateAge>=6&&other.phase()!=Return&&choice<(expectLow&&other.move==Chop?90:73)) {
         Height group=moves[other.move].height;
         return botKeys=group==LowLine?Guard|Duck:group==Grab||(group==High&&choice<22)?Duck:Guard;
     }
     float retreat=std::max(0.f,dot(other.velocity,self.forward));
-    if(fight.last.move==Lead&&fight.last.attacker==0&&reaction()<36&&gap<1.34f&&other.move!=Idle&&choice<89)
+    if(fight.last.move==Lead&&fight.last.attacker==1-slot&&reaction()<36&&gap<1.34f&&other.move!=Idle&&choice<89)
         return botKeys=choice<62?Guard:Duck;
     if(retreat>.45f&&gap<1.46f&&choice<55) return botKeys=forward|Kick;
     if(gap>1.49f-.18f*retreat) return botKeys=forward;
-    bool missed=fight.last.attacker==1&&fight.last.result==Miss;
+    bool missed=fight.last.attacker==slot&&fight.last.result==Miss;
     if(missed&&gap>.8f&&other.duck>.5f) return botKeys=forward;
     if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&choice<66) return botKeys=Jab;
     if(expectLow&&other.phase()!=Return&&choice>=73) return botKeys=Duck|Guard;
@@ -233,7 +264,7 @@ uint16_t Game::opponent() {
     if(choice<33) return botKeys=choice%2?Far:Near;
     if(gap<.76f&&choice<47) return botKeys=back|Low;
     if(gap<.77f&&retreat<.48f&&choice<75) {
-        if(self.judoka()&&choice<66) return botKeys=Throw|forward;
+        if(self.judoka()&&choice<66) return botKeys=Throw;
         return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
     }
     if(gap>1.12f&&choice>=82) return botKeys=forward|Kick;
@@ -246,14 +277,13 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
     else if(panel!=Play) return;
     if(study!=Idle) {
-        constexpr uint16_t inputs[]={0,Jab,Cross,Duck|Cross,Left|Jab,Low,Kick,Right|Kick,Left|Low,Throw,Throw|Left,Right|Throw};
-        static_assert(std::size(inputs)==std::size(studyCommands));
-        int period=study>=Trip?192:fight.winner>=0?140:fight.player[0].duration(study)+42;
-        if(study>=Trip&&fight.winner<0&&(fight.player[1].doll.active||fight.pin.owner>=0)) period=fight.frame+1;
+        const auto& action=moves[study];
+        int period=isGrab(study)?192:fight.winner>=0?140:fight.player[0].duration(study)+42;
+        if(isGrab(study)&&fight.winner<0&&(fight.player[1].doll.active||fight.pin.owner>=0)) period=fight.frame+1;
         if(!step&&fight.frame>=period) reset(true);
-        first=fight.frame==0?inputs[study]:followUp(first)?first:0;
+        first=fight.frame==0?action.keys:followUp(first)?first:0;
+        if(action.afterClinch&&fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==0) first=action.afterClinch;
     }
-    if(training()) remember();
     shake*=.75f;
     if(countdown>0) {
         fight.player[0].input=first&attacks;
@@ -261,11 +291,15 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(--countdown==0) cue={Bell,.50f,0};
         return;
     }
+    remember();
+    bool restartLoop=training()&&dummy==Loop&&recorded&&cursor==0&&fight.winner<0;
     if(fight.winner<0) {
         if(mode==Solo||(training()&&dummy!=Manual)) second=opponent();
         if(recording&&!twoPlayers) {second|=first;first=0;}
         if(recording && recorded<int(tape.size())) tape[recorded++]=second;
     } else first=second=0;
+    auto &keys=history[(head+int(tape.size())-1)%int(tape.size())].keys;
+    keys={first,second,restartLoop};
     int serial=fight.serial;
     int before=fight.frame;
     bool landed[2]={fight.player[0].doll.landingImpulse>0,fight.player[1].doll.landingImpulse>0};
@@ -273,7 +307,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(recording&&(recorded==int(tape.size())||fight.winner>=0)) {
         recording=false;dummy=Loop;cursor=0;
     }
-    if(mode!=Lab&&fight.winner<0&&fight.frame!=before&&--timer<=0) fight.timeout();
+    if(mode!=Lab&&fight.winner<0&&fight.frame!=before&&--timer<=0) {keys.timeout=true;fight.timeout();}
     for(int index:{0,1}) {
         const Fighter &fighter=fight.player[index];
         float pan=index?.4f:-.4f;
@@ -289,7 +323,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         float amount=sat(hit.impulse/87.f);
         if(hit.result!=Miss) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
-            bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released;
+            bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released||hit.result==Clash;
             bool snap=hit.result==Knockout&&fight.player[1-hit.attacker].body.critical();
             if(hit.result!=Thrown) {
                 cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
@@ -299,6 +333,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     }
     if(!training()&&fight.winner>=0) {
         if(!scored) {scored=true;if(fight.winner<2) wins[fight.winner]++;}
+        if(fight.finishAge==155) lastRound=exchange();
         if(!complete()&&fight.finishAge>155) reset(false);
     }
 }

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "cover-cross",
+      "gap_m": 1.05,
+      "ticks": 75,
+      "attacker": [{"tick": 12, "press": ["cross"]}],
+      "defender": [{"tick": 17, "until": 46, "press": ["guard"]}],
+      "expect": {"events": ["block"], "no_damage": true}
+    },
+    {
+      "name": "duck-cross",
+      "gap_m": 1.05,
+      "ticks": 75,
+      "attacker": [{"tick": 12, "press": ["cross"]}],
+      "defender": [{"tick": 17, "until": 46, "press": ["duck"]}],
+      "expect": {"events": ["miss"], "no_damage": true}
+    },
+    {
+      "name": "guard-high-only",
+      "gap_m": 1.10,
+      "ticks": 104,
+      "attacker": [
+        {"tick": 9, "press": ["jab"]},
+        {"tick": 50, "press": ["low"]}
+      ],
+      "defender": [{"tick": 2, "until": 88, "press": ["guard"]}],
+      "expect": {"events": ["block", "hit"]}
+    },
+    {
+      "name": "switch-to-low-guard",
+      "gap_m": 1.10,
+      "ticks": 104,
+      "attacker": [
+        {"tick": 9, "press": ["jab"]},
+        {"tick": 50, "press": ["low"]}
+      ],
+      "defender": [
+        {"tick": 2, "until": 88, "press": ["guard"]},
+        {"tick": 43, "until": 80, "press": ["duck"]}
+      ],
+      "expect": {"events": ["block", "block"], "no_damage": true}
+    }
+  ]
+}

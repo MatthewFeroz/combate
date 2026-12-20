@@ -1,5 +1,6 @@
 #pragma once
 #include "CombatSession.h"
+#include "ExchangeLibrary.h"
 #include "FighterPose.h"
 #include "Hud.hpp"
 #include "ProceduralMeshComponent.h"
@@ -9,11 +10,12 @@ inline FVector Vector(fl::Vec Value) { return FVector(Value.x,Value.y,Value.z); 
 struct FTrainingMat {
     TArray<FVector> Points,Normals;
     TArray<float> Load,Speed;
+    TArray<FColor> Weave,Surface;
     int32 Frame=-1;
     double FallingSpeed[2]{};
     double HeightAt(const FVector& Point) const;
     void Build(UProceduralMeshComponent& Mesh);
-    void Update(UProceduralMeshComponent& Mesh,const fl::Fight& Fight);
+    void Update(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const FFighterSkeleton& First,const FFighterSkeleton& Second);
 };
 
 void BuildDojo(UProceduralMeshComponent& Mesh);
@@ -24,7 +26,7 @@ struct FClipTake {
     FString Name;
     TArray<uint16> Keys;
     float Gap=0;
-    bool Swap=false;
+    std::array<int,2> Lineup{0,1};
 };
 
 struct FClipReel {
@@ -32,6 +34,9 @@ struct FClipReel {
     TArray<FClipTake> Takes;
     FString Folder,Reports;
     int32 Take=0,Frame=0,Serial=0;
+    int32 First=0,Last=-1;
+    TSet<int32> Sparse;
+    bool Window() const {return Last>=0;}
     fl::Vec Aim{};
     float Range=0;
     void Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds);
@@ -39,6 +44,16 @@ struct FClipReel {
 
 struct FRingsideState {
     fl::CombatSession Session;
+    FExchangeLibrary Captures;
+    TSharedPtr<struct FStudioInspector> Inspector;
+    bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0);
+    bool InspectOne(const FTransform& Stage,const FString& Path,const FString& Stem,
+                    int32 First,int32 Last,bool Resimulate,bool StudyCloth,bool StudyRig,bool GarmentPoses);
+    bool InspectBatch(const FTransform& Stage);
+    FString DaemonDir;
+    double DaemonLastActive=0;
+    double DaemonIdleSeconds=900;
+    bool PollInspectDaemon(const FTransform& Stage);
     FClipReel Reel;
     FTrainingMat Floor;
     fl::Presentation Display{};
@@ -47,7 +62,7 @@ struct FRingsideState {
     uint32 Resets=0;
     int32 DrillWarmup=0;
     float Elapsed=0;
-    bool Capture=false,Ready=false,Dirty=true,Dragging=false,Panning=false;
+    bool Capture=false,Ready=false,Dirty=true,Dragging=false,Panning=false,Seeking=false;
     int32 Devices[2]={-1,-1};
     uint16 Keyboard[2]{},Buttons[2]{},Stick[2]{};
     FVector2f Axes[2]{};

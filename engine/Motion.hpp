@@ -2,6 +2,7 @@
 #include "Fight.hpp"
 
 namespace fl {
+void jointLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior,const Pose &start);
 void stopAt(Pose &pose,const Pose &before,float time);
 constexpr float jabExtensionBand=.030f;
 inline float jabReach(float distance,float span) {
@@ -11,14 +12,49 @@ inline float jabReach(float distance,float span) {
 }
 constexpr float riseTime=1.46f, rollDuration=.49f;
 constexpr float bracePlant=.58f,rearPlant=.97f;
+inline std::array<float,2> closestFractions(Vec a,Vec b,Vec c,Vec d) {
+    Vec u=b-a,v=d-c,w=c-a;
+    float uv=dot(u,v),uu=length2(u),vv=length2(v);
+    float alpha=sat((dot(w,u)*vv-dot(w,v)*uv)/std::max(1.e-10f,uu*vv-uv*uv));
+    float beta=sat((uv*alpha-dot(w,v))/std::max(1.e-10f,vv));
+    alpha=sat((dot(w,u)+uv*beta)/std::max(1.e-10f,uu));
+    return {alpha,beta};
+}
 struct StrikeMotion {
     float load=0, turn=0, reach=0, shift=0, recoil=0;
     float pivot=0, lift=0, swing=0, bend=0, fold=0;
-    float pelvis=0, counterArm=0, counterHand=0, outside=0;
+    float pelvis=0, counterArm=0, counterHand=0, outside=0, elapsed=0;
 };
 StrikeMotion strikeMotion(const Fighter &fighter,float age);
+struct ShoulderPivot {
+    float age;
+    float enter() const {return ramp(0,11,age);}
+    float swivel() const {return ramp(13,21,age);}
+    float lift() const {return ramp(10,18,age);}
+    static constexpr float cast=-3.08f,turn=-2.99f,stepIn=-2.75f;
+    Vec center(const Tie &tie,Vec side) const {
+        return tie.anchor+side*.15f-tie.direction*.2f;
+    }
+};
+struct SasaeStep {
+    float age;
+    float plant() const {return ramp(0,10,age);}
+    float close() const {return ramp(9,Tie::blockFrame,age);}
+    float pivot() const {return ramp(6,22,age);}
+    float tip() const {return ramp(Tie::blockFrame-1,Tie::sasaeFrames,age);}
+    float clear() const {return ramp(19,29,age);}
+    Vec catchPoint(const Tie &tie,Vec side,int lead) const {
+        Vec from=tie.soles[1-tie.owner][lead]-tie.anchor;
+        float depth=std::clamp(dot(from,tie.direction)-.062f,.035f,.104f);
+        return tie.anchor+tie.direction*depth-side*.245f;
+    }
+};
 Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &motion,const Rig &rig,Vec hip,Vec planted,Vec &pole);
 Basis shoeAxis(Vec shin,Vec pole,Vec forward);
+inline Basis kickDeflection(const Fighter &fighter,float elapsed) {
+    Vec shift=fighter.rebound*(elapsed*std::exp(-14*elapsed));
+    return align(fighter.contactKnee,fighter.contactKnee+shift);
+}
 inline Vec softenReach(Vec origin,Vec target,float span,float blend) {
     Vec path=target-origin;
     float start=span-.001f-blend;
@@ -48,9 +84,9 @@ float soleHeight(Basis rotation,const Rig &rig,int foot,float flex=0);
 Basis jointFrame(Vec axis,Vec secondary);
 void placeWrist(Pose &pose,const Rig &rig,int side,Vec goal,Vec pole);
 void guideArm(Pose &pose,const Rig &rig,int side,Vec target,Vec pole,float weight);
-void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side);
+void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side,float localStep=0);
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
 void placeClinch(Fight &fight,float age);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
-Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing=nullptr);
+Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing=nullptr);
 }

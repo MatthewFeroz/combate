@@ -35,12 +35,15 @@ if not launcher.exists():
         start.write_text('#!/bin/zsh\nexec "${0:A:h}/../../../../Play.command" "$@"\n')
         start.chmod(0o755)
         contents.parent.rename(launcher)
+manifest = candidate.parent / 'studio-sources.sha256'
 version = Path(tempfile.mkdtemp(dir=builds, prefix='mac-'))
 try:
     candidate.rename(version / candidate.name)
 except OSError:
     version.rmdir()
     raise
+if manifest.is_file() and not manifest.is_symlink():
+    shutil.copyfile(manifest, version / manifest.name)
 with tempfile.TemporaryDirectory(dir=dist) as scratch:
     link = Path(scratch) / 'Current'
     link.symlink_to(version.relative_to(dist), target_is_directory=True)

@@ -330,7 +330,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         page.hidden = true;
         page.appendChild(el('h2', '', fighter.name));
         page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
-        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips show an earlier build. Use the tables for current timings. Click a clip to pause.'));
+        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips use the recorded inputs for each card. Click a clip to pause or resume.'));
         page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
         fighter.groups.forEach(function (group) {
             if (!group.moves.length) return;

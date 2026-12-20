@@ -3,9 +3,9 @@ import csv
 import json
 import math
 import os
+import re
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -19,8 +19,9 @@ windows = sys.platform == 'win32'
 python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 'bin/python')
 python = python if python.exists() else sys.executable
 fighters = ('Fighter01', 'Fighter02')
+roster = ('grappler', 'striker')
 arena_textures = ('Ring', 'Tatami', 'Dojo', 'Overlay', 'Harbor')
-arena_materials = (*arena_textures, 'Clay', 'Marks')
+arena_materials = (*arena_textures, 'Clay', 'Marks', 'Fluids', 'Spray')
 
 
 def local_options():
@@ -37,23 +38,24 @@ def needs_update(outputs, inputs):
     )
 
 
+def prepare_simulation():
+    generated.mkdir(parents=True, exist_ok=True)
+    support = project.parent / 'tools/support.py'
+    surfaces = [source / f'{name}.surface' for name in roster]
+    if needs_update([generated / 'support_mesh.h'], [support, *surfaces]):
+        subprocess.run([sys.executable, support, *surfaces, generated / 'support_mesh.h'], check=True)
+
+
 def prepare():
     runtime.mkdir(parents=True, exist_ok=True)
-    generated.mkdir(parents=True, exist_ok=True)
+    prepare_simulation()
     for name in ('type.bin', 'MHR-LICENSE.txt', 'CREDITS.txt', 'OFL.txt'):
         shutil.copy2(source / name, runtime / name)
-    support = project.parent / 'tools/support.py'
-    meshes = [source / 'kai.mesh', source / 'rook.mesh']
-    for index, mesh in enumerate(meshes, 1):
-        with mesh.open('rb') as stream:
-            vertices, indices = struct.unpack('<II', stream.read(8))
-            rig = stream.read(499 * 12)
-        if (not vertices or not indices or indices % 3 or len(rig) != 499 * 12
-                or 8 + len(rig) + vertices * 48 + indices * 4 != mesh.stat().st_size):
-            raise ValueError(f'Incompatible combat measurements in {mesh}')
-        (runtime / f'Fighter{index:02d}.rig').write_bytes(rig)
-    if needs_update([generated / 'support_mesh.h'], [support, *meshes]):
-        subprocess.run([sys.executable, support, *meshes, generated / 'support_mesh.h'], check=True)
+    for fighter, name in zip(fighters, roster):
+        rig = (source / f'{name}.rig').read_bytes()
+        if len(rig) != 499 * 12:
+            raise ValueError(f'Incompatible combat measurements for {name}')
+        (runtime / f'{fighter}.rig').write_bytes(rig)
     inputs = [source / name for name in ('stone.jpg', 'harbor.jpg', 'Jost.ttf', 'type.png')]
     textures = [generated / f'T_{name}.tga' for name in arena_textures]
     if needs_update(textures, [project / 'textures.py', *inputs]):
@@ -140,7 +142,7 @@ def stage_roster(editor):
             shutil.copytree(source_folder, folder)
 
 
-def build_editor(engine):
+def build_editor(engine, module_only=False):
     if windows:
         target = 'Win64'
         build = engine / 'Build/BatchFiles/Build.bat'
@@ -156,10 +158,21 @@ def build_editor(engine):
     for tool in (build, editor, commandlet):
         if not tool.is_file():
             raise SystemExit(f'Missing {target} Unreal tool: {tool}')
-    prepare()
-    stage_roster(editor)
-    subprocess.run([*builder, 'FightClubEditor', target, 'Development',
-                    f'-Project={descriptor}', '-WaitMutex'], check=True)
+    if module_only:
+        for fighter, name in zip(fighters, roster):
+            rig = runtime / f'{fighter}.rig'
+            if not rig.is_file() or rig.read_bytes() != (source / f'{name}.rig').read_bytes():
+                raise SystemExit(f'Missing or stale {fighter} rig. Run ./combate build editor first.')
+        prepare_simulation()
+    else:
+        prepare()
+        stage_roster(editor)
+    command = [*builder, 'FightClubEditor', target, 'Development', f'-Project={descriptor}', '-WaitMutex']
+    if not windows:
+        command = ['nice', '-n', '15', *command, '-MaxParallelActions=2']
+    subprocess.run(command, check=True)
+    if module_only:
+        return editor
     wardrobe(commandlet)
     look = project / 'Content/Arena'
     outputs = [look / f'M_{name}.uasset' for name in arena_materials]
@@ -207,8 +220,9 @@ def launch():
     parser = argparse.ArgumentParser(description='Prepare, build and launch Combate on Windows or macOS.')
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'))
     study = parser.add_mutually_exclusive_group()
-    study.add_argument('--study', type=int, choices=range(1, 12), help='Open a Move Study in standalone play')
+    study.add_argument('--study', type=int, choices=range(1, 13), help='Open a Move Study in standalone play')
     study.add_argument('--drill', help='Play a movement drill or a named exchange from combat/queue.json')
+    parser.add_argument('--mirror', action='store_true', help='Use matching fighters in both slots')
     parser.add_argument('--loop', action='store_true', help='Repeat the drill until a player takes over')
     parser.add_argument('--fighter', choices=('grappler', 'striker'), help='Attacker in the drill or study')
     parser.add_argument('--slot', type=int, choices=(1, 2), help='Attacker slot for a drill')
@@ -219,30 +233,29 @@ def launch():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare', action='store_true', help='Stage data without requiring Unreal Editor')
     mode.add_argument('--build-only', action='store_true', help='Build and fit the roster without opening a window')
+    mode.add_argument('--module-only', action='store_true', help='Recompile gameplay with the existing Unreal assets')
     mode.add_argument('--play', action='store_true', help='Start in a standalone game window instead of the editor')
     mode.add_argument('--measure', action='store_true', help='Measure contact markers against both posed MetaHumans')
     args = parser.parse_args()
     if args.drill is not None:
-        queue = json.loads((project.parent / 'combat/queue.json').read_text())
-        names = sorted({name for item in queue for name in item['drills']} |
-                       {'knee-limp', 'recover', 'guard-reply', 'leg-reply', 'jab-reply', 'footwork', 'footwork-turn', 'footwork-entry', 'footwork-pad',
-                        'get-up', 'ground-low', 'ground-roll', 'ground-prone', 'ground-escape'})
+        header = project / 'Source/FightClub/Private/CombatDrill.h'
+        names = sorted(re.findall(r'^\s*(?:\{|interruptedJab\()"([\w-]+)",', header.read_text(), re.M))
         if args.drill not in names:
             parser.error('Unknown drill. Choose from ' + ', '.join(names))
     if args.slot and not args.drill:
         parser.error('--slot requires --drill')
-    if args.loop and not args.drill:
-        parser.error('--loop requires --drill')
+    if (args.loop or args.mirror) and not args.drill:
+        parser.error('--loop and --mirror require --drill')
     rehearsal = args.study or args.drill
     if (args.stop or args.capture or args.fighter or args.orbit is not None) and not rehearsal:
         parser.error('Playback options require --study or --drill')
-    if (args.prepare or args.build_only or args.measure) and rehearsal:
+    if (args.prepare or args.build_only or args.module_only or args.measure) and rehearsal:
         parser.error('Preparation, building and measurement cannot start interactive playback')
     if args.prepare:
         prepare()
         return
-    editor = build_editor(engine_root(args.engine) / 'Engine')
-    if args.build_only:
+    editor = build_editor(engine_root(args.engine) / 'Engine', args.module_only)
+    if args.build_only or args.module_only:
         return
     if args.measure:
         measure(editor)
@@ -256,6 +269,8 @@ def launch():
         options.append(f'-FightDrill={args.drill}')
         if args.loop:
             options.append('-FightLoop')
+        if args.mirror:
+            options.append('-FightMirror')
     if args.fighter == 'striker':
         options.append('-FightSwap')
     if args.slot == 2:

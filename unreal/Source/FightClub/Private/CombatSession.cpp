@@ -3,10 +3,13 @@
 
 
 namespace fl {
-void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot,bool loop) {
+static_assert(validDrills(drills));
+static_assert(validDrills(movementDrills));
+static_assert(validDrills(exercises));
+void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot,bool loop,bool mirror) {
     game.spacing=sequence.gap;
     game.lineup[slot]=fighter;
-    game.lineup[1-slot]=1-fighter;
+    game.lineup[1-slot]=mirror?fighter:1-fighter;
     game.twoPlayers=true;
     command(Menu::Training);
     drill=&sequence;
@@ -22,9 +25,215 @@ void CombatSession::clear() {
     }
 }
 
+static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning) {
+    out.resize(studio.inputs.size()+1);
+    out.front()=initial;
+    out.front().tuning=tuning;
+    for(int i=0;i<studio.length();i++) {
+        const auto &keys=studio.inputs[i];
+        auto &next=out[i+1];
+        next=out[i];
+        if(keys.restartLoop) next.player[1].input&=~attacks;
+        next.tick(keys.first,keys.second);
+        if(keys.timeout&&next.winner<0) next.timeout();
+        if(keys.clearFootwork) for(auto &f:next.player) f.footwork={};
+    }
+}
+
+static void loadScene(Game& game,int scene) {
+    auto &studio=game.studio;
+    studio.refresh();
+    studio.saved.clear();
+    studio.mode=game.mode;
+    studio.round=game.round;
+    studio.scene=scene;
+    studio.inputs.clear();
+    if(!scene) {
+        studio.recorded.resize(game.available+1);
+        for(int i=0;i<game.available;i++) {
+            int index=(game.head+int(game.tape.size())-game.available+i)%int(game.tape.size());
+            studio.inputs.push_back(game.history[index].keys);
+            studio.recorded[i]=game.history[index].fight;
+        }
+        studio.recorded.back()=game.fight;
+    } else {
+        auto& sequence=*findDrill(studio.scenes[scene].drill);
+        Fight initial;
+        initial.reset(game.fight.rigs,sequence.gap,game.lineup);
+        for(int t=1;t<=sequence.duration;t++) {
+            auto pair=sequence.input(t,0);
+            studio.inputs.push_back({pair[0],pair[1]});
+        }
+        simulateTake(studio.recorded,initial,studio,game.trainingTuning);
+    }
+    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft);
+    studio.position=scene?0:studio.length();
+    studio.marker=studio.position;
+    studio.running=scene!=0;
+    studio.original=!scene;
+}
+
+void CombatSession::review(Exchange take,std::string name,int index,int total) {
+    if(!take.length()||take.length()>Exchange::capacity||int(take.recorded.size())!=take.length()+1) return;
+    if(game.panel!=Studio) priorPanel=game.panel;
+    auto &s=game.studio;
+    static_cast<Exchange&>(s)=std::move(take);
+    s.refresh();
+    s.saved=std::move(name);
+    s.clip=index;
+    s.clips=total;
+    s.scene=0;
+    s.position=std::clamp(s.marker,0,s.length());
+    s.draft=s.recorded[s.position].tuning;
+    s.original=s.inspecting=s.markers=true;
+    s.running=s.slow=s.guides=false;
+    s.canApply=game.training()&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
+    s.notice=nullptr;
+    s.angle=s.tilt=s.lift=0;
+    s.zoom=1;
+    simulateTake(s.preview,s.recorded.front(),s,s.draft);
+    game.panel=Studio;
+    studioTicks=0;
+}
+
+void CombatSession::studioCommand(Menu action,int arg) {
+    auto &s=game.studio;
+    if(game.panel!=Studio) {
+        if(!game.training()||!game.frontEnd||(game.panel!=Play&&game.panel!=Pause&&game.panel!=Stepping)) return;
+        priorPanel=game.panel;
+        game.panel=Studio;
+        s.draft=game.trainingTuning;
+        s.canApply=true;
+        s.inspecting=s.original=s.slow=s.guides=false;
+        s.row=0;
+        s.notice=nullptr;
+        loadScene(game,game.available?0:1);
+        studioTicks=0;
+        return;
+    }
+    if(action==Menu::Apply||action==Menu::Pause||action==Menu::Cancel||action==Menu::Studio) {
+        if(action==Menu::Apply&&!s.canApply) {s.notice="Apply is available in Training";return;}
+        if(action==Menu::Apply) game.fight.tuning=game.trainingTuning=s.draft;
+        game.panel=action==Menu::Apply?Play:priorPanel;
+        s.running=false;
+        s.refresh();
+        studioTicks=0;
+        return;
+    }
+    if(action==Menu::Scene||action==Menu::Closer||action==Menu::Farther) {
+        int count=int(std::size(s.scenes));
+        int direction=action==Menu::Closer?-1:action==Menu::Farther?1:arg;
+        int scene=(s.scene+count+direction)%count;
+        if(!game.available&&!scene) scene=direction<0?count-1:1;
+        loadScene(game,scene);
+        studioTicks=0;
+        return;
+    }
+    if(action==Menu::Inspect) {
+        s.inspecting=!s.inspecting;
+        s.closeUp=false;
+        if(s.inspecting) s.running=false;
+    }
+    if(action==Menu::Markers) s.markers=!s.markers;
+    if(action==Menu::Fabric) {s.fabric=!s.fabric;s.closeUp=false;s.audit.selected=0;}
+    if(action==Menu::PageIssue) {
+        auto f=s.audit.at(s.position);
+        int count=f?f->count(s.fabric):0;
+        if(count>0) {
+            int pages=(count+3)/4;
+            s.audit.selected=4*((s.audit.selected/4+arg+pages)%pages);
+            s.closeUp=false;
+        }
+    }
+    if(action==Menu::FocusIssue) {
+        if(s.audit.selected==arg&&s.closeUp) s.closeUp=false;
+        else {
+            s.audit.selected=arg;
+            s.closeUp=true;
+            s.running=false;
+        }
+    }
+    if(action==Menu::ResetView) {
+        s.angle=s.tilt=s.lift=0;
+        s.zoom=1;
+        s.closeUp=false;
+    }
+    if(action==Menu::Bookmark) {action=Menu::Timeline;arg=s.marker;}
+    if(s.inspecting&&(action==Menu::Up||action==Menu::Down)) {
+        arg=action==Menu::Up?-1:1;
+        action=Menu::NextIssue;
+    }
+    if(action==Menu::NextIssue) {
+        int dir=arg<0?-1:1,count=s.length()+1;
+        for(int i=1;i<=count;i++) {
+            int next=(s.position+i*dir+count)%count;
+            auto now=s.audit.at(next),prior=s.audit.at(next-1);
+            if(!now||!now->finished||!now->level(s.fabric)) continue;
+            bool fresh=false;
+            for(auto &m:now->marks) {
+                if(!s.fabric&&m.clothFold()) continue;
+                if(!prior||!prior->finished||std::none_of(prior->marks.begin(),prior->marks.end(),[&](auto &last){
+                    return m.type==last.type&&m.first==last.first&&m.second==last.second&&
+                        (s.fabric||!last.clothFold())&&(!m.severe()||last.severe());
+                })) {fresh=true;break;}
+            }
+            if(fresh) {action=Menu::Timeline;arg=next;break;}
+        }
+        s.running=false;
+    }
+    if(action==Menu::Compare) {s.original=!s.original;s.refresh();}
+    if(s.inspecting&&(action==Menu::Left||action==Menu::Right)) action=action==Menu::Left?Menu::Previous:Menu::Step;
+    if(action==Menu::Slow) s.slow=!s.slow;
+    if(action==Menu::Volumes) s.guides=!s.guides;
+    if(action==Menu::Accept) {
+        s.audit.selected=0;
+        if(!s.running&&s.position==s.length()) s.position=0;
+        s.running=!s.running;
+        if(s.running) s.closeUp=false;
+    }
+    if(action==Menu::NextEvent||action==Menu::Timeline||action==Menu::Previous||action==Menu::Step) {
+        s.audit.selected=0;
+        s.closeUp=false;
+        studioTicks=0;
+    }
+    if(action==Menu::NextEvent) {
+        auto &frames=s.frames();
+        for(int i=0;i<s.length();i++) {
+            int next=(s.position+i)%s.length()+1;
+            if(frames[next].serial!=frames[next-1].serial) {s.position=next;break;}
+        }
+        s.running=false;
+    }
+    if(action==Menu::Timeline||action==Menu::Previous||action==Menu::Step) {
+        s.position=std::clamp(action==Menu::Timeline?arg:s.position+(action==Menu::Step?1:-1),0,s.length());
+        s.running=false;
+    }
+    if(action==Menu::Up||action==Menu::Down)
+        s.row=(s.row+Tuning::Count+(action==Menu::Up?-1:1))%Tuning::Count;
+    Tuning prior=s.draft;
+    if(action==Menu::Defaults) s.draft=Tuning{};
+    if(action==Menu::LoadPreset) {
+        if(!s.hasPreset) {s.notice="Save a preset first";return;}
+        s.draft=s.preset;
+    }
+    if(action==Menu::Tune||action==Menu::Left||action==Menu::Right) {
+        if(action==Menu::Tune) s.row=std::clamp(std::abs(arg)-1,0,int(Tuning::Count)-1);
+        const auto &r=Tuning::ranges[s.row];
+        int &value=s.draft.value[s.row];
+        value=std::clamp(value+((action==Menu::Left||(action==Menu::Tune&&arg<0))?-r.step:r.step),r.low,r.high);
+    }
+    if(prior!=s.draft||action==Menu::Defaults||action==Menu::LoadPreset) {
+        s.original=false;
+        s.refresh();
+        s.notice=action==Menu::LoadPreset?"Preset loaded":nullptr;
+        simulateTake(s.preview,s.recorded.front(),s,s.draft);
+    }
+}
+
 void CombatSession::command(Menu action,int ticksBack) {
     if(action==Menu::None) return;
     if(game.panel==Pause&&action==Menu::Accept) action=game.pauseChoice();
+    if(game.panel==Studio||action==Menu::Studio) {studioCommand(action,ticksBack);return;}
     if(action==Menu::Step) {
         if(game.training()) tick(true);
         return;
@@ -33,8 +242,10 @@ void CombatSession::command(Menu action,int ticksBack) {
     auto resets=game.resets;
     int history=game.available;
     game.command(action,ticksBack);
-    if(action==Menu::PadSide||game.panel==Pause)
+    if(action==Menu::PadSide||game.panel==Pause) {
         for(auto& fighter:game.fight.player) fighter.footwork={};
+        if(game.available) game.history[(game.head+Exchange::capacity-1)%Exchange::capacity].keys.clearFootwork=true;
+    }
     if(game.resets!=resets&&action!=Menu::Reset&&!(repeat&&action==Menu::Swap)) drill=nullptr;
     if(game.dummy!=Manual||game.recording) drill=nullptr;
     if(game.panel!=panel||game.resets!=resets||action==Menu::PadSide||
@@ -79,6 +290,15 @@ void CombatSession::tick(bool step) {
 
 int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     sample(first,second);
+    if(game.panel==Studio) {
+        auto &s=game.studio;
+        if(!s.running) return 0;
+        studioTicks+=std::clamp(seconds,0.,.1)*ticksPerSecond*(s.slow?.25:1.);
+        int count=int(studioTicks);
+        studioTicks-=count;
+        s.position=(s.position+count)%(s.length()+1);
+        return count;
+    }
     if(game.panel==Select||game.panel==Title) {
         ticks+=std::clamp(seconds,0.,.1)*ticksPerSecond;
         int count=int(ticks);

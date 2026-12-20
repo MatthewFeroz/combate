@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "meet-low",
+      "gap_m": 1.32,
+      "ticks": 72,
+      "attacker": [{"tick": 9, "press": ["low"]}],
+      "defender": [{"tick": 9, "press": ["low"]}],
+      "expect": {"events": ["clash"], "no_damage": true}
+    },
+    {
+      "name": "cover-three",
+      "gap_m": 0.73,
+      "ticks": 84,
+      "attacker": [
+        {"tick": 2, "until": 9, "press": ["forward"]},
+        {"tick": 10, "press": ["jab"]},
+        {"tick": 23, "press": ["cross"]},
+        {"tick": 35, "press": ["jab"]}
+      ],
+      "defender": [{"tick": 16, "until": 84, "press": ["guard"]}],
+      "expect": {"events": ["block", "block", "block"], "no_damage": true, "max_elbow_deg": 150}
+    }
+  ]
+}

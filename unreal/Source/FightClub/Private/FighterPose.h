@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Fight.hpp"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "FighterPose.generated.h"
 
 UCLASS(Transient)
@@ -23,14 +24,22 @@ struct FFighterSkeleton {
         TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     };
     TArray<FSurface> Surfaces;
+    TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Fluids;
     TWeakObjectPtr<USkeletalMeshComponent> Body,Face;
+    TSharedPtr<struct FFightGarment> Garment;
     FSide Limbs[2];
     FVector3f Soles[2][128];
+    struct FFootPatch {
+        FVector Center=FVector::ZeroVector;
+        double Load=0;
+    };
+    FFootPatch SoleContact[2][2];
     int32 Trunk[9];
     TArray<FTransform> Rest,Local,Global,FaceLocal;
     TArray<TPair<int32,int32>> Shared;
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
     bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh);
-    void Present(const fl::Fight& Fight,int32 Slot);
+    void Present(const fl::Fight& Fight,int32 Slot,bool Render=true);
     void SetClay(UMaterialInterface* Material);
+    void Soak(const fl::Fight& Fight,int32 Slot);
 };

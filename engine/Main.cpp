@@ -167,7 +167,7 @@ Menu shortcut(sapp_keycode key) {
         case SAPP_KEYCODE_DOWN:case SAPP_KEYCODE_RIGHT:return Menu::Down;
         case SAPP_KEYCODE_T:return Menu::Reset;
         case SAPP_KEYCODE_Q:return Menu::Swap;
-        case SAPP_KEYCODE_Y:return Menu::Dummy;
+        case SAPP_KEYCODE_9:return Menu::Dummy;
         case SAPP_KEYCODE_C:return Menu::Record;
         case SAPP_KEYCODE_X:return Menu::Slow;
         case SAPP_KEYCODE_PERIOD:return Menu::Step;
