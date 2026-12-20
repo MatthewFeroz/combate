@@ -58,6 +58,147 @@ Vec floorHinge(Vec root,Vec end,Vec hinge,float floor) {
     return hinge.y>=floor?hinge:hingeAtHeight(root,end,hinge,floor);
 }
 }
+static constexpr float degrees=pi/180;
+static float turnAbout(Vec axis,Vec from,Vec to) {
+    from=from-axis*dot(from,axis);to=to-axis*dot(to,axis);
+    if(length2(from)<1.e-8f||length2(to)<1.e-8f) return 0;
+    return std::atan2(dot(axis,cross(from,to)),dot(from,to));
+}
+static float behindLimit(float raised) {return mix(58.f,43.f,ramp(35*degrees,58*degrees,raised))*degrees;}
+static float shoulderExcess(Basis chest,float hand,Vec upper,Vec fore) {
+    Vec local=chest.inverse()*upper;
+    float raised=std::acos(std::clamp(-local.y,-1.f,1.f));
+    float behind=std::asin(std::clamp(-local.z,-1.f,1.f)),across=std::asin(std::clamp(-local.x*hand,-1.f,1.f));
+    float excess=std::max(0.f,behind-behindLimit(raised))+std::max(0.f,across-48*degrees);
+    float flex=std::acos(std::clamp(dot(upper,fore),-1.f,1.f));
+    float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,fore)*hand;
+    return excess+(std::max(0.f,turn-78*degrees)+std::max(0.f,-turn-88*degrees))*ramp(10*degrees,25*degrees,flex);
+}
+static float palmTwist(float hand,Vec upper,Vec fore,Basis grip) {
+    Vec hinge=cross(fore,upper);
+    if(length2(hinge)<1.e-6f) return 0;
+    return turnAbout(fore,unit(hinge)*-hand,(align(grip.x,fore)*grip).y)*hand;
+}
+static void humanArm(Pose &pose,const Pose &previous,const Rig &rig,int side,float planted,float floor) {
+    int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
+    float hand=side?-1.f:1.f;
+    auto &joint=pose.at;
+    Basis chest=pose.rotation[Chest];
+    Vec socket=joint[shoulder];
+    float a=rig.span(shoulder,elbow),b=rig.span(elbow,wrist);
+    auto excess=[&](Vec bend,Vec end) {
+        Vec upper=unit(bend-socket),fore=unit(end-bend);
+        float total=shoulderExcess(chest,hand,upper,fore)+std::max(0.f,floor-bend.y)/a;
+        float lean=length(flat(fore)),bent=ramp(.14f,.34f,length(cross(fore,upper)));
+        if(planted>0&&lean>.1f) {
+            float twist=palmTwist(hand,upper,fore,jointFrame(flat(fore),-up));
+            total+=planted*bent*ramp(.1f,.3f,lean)*std::max(0.f,std::abs(twist)-83*degrees);
+        }
+        return total;
+    };
+    const float tolerance=.5f*degrees,stride=5*degrees;
+    float least=excess(joint[elbow],joint[wrist]);
+    if(least<=tolerance) return;
+    Vec axis=unit(joint[wrist]-socket),offset=joint[elbow]-socket;
+    auto swivel=[&](float angle){return socket+turnAround(axis,angle)*offset;};
+    Vec carried=chest*(previous.rotation[Chest].inverse()*(previous.at[elbow]-previous.at[shoulder]));
+    float best=0,chosen=0,score=1.e9f;
+    bool found=false;
+    for(float sign:{1.f,-1.f}) for(int step=1;step<=36;step++) {
+        float angle=sign*step*stride,value=excess(swivel(angle),joint[wrist]);
+        if(value<least) {least=value;best=angle;}
+        if(value>tolerance) continue;
+        float outside=angle-sign*stride,inside=angle;
+        for(int pass=0;pass<10;pass++) {
+            float middle=.5f*(outside+inside);
+            (excess(swivel(middle),joint[wrist])<=tolerance?inside:outside)=middle;
+        }
+        float cost=std::abs(inside)*a*.2f+length(swivel(inside)-socket-carried);
+        if(cost<score) {score=cost;chosen=inside;found=true;}
+        break;
+    }
+    if(found) {joint[elbow]=swivel(chosen);return;}
+    Vec fore=joint[wrist]-swivel(best);
+    Vec local=chest.inverse()*unit(swivel(best)-socket);
+    for(int pass=0;pass<2;pass++) {
+        float back=std::sin(behindLimit(std::acos(std::clamp(-local.y,-1.f,1.f))));
+        if(-local.z>back) {
+            Vec rest=unit(Vec{local.x,local.y,0},Vec{0,-1,0})*std::sqrt(1-sq(back));
+            local={rest.x,rest.y,-back};
+        }
+        float edge=std::sin(48*degrees);
+        if(-local.x*hand>edge) {
+            Vec rest=unit(Vec{0,local.y,local.z},Vec{0,-1,0})*std::sqrt(1-sq(edge));
+            local={-hand*edge,rest.y,rest.z};
+        }
+    }
+    Vec upper=chest*local,bend=socket+upper*a;
+    Vec lower=unit(fore);
+    float flex=std::acos(std::clamp(dot(upper,lower),-1.f,1.f));
+    if(flex>10*degrees) {
+        float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,lower)*hand;
+        float over=std::max(0.f,turn-78*degrees)-std::max(0.f,-turn-88*degrees);
+        lower=turnAround(upper,-over*hand)*lower;
+    }
+    Vec end=bend+lower*b;
+    float drop=joint[wrist].y-bend.y;
+    if((planted>.5f||joint[wrist].y<.12f)&&std::abs(drop)<b)
+        end=bend+unit(flat(lower),flat(chest.z))*std::sqrt(sq(b)-sq(drop))+up*drop;
+    joint[elbow]=bend;
+    joint[wrist]=end;
+}
+static void humanWrist(Pose &pose,const Rig &rig,int side,float planted) {
+    int elbow=Elbow+side,wrist=Wrist+side,index=side?1:0;
+    float hand=side?-1.f:1.f;
+    Vec upper=unit(pose.at[elbow]-pose.at[elbow-1]),fore=unit(pose.at[wrist]-pose.at[elbow]);
+    Vec hinge=cross(fore,upper);
+    Basis rest=jointFrame(rig.handAxis(side),rig.palm[index]);
+    Basis grip=pose.rotation[wrist]*rest;
+    float twistLimit=mix(pi,83*degrees,ramp(.14f,.34f,length(hinge)));
+    Vec medial=unit(hinge,grip.z)*-hand;
+    auto twistOf=[&](Basis frame){return turnAbout(fore,medial,(align(frame.x,fore)*frame).y)*hand;};
+    Vec level=flat(fore);
+    float lean=length(level);
+    if(planted>0&&lean>.05f) {
+        Vec straight=level/lean;
+        float window=std::asin(std::min(1.f,std::sin(24*degrees)/lean));
+        float start=turnAbout(up,straight,flat(grip.x));
+        auto over=[&](float angle){return std::abs(twistOf(turnAround(up,angle-start)*grip))-twistLimit;};
+        float angle=std::clamp(start,-window,window);
+        if(over(angle)>0) {
+            float nearest=angle,least=over(angle);
+            bool found=false;
+            for(int step=1;step<=24&&!found;step++) for(float sign:{1.f,-1.f}) {
+                float trial=angle+sign*step*window/12;
+                if(std::abs(trial)>window) continue;
+                float value=over(trial);
+                if(value<least) {least=value;nearest=trial;}
+                if(value>0) continue;
+                float outside=trial-sign*window/12,inside=trial;
+                for(int pass=0;pass<8;pass++) {
+                    float middle=.5f*(outside+inside);
+                    (over(middle)<=0?inside:outside)=middle;
+                }
+                nearest=inside;found=true;
+                break;
+            }
+            angle=nearest;
+        }
+        grip=turnAround(up,(angle-start)*planted)*grip;
+    }
+    Vec local=grip.inverse()*fore;
+    float twist=twistOf(grip),extension=std::atan2(local.y,local.x),deviation=std::asin(std::clamp(local.z,-1.f,1.f));
+    float turned=std::clamp(twist,-twistLimit,twistLimit);
+    float extended=std::clamp(extension,-78*degrees,mix(68.f,88.f,planted)*degrees);
+    float deviated=std::clamp(deviation,-25*degrees,25*degrees);
+    if(turned!=twist||extended!=extension||deviated!=deviation) {
+        Basis neutral=jointFrame(fore,turnAround(fore,turned*hand)*medial);
+        Vec fingers=neutral*Vec{std::cos(deviated)*std::cos(extended),-std::cos(deviated)*std::sin(extended),-std::sin(deviated)};
+        grip=align(fore,fingers)*neutral;
+    }
+    pose.rotation[wrist]=grip*rest.inverse();
+    pose.knuckles[index]=pose.rotation[wrist]*rig.handAxis(side);
+}
 bool Fight::canPin(int index) const {
     const Fighter &owner=player[index],&down=player[1-index];
     return winner<0&&pin.owner<0&&tie.owner<0&&!owner.doll.active&&owner.move==Idle&&!owner.stun&&!owner.guardStun&&
@@ -559,8 +700,9 @@ static void advanceGround(const Doll &doll,float &ground,float &rollTime,bool co
     if(rollTime>=0&&rollTime<duration) {
         rollTime+=stepTime;
         if(doll.shoulderRoll()) {
-            float ready=doll.forwardRoll()?.64f:.92f;
-            ground=std::max(ground,ready*ramp(duration*.42f,duration,rollTime));
+            float exit=duration*.74f;
+            if(doll.forwardRoll()) ground=std::max(ground,.64f*ramp(duration*.42f,duration,rollTime));
+            else ground=std::max(ground,rollTime<exit?Doll::rearPlant*ramp(duration*.40f,duration*.68f,rollTime):Doll::rearPlant+rollTime-exit);
             return;
         }
         float recover=ramp(.24f,rollDuration,rollTime)-ramp(.24f,rollDuration,rollTime-stepTime);
@@ -715,7 +857,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         float beforeRoll=doll.rollTime;
         if(!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,fighter.vitality>0);
         if(beforeRoll!=doll.rollTime) {
-            float duration=doll.rollLength();
+            float duration=doll.slideLength();
             float progress=ramp(0,duration,beforeRoll);
             Vec slide=doll.escape*(ramp(0,duration,doll.rollTime)-progress);
             doll.center+=slide;
@@ -939,7 +1081,7 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     const Doll &doll=fighter.doll;
     bool forward=doll.forwardRoll();
     float t=sat(doll.rollTime/doll.rollLength());
-    float weight=ramp(0,forward?.26f:.34f,t)*(1-ramp(.72f,1,t));
+    float weight=ramp(0,forward?.26f:.34f,t)*(1-ramp(forward?.72f:.78f,1,t));
     if(weight<=0) return;
     Vec heading=unit(doll.escape*(forward?1.f:-1.f),fighter.forward);
     auto easeTurn=[](float x) {return x<.18f?sq(x)/.36f:x-.09f;};
@@ -948,6 +1090,7 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     float over=ramp(.02f,.94f,-std::cos(angle+.50f));
     float side=doll.rollSign;
     float scale=fighter.stats().height/1.8f;
+    if(!forward) angle-=.45f*ramp(.60f,.88f,t);
     Basis path=facing(heading)*pitch(angle);
     const Pose rest=t<.5f?doll.start:pose;
     if(t<.5f) pose.at[Root].y=rest.at[Root].y;
@@ -957,11 +1100,13 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         return partialRotation(goal*rest.rotation[bone].inverse(),weight)*rest.rotation[bone];
     };
     rotation[Root]=turnTo(Root,path*roll(side*(.11f+.18f*over)));
-    rotation[Waist]=turnTo(Waist,path*pitch(.26f)*roll(side*(.15f+.42f*over)));
-    Basis chest=path*pitch(.57f)*roll(side*(.18f+.87f*over))*yaw(-side*.28f);
+    float open=forward?0.f:ramp(.66f,.95f,t),tucked=1-open;
+    float land=forward?0.f:ramp(.52f,.72f,t);
+    rotation[Waist]=turnTo(Waist,path*pitch(.26f-.13f*open)*roll(side*(.15f+.42f*over)));
+    Basis chest=path*pitch(.57f-.31f*open)*roll(side*(.18f+.87f*over))*yaw(-side*.28f*tucked);
     rotation[Chest]=turnTo(Chest,chest);
-    rotation[Neck]=turnTo(Neck,chest*roll(side*.38f)*pitch(.52f));
-    rotation[Head]=turnTo(Head,chest*roll(side*.48f)*pitch(.78f+.10f*over)*yaw(-side*.44f));
+    rotation[Neck]=turnTo(Neck,chest*roll(side*.38f*tucked)*pitch(.52f-.75f*open));
+    rotation[Head]=turnTo(Head,chest*roll(side*.48f*tucked)*pitch(.78f+.10f*over-1.25f*open)*yaw(-side*.44f*tucked));
     seatSpine(rig,pose,{});
     for(int bone:{Waist,Chest,Neck,Head}) {
         Vec offset=rest.at[bone]-rest.at[Root];
@@ -969,6 +1114,25 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         joint[bone]=mix(joint[Root]+transported,joint[bone],weight);
     }
     Basis palms[2];
+    float resting[2]={};
+    Vec across=cross(up,heading);
+    Vec arrival=doll.center+doll.escape*(1-ramp(0,doll.slideLength(),doll.rollTime));
+    Vec tuckedKnee[2],tuckedAnkle[2];
+    auto plantFeet=[&](float raised) {
+        for(int foot:{0,1}) {
+            int offset=foot*sideStride;
+            int hip=Hip+offset,knee=Knee+offset,ankle=Ankle+offset;
+            Vec out=across*(foot?-1.f:1.f);
+            joint[hip]=joint[Root]+rotation[Root]*(rig.bind[hip]-rig.bind[Root]);
+            Vec goal=mix(tuckedAnkle[foot]+up*raised,rest.at[ankle],land);
+            goal.y=std::max(goal.y,soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
+            Vec crouch=mix(heading*.80f+out*.45f+up*.35f,rest.at[knee]-rest.at[hip],1-weight);
+            Vec pole=mix(tuckedKnee[foot]+up*raised-joint[hip],crouch,land);
+            Vec bend=jointIK(joint[hip],goal,pole,rig.span(hip,knee),rig.span(knee,ankle));
+            joint[knee]=floorHinge(joint[hip],goal,bend,.09f*scale);
+            joint[ankle]=goal;
+        }
+    };
     for(int foot:{0,1}) {
         int offset=foot*sideStride;
         int hip=Hip+offset,knee=Knee+offset,ankle=Ankle+offset;
@@ -984,8 +1148,10 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         Vec previous=rest.at[knee]-rest.at[hip];
         joint[knee]=joint[hip]+unit(mix(unit(previous),unit(thigh),weight))*rig.span(hip,knee);
         joint[ankle]=joint[knee]+unit(mix(unit(rest.at[ankle]-rest.at[knee]),unit(calf),weight))*rig.span(knee,ankle);
-        rotation[ankle]=turnTo(ankle,legs*pitch(.22f-shin)*yaw(hand*.20f));
-        pose.forefoot[foot]*=1-weight;
+        tuckedKnee[foot]=joint[knee];
+        tuckedAnkle[foot]=joint[ankle];
+        rotation[ankle]=blendBasis(turnTo(ankle,legs*pitch(.22f-shin)*yaw(hand*.20f)),rest.rotation[ankle],land);
+        pose.forefoot[foot]=mix(pose.forefoot[foot]*(1-weight),rest.forefoot[foot],land);
         Vec socket=rotation[Chest]*(rig.bind[shoulder]-rig.bind[Chest]);
         joint[shoulder]=shoulderSocket(pose,rig,offset,mix(rest.at[shoulder]-rest.at[Chest],socket,weight));
         float post=ramp(.32f,.99f,std::sin(angle+.46f))*(1-over);
@@ -1001,29 +1167,46 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         Vec target=joint[shoulder]+mix(carry*(rest.at[wrist]-rest.at[shoulder]),end,weight)+arc;
         target=elbowRoom(joint[shoulder],target,a,b,rotation[Chest].x*hand);
         joint[wrist]=softenReach(joint[shoulder],target,a+b,.012f);
+        if(!forward&&t>.5f) joint[wrist].y=std::max(joint[wrist].y,fighter.id?.0612f:.055f);
         Vec from=fighter.pose.at[shoulder];
         Vec carried=align(fighter.pose.at[wrist]-from,joint[wrist]-joint[shoulder])*(fighter.pose.at[elbow]-from);
         Vec bend=jointIK(joint[shoulder],joint[wrist],pole,a,b);
         joint[elbow]=followHinge(joint[shoulder],joint[wrist],bend,joint[shoulder]+carried,.024f);
+        if(!forward&&t>.5f) joint[elbow]=floorHinge(joint[shoulder],joint[wrist],joint[elbow],.06f*scale);
+        humanArm(pose,fighter.pose,rig,offset,0,!forward&&t>.5f?.058f*scale:-1.f);
         Vec forearm=joint[wrist]-joint[elbow];
-        Basis palm=jointFrame(forearm,-rotation[Chest].y)*jointFrame(rig.handAxis(offset),rig.palm[foot]).inverse();
+        if(!forward&&t>.5f) resting[foot]=1-ramp(.11f,.32f,joint[wrist].y);
+        Basis palm=blendBasis(jointFrame(forearm,-rotation[Chest].y),jointFrame(unit(flat(forearm),heading),-up),resting[foot])*jointFrame(rig.handAxis(offset),rig.palm[foot]).inverse();
         palms[foot]=trackWrist(fighter.pose.rotation[wrist],turnTo(wrist,palm));
+        palms[foot]=blendBasis(palms[foot],palms[foot],0);
         pose.grip[foot]=mix(pose.grip[foot],.36f*(1-post),weight);
         pose.post[foot]=mix(pose.post[foot],post,weight);
     }
-    rotateLimbs(pose,rig);
-    for(int foot:{0,1}) {
-        int offset=foot*sideStride;
-        rotation[Wrist+offset]=palms[foot];
-        pose.knuckles[foot]=palms[foot]*rig.handAxis(offset);
-    }
+    auto setHands=[&] {
+        rotateLimbs(pose,rig);
+        for(int foot:{0,1}) {
+            int offset=foot*sideStride;
+            rotation[Wrist+offset]=palms[foot];
+            pose.knuckles[foot]=palms[foot]*rig.handAxis(offset);
+            if(!forward&&t>.38f) limitWrist(pose,fighter.pose,rig,offset);
+            humanWrist(pose,rig,offset,std::max(pose.post[foot],resting[foot]));
+        }
+    };
+    setHands();
     float support=supportHeight(rig,fighter,pose);
     for(int foot:{0,1}) {
         int ankle=Ankle+foot*sideStride;
-        support=std::min({support,handFloor(rig,pose,foot),joint[ankle].y-soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot])});
+        support=std::min(support,joint[ankle].y-soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
     }
-    float lift=std::max(.001f-support,.173f*scale-joint[Head].y);
-    for(Vec &p:joint) p.y+=lift*ramp(0,.12f,weight);
+    float joints=std::min(.001f,joint[Chest].y-.12f*scale);
+    for(int offset:{0,sideStride}) joints=std::min({joints,joint[Shoulder+offset].y-.07f*scale,joint[Elbow+offset].y-.05f*scale});
+    support=std::min({mix(support,joints,land),handFloor(rig,pose,0),handFloor(rig,pose,1)});
+    float lift=std::max(.001f-support,.173f*scale-joint[Head].y)*ramp(0,.12f,weight);
+    for(Vec &p:joint) p.y+=lift;
+    if(land>0) {
+        plantFeet(lift);
+        setHands();
+    }
 }
 Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing) {
     const Doll &doll=fighter.doll;
@@ -1284,7 +1467,16 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         if(!lead&&doll.thrownBy==FootSweep&&doll.rollTime>=0&&!doll.shoulderRoll()&&ground<bracePlant)
             brace+=(out*.024f-fighter.forward*.11f)*(scale*ramp(.18f,.43f,doll.rollTime));
         brace.y=postHeight;
-        Vec goal=mix(doll.hands[foot],brace,plantHand)+up*(plantHand*(1-plantHand)*.21f);
+        Vec goal=mix(doll.hands[foot],brace,plantHand);
+        if(plantHand>0&&plantHand<1) {
+            Vec pivot=flat(joint[shoulder]);
+            Vec from=flat(doll.hands[foot])-pivot,to=flat(brace)-pivot;
+            float first=std::atan2(dot(from,fighter.forward),dot(from,out)),last=std::atan2(dot(to,fighter.forward),dot(to,out));
+            float angle=mix(first,last,plantHand),radius=mix(length(from),length(to),plantHand);
+            Vec swept=pivot+(out*std::cos(angle)+fighter.forward*std::sin(angle))*radius+up*goal.y;
+            goal=mix(goal,swept,ramp(-.5f,0,std::cos(first)));
+        }
+        goal+=up*(plantHand*(1-plantHand)*.21f);
         Vec hinge=mix(start.at[elbow]-start.at[shoulder],out*.68f-up*.54f-fighter.forward*.28f,enter);
         if(!lead) hinge=mix(hinge,-fighter.forward-up*.4f-out*.12f,plantHand*(1-ramp(braceLift,1.19f,ground)));
         Vec tuck=mix(goal,joint[Chest]+up*.28f+out*.13f,std::abs(rollPhase));
@@ -1306,9 +1498,9 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         }
         Vec ready=joint[shoulder]+(guard.at[wrist]-guard.at[shoulder]);
         if(lead) {
-            bool technical=doll.rising&&doll.rollTime<0;
-            Vec screen=fighter.forward*(technical?.43f:.31f)+out*(technical?.08f:.13f)-up*(technical?.035f:.065f);
-            ready=mix(ready,joint[Head]+screen*scale,std::abs(post));
+            float span=rig.span(shoulder,elbow)+rig.span(elbow,wrist);
+            Vec frame=joint[shoulder]+unit(fighter.forward*.90f+up*.20f+out*.10f)*(span*.92f);
+            ready=mix(ready,frame,std::abs(post));
         }
         if(lead) {
             float cover=ramp(.19f,.39f,ground)*(1-ramp(.39f,.70f,ground));
@@ -1390,8 +1582,10 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         joint[wrist]=handPoint;
         float freeArm=lead?1.f:ramp(.11f,.24f,handPoint.y)*(1-ramp(.26f,braceStart,ground));
         if(freeArm>0) fitElbow(fighter,rig,pose,side,enter*freeArm);
+        humanArm(pose,fighter.pose,rig,side,lead?0.f:std::max(plantHand,1-ramp(.11f,.32f,handPoint.y)),elbowFloor-.002f);
         pose.grip[foot]=mix(mix(start.grip[foot],.2f,enter),guard.grip[foot],release);
         pose.grip[foot]*=1-plantHand*(1-release);
+        if(lead) pose.grip[foot]*=1-.8f*std::abs(post);
         pose.post[foot]=lead?0.f:ramp(.28f,.53f,ground)*(1-ramp(braceLift,1.16f,ground));
     }
     rotateLimbs(pose,rig);
@@ -1440,6 +1634,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
             rotation[w]=partialRotation(seat*rotation[w].inverse(),load)*rotation[w];
             pose.knuckles[i]=rotation[w]*rig.handAxis(side);
         }
+        humanWrist(pose,rig,side,std::max(pose.post[i],1-ramp(.11f,.32f,joint[w].y)));
     }
     supportHands(pose,rig);
     if(doll.thrownBy==Idle&&doll.ground>=0&&doll.ground<.55f) {

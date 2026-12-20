@@ -208,7 +208,8 @@ struct Doll {
     bool shoulderRoll() const {return rollTime>=0&&(rollLane==Left||rollLane==Right);}
     bool forwardRoll() const {return rollLane==Right;}
     static constexpr float rollLimit=.48f,rearPlant=.97f,sideDuration=.49f;
-    float rollLength() const {return shoulderRoll()?(forwardRoll()?1.17f:1.18f):sideDuration;}
+    float rollLength() const {return shoulderRoll()?(forwardRoll()?1.17f:1.38f):sideDuration;}
+    float slideLength() const {return rollLength()*(shoulderRoll()&&!forwardRoll()?.70f:1.f);}
     bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&(keys&Duck)&&ground>=.21f&&ground<.27f;}
     Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
