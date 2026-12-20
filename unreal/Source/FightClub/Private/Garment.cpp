@@ -140,6 +140,19 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material,const FFigh
         return FSleeveBend(Joint(Arm.Shoulder),Joint(Arm.Elbow),Joint(Arm.Wrist));
     };
     const FSleeveBend Rest[]={RestBend(0),RestBend(1)};
+    const auto& Ref=Part.GetSkeletalMeshAsset()->GetRefSkeleton();
+    const auto& Body=Actor.Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+    TArray<int8> Sleeve;
+    Sleeve.Init(-1,Ref.GetNum());
+    for(int32 Side:{0,1}) {
+        const auto& Arm=Actor.Limbs[Side];
+        const int32 Upper=Ref.FindBoneIndex(Body.GetBoneName(Arm.Shoulder));
+        const int32 Hand=Ref.FindBoneIndex(Body.GetBoneName(Arm.Wrist));
+        if(Upper==INDEX_NONE||Hand==INDEX_NONE) return false;
+        for(int32 Bone=Upper;Bone<Ref.GetNum();++Bone)
+            if((Bone==Upper||Ref.BoneIsChildOf(Bone,Upper))&&Bone!=Hand&&!Ref.BoneIsChildOf(Bone,Hand))
+                Sleeve[Bone]=Side;
+    }
     Pattern->Draped.Init(false,LOD.GetNumVertices());
     TMap<FIntVector,int32> Weld;
     TSet<FIntPoint> Seen;
@@ -155,12 +168,18 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material,const FFigh
             if(!Found) {
                 Weld.Add(Key,Index);
                 const int32 Start=Pattern->Weights.Num();
+                const int32 Side=P.X<0?1:0;
+                float ArmWeight=0;
                 for(int32 J=0;J<int32(Skin->GetMaxBoneInfluences());++J) {
                     uint32 W=Skin->GetBoneWeight(I,J);
                     if(!W) continue;
-                    int32 Bone=Skin->GetBoneIndex(I,J);
-                    if(!Section.BoneMap.IsValidIndex(Bone)) return false;
-                    Pattern->Weights.Add({Section.BoneMap[Bone],float(W)/65535.f});
+                    const int32 IndexInSection=Skin->GetBoneIndex(I,J);
+                    if(!Section.BoneMap.IsValidIndex(IndexInSection)) return false;
+                    const int32 Bone=Section.BoneMap[IndexInSection];
+                    if(!Sleeve.IsValidIndex(Bone)) return false;
+                    const float Weight=float(W)/65535.f;
+                    Pattern->Weights.Add({Bone,Weight});
+                    if(Sleeve[Bone]==Side) ArmWeight+=Weight;
                 }
                 if(Pattern->Weights.Num()==Start) return false;
                 float Lateral=FMath::Abs(P.X);
@@ -168,9 +187,9 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material,const FFigh
                 const float Shoulder=FMath::SmoothStep(133.f,141.f,P.Z)*(1-FMath::SmoothStep(18.f,24.f,Lateral));
                 Free*=1-Shoulder;
                 if(Lateral>31) Free=1-.92f*FMath::SmoothStep(40.f,46.f,Lateral);
-                const int32 Side=P.X<0?1:0;
                 const float Station=(P-Rest[Side].Elbow)|Rest[Side].Axis;
-                const float Forearm=FMath::SmoothStep(-3.f,2.f,Station)*(1.f-FMath::SmoothStep(10.f,18.f,Station))*Free;
+                const float Forearm=FMath::SmoothStep(-3.f,2.f,Station)*(1.f-FMath::SmoothStep(10.f,18.f,Station))*Free
+                                   *FMath::SmoothStep(0.f,.5f,ArmWeight);
                 Pattern->Nodes.Add({P,Start,Pattern->Weights.Num()-Start,Side,Free,Station,Forearm});
             }
             Pattern->Vertex.Add(I);
