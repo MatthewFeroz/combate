@@ -22,6 +22,13 @@ back and forward. W and S sidestep. Space guards, left Shift crouches.
 U and I punch, J and K kick. Y clinches. H shows the full move list.
 Esc opens the menu. Choose Main menu to return to the title.
 
+WATCH A LANDING
+
+Press T at the title, then 0 and the left bracket key [ in order.
+“Breathing on the mat” loops through a sweep, a few seconds on the
+floor and a stand-up. Watch the lower ribs and belt line. Use Space
+to pause and R to reset the view. Esc takes you back to training.
+
 TWO PLAYERS ON ONE KEYBOARD
 
 At the title, press D for two players. Press Return twice to fight or T

@@ -59,6 +59,85 @@ static void camera(CombatSession& session) {
     assert(studio.position==position&&studio.revision==revision&&studio.draft==draft&&studio.original&&!studio.running);
 }
 
+static void breathing(int first,int second,int delay) {
+    CombatSession session;
+    start(session,first,second,false);
+    session.command(Menu::FirstExchange);
+    for(int i=0;i<delay;i++) session.advance(1./60,0,0);
+    session.command(Menu::Studio);
+    session.command(Menu::Closer);
+    auto& s=session.game.studio;
+    assert(s.running&&s.length()==440);
+    float low=0,high=0,previous=0,peakStep=0;
+    for(int i=0;i<=s.length();i++) {
+        auto& fight=s.frames()[i];
+        const auto& down=fight.player[1];
+        float travel=fight.ribTravel(1,down.pose);
+        assert(travel==s.recorded[i].ribTravel(1,s.recorded[i].player[1].pose));
+        if(!down.doll.active||down.doll.ground<0) assert(travel==0);
+        if(i>=80&&i<=330) {
+            assert(down.doll.waiting(down.input));
+            auto flat=down.pose;
+            flat.expansion=0;
+            auto a=targets(down,flat)[1],b=targets(down,down.pose)[1];
+            Vec normal=flat.rotation[Waist].z;
+            assert(length((a.from-normal*a.radius)-(b.from-normal*b.radius))<.000001f);
+            assert(std::abs(dot(b.from-a.from,normal)+(b.radius-a.radius)-travel)<.000001f);
+            low=std::min(low,travel);
+            high=std::max(high,travel);
+        }
+        peakStep=std::max(peakStep,std::abs(travel-previous));
+        previous=travel;
+    }
+    assert(!s.frames().back().player[1].doll.active&&high-low>.010f&&peakStep<.003f);
+    session.command(Menu::Timeline,130);
+    assert(!s.running&&session.advance(.1,0,0)==0&&s.position==130);
+    auto stopped=s.shown();
+    stopped.freeze=3;
+    for(int i=0;i<3;i++) {
+        stopped.tick(0,Duck);
+        assert(stopped.player[1].breathPhase==s.shown().player[1].breathPhase);
+        assert(stopped.player[1].pose.expansion==s.shown().player[1].pose.expansion);
+    }
+    Fight pin;
+    pin.reset(session.rigs,.80f,std::array<int,2>{first,second});
+    for(int i=1;i<=110;i++) pin.tick(i==1?Right|Throw:i==56?Throw:i>56?Guard:0,0);
+    assert(pin.pin.owner==0&&pin.pin.pressure>.99f);
+    float phases[]={pin.player[0].breathPhase,pin.player[1].breathPhase};
+    pin.timeout();
+    for(int i=0;i<80;i++) {
+        pin.tick(0,0);
+        for(int slot:{0,1}) {
+            auto& f=pin.player[slot];
+            assert(f.breathPhase!=phases[slot]);
+            phases[slot]=f.breathPhase;
+        }
+        auto& bottom=pin.player[1];
+        assert(std::abs(bottom.pose.expansion)<=.4f*std::abs(bottom.landedBreath()));
+    }
+    for(auto kind:{Collapse::None,Collapse::Leg,Collapse::Fold}) {
+        Fight result;
+        result.reset(session.rigs,1.2f,std::array<int,2>{first,second});
+        result.player[1].vitality=0;
+        result.checkFinish();
+        auto& down=result.player[1];
+        assert(result.winner==0&&down.doll.active);
+        down.doll.collapse=kind;
+        float bottom=0,top=0;
+        for(int i=0;i<400;i++) {
+            result.tick(0,0);
+            if(i<160) continue;
+            assert(down.doll.ground>1.55f);
+            float value=result.ribTravel(1,down.pose);
+            bottom=std::min(bottom,value);
+            top=std::max(top,value);
+        }
+        assert(top-bottom>.003f);
+    }
+    std::printf("  %d%d delay %d, sweep %.3f mm requested range, max step %.3f mm\n",
+        first,second,delay,1000*(high-low),1000*peakStep);
+}
+
 static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     auto& game=session.game;
     assert(game.panel==Play&&game.lesson==lesson&&game.training());
@@ -138,6 +217,7 @@ int main(int argc,char** argv) {
         return 1;
     }
     if(argc>1) return 0;
+    for(int a:{0,1}) for(int b:{0,1}) for(int delay:{0,30}) breathing(a,b,delay);
     for(int a:{0,1}) for(int b:{0,1}) for(bool shared:{false,true}) {
         CombatSession session;
         start(session,a,b,shared);

@@ -100,7 +100,8 @@ inline constexpr CombatDrill movementDrills[]={
     {"ground-escape",.80f,198,{{1,Right|Throw},{63,Right,71},{72,Low}},{{75,Far}}},
     {"ground-roll",.80f,198,{{1,Right|Throw},{63,Right,71},{72,Low}},{{52,Far}}},
     {"turn-roll-tap",.80f,165,{{1,Left|Throw},{61,Low}},{{81,Near}}},
-    {"push-vs-round",1.f,72,{{1,Right|Kick}},{{3,Kick}}}
+    {"push-vs-round",1.f,72,{{1,Right|Kick}},{{3,Kick}}},
+    {"rest-on-mat",.80f,440,{{1,Right|Throw}},{{35,Duck,330}}}
 };
 
 enum class Exercise { Open, Defend, Miss, Interrupt, Count };

@@ -31,6 +31,7 @@ struct FSurfaceModel {
     TArray<FSourcePoint> Vertices;
     TArray<FInfluence> Weights;
     TArray<FSurfacePart> Parts;
+    TArray<int32> Chest[2],Back[2];
     fl::surface::Tree Groups[fl::ZoneCount];
     fl::surface::Tree Arm[fl::ZoneCount],Sleeve[fl::ZoneCount];
     fl::surface::FabricPanel Panels[fl::ZoneCount];
@@ -65,6 +66,7 @@ struct FSurfaceModel {
             }
             Group.Add(Zone);
         }
+        const FVector3f Ribs(Actor.Rest[Actor.Trunk[4]].GetLocation());
         const int32 Base=Vertices.Num();
         Vertices.AddZeroed(Lod.GetNumVertices());
         uint32 MainSection=0;
@@ -90,6 +92,11 @@ struct FSurfaceModel {
                     Weights.Add({Bone,float(W)*(1.f/65535)});
                 }
                 Vertex.Count=Weights.Num()-Vertex.First;
+                if(!Face&&Vertex.Count&&Vertex.Zone==fl::Trunk) {
+                    FVector3f Delta=Vertex.Rest-Ribs;
+                    if(FMath::Abs(Delta.X)<=6.5f&&FMath::Abs(Delta.Z)<=4.f&&FMath::Abs(Delta.Y)>2.5f)
+                        (Delta.Y>0?Chest[Cloth]:Back[Cloth]).Add(Base+I);
+                }
                 if(!Vertex.Count) return false;
             }
             for(uint32 I=Section.BaseIndex;I<Section.BaseIndex+3*Section.NumTriangles;I+=3) {
@@ -160,6 +167,16 @@ struct FSurfacePose {
                 }
             }
         }
+        auto Center=[&](const TArray<int32>& Patch) {
+            fl::Vec Point{};
+            for(int32 I:Patch) Point+=Points[I];
+            return Point/float(FMath::Max(1,Patch.Num()));
+        };
+        for(int32 Kit:{0,1}) {
+            const auto& Front=Model->Chest[Kit];
+            const auto& Back=Model->Back[Kit];
+            Results.torso[Slot][Kit]={Center(Front),Center(Back),Front.Num(),Back.Num()};
+        }
         for(int32 I=0;I<fl::ZoneCount;I++) {
             if(!Model->Arm[I].faces.empty()&&!Model->Sleeve[I].faces.empty()) {
                 fl::surface::Sheet Skin,Cloth;
@@ -226,6 +243,8 @@ void Joints(const FFighterSkeleton& Actor,int32 Slot,const FTransform& Stage,fl:
     FTransform ToStage=Actor.Body->GetComponentTransform().GetRelativeTransform(Stage);
     auto Point=[&](int32 I) {return ToFight(FVector3f(ToStage.TransformPosition(Bones[I].GetLocation())));};
     auto Rest=[&](int32 I) {return ToFight(FVector3f(Actor.Rest[I].GetLocation()));};
+    Frame.head[Slot]=Point(Actor.Trunk[8]);
+    Frame.pelvis[Slot]=Point(Actor.Trunk[0]);
     for(int32 Side:{0,1}) {
         const auto& L=Actor.Limbs[Side];
         for(int Pad:{0,1}) Frame.soleLoad[Slot][Side][Pad]=float(Actor.SoleContact[Side][Pad].Load);

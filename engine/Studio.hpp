@@ -29,7 +29,8 @@ struct StudioReplay : Exchange {
         {"Push kick clash","push-meet"},{"Push against duck","push-duck"},{"Push to head","push-head"},
         {"Short hook","hook-close"},{"Push interrupted","push-interrupt"},
         {"Kick after sasae","turn-down-kick"},{"Roll clear","turn-roll-away"},{"Late roll","turn-roll-late"},
-        {"Roll on impact","turn-roll-tap"},{"Push versus body kick","push-vs-round"}
+        {"Roll on impact","turn-roll-tap"},{"Push versus body kick","push-vs-round"},
+        {"Breathing on the mat","rest-on-mat"}
     };
     Tuning draft,preset;
     float angle=0,zoom=1,tilt=0,lift=0;

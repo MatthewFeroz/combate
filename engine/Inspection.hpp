@@ -66,13 +66,19 @@ struct FabricCheck {
     float peak=0;
     Vec point{};
 };
+struct TorsoCheck {
+    Vec front,back;
+    int frontCount=0,backCount=0;
+};
 struct SurfaceCheck {
     std::vector<FindingMark> marks;
     std::vector<FabricCheck> fabric;
     FootCheck feet[2][2];
+    TorsoCheck torso[2][2];
 };
 struct FrameCheck : SurfaceCheck {
     JointCheck joints[2][2][HingeCount]{};
+    Vec head[2],pelvis[2];
     float soleLoad[2][2][2]{};
     bool sampled=false,solved=false,finished=false;
     int count(bool fabric) const {
