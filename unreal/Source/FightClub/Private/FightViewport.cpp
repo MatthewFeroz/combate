@@ -9,6 +9,87 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+#if PLATFORM_MAC && !WITH_EDITOR
+#include "GenericPlatform/GenericWindow.h"
+#include "Mac/CocoaThread.h"
+#include "Misc/ScopeLock.h"
+#include "Widgets/SWindow.h"
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSWindow.h>
+
+struct FMatchPointer {
+    struct FPoint {
+        FVector2D Unit;
+        double Time;
+        bool Left,Down;
+    };
+    FCriticalSection Lock;
+    TArray<FPoint,TInlineAllocator<8>> Edges;
+    TOptional<FVector2D> Held;
+    id Monitor=nil;
+
+    explicit FMatchPointer(void* Handle) {
+        MainThreadCall(^{
+            const auto Mask=NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskLeftMouseDragged|
+                NSEventMaskRightMouseDown|NSEventMaskRightMouseUp|NSEventMaskRightMouseDragged;
+            Monitor=[NSEvent addLocalMonitorForEventsMatchingMask:Mask handler:^NSEvent*(NSEvent* Event) {
+                if(Event.window!=Handle||!Event.window.keyWindow) return Event;
+                NSView* View=Event.window.contentView;
+                const auto Bounds=View.bounds;
+                if(NSIsEmptyRect(Bounds)) return Event;
+                const auto P=[View convertPoint:Event.locationInWindow fromView:nil];
+                const double Y=(P.y-NSMinY(Bounds))/NSHeight(Bounds);
+                const FVector2D Unit((P.x-NSMinX(Bounds))/NSWidth(Bounds),View.flipped?Y:1.-Y);
+                const bool Down=Event.type==NSEventTypeLeftMouseDown||Event.type==NSEventTypeRightMouseDown;
+                const bool Up=Event.type==NSEventTypeLeftMouseUp||Event.type==NSEventTypeRightMouseUp;
+                Record(Unit,Event.buttonNumber==0,Down,Up);
+                return Event;
+            }];
+        });
+    }
+
+    ~FMatchPointer() {
+        MainThreadCall(^{ if(Monitor) [NSEvent removeMonitor:Monitor]; });
+    }
+
+    void Record(FVector2D Unit,bool Left,bool Down,bool Up) {
+        FScopeLock Guard(&Lock);
+        if(Down||Up) {
+            if(Edges.Num()>=32) Edges.Reset();
+            Edges.Add(FPoint{Unit,FPlatformTime::Seconds(),Left,Down});
+        }
+        Held=Unit;
+    }
+
+    void Clear() {
+        FScopeLock Guard(&Lock);
+        Edges.Reset();
+        Held.Reset();
+    }
+
+    bool Position(const FInputKeyEventArgs* Button,bool Drag,FVector2D& Unit) {
+        FScopeLock Guard(&Lock);
+        if(!Button) {
+            if(!Drag||!Held.IsSet()) return false;
+            Unit=Edges.IsEmpty()?Held.GetValue():Edges[0].Unit;
+            return true;
+        }
+        const bool Left=Button->Key==EKeys::LeftMouseButton;
+        const bool Down=Button->Event!=IE_Released;
+        const double Now=FPlatformTime::Seconds();
+        for(int32 I=0;I<Edges.Num();++I) {
+            const FPoint& Edge=Edges[I];
+            if(Edge.Left!=Left||Edge.Down!=Down||Now-Edge.Time>.5) continue;
+            Unit=Edge.Unit;
+            Edges.RemoveAt(0,I+1,EAllowShrinking::No);
+            if(!Down&&Edges.IsEmpty()) Held.Reset();
+            return true;
+        }
+        return false;
+    }
+};
+#endif
+
 namespace {
 using Menu=fl::Menu;
 FRingsideState* FindFight(UWorld* World) {
@@ -47,12 +128,20 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
     if(Key==EKeys::Tab||Key==EKeys::F8) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
     if(Key==EKeys::Backslash||Key==EKeys::F7) return Menu::OpenCapture;
     if(Panel==fl::Title) {
+        if(Key==EKeys::T) return Menu::FirstExchange;
         if(Key==EKeys::Left||Key==EKeys::A) return Menu::OnePlayer;
         if(Key==EKeys::Right||Key==EKeys::D) return Menu::TwoPlayers;
         if(Key==EKeys::W) return Menu::Up;
         if(Key==EKeys::S) return Menu::Down;
     }
     if(Panel==fl::Studio) {
+        if(Key==EKeys::A) return Menu::OrbitLeft;
+        if(Key==EKeys::D) return Menu::OrbitRight;
+        if(Key==EKeys::W) return Menu::TiltUp;
+        if(Key==EKeys::S) return Menu::TiltDown;
+        if(Key==EKeys::Q) return Menu::RaiseView;
+        if(Key==EKeys::Z) return Menu::LowerView;
+        if(Key==EKeys::G) return Menu::RevealCapture;
         if(Key==EKeys::SpaceBar) return Menu::Accept;
         if(Key==EKeys::I) return Menu::Inspect;
         if(Key==EKeys::C) return Menu::Fabric;
@@ -82,7 +171,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         {EKeys::C,Menu::Record},{EKeys::X,Menu::Slow},{EKeys::Period,Menu::Step},
         {EKeys::Comma,Menu::Previous},{EKeys::E,Menu::Volumes},{EKeys::P,Menu::PadSide},
         {EKeys::Z,Menu::Hud},{EKeys::O,Menu::Mute},{EKeys::LeftBracket,Menu::Closer},
-        {EKeys::RightBracket,Menu::Farther}
+        {EKeys::RightBracket,Menu::Farther},{EKeys::F6,Menu::InfiniteHealth}
     };
     for(auto& Binding:Commands) if(Key==Binding.Key) return Binding.Value;
     return Menu::None;
@@ -91,7 +180,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
 
 bool UFightViewport::InputKey(const FInputKeyEventArgs& Args) {
     auto* State=FindFight(GetWorld());
-    if(State&&(Args.Key==EKeys::LeftMouseButton||Args.Key==EKeys::RightMouseButton)) State->Pointer(this);
+    if(State&&(Args.Key==EKeys::LeftMouseButton||Args.Key==EKeys::RightMouseButton)) State->Pointer(this,&Args);
     return (State&&State->Input(Args))||Super::InputKey(Args);
 }
 
@@ -114,9 +203,14 @@ void ARingsideArena::ConnectionChanged(EInputDeviceConnectionState State,FPlatfo
 }
 
 void FRingsideState::Blur() {
+#if PLATFORM_MAC && !WITH_EDITOR
+    if(WindowPointer) WindowPointer->Clear();
+#endif
     Dragging=Panning=Seeking=false;
+    Hud.mouse={-1,-1};
     for(int Slot=0;Slot<2;++Slot) {
         Keyboard[Slot]=Stick[Slot]=Buttons[Slot]=0;
+        TriggerGuard[Slot]=false;
         Axes[Slot]=FVector2f::ZeroVector;
     }
     Session.sample(0,0);
@@ -127,12 +221,17 @@ void FRingsideState::Blur() {
 uint16 FRingsideState::Keys(int32 Slot) const {
     int32 Pad=Slot^int(Session.game.padSwap);
     uint16 Digital=Keyboard[Slot]|Buttons[Pad];
+    if(TriggerGuard[Pad]) Digital|=fl::Guard;
     return Digital|((Digital&fl::directions)?Stick[Pad]&fl::directions:Stick[Pad]);
 }
 
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
     if(Action==Menu::None) return;
     if(Action==Menu::Capture) {Captures.Save(Session.game);return;}
+    if(Action==Menu::RevealCapture) {
+        if(Session.game.panel==fl::Studio&&Session.game.studio.localFile) Captures.Reveal();
+        return;
+    }
     int32 Available=Session.game.available;
     bool Shared=Session.game.twoPlayers;
     bool InStudio=Session.game.panel==fl::Studio;
@@ -168,11 +267,26 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
     Dirty=true;
 }
 
-void FRingsideState::Pointer(UGameViewportClient* Client) {
-    FVector2D Mouse,Size;
-    if(!Client||!Client->GetMousePosition(Mouse)) return;
-    Client->GetViewportSize(Size);
-    if(Size.X<=0||Size.Y<=0) return;
+void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArgs* Button) {
+    FVector2D Mouse,Size(0,0);
+    if(Client) Client->GetViewportSize(Size);
+    bool Valid=Client&&Client->GetMousePosition(Mouse);
+#if PLATFORM_MAC && !WITH_EDITOR
+    if(Client&&!WindowPointer&&!FApp::IsUnattended()&&!FParse::Param(FCommandLine::Get(),TEXT("ViewportPointer"))) {
+        if(auto Window=Client->GetWindow()) if(auto Native=Window->GetNativeWindow())
+            if(void* Handle=Native->GetOSWindowHandle()) WindowPointer=MakeShared<FMatchPointer>(Handle);
+    }
+    FVector2D Unit;
+    if(WindowPointer&&WindowPointer->Position(Button,Dragging||Panning||Seeking,Unit)) {
+        Mouse=Unit*Size;
+        Valid=true;
+    }
+#endif
+    if(!Valid||Size.X<=0||Size.Y<=0||Mouse.X<0||Mouse.Y<0||Mouse.X>=Size.X||Mouse.Y>=Size.Y) {
+        Hud.mouse={-1,-1};
+        Dragging=Panning=Seeking=false;
+        return;
+    }
     auto Previous=Hud.mouse;
     Hud.mouse={float(Mouse.X/Size.X*Display.ui.width),float(Mouse.Y/Size.Y*Display.ui.height)};
     if(Session.game.panel==fl::Studio) {
@@ -183,20 +297,14 @@ void FRingsideState::Pointer(UGameViewportClient* Client) {
             if(Tick!=Studio.position) Dispatch(Menu::Timeline,Tick);
         }
         float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
-        if(Dragging) {
-            Studio.angle-=(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f;
-            Studio.tilt=FMath::Clamp(Studio.tilt+Delta*3.f,-.55f,1.16f);
-        }
-        if(Panning) Studio.lift=FMath::Clamp(Studio.lift+Delta*2.f/Studio.zoom,-1.5f,1.5f);
+        if(Dragging) Studio.orbit(-(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f,Delta*3.f);
+        if(Panning) Studio.pan(Delta*2.f);
         return;
     }
     auto& View=Session.game.view;
     if(!View.focus) return;
     float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
-    if(Dragging) {
-        View.azimuth-=(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f;
-        View.elevation=FMath::Clamp(View.elevation+Delta*3.1f,-.82f,1.32f);
-    }
+    if(Dragging) View.rotate(-(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f,Delta*3.1f);
     if(Panning) View.offset=FMath::Clamp(View.offset+Delta*View.range*1.5f,-1.3f,.57f);
 }
 
@@ -206,6 +314,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     bool InMenu=Game.panel!=fl::Play&&Game.panel!=fl::Stepping;
     auto Key=Args.Key;
     if(Key==EKeys::LeftMouseButton||Key==EKeys::RightMouseButton) {
+        if(Hud.mouse.x<0) return true;
         bool Left=Key==EKeys::LeftMouseButton;
         auto Item=Hud.pick(Hud.mouse);
         if(Game.panel==fl::Studio&&!Left) {
@@ -227,13 +336,19 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     }
     if(Key==EKeys::MouseScrollUp||Key==EKeys::MouseScrollDown) {
         if(Game.panel==fl::Studio) {
-            if(Down) Game.studio.zoom=FMath::Clamp(Game.studio.zoom*(Key==EKeys::MouseScrollUp?1.08f:1/1.08f),.65f,2.4f);
+            if(Down) Game.studio.magnify(Key==EKeys::MouseScrollUp?1.08f:1/1.08f);
             return true;
         }
         if(Down&&Game.view.focus) Game.view.zoom(Key==EKeys::MouseScrollUp?.086f:-.086f);
         return true;
     }
-    bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right);
+    if(Game.orbitKeys()&&Down) {
+        if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Key==EKeys::Left?Menu::OrbitLeft:Menu::OrbitRight);return true;}
+        if(Key==EKeys::Up||Key==EKeys::Down) {Dispatch(Key==EKeys::Up?Menu::TiltUp:Menu::TiltDown);return true;}
+        if(Key==EKeys::R) {Dispatch(Menu::ResetView);return true;}
+    }
+    bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right||Key==EKeys::W||Key==EKeys::A||
+        Key==EKeys::S||Key==EKeys::D||Key==EKeys::Q||Key==EKeys::Z||Key==EKeys::Equals||Key==EKeys::Hyphen);
     if(Args.Event==IE_Repeat&&(Key==EKeys::Tab||Key==EKeys::F8||Key==EKeys::F7||Key==EKeys::Backslash||
        Key==EKeys::Gamepad_LeftThumbstick||Key==EKeys::Gamepad_RightThumbstick)) return true;
     if(Args.Event==IE_Repeat&&!Adjusting&&Key!=EKeys::Period&&Key!=EKeys::Comma) return false;
@@ -245,7 +360,8 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             if(Key==EKeys::A||Key==EKeys::D) {Dispatch(Menu::FirstFighter);return true;}
             if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Menu::SecondFighter);return true;}
         }
-        auto Action=Shortcut(Key,Game.panel);
+        auto Action=Key==EKeys::R&&(Game.canRetryFinish()||(Game.panel==fl::Play&&Game.practicing()))?
+            Menu::RetryFinish:Shortcut(Key,Game.panel);
         if(Down&&Action!=Menu::None) {
             Dispatch(Action);
             return true;
@@ -278,11 +394,11 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     else if(Key==EKeys::Gamepad_RightThumbstick) Action=Menu::OpenCapture;
     else if(Key==EKeys::Gamepad_Special_Right) Action=Menu::Pause;
     else if(Key==EKeys::Gamepad_Special_Left) Action=Menu::Reset;
+    else if(Key==EKeys::Gamepad_RightTrigger) TriggerGuard[Slot]=Down;
     else {
         static const FKey Pad[]={EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right,EKeys::Gamepad_DPad_Up,EKeys::Gamepad_DPad_Down,
             EKeys::Gamepad_RightShoulder,EKeys::Gamepad_LeftTrigger,EKeys::Gamepad_FaceButton_Left,EKeys::Gamepad_FaceButton_Top,
             EKeys::Gamepad_FaceButton_Bottom,EKeys::Gamepad_FaceButton_Right,EKeys::Gamepad_LeftShoulder};
-        if(Key==EKeys::Gamepad_RightTrigger) Key=EKeys::Gamepad_RightShoulder;
         int Bit=0;
         while(Bit<11&&Pad[Bit]!=Key) ++Bit;
         if(Bit==11) return false;
@@ -293,7 +409,8 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     if(Game.panel==fl::Select&&(Edge&(fl::Left|fl::Right|fl::Throw))) {
         bool Second=(Slot!=int(Game.padSwap))!=bool(Edge&fl::Throw);
         Action=Second?Menu::SecondFighter:Menu::FirstFighter;
-    } else if((InMenu||Game.complete())&&(Edge&fl::Low)) Action=Menu::Accept;
+    } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
+    else if((InMenu||Game.complete()||Game.practiceDone())&&(Edge&fl::Low)) Action=Menu::Accept;
     else if(InMenu&&(Edge&fl::Kick)) Action=Menu::Cancel;
     else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
     else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;

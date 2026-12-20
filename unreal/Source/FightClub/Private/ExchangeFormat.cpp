@@ -80,12 +80,14 @@ struct ExchangeCodec {
             field(f.sweat);
             valid&=f.sweat>=0&&f.sweat<=1;
         }
+        if(format>=6) field(f.gripLackedSupport);
         valid&=f.id>=0&&f.id<2&&f.stateAge>=0&&length2(f.pos)<10000;
     }
     void field(Impact& h) {
         fields(h.result,h.move,h.region,h.attacker,h.frame,h.advantage,h.damage,h.impulse,h.point,h.site,
                h.fraction,h.route,h.stunFrames,h.hits,h.gap,h.totalDamage,h.trap,h.travel,h.strikingPart,
                h.guardPart,h.shoe,h.localDamage);
+        if(format>=5) fields(h.unsupported,h.staminaLoss,h.stringDamage);
         valid&=h.attacker>=0&&h.attacker<2;
     }
     void field(Drop& d) {fields(d.position,d.velocity,d.radius,d.frame);}
@@ -106,6 +108,7 @@ struct ExchangeCodec {
             fields(f.spray,f.nextSpray);
             valid&=f.nextSpray>=0;
         }
+        if(format>=5) field(f.infiniteHealth);
         valid&=f.winner>=-1&&f.winner<=2&&f.frame>=0&&f.nextDrop>=0;
     }
     bool transfer(Exchange& take,const Rig* rigs) {
@@ -124,7 +127,7 @@ struct ExchangeCodec {
         }
         for(auto& fight:take.recorded) {
             field(fight);
-            if(!valid) return false;
+            if(!valid||(fight.infiniteHealth&&take.mode!=0)||fight.infiniteHealth!=take.recorded.front().infiniteHealth) return false;
             if(loading) fight.rigs=rigs;
             for(int i:{0,1}) if(fight.player[i].id!=take.recorded.front().player[i].id) return false;
         }

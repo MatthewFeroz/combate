@@ -82,11 +82,10 @@ GripContact fingerContact(const HandShape &shape,const std::array<Capsule,4> &zo
     return result;
 }
 
-bool secureGrip(const Fight &fight,int index,Vec &point) {
+bool secureGrip(const Fight &fight,int index,Vec &point,bool &unsupported) {
     const auto &fighter=fight.player[index],&other=fight.player[1-index];
     const auto &rig=fight.rigs[fighter.id];
     Pose pose=fight.displayPose(index);
-    Pose opponent=fight.displayPose(1-index);
     Vec base=other.pos+other.velocity*(4.f/ticksPerSecond);
     float leg=rig.span(Hip,Knee)+rig.span(Knee,Ankle);
     bool supported=false;
@@ -94,8 +93,8 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
         Vec reach=flat(base-pose.at[Ankle+foot*sideStride]);
         if(fighter.feet[foot].grounded()&&length2(reach)<=sq(leg*.78f)) supported=true;
     }
-    if(!supported) return false;
-    auto zones=gripClothing(other,opponent);
+    unsupported=false;
+    auto zones=gripClothing(other,fight.displayPose(1-index));
     Vec contactSum{};
     int samples=0;
     for(int side:{fighter.leadSide(),sideStride-fighter.leadSide()}) {
@@ -112,6 +111,10 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
         }
     }
     if(!samples) return false;
+    if(!supported) {
+        unsupported=true;
+        return false;
+    }
     point=contactSum/float(samples);
     return true;
 }
@@ -618,7 +621,7 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
         auto test=[&](const SurfaceSweep &receiver,int guard) {
             Contact next=earliest(source,receiver,axis);
             if(next.fraction>=hit.fraction) return;
-            if(shoe&&fighter.move==Chop&&covered) next.point=nearestSurface(source,receiver,next.fraction,axis);
+            if(shoe&&covered&&(fighter.move==Chop||zone>=6)) next.point=nearestSurface(source,receiver,next.fraction,axis);
             hit={next.point,next.fraction,shoe,part,guard};
         };
         if(guardHand) {

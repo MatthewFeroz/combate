@@ -3,196 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Combate frame data</title>
-<style>
-:root {
-    --page: #070d11;
-    --card: #0d161c;
-    --line: rgba(232, 239, 243, .14);
-    --text: #f2f1e9;
-    --muted: #b8c0c4;
-    --orange: #ff824c;
-    --top: 6rem;
-    color-scheme: dark;
-}
-* { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--top) + .75rem); }
-body {
-    margin: 0;
-    background: var(--page);
-    color: var(--text);
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-text-size-adjust: 100%;
-}
-a { color: inherit; }
-.top {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--page);
-    border-bottom: 1px solid var(--line);
-}
-.bar {
-    max-width: 96rem;
-    margin: 0 auto;
-    padding: .6rem 1rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .5rem 1.25rem;
-}
-h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-h1 span { color: var(--orange); }
-nav { display: flex; flex-wrap: wrap; gap: .35rem; }
-nav a {
-    padding: .3rem .7rem;
-    border: 1px solid var(--line);
-    border-radius: .35rem;
-    text-decoration: none;
-    font-size: .95rem;
-    color: var(--muted);
-}
-nav a:hover, nav a:focus-visible { color: var(--text); border-color: var(--muted); }
-.fighters a { font-weight: 700; }
-.fighters a[aria-current] { background: var(--orange); border-color: var(--orange); color: #14100c; }
-main { max-width: 96rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-h2 { margin: .25rem 0 0; font-size: 1.7rem; line-height: 1.2; }
-.stats { margin: .15rem 0 0; color: var(--muted); }
-.legend { max-width: 64rem; margin: .45rem 0 0; color: var(--muted); font-size: .9rem; }
-h3 {
-    margin: 2rem 0 .7rem;
-    padding-bottom: .3rem;
-    border-bottom: 1px solid var(--line);
-    font-size: 1.15rem;
-}
-.cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
-    gap: .8rem;
-}
-.card {
-    display: grid;
-    grid-template-rows: auto auto auto auto auto 1fr;
-    align-content: start;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: .4rem;
-    padding: .7rem .7rem .6rem;
-}
-@supports (grid-template-rows: subgrid) {
-    .card { grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; }
-}
-.card > * { min-width: 0; }
-.head { grid-row: 1; }
-.input { grid-row: 2; }
-.timings { grid-row: 3; }
-.shot { grid-row: 4; }
-.details { grid-row: 5; }
-.notes { grid-row: 6; }
-h4 { margin: 0; font-size: 1.2rem; line-height: 1.25; }
-.context { margin: 0; color: var(--orange); font-size: .85rem; }
-.input { margin: .3rem 0 .6rem; align-self: start; }
-kbd {
-    display: inline-block;
-    min-width: 1.7em;
-    padding: .05rem .4rem;
-    border: 1px solid rgba(232, 239, 243, .35);
-    border-bottom-width: 2px;
-    border-radius: .3rem;
-    background: #162129;
-    font: 700 .9rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    text-align: center;
-}
-.join { color: var(--muted); margin: 0 .2rem; }
-.other { display: block; margin-top: .25rem; color: var(--muted); font-size: .8rem; }
-.rows { margin: 0; align-self: start; }
-.row {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: baseline;
-    column-gap: .6rem;
-    min-height: 1.95rem;
-    padding: .2rem .55rem;
-    border-left: 3px solid var(--tone, transparent);
-    background: var(--tint, rgba(232, 239, 243, .045));
-    margin-bottom: 2px;
-}
-.row dt { grid-area: 1 / 1; color: var(--text); font-size: .9rem; }
-.row dd { margin: 0; }
-.row .value {
-    grid-area: 1 / 3;
-    font-size: 1.08rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    white-space: nowrap;
-    color: var(--ink, #fff);
-}
-.row .sub {
-    grid-area: 1 / 2;
-    color: var(--muted);
-    font-size: .78rem;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-}
-.row .sub.long { grid-area: 2 / 1 / 3 / -1; text-align: left; padding-bottom: .15rem; }
-.startup { --tone: #ffb962; --tint: rgba(255, 185, 98, .15); }
-.active { --tone: #97df91; --tint: rgba(151, 223, 145, .14); }
-.recovery { --tone: #8497cf; --tint: rgba(101, 122, 179, .24); }
-.grab { --tone: #cb9dea; --tint: rgba(203, 157, 234, .14); }
-.plus { --tone: #97df91; --ink: #a9eda3; }
-.minus { --tone: #ff604e; --ink: #ff8f81; }
-.even { --tone: #9bcbd7; }
-.ko { --ink: var(--orange); }
-.shot {
-    margin: .6rem 0 0;
-    width: 100%;
-    align-self: start;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    border-radius: .3rem;
-    background: #000;
-}
-.shot img, .shot video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.shot video { cursor: pointer; }
-.details { margin-top: .6rem; }
-.notes { margin: .45rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .85rem; align-self: start; }
-.notes:empty, [hidden] { display: none !important; }
-.keys { width: 100%; max-width: 40rem; border-collapse: collapse; font-size: .95rem; }
-.keys th, .keys td { padding: .3rem .6rem; border-bottom: 1px solid var(--line); text-align: left; }
-.keys th { color: var(--muted); font-weight: 600; font-size: .85rem; }
-.missing { max-width: 40rem; padding: 2rem 0; }
-code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-@media (max-width: 40rem) {
-    .bar { padding: .5rem .75rem; gap: .4rem; }
-    h1 { font-size: .94rem; }
-    nav a { padding: .28rem .48rem; font-size: .86rem; }
-    .sections { justify-content: space-between; width: 100%; gap: .12rem; }
-    .sections a { padding: .3rem .18rem; border-color: transparent; font-size: .83rem; }
-    .sections a:hover, .sections a:focus-visible { border-color: var(--muted); }
-    main { padding: .75rem .75rem 3rem; }
-    .cards { grid-template-columns: minmax(0, 1fr); }
-    h2 { font-size: 1.45rem; }
-    .keys { font-size: .86rem; }
-    .keys th, .keys td { padding: .3rem .25rem; }
-}
-@media (max-width: 23rem) {
-    h1 { max-width: 6rem; line-height: 1.2; }
-    .fighters { margin-left: auto; }
-    .sections a { padding-inline: 0; font-size: .78rem; }
-}
-@media (max-height: 480px) { .top { position: static; } }
-</style>
+<title>Combate · Frame guide</title>
+<meta name="theme-color" content="#100f0e">
+<link rel="stylesheet" href="lab.css">
 </head>
 <body>
 <header class="top">
     <div class="bar">
-        <h1><span>Combate</span> frame data</h1>
+        <h1><a href="#" aria-label="Combate home">COMBATE</a><small>Development build</small></h1>
+        <nav class="views" aria-label="View"><a class="guide-link">Frame guide</a><a class="lab-link">Interaction lab</a></nav>
         <nav class="fighters" aria-label="Fighter"></nav>
+    </div>
+    <div class="guide-tools">
         <nav class="sections" aria-label="Sections"></nav>
+        <label>Inputs <select id="layout" aria-label="Control layout"></select></label>
     </div>
 </header>
 <main id="app"></main>
+<main id="lab" hidden></main>
+<script src="lab.js"></script>
 <script src="data.js"></script>
 <script>
 (function () {
@@ -214,14 +43,15 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     }
     var keys = {};
     data.controls.forEach(function (control) { keys[control.token] = control; });
-    function keyLine(input, slot) {
-        return input.map(function (chord) {
-            return chord.map(function (token) {
-                var label = keys[token][slot];
-                return chord.length > 1 && label.includes(' or ') ? '(' + label + ')' : label;
-            }).join(' + ');
-        }).join(', ');
-    }
+    var layout = document.getElementById('layout');
+    var slots = data.controls[0].solo ? ['solo', 'p1', 'p2', 'pad'] : ['p1', 'p2', 'pad'];
+    var titles = {solo:'Solo', p1:'P1', p2:'P2', pad:'Pad'};
+    slots.forEach(function (slot) { layout.add(new Option(titles[slot],slot)); });
+    layout.onchange = function () {
+        document.querySelectorAll('kbd[data-key]').forEach(function (key) {
+            key.textContent = keys[key.dataset.key][layout.value];
+        });
+    };
     function inputLine(input) {
         var line = el('p', 'input');
         if (!input.length) {
@@ -229,13 +59,14 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             return line;
         }
         input.forEach(function (chord, index) {
-            if (index) line.appendChild(el('span', 'join', ','));
+            if (index) line.appendChild(el('span', 'join', '→'));
             chord.forEach(function (token, part) {
                 if (part) line.appendChild(el('span', 'join', '+'));
-                line.appendChild(el('kbd', '', keys[token].solo));
+                var key = el('kbd', '', keys[token][layout.value]);
+                key.dataset.key = token;
+                line.appendChild(key);
             });
         });
-        line.appendChild(el('span', 'other', 'Shared P1 ' + keyLine(input, 'p1') + ' · P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
         return line;
     }
     function rows(list, className) {
@@ -243,39 +74,32 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         list.forEach(function (item) {
             var row = el('div', 'row ' + item.tone);
             row.appendChild(el('dt', '', item.label));
-            if (item.sub) row.appendChild(el('dd', item.sub.length > 18 ? 'sub long' : 'sub', tidy(item.sub)));
+            if (item.sub) {
+                var long = item.sub.length > 12 || item.label.length + item.value.length + item.sub.length > 26;
+                row.appendChild(el('dd', long ? 'sub long' : 'sub', tidy(item.sub)));
+            }
             row.appendChild(el('dd', 'value', tidy(item.value)));
             block.appendChild(row);
         });
         return block;
     }
-    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function run(clip, play) {
-        if (play) {
-            delete clip.dataset.held;
-            var started = clip.play();
-            if (started) started.catch(function () {});
-        } else {
-            clip.dataset.held = '1';
-            clip.pause();
-        }
-    }
     var watcher = window.IntersectionObserver && new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-            var clip = entry.target, started;
-            if (!entry.isIntersecting) clip.pause();
-            else if (!clip.dataset.held && (started = clip.play())) started.catch(function () {});
+            if (!entry.isIntersecting) entry.target.pause();
         });
-    }, {threshold: .2});
+    });
     function card(move, fighter) {
         var node = el('article', 'card');
         node.id = fighter.slug + '-move-' + move.slug;
         var head = el('header', 'head');
+        var explore = el('a', 'explore', 'Explore ↗');
+        explore.href = '#' + fighter.slug + '-lab/' + move.slug;
+        explore.setAttribute('aria-label', 'Explore ' + move.name + ' exchanges');
+        head.appendChild(explore);
         head.appendChild(el('h4', '', move.name));
         if (move.context) head.appendChild(el('p', 'context', move.context));
         node.appendChild(head);
-        node.appendChild(inputLine(move.input));
-        node.appendChild(rows(move.timings, 'timings'));
+        head.appendChild(inputLine(move.input));
         var shot = el('figure', 'shot'), label = fighter.name + ' ' + move.name;
         function still() {
             var image = new Image();
@@ -288,22 +112,35 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         if (move.clip) {
             var clip = el('video');
             clip.muted = clip.loop = clip.playsInline = true;
-            clip.preload = 'metadata';
+            clip.preload = 'none';
             clip.poster = move.image;
             clip.setAttribute('aria-label', label);
-            clip.onerror = function () { clip.remove(); still(); };
-            clip.onclick = function () { run(clip, clip.paused); };
-            if (calm) clip.dataset.held = '1';
+            clip.onerror = function () { clip.remove(); toggle.remove(); still(); };
+            var toggle = el('button', 'toggle');
+            function playback() {
+                toggle.textContent = clip.paused ? '▶' : 'Ⅱ';
+                toggle.setAttribute('aria-label', (clip.paused ? 'Play ' : 'Pause ') + label);
+            }
+            clip.onplay = clip.onpause = playback;
+            playback();
+            clip.onclick = toggle.onclick = function () {
+                if (clip.paused) clip.play().catch(playback);
+                else clip.pause();
+            };
+            shot.appendChild(toggle);
             shot.appendChild(clip);
             clip.src = move.clip;
             if (watcher) watcher.observe(clip);
-            else clip.autoplay = !calm;
         } else still();
         node.appendChild(shot);
-        node.appendChild(rows(move.details, 'details'));
+        node.appendChild(rows(move.timings, 'timings'));
+        var more = el('details', 'more');
+        more.appendChild(el('summary', '', 'Move details'));
+        more.appendChild(rows(move.details, 'details'));
         var notes = el('ul', 'notes');
         move.notes.forEach(function (note) { notes.appendChild(el('li', '', note)); });
-        node.appendChild(notes);
+        more.appendChild(notes);
+        node.appendChild(more);
         return node;
     }
     function controls(fighter) {
@@ -311,16 +148,16 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         section.id = fighter.slug + '-controls';
         section.appendChild(el('h3', '', 'Controls'));
         var table = el('table', 'keys'), header = el('tr');
-        ['Action', 'Solo', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
+        ['Action'].concat(slots.map(function (slot) { return titles[slot]; })).forEach(function (title) { header.appendChild(el('th', '', title)); });
         table.appendChild(header);
         data.controls.forEach(function (control) {
             if (control.token === 'Back' || control.token === 'Forward' || control.token === 'Sidestep') return;
             var line = el('tr');
-            [control.token, control.solo, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
+            [control.token].concat(slots.map(function (slot) { return control[slot]; })).forEach(function (value) { line.appendChild(el('td', '', value)); });
             table.appendChild(line);
         });
         section.appendChild(table);
-        section.appendChild(el('p', 'legend', 'Solo uses the 1 Player layout. P1 and P2 share a keyboard in 2 Players. Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
+        section.appendChild(el('p', 'legend', (data.controls[0].solo ? 'Solo uses the one-player layout. ' : '') + 'P1 and P2 share a keyboard. Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
         return section;
     }
     var pages = {};
@@ -328,10 +165,15 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         var page = el('section', 'fighter');
         page.id = fighter.slug;
         page.hidden = true;
-        page.appendChild(el('h2', '', fighter.name));
-        page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
-        page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first. Clips use the recorded inputs for each card. Click a clip to pause or resume.'));
-        page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
+        var intro = el('header', 'intro');
+        intro.appendChild(el('h2', '', fighter.name));
+        intro.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · Startup includes a ' + fighter.delay + '-frame delay' : '')));
+        var guide = el('details', 'help');
+        guide.appendChild(el('summary', '', 'How to read frame data'));
+        guide.appendChild(el('p', '', 'The game runs at ' + data.ticksPerSecond + ' frames per second. F1 is the first input. Startup counts frames before the active window. Recovery is the time until you can act again. Positive advantage means you act first.'));
+        guide.appendChild(el('p', '', 'Bold numbers use the sample distance in Move details. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Select Inputs to change controls. Press keys joined by + together and follow arrows in order.'));
+        intro.appendChild(guide);
+        page.appendChild(intro);
         fighter.groups.forEach(function (group) {
             if (!group.moves.length) return;
             var section = el('section');
@@ -346,13 +188,28 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         app.appendChild(page);
         pages[fighter.slug] = fighter;
     });
+    var lab = interactionLab(data, document.getElementById('lab'));
+    var labLink = document.querySelector('.lab-link');
     var current = '';
     function show() {
-        var hash = location.hash.slice(1);
+        var hash = location.hash.slice(1)
+            .replace(/(-lab\/|-move-)turn-throw(?=\/|$)/, '$1sasae')
+            .replace(/(-lab\/|-move-)clinch-inside-trip(?=\/|$)/, '$1inside-trip');
+        if (hash !== location.hash.slice(1)) history.replaceState(null, '', '#' + hash);
         var slug = hash.split('-')[0];
         if (!Object.prototype.hasOwnProperty.call(pages, slug)) slug = current || data.fighters[0].slug;
         var rest = hash.indexOf(slug + '-') === 0 ? hash.slice(slug.length) : '';
         var fighter = pages[slug];
+        var studying = rest.split('/')[0] === '-lab';
+        app.hidden = studying;
+        document.querySelector('.guide-tools').hidden = studying;
+        var guideLink = document.querySelector('.guide-link');
+        guideLink.href = '#' + slug;
+        guideLink.setAttribute('aria-current', studying ? 'false' : 'page');
+        labLink.setAttribute('aria-current', studying ? 'page' : 'false');
+        labLink.href = studying ? '#' + hash : '#' + slug + '-lab/body-kick/140/guard';
+        if (studying) lab.show(fighter, hash.split('/'));
+        else lab.close();
         if (slug !== current) {
             current = slug;
             data.fighters.forEach(function (other) { document.getElementById(other.slug).hidden = other.slug !== slug; });
@@ -363,28 +220,36 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
                 link.href = '#' + slug + '-' + group.id;
                 sectionNav.appendChild(link);
             });
-            document.title = fighter.name + ' frame data · Combate';
         }
+        if (!studying) document.title = fighter.name + ' · Frame guide · Combate';
         var kept = rest === '-controls' || fighter.groups.some(function (group) { return rest === '-' + group.id; }) ? rest : '';
+        sectionNav.querySelectorAll('a').forEach(function (link) {
+            if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
         fighterNav.textContent = '';
         data.fighters.forEach(function (other) {
             var link = el('a', '', other.name);
-            link.href = '#' + other.slug + kept;
+            link.href = studying ? lab.switchFighter(other) : '#' + other.slug + kept;
             if (other.slug === slug) link.setAttribute('aria-current', 'page');
             fighterNav.appendChild(link);
         });
         measureHeader();
+        if (studying) return;
         var target = hash && document.getElementById(hash);
         if (target && target !== document.getElementById(slug)) target.scrollIntoView();
         else if (hash) window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', show);
     function measureHeader() {
-        var height = getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0;
+        var style = getComputedStyle(top);
+        var height = style.position === 'sticky' ? top.offsetHeight + parseFloat(style.top) : 0;
         document.documentElement.style.setProperty('--top', height + 'px');
     }
     window.addEventListener('resize', measureHeader);
+    if (window.ResizeObserver) new ResizeObserver(measureHeader).observe(top);
     show();
+    document.fonts.ready.then(measureHeader);
 })();
 </script>
 </body>

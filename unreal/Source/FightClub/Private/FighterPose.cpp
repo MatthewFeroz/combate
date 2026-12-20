@@ -1,10 +1,12 @@
 #include "FighterPose.h"
+#include "FighterExpression.h"
 #include "Garment.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeBase.h"
 #include "BoneContainer.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "TwoBoneIK.h"
 #include "Motion.hpp"
 #include "DNAAssetUserData.h"
@@ -32,14 +34,14 @@ FQuat Frame(FVector First,FVector Second) {
     return FRotationMatrix::MakeFromXY(First,Second).ToQuat();
 }
 FQuat Orientation(const fl::Basis& Basis) {return Frame(World(Basis.x),World(Basis.z));}
-void Drive(USkeletalMeshComponent& Component,const TArray<FTransform>& Locals,const fl::Fight* Fight=nullptr,int32 Slot=0) {
-    CastChecked<UFighterPose>(Component.GetAnimInstance())->Submit(Locals,Fight,Slot);
+void Drive(USkeletalMeshComponent& Component,const TArray<FTransform>& Locals,const fl::Fight* Fight=nullptr,int32 Slot=0,const fl::FaceResponse& Expression={}) {
+    CastChecked<UFighterPose>(Component.GetAnimInstance())->Submit(Locals,Fight,Slot,Expression);
     Component.TickAnimation(1.f/fl::ticksPerSecond,false);
     Component.RefreshBoneTransforms();
 }
 }
 FAnimInstanceProxy* UFighterPose::CreateAnimInstanceProxy() {return new FFighterProxy(this);}
-void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Fight,int32 Slot) {
+void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Fight,int32 Slot,const fl::FaceResponse& Expression) {
     auto& State=GetProxyOnGameThread<FFighterProxy>();
     State.Locals=Locals;
     if(!Fight) return;
@@ -49,52 +51,51 @@ void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Figh
     const fl::Vec Eyes=Player.pose.at[fl::Head]+Head*Fight->rigs[Player.id].eyeLine;
     const fl::Vec Target=Other.pose.at[fl::Head]+Other.pose.rotation[fl::Head]*Fight->rigs[Other.id].eyeLine;
     const fl::Vec Gaze=Head.inverse()*fl::unit(Target-Eyes,Head.z);
-    const float Relax=Player.vitality<=0?fl::ramp(0,12,Fight->finishAge):0;
-    const float Blink=1-fl::ramp(0,4,FMath::Abs(float(Fight->frame%(211+Player.id*28))-(Player.id?74:153)));
-    const float Fatigue=fl::sat(1-Player.balance*.01f+.4f*Player.body.felt());
-    const float Breath=.5f+.5f*FMath::Sin(Player.breathPhase);
-    const float Strike=Player.move==fl::Idle?0:fl::ramp(0,Player.start(Player.move),Player.stateAge)*fl::ramp(0,10,Player.remaining());
-    const float Age=Player.vitality<=0?Fight->finishAge:Player.reactionAge;
-    const float Response=Player.vitality<=0?1.f:fl::sat(Player.recoil+Player.reaction.release);
-    const float Flinch=Response*fl::ramp(0,2,Age)*(1-fl::ramp(4,17,Age));
-    const auto& Hit=Fight->trade.damage>0&&Fight->trade.attacker!=Slot?Fight->trade:Fight->lastContact;
-    const bool Received=Hit.attacker!=Slot&&Hit.damage>0&&Fight->frame-Hit.frame<20;
-    const float Winded=Received&&Hit.region==fl::Torso?Flinch:0;
-    const float ContactSide=Hit.site==fl::LeftEye?1.f:Hit.site==fl::RightEye?-1.f:-fl::dot(Hit.travel,Player.interrupted.rotation[fl::Head].x);
-    const float Side=Received&&Hit.region==fl::Skull?ContactSide:0;
-    const float Effort=fl::sat(.18f+.43f*Strike+.24f*Player.body.felt()+.5f*Flinch);
-    const float Focus=(1-Flinch)*fl::ramp(0,.5f,Gaze.z);
+    const auto& L=Expression.eye[0];
+    const auto& R=Expression.eye[1];
+    const float Focus=(1-Expression.flinch)*fl::ramp(0,.5f,Gaze.z);
     State.Curves.Reset();
     auto Pair=[&](FName Left,FName Right,float Value,float Bias=0.f) {
-        State.Curves.Emplace(Left,fl::sat(Value+Bias)*(1-Relax));
-        State.Curves.Emplace(Right,fl::sat(Value-Bias)*(1-Relax));
+        State.Curves.Emplace(Left,fl::sat(Value+Bias)*(1-Expression.relax));
+        State.Curves.Emplace(Right,fl::sat(Value-Bias)*(1-Expression.relax));
     };
-    const float Shut=Player.vitality<=0?fl::ramp(0,3,Age):FMath::Max(Blink,Flinch);
-    auto Injury=[&](fl::Site Eye) { return fl::ramp(20,100,Player.body.trauma[Eye]); };
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkL"),FMath::Max(Shut,Injury(fl::LeftEye)));
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkR"),FMath::Max(Shut,Injury(fl::RightEye)));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkL"),L.shut);
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeBlinkR"),R.shut);
     Pair(TEXT("CTRL_expressions_eyeLookLeftL"),TEXT("CTRL_expressions_eyeLookLeftR"),Gaze.x*Focus*1.5f);
     Pair(TEXT("CTRL_expressions_eyeLookRightL"),TEXT("CTRL_expressions_eyeLookRightR"),-Gaze.x*Focus*1.5f);
     Pair(TEXT("CTRL_expressions_eyeLookUpL"),TEXT("CTRL_expressions_eyeLookUpR"),Gaze.y*Focus*1.7f);
     Pair(TEXT("CTRL_expressions_eyeLookDownL"),TEXT("CTRL_expressions_eyeLookDownR"),-Gaze.y*Focus*1.7f);
-    Pair(TEXT("CTRL_expressions_browDownL"),TEXT("CTRL_expressions_browDownR"),Effort);
-    Pair(TEXT("CTRL_expressions_eyeSquintInnerL"),TEXT("CTRL_expressions_eyeSquintInnerR"),Effort*.55f);
-    auto Cheek=[&](fl::Site Eye,float Bias) {
-        return fl::sat((.14f*Strike+(.56f+.32f*Bias)*Flinch)*(1-Relax)+.28f*Injury(Eye));
-    };
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseL"),Cheek(fl::LeftEye,Side));
-    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseR"),Cheek(fl::RightEye,-Side));
-    Pair(TEXT("CTRL_expressions_noseWrinkleL"),TEXT("CTRL_expressions_noseWrinkleR"),.32f*Flinch,.24f*Side*Flinch);
-    Pair(TEXT("CTRL_expressions_noseNostrilDilateL"),TEXT("CTRL_expressions_noseNostrilDilateR"),Breath*(.08f+.38f*Fatigue));
-    Pair(TEXT("CTRL_expressions_mouthUpperLipRaiseL"),TEXT("CTRL_expressions_mouthUpperLipRaiseR"),.26f*Flinch,.2f*Side*Flinch);
-    Pair(TEXT("CTRL_expressions_mouthCornerDepressL"),TEXT("CTRL_expressions_mouthCornerDepressR"),.16f*Effort+.24f*Winded);
-    Pair(TEXT("CTRL_expressions_mouthPressUL"),TEXT("CTRL_expressions_mouthPressUR"),.46f*Strike);
-    Pair(TEXT("CTRL_expressions_mouthPressDL"),TEXT("CTRL_expressions_mouthPressDR"),.46f*Strike);
-    const float Jaw=(.025f+(.025f+.16f*Fatigue)*Breath)*(1-Strike)+.23f*Flinch+.21f*Winded;
-    State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),FMath::Lerp(Jaw,.24f,Relax));
+    Pair(TEXT("CTRL_expressions_browDownL"),TEXT("CTRL_expressions_browDownR"),Expression.brow);
+    Pair(TEXT("CTRL_expressions_browRaiseInL"),TEXT("CTRL_expressions_browRaiseInR"),.75f*Expression.lift);
+    Pair(TEXT("CTRL_expressions_browRaiseOuterL"),TEXT("CTRL_expressions_browRaiseOuterR"),.55f*Expression.lift);
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeWidenL"),L.wide*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeWidenR"),R.wide*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerL"),L.tight*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeSquintInnerR"),R.tight*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeLidPressL"),.53f*L.tight*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeLidPressR"),.53f*R.tight*(1-Expression.relax));
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseL"),L.cheek);
+    State.Curves.Emplace(TEXT("CTRL_expressions_eyeCheekRaiseR"),R.cheek);
+    const float Bias=Expression.side*Expression.snarl;
+    Pair(TEXT("CTRL_expressions_noseWrinkleL"),TEXT("CTRL_expressions_noseWrinkleR"),.74f*Expression.snarl,.25f*Bias);
+    Pair(TEXT("CTRL_expressions_noseNostrilDilateL"),TEXT("CTRL_expressions_noseNostrilDilateR"),Expression.nostrils);
+    Pair(TEXT("CTRL_expressions_mouthUpperLipRaiseL"),TEXT("CTRL_expressions_mouthUpperLipRaiseR"),Expression.snarl,.2f*Bias);
+    Pair(TEXT("CTRL_expressions_mouthLowerLipDepressL"),TEXT("CTRL_expressions_mouthLowerLipDepressR"),.62f*Expression.snarl+.13f*Expression.jaw,.12f*Bias);
+    Pair(TEXT("CTRL_expressions_mouthStretchL"),TEXT("CTRL_expressions_mouthStretchR"),Expression.stretch);
+    Pair(TEXT("CTRL_expressions_mouthCornerDepressL"),TEXT("CTRL_expressions_mouthCornerDepressR"),Expression.corner);
+    Pair(TEXT("CTRL_expressions_mouthPressUL"),TEXT("CTRL_expressions_mouthPressUR"),Expression.press);
+    Pair(TEXT("CTRL_expressions_mouthPressDL"),TEXT("CTRL_expressions_mouthPressDR"),Expression.press);
+    Pair(TEXT("CTRL_expressions_jawClenchL"),TEXT("CTRL_expressions_jawClenchR"),Expression.grit);
+    State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),Expression.jaw);
 }
 
-bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh) {
+int32 FFighterSkeleton::RibSide(FVector3f Position) const {
+    FVector3f Delta=Position-FVector3f(Rest[Trunk[4]].GetLocation());
+    if(FMath::Abs(Delta.X)>6.5f||FMath::Abs(Delta.Z)>4.f||FMath::Abs(Delta.Y)<=2.5f) return 0;
+    return Delta.Y>0?1:-1;
+}
+
+bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh,USkeletalMesh& Gear) {
     for(auto* Component:{&Skin,&HeadMesh}) {
         Component->SetComponentTickEnabled(false);
         Component->bEnableUpdateRateOptimizations=false;
@@ -158,13 +159,39 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
             ++Digit;
         }
     }
+    if(!Ready) return false;
+    const auto* RenderData=Gear.GetResourceForRendering();
+    if(!RenderData||RenderData->LODRenderData.IsEmpty()) return false;
+    const auto& Vertices=RenderData->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer;
+    double Front=0,Back=0;
+    int32 FrontCount=0,BackCount=0;
+    if(Vertices.GetAllowCPUAccess()) for(uint32 V=0;V<Vertices.GetNumVertices();V++) {
+        const FVector3f Point=Vertices.VertexPosition(V);
+        int32 Side=RibSide(Point);
+        if(Side>0) {Front+=Point.Y;FrontCount++;}
+        if(Side<0) {Back+=Point.Y;BackCount++;}
+    }
+    if(FrontCount) Front/=FrontCount;
+    if(BackCount) Back/=BackCount;
+    if(!FrontCount||!BackCount||Front-Back<12||Front-Back>45) {
+        const double Depth=(Rest[Limbs[0].Shoulder].GetLocation()-Rest[Limbs[1].Shoulder].GetLocation()).Size()*.85;
+        Back=Rest[Trunk[4]].GetLocation().Y-.55*Depth;
+        Front=Back+Depth;
+    }
+    for(int32 Band=0;Band<3;Band++) {
+        const auto& Segment=Rest[Trunk[Band+2]];
+        const FVector Axis=Segment.InverseTransformVectorNoScale(FVector::RightVector);
+        const FVector Diagonal=Axis*Axis;
+        Ribs[Band].Stretch=Diagonal/(Diagonal.SizeSquared()*(Front-Back));
+        Ribs[Band].Back=(Segment.GetLocation().Y-Back)/(Front-Back);
+    }
     UE_LOG(LogTemp,Display,TEXT("Combate MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
         *GetNameSafe(Skin.GetSkeletalMeshAsset()),Ref.GetNum(),*GetPathNameSafe(Data?Data->DNAAsset.Get():nullptr),
         *GetNameSafe(Skin.GetPostProcessInstance()),Shared.Num());
     return Ready&&!Shared.IsEmpty();
 }
 
-void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
+void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render,const fl::FaceResponse& Expression,ETeleportType Teleport) {
     if(!Body.IsValid()||!Face.IsValid()) return;
     const auto& Player=Fight.player[Slot];
     const auto& Rig=Fight.rigs[Player.id];
@@ -186,6 +213,7 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
     const FVector HipCenter=(Joint(fl::Hip)+Joint(fl::RHip))*.5;
     const FVector BindHips=(BindPoint(Limbs[0].Hip)+BindPoint(Limbs[1].Hip))*.5;
     const FVector Origin=HipCenter-Pelvis.RotateVector(BindHips-BindPoint(Trunk[0]));
+    for(int32 K=2;K<=5;K++) Local[Trunk[K]]=BindPose[Trunk[K]];
     Local[Trunk[0]].SetTranslation(Global[Ref.GetParentIndex(Trunk[0])].InverseTransformPosition(Origin));
     Turn(Trunk[0],Pelvis);
     Turn(Trunk[1],FQuat::Slerp(Pelvis,Waist,.4));
@@ -306,11 +334,33 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render) {
         Heel*=Share;
         Ball*=Share;
     }
-    Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
+    const double Excursion=100.*Fight.ribTravel(Slot,Pose);
+    if(Excursion!=0) {
+        FTransform Parent=Global[Trunk[1]];
+        for(int32 K=2;K<=5;K++) {
+            const int32 I=Trunk[K];
+            FTransform Target=Global[I];
+            if(K<5) {
+                const auto& Band=Ribs[K-2];
+                const double Travel=Excursion*(K==2?.48:K==3?1.:.9);
+                const double Anchor=Band.Back-(Fight.pin.owner==Slot?1.:0.);
+                const FQuat Spin=Target.GetRotation()*Rest[I].GetRotation().Inverse();
+                Target.AddToTranslation(Spin.RotateVector(FVector::RightVector)*(Travel*Anchor));
+                Target.SetScale3D(Target.GetScale3D()*(FVector::OneVector+Band.Stretch*Travel));
+            }
+            Local[I]=Target.GetRelativeTransform(Parent);
+            Parent=Target;
+        }
+    }
+    Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,Teleport);
     Drive(*Body.Get(),Local);
     if(Garment) Garment->Fit(*this,Fight,Slot,Render);
     const auto Posed=Body->GetBoneSpaceTransformsView();
     for(const auto& Pair:Shared) FaceLocal[Pair.Key]=Posed[Pair.Value];
-    Drive(*Face.Get(),FaceLocal,&Fight,Slot);
+    Drive(*Face.Get(),FaceLocal,&Fight,Slot,Expression);
+    if(Render&&Teleport==ETeleportType::TeleportPhysics) {
+        Body->ClearMotionVector();
+        Face->ClearMotionVector();
+    }
     Soak(Fight,Slot);
 }

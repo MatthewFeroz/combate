@@ -683,6 +683,9 @@ int clips() {
     return problems?2:0;
 }
 
+struct Writer;
+namespace exchanges { void write(Writer &,const Card &,int,const std::string &); }
+
 struct Writer {
     std::string out;
     void string(const std::string &value) {
@@ -721,7 +724,7 @@ struct Writer {
         }
         out+=']';
     }
-    void card(const Card &card,int id,bool last) {
+    void card(const Card &card,int id,const std::string &group,bool last) {
         out+="        {";
         field("slug",card.slug);
         field("name",card.name);
@@ -736,6 +739,7 @@ struct Writer {
         out+="],\n";
         rows("timings",card.timings);
         rows("details",card.details);
+        exchanges::write(*this,card,id,group);
         out+="         \"notes\":[";
         for(size_t index=0;index<card.notes.size();index++) {
             if(index) out+=',';
@@ -744,6 +748,8 @@ struct Writer {
         out+=last?"]}\n":"]},\n";
     }
 };
+
+#include "frame_exchanges.inl"
 }
 
 int main(int count,char **arguments) {
@@ -826,7 +832,7 @@ int main(int count,char **arguments) {
             writer.field("id",group.id);
             writer.field("title",group.title);
             writer.out+="\"moves\":[\n";
-            for(size_t item=0;item<group.cards.size();item++) writer.card(group.cards[item],id,item+1==group.cards.size());
+            for(size_t item=0;item<group.cards.size();item++) writer.card(group.cards[item],id,group.id,item+1==group.cards.size());
             writer.out+=index+1==roster[id].size()?"    ]}\n":"    ]},\n";
         }
         writer.out+=id?"   ]}\n":"   ]},\n";

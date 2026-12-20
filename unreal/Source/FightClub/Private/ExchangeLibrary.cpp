@@ -110,8 +110,18 @@ bool FExchangeLibrary::Load(fl::CombatSession& Session,const FString& Path,const
         UE_LOG(LogTemp,Error,TEXT("Combate could not load capture: %s"),UTF8_TO_TCHAR(Error));
         return false;
     }
+    Selected.Reset();
     Session.review(MoveTemp(Take),Label,0,1);
     return true;
+}
+
+void FExchangeLibrary::Reveal() {
+    const FString Path=Folder()/Selected;
+    if(Selected.IsEmpty()||!IFileManager::Get().FileExists(*Path)) {
+        Notify("Capture no longer available");
+        return;
+    }
+    FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(Path));
 }
 
 bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction) {
@@ -135,6 +145,7 @@ bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction) {
         Selected=Name;
         FString Label=Name.Left(10)+TEXT("  ")+Name.Mid(11,8).Replace(TEXT("-"),TEXT(":"));
         Session.review(MoveTemp(Take),TCHAR_TO_UTF8(*Label),Index,Names.Num());
+        Session.game.studio.localFile=true;
         Notice=nullptr;
         if(Failure) Notify("Skipped an unreadable capture");
         return true;

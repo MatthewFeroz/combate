@@ -18,6 +18,7 @@ GEAR = 'unreal/Content/FightGear'
 TAILORING = ('unreal/tailoring_source.py', 'unreal/tailor.py', 'unreal/gear.py')
 MODELS = 'unreal/Content/CombatData'
 GAME = 'FightClub.app/Contents/MacOS/FightClub'
+GAME_EXECUTABLES = {Path(GAME).name, 'FightClub-Mac-Shipping'}
 RIGS = ('grappler', 'striker')
 MAC = sys.platform == 'darwin'
 
@@ -154,10 +155,10 @@ def running_games():
             continue
         pid, path = parts
         binary = Path(path)
-        if binary.name == 'FightClub':
+        if binary.name in GAME_EXECUTABLES:
             app = binary.resolve()
             kind = 'installed game' if app == (ROOT / 'dist/Current' / GAME).resolve() else 'other game'
-            location = app.parents[2] if app.as_posix().endswith('/' + GAME) else app
+            location = app.parents[2] if app.parent.parts[-2:] == ('Contents', 'MacOS') and app.parents[2].suffix == '.app' else app
         elif binary.name in ('UnrealEditor', 'UnrealEditor-Cmd'):
             cmd = probe(['ps', '-ww', '-p', pid, '-o', 'command=']) or ''
             match = re.search(r'(?:^|\s|")(/.+?/FightClub\.uproject)(?=$|\s|")', cmd.removeprefix(path).strip())

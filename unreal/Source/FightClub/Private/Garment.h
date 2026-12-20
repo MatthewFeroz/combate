@@ -38,6 +38,6 @@ struct FFightGarment {
     TArray<FColor> Colors;
     TArray<FProcMeshTangent> Tangents;
 
-    bool Bind(USkeletalMeshComponent& Part,int32 Material);
+    bool Bind(USkeletalMeshComponent& Part,int32 Material,const FFighterSkeleton& Actor);
     void Fit(const FFighterSkeleton& Actor,const fl::Fight& Fight,int32 Slot,bool Render);
 };

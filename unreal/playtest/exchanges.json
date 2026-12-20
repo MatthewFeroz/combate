@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "set-guard",
+      "gap_m": 1.22,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["kick"]}],
+      "defender": [{"tick": 1, "until": 80, "press": ["guard"]}],
+      "expect": {"actions": ["Body kick"], "events": ["block"], "no_damage": true}
+    },
+    {
+      "name": "stepping-guard",
+      "gap_m": 1.22,
+      "ticks": 80,
+      "attacker": [{"tick": 1, "press": ["kick"]}],
+      "defender": [
+        {"tick": 1, "until": 80, "press": ["guard"]},
+        {"tick": 10, "until": 19, "press": ["near"]}
+      ],
+      "expect": {"actions": ["Body kick"], "events": ["block"], "no_damage": true}
+    },
+    {
+      "name": "sweep-and-pin",
+      "gap_m": 0.8,
+      "ticks": 148,
+      "attacker": [
+        {"tick": 1, "press": ["forward", "throw"]},
+        {"tick": 56, "press": ["throw"]},
+        {"tick": 57, "until": 144, "press": ["guard"]}
+      ],
+      "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
+    }
+  ]
+}

@@ -14,7 +14,7 @@ import tempfile
 import time
 import zlib
 
-from instances import saved_captures
+from instances import packaged_game, saved_captures
 import inspect_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +28,7 @@ def invocation(args):
         binary = ENGINE / 'Binaries' / editor
         command = [binary, ROOT / 'unreal/FightClub.uproject', '-game']
     else:
-        binary = args.app.resolve()
-        if binary.suffix == '.app':
-            binary /= 'Contents/MacOS/FightClub'
+        binary, _ = packaged_game(args.app)
         command = [binary]
     if not binary.is_file():
         raise ValueError('No game at ' + str(binary))
@@ -134,7 +132,10 @@ def _collect_reports(args, sources, data, out, reports):
         summary['capture'] = source.name
         summary['mode'] = 'resimulated' if args.resimulate else 'recorded'
         summaries.append(summary)
-        for suffix in reports[2:]:
+        available = reports
+        if '.rig.csv' in reports and stem.with_suffix('.torso.csv').is_file():
+            available = reports + ['.torso.csv']
+        for suffix in available[2:]:
             report = stem.with_suffix(suffix)
             if not report.is_file():
                 raise ValueError(f'This game build does not provide {suffix}. Use a build with the requested inspector.')
@@ -150,10 +151,10 @@ def _collect_reports(args, sources, data, out, reports):
                 if not 0 <= tick < len(counts) or slot not in (1, 2):
                     raise ValueError(f'Unexpected {suffix} tick or player in {source.name}')
                 counts[tick][slot-1] += 1
-            expected = [8, 8] if suffix == '.rig.csv' else counts[0]
+            expected = {'.rig.csv': [8, 8], '.torso.csv': [2, 2]}.get(suffix, counts[0])
             if not all(expected) or any(pair != expected for pair in counts):
                 raise ValueError(f'Incomplete {suffix} for {source.name}')
-        for suffix in reports:
+        for suffix in available:
             shutil.copyfile(stem.with_suffix(suffix), out / (source.stem + suffix))
     return summaries
 
@@ -202,7 +203,7 @@ def inspect(args, sources, out):
         command.append('-GarmentPoses')
     sandbox = None
     if MAC and not args.editor:
-        sandbox = Path.home() / 'Library/Containers/com.YourCompany.FightClub/Data/tmp'
+        sandbox = packaged_game(args.app)[1] / 'tmp'
         if not sandbox.is_dir():
             sandbox = None
     with tempfile.TemporaryDirectory(prefix='combate-fit-', dir=sandbox) as tmp:
@@ -294,7 +295,7 @@ def main():
     cli.add_argument('--play', action='store_true', help='Open a single capture in the Studio')
     cli.add_argument('--tick', type=int, help='Pause playback on this capture tick')
     cli.add_argument('--resimulate', action='store_true', help='Use current simulation code with the recorded inputs')
-    cli.add_argument('--rig', action='store_true', help='Report fitted limb positions and lengths against the simulated joints')
+    cli.add_argument('--rig', action='store_true', help='Report fitted limbs and, on supported builds, torso skin and kit motion')
     cli.add_argument('--fabric', action='store_true', help='Measure garment stretch and compression by body region')
     cli.add_argument('--garment-poses', action='store_true', help='Save fitted garment bone matrices for offline tailoring')
     cli.add_argument('--output', type=Path, help='New directory for fitted results')
@@ -308,7 +309,7 @@ def main():
     if not args.frames and frames.camera(args):
         cli.error('camera settings require --frames')
     if not args.takes or args.takes == [Path('latest')]:
-        args.takes = saved_captures(args.instance)[:1]
+        args.takes = saved_captures(args.instance, None if args.editor else args.app)[:1]
         if not args.takes:
             cli.error('No saved exchanges here. Press Tab or F8 during a match first.')
     elif args.instance is not None:

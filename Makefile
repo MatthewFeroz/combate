@@ -15,7 +15,7 @@ EM_PYTHON = $(firstword $(wildcard $(abspath $(BUILD))/emsdk/python/*/bin/python
 WEBFLAGS = -DSOKOL_GLES3 --pre-js web/touch.js -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
 APP = $(OUTPUT)/FightClub.app/Contents
 
-.PHONY: all mac web lakebed frame-data check-frame-data publish-frame-data combat-lab
+.PHONY: all mac web lakebed frame-data check-frame-data publish-frame-data combat-lab debug test move-data
 all: mac web
 mac: $(APP)/_CodeSignature/CodeResources
 web: $(OUTPUT)/index.html
@@ -29,10 +29,21 @@ check-frame-data: $(BUILD)/frame_data
 publish-frame-data: $(BUILD)/frame_data
 	"$(PYTHON)" tools/frame_guide.py "$<" --publish
 
-$(BUILD)/frame_data: tools/frame_data.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+$(BUILD)/frame_data: tools/frame_data.cpp tools/frame_exchanges.inl unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
 
 SESSION = unreal/Source/FightClub/Private
+debug: $(OUTPUT)/combate-debug
+test: debug
+	$(OUTPUT)/combate-debug test
+
+move-data: debug
+	$(OUTPUT)/combate-debug save-moves
+
+$(OUTPUT)/combate-debug: tools/combate_debug.cpp unreal/playtest/ReadExchange.h $(SESSION)/ExchangeFormat.cpp $(SESSION)/ExchangeFormat.h $(SESSION)/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+	mkdir -p $(OUTPUT)
+	$(CXX) $(CPPFLAGS) -I$(SESSION) -Iunreal/playtest $< $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp -lz -o $@
+
 LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp
 $(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/ExchangeFormat.h $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	$(CXX) $(CPPFLAGS) -I$(SESSION) $(LAB_SOURCES) -o $@

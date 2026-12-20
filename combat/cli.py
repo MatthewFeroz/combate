@@ -25,6 +25,7 @@ Measure and review
   inspect-server  Manage a resident headless Unreal inspect worker (<1s fitted checks).
   boat            Split Linux tests across machines. Use 'boat check DIR' for a full search.
   scan        Measure trials in memory. No capture or replay verification.
+  spar        Try clinches, sweeps and Sasae against the live CPU decision code.
   test        Record and verify identical replays. Optional output folder.
   plan        Divide trials into portable parts. Use work and merge to finish a run.
   work        Process one part of a plan. Use --part N and -j N for local concurrency.
@@ -51,9 +52,10 @@ def captures():
     from instances import saved_captures
     parser = argparse.ArgumentParser(description='List local Studio captures.')
     parser.add_argument('--instance', metavar='NAME')
+    parser.add_argument('--app', type=Path, help='Find the capture library of a specific Mac app')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
-    saved = saved_captures(args.instance)
+    saved = saved_captures(args.instance, args.app)
     if args.json:
         print(json.dumps([str(path) for path in saved]))
     elif saved:
@@ -84,6 +86,41 @@ def build_or_list(command):
             print(f"{name:24} {ticks:3} ticks  {spec['family']}")
 
 
+def spar():
+    import batch
+    import csv
+    from collections import Counter
+    parser = argparse.ArgumentParser(description='Try three throws from 0.80 m in both slots against the CPU.')
+    parser.add_argument('--seed', type=int, default=3721)
+    parser.add_argument('--samples', type=int, default=24, help='Seeds per move, lineup and slot (1–1024)')
+    parser.add_argument('--csv', action='store_true', help='Print individual outcomes and event ticks')
+    args = parser.parse_args()
+    if not 1 <= args.samples <= 1024 or not 0 <= args.seed <= 2**32 - args.samples:
+        parser.error('Choose 1–1024 samples within the unsigned 32-bit seed range')
+    source = batch.signature()
+    binary = batch.build(source)
+    raw = subprocess.check_output([binary, '--throws', str(args.seed), str(args.samples)], cwd=ROOT, text=True)
+    rows = list(csv.DictReader(raw.splitlines()))
+    if len(rows) != 24*args.samples or source != batch.signature():
+        raise ValueError('Incomplete throw trial or changed simulation sources')
+    if args.csv:
+        sys.stdout.write(raw)
+        return
+    print('Move         Attempts  Catches  CPU breaks  Break %  Landings  Pins')
+    for move in [*dict.fromkeys(r['move'] for r in rows), 'All']:
+        group = rows if move == 'All' else [r for r in rows if r['move'] == move]
+        counts = [sum(int(r[key]) > 0 for r in group)
+                  for key in ('catch_tick', 'break_tick', 'land_tick', 'pin_tick')]
+        catches, techs, landings, pins = counts
+        rate = f'{100*techs/catches:.1f}%' if catches else '—'
+        print(f'{move:12} {len(group):8} {catches:8} {techs:11} {rate:>8} {landings:9} {pins:5}')
+    breaks = Counter(int(r['break_tick'])-int(r['catch_tick']) for r in rows if int(r['break_tick']))
+    uncaught = Counter(r['outcome'] for r in rows if not int(r['catch_tick']))
+    print('Before a grip', dict(sorted(uncaught.items())))
+    print('CPU breaks by delay after the catch (60 Hz ticks)', dict(sorted(breaks.items())))
+    print('Seeded input trials only. Use test for verified replays.')
+
+
 def python_script(script, *args):
     return subprocess.call([sys.executable, ROOT / script, *args])
 
@@ -104,6 +141,8 @@ def main():
     sys.argv[0] = 'combate ' + action
     if action in ('build', 'drills'):
         return build_or_list(action)
+    if action == 'spar':
+        return spar()
     if action == 'captures':
         return captures()
     if action in ('play', 'studio'):

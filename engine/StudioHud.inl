@@ -172,7 +172,8 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
         else ui.label("Preview only outside Training",24,600,15,gold);
     }
     control(24,h-89,135,35,"Tab   Capture",Menu::Capture);
-    control(165,h-89,143,35,"F7   Latest save",Menu::OpenCapture);
+    if(s.localFile) control(165,h-89,143,35,"G   Show file",Menu::RevealCapture);
+    else control(165,h-89,143,35,"F7   Latest save",Menu::OpenCapture);
     control(24,h-46,284,33,"Esc    Return",Menu::Cancel);
     for(int i:{0,1}) {
         auto &f=fight.player[i];
@@ -185,19 +186,15 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
         ui.rect(left,38,f.vitality*300/maxVitality,4,tint);
         if(s.inspecting) {
             uint16_t keys=s.position?(i?s.inputs[s.position-1].second:s.inputs[s.position-1].first):f.input;
-            std::string input;
-            constexpr const char* commands[]={"Left","Right","Far","Near","Guard","Duck","Jab","Cross","Low","Kick","Throw"};
-            for(int bit=10;bit>=0;bit--) if(keys&(1<<bit)) {
-                if(!input.empty()) input+=" + ";
-                input+=commands[bit];
-                if(input.size()>13) break;
-            }
-            ui.label(text("%s   /   %s   /   %d",moves[f.move].name,phases[f.visiblePhase()],f.stateAge),left,66,14,subtle);
-            ui.label(input,left+300,66,ui.measure(input,13,Bold)>142?10:13,gold,Bold,1);
+            auto state=actionCaption(fight,i);
+            auto input=s.position?"Input   "+inputLabel(keys):"Initial pose";
+            float scale=std::min(1.f,288/(ui.measure(state,14)+ui.measure(input,13,Bold)));
+            ui.label(state,left,66,14*scale,subtle);
+            ui.label(input,left+300,66,13*scale,gold,Bold,1);
         } else ui.label(text("Stamina %.0f     Gray %.1f     Leg %.0f%%",f.balance,f.recoverable,100*f.body.legs()),left,66,14,subtle);
     }
     float mid=(w+x)*.5f;
-    label(s.original?"A   ORIGINAL":"B   PREVIEW",mid,30,s.original?bone:gold,.5f);
+    label(s.original?"ORIGINAL":"PREVIEW",mid,30,s.original?bone:gold,.5f);
     ui.label(text("%.2f m",fight.separation()),mid,61,19,bone,Normal,.5f);
     float left=x+24,right=w-24;
     bool saved=!s.saved.empty();
@@ -205,9 +202,12 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     ui.label(saved?text("Capture  %d / %d",s.clips-s.clip,s.clips):s.scenes[s.scene].title,left+138,bar+33,17,bone,Bold,.5f);
     control(left+244,bar+12,32,29,">",saved?Menu::BrowseCapture:Menu::Scene,saved?-1:1);
     const auto &hit=fight.last;
-    if(hit.result!=Quiet)
-        ui.label(text("%s   /   %s   /   %.1f dmg",moves[hit.move].name,results[hit.result],hit.damage),left+303,bar+32,15,gold);
-    else ui.label("Waiting for contact",left+303,bar+32,15,subtle);
+    if(hit.result!=Quiet) {
+        auto event=text("Last   P%d   %s / %s",hit.attacker+1,moves[hit.move].name,results[hit.result]);
+        if(hit.site!=SiteCount) event+=" / "+siteName(hit.site);
+        if(hit.damage>0) event+=text(" / %.1f dmg",hit.damage);
+        ui.label(event,left+303,bar+32,15,gold);
+    } else ui.label("Waiting for contact",left+303,bar+32,15,subtle);
     ui.label(text("%03d / %03d     %.2f s",s.position,s.length(),s.position/60.),right,bar+32,15,bone,Normal,1);
     float step=(right-left)/std::max(1,s.length());
     const auto &frames=s.frames();
@@ -235,13 +235,12 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     tool(91,s.running?"Pause":"Play loop",Menu::Accept,s.running);
     tool(52,",   -1",Menu::Previous);
     tool(52,".   +1",Menu::Step);
-    tool(94,"Next event",Menu::NextEvent);
+    tool(82,"N   Event",Menu::NextEvent);
     tool(69,"X   1/4",Menu::Slow,s.slow);
     tool(128,s.original?"B   Preview":"B   Original",Menu::Compare);
     tool(98,"E   Volumes",Menu::Volumes,s.guides);
     tool(87,"R   Recenter",Menu::ResetView);
-    if(s.inspecting) {
-        tool(94,s.markers?"V   Hide":"V   Marks",Menu::Markers);
-        ui.label("Drag / zoom",right,bar+115,12,subtle,Normal,1);
-    } else ui.label("Drag orbit / scroll zoom",right,bar+115,13,subtle,Normal,1);
+    if(s.inspecting) tool(86,s.markers?"V   Hide":"V   Marks",Menu::Markers);
+    ui.label("WASD   Orbit",right,bar+106,12,subtle,Normal,1);
+    ui.label("- / =   Zoom",right,bar+122,12,subtle,Normal,1);
 }

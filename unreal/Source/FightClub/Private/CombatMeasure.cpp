@@ -49,7 +49,7 @@ void FRingsideState::MeasureContacts(const FTransform& Stage) {
         for(int32 Tick=1;Tick<=Drill.duration;Tick++) {
             int32 Serial=Fight.serial;
             if(Trial.advance(1./fl::ticksPerSecond,0,0)!=1) return;
-            for(int32 I:{0,1}) Skeleton[Fight.player[I].id].Present(Fight,I);
+            for(int32 I:{0,1}) Skeleton[Fight.player[I].id].Present(Fight,I,true,fl::liveExpression(Trial.game,I));
             if(Serial==Fight.serial) continue;
             for(const auto* Event:{&Fight.last,&Fight.trade}) {
                 if(!Event->stunFrames&&!(Event->result==fl::Grabbed&&Fight.tie.owner>=0)) continue;

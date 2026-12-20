@@ -27,7 +27,7 @@ def workload():
     if not processes:
         reasons.append('Could not check active games or builds')
     else:
-        busy = {'FightClub', 'UnrealEditor', 'UnrealEditor-Cmd', 'UnrealBuildTool', 'ShaderCompileWorker',
+        busy = {*doctor.GAME_EXECUTABLES, 'UnrealEditor', 'UnrealEditor-Cmd', 'UnrealBuildTool', 'ShaderCompileWorker',
                 'AutomationTool', 'xcodebuild'}
         running, hosts = set(), []
         for line in processes.splitlines():

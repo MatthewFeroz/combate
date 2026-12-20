@@ -33,5 +33,6 @@ struct Presentation {
     Vec focus{};
     bool clay=false;
     void prepare(const Fight &fight,float time,float dt,float shake,float aspect,const LabView &lab={});
+    void frameStudio(const StudioReplay &studio);
 };
 }

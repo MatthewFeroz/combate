@@ -20,6 +20,47 @@ bool load(const char* path,Rig& rig) {
     return valid;
 }
 
+bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
+    std::puts("seed,slot,attacker,defender,move,catch_tick,break_tick,land_tick,pin_tick,outcome");
+    for(int i=0;i<samples;++i) for(int slot:{0,1}) for(int a:{0,1}) for(int b:{0,1}) {
+        for(Move move:{Clinch,FootSweep,Sasae}) {
+            Game cpu;
+            cpu.dummy=Spar;
+            cpu.seed=seed+i;
+            auto& fight=cpu.fight;
+            fight.reset(rigs,.80f,slot?std::array{b,a}:std::array{a,b});
+            int caught=0,tech=0,landed=0,pin=0;
+            const char* outcome="interrupted";
+            for(int t=1;t<=140;++t) {
+                int actor=t==1?facingKeys(moves[move].keys,!slot):0;
+                if(fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=Throw;
+                if(fight.canPin(slot)&&!(fight.player[slot].input&Throw)) actor=Throw;
+                if(fight.pin.owner==slot) actor=Guard;
+                bool held=fight.tie.owner==slot;
+                int response=cpu.opponent(1-slot),serial=fight.serial;
+                fight.tick(slot?response:actor,slot?actor:response);
+                if(fight.serial!=serial) {
+                    const auto& e=fight.last;
+                    if(e.result==Broken) {
+                        if(held&&(response&Throw)) {tech=t;outcome="cpu-break";}
+                        else outcome=held?"lost-support":landed?"pin-escape":"contested";
+                        break;
+                    }
+                    if(e.attacker==slot&&e.result==Miss) {outcome="miss";break;}
+                    if(e.attacker==slot&&e.result==Grabbed&&fight.tie.owner==slot) caught=t;
+                    if(e.attacker==slot&&e.result==Thrown) {landed=t;outcome="land";}
+                    if(e.attacker==slot&&e.result==Pinned) {pin=t;outcome="pin";break;}
+                }
+                if(!caught&&(fight.player[slot].move==Idle||fight.tie.owner==1-slot)) break;
+                if(landed&&fight.player[1-slot].doll.rollTime>=0) break;
+            }
+            std::printf("%u,%d,%s,%s,%s,%d,%d,%d,%d,%s\n",seed+i,slot+1,athletes[a].name,athletes[b].name,
+                        moves[move].name,caught,tech,landed,pin,outcome);
+        }
+    }
+    return !std::ferror(stdout);
+}
+
 bool freshJab(const Fight& fight,int index) {
     if(fight.freeze||fight.winner>=0||fight.player[index].move!=Idle||(fight.player[index].input&Jab)) return false;
     Fight copy=fight;
@@ -281,7 +322,8 @@ int main(int argc,char** argv) {
     bool scan=argc==2&&std::string_view(argv[1])=="--scan";
     bool recordSet=argc==2&&std::string_view(argv[1])=="--record-set";
     bool verifySet=argc==2&&std::string_view(argv[1])=="--verify-set";
-    if(!scan&&!recordSet&&!verifySet&&!single&&(argc>2||(argc==2&&!findDrill(argv[1])))) {
+    bool throws=argc==4&&std::string_view(argv[1])=="--throws";
+    if(!throws&&!scan&&!recordSet&&!verifySet&&!single&&(argc>2||(argc==2&&!findDrill(argv[1])))) {
         std::fprintf(stderr,"Choose a drill or omit the name to run all.\n");
         for(const auto& drill:drills) std::fprintf(stderr,"  %s\n",drill.name);
         for(const auto& drill:movementDrills) std::fprintf(stderr,"  %s\n",drill.name);
@@ -291,6 +333,17 @@ int main(int argc,char** argv) {
     if(!load("assets/grappler.rig",rigs[0])||!load("assets/striker.rig",rigs[1])) {
         std::fprintf(stderr,"Missing or incompatible combat measurements. Run from the project root.\n");
         return 1;
+    }
+    if(throws) {
+        unsigned options[2]{};
+        for(int i=0;i<2;i++) {
+            std::string_view value=argv[i+2];
+            auto last=value.data()+value.size();
+            auto [end,error]=std::from_chars(value.data(),last,options[i]);
+            if(end!=last||error!=std::errc{}) return 1;
+        }
+        if(!options[1]||options[1]>1024||options[0]>UINT32_MAX-(options[1]-1)) return 1;
+        return throwTrials(rigs,options[0],int(options[1]))?0:2;
     }
     if(scan||recordSet||verifySet) {
         auto mode=scan?TrialMode::Scan:recordSet?TrialMode::Record:TrialMode::Verify;

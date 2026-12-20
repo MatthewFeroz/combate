@@ -7,12 +7,15 @@ namespace fl {
 enum Mode { Lab, Versus, Solo };
 enum Panel { Play, Pause, Help, Stepping, Title, Select, Studio };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
+enum class Lesson { Off, BodyKick, Guard, MovingGuard, Range, Sweep };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, Left, Right,
     Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
-    Capture, OpenCapture, BrowseCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
+    FirstExchange, InfiniteHealth, RetryFinish,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
@@ -21,23 +24,45 @@ struct LabView {
     int focus=0;
     bool clay=false,catchHit=false,meter=false;
     float azimuth=0,elevation=.09f,range=1,offset=0;
+    void center(int target) {
+        focus=target;
+        azimuth=focus==2?.51f:focus==3?-.51f:0.f;
+        elevation=.09f;range=1;offset=0;
+    }
+    void rotate(float turn,float tilt) {
+        azimuth+=turn;
+        elevation=std::clamp(elevation+tilt,-.82f,1.32f);
+    }
     void zoom(float amount) {
         if(!focus) focus=1;
         range=std::clamp(range*std::exp(-amount),.32f,2.6f);
     }
 };
 enum Sound { Silence, Swing, Strike, Cover, Ground, Bell, Fracture };
+inline Region strikeRegion(const Impact& hit) {
+    if(hit.damage<=0||(hit.result!=Hit&&hit.result!=Counter&&hit.result!=Knockout)) return None;
+    if(!isPunch(hit.move)&&!isKick(hit.move)) return None;
+    if(hit.region==Skull&&(hit.site==Crown||hit.site==Jaw||eyeSite(hit.site))) return Skull;
+    if(hit.region==Torso&&(hit.site==Ribs||hit.site==Pelvis)) return Torso;
+    return hit.region==Base?Base:None;
+}
 struct Cue {
     Sound effect=Silence;
     float gain=0,pan=0;
+    Region region=None;
+    float impulse=0;
 };
 struct LabFrame {
     Fight fight;
     Dummy dummy;
-    int cursor,recorded,think,botKeys;
+    int cursor,recorded,think,botKeys,breakAt;
     uint32_t seed;
     bool recording;
     ReplayInput keys{};
+};
+struct FinishPractice {
+    int ready=0,length=0;
+    std::array<float,2> originalHealth{};
 };
 struct Game {
     Fight fight;
@@ -49,23 +74,26 @@ struct Game {
     Panel panel=Play,underlay=Play;
     Dummy dummy=Manual;
     Move study=Idle;
+    Lesson lesson=Lesson::Off;
     std::array<int,2> lineup{0,1};
     bool frontEnd=false,twoPlayers=false;
     int keyboardPlayers() const {return twoPlayers?2:1;}
     KeyboardLayout layout(int player) const {return player?SharedRight:twoPlayers?SharedLeft:Single;}
     bool volumes=false,hidden=false,slow=false,muted=false,recording=false;
     bool pad[2]{},padSwap=false,scored=false;
+    bool guardLesson() const {return lesson==Lesson::Guard||lesson==Lesson::MovingGuard;}
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
-    int cursor=0,recorded=0,think=0,botKeys=0;
+    int cursor=0,recorded=0,think=0,botKeys=0,breakAt=-1;
     uint32_t seed=3721,resets=0;
     std::array<uint16_t,Exchange::capacity> tape{};
     std::vector<LabFrame> history;
     Exchange lastRound;
+    FinishPractice practice;
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
     static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
-    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
+    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step,Menu::InfiniteHealth};
     int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
     Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
     void boot(const Rig *models);
@@ -78,8 +106,14 @@ struct Game {
     void rewind(int ticksBack=1);
     uint16_t opponent(int slot=1);
     bool complete() const {return wins[0]>=2||wins[1]>=2;}
+    bool canRetryFinish() const {return frontEnd&&mode==Solo&&panel==Play&&complete()&&fight.winner>=0&&available;}
+    bool practicing() const {return practice.length>0;}
+    bool practiceDone() const {return practicing()&&(fight.winner>=0||available>=practice.length);}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
+    bool orbitKeys() const {
+        return training()&&!twoPlayers&&view.focus&&(panel==Play||panel==Stepping);
+    }
     bool followUp(int keys) const {
         if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);

@@ -2,11 +2,26 @@
 
 Use this checkout’s `./combate` from the project root. The launcher prefers Python 3.15 and falls back to Python 3.9 or later. Run `./combate doctor` to see the branch, game, fighter data, Desktop targets and installed source differences. The packaged game can run without an editor.
 
+## Inspect move data and inputs locally
+
+Run from the repository root with the two fighter rigs present.
+
+```sh
+make debug
+dist/combate-debug move short-knee
+dist/combate-debug history path/to/take.cmb > .build/input-history.csv
+make test
+```
+
+The debugger reads the same move definitions as the simulation. `make move-data` refreshes [the JSON export](../assets/moves.json) after a change. Its timings are base values. Fighter delays, injuries and linked punches can change them. Use the [frame guide](../frame-data/index.html) for measured interactions.
+
+History decodes the saved exchange without resimulating it. Each input tick has a row for each player. The raw mask keeps analog pressure. Pressed and released masks contain digital edges, including attack restarts at the training loop boundary. Read them alongside the frame number, move, phase, remaining buffer and footwork burst. During hitstop, input ticks can advance while the fight frame stays fixed. Use the [playtest checker](../unreal/playtest/README.md) for exact replay comparisons.
+
 ## Save what went wrong
 
 1. Press **Tab**, **F8** or the left stick during play. The game keeps up to 600 ticks, including hitstop, inputs and both fighters’ original states. The last completed round is available through the result and countdown.
 2. Press **F7**, backslash or the right stick to open it. **[** and **]** browse saves. Use **I** for the fitted inspector, **F** for the next issue, **N** for the next combat event and **M** to return to the bookmark.
-3. Play at normal speed first. **Space** pauses, **X** toggles quarter speed, comma and period step. Drag to orbit, right-drag to pan and scroll to zoom. **V** hides marks, **C** includes clothing folds, **R** resets the view. **B** switches between the original and the same inputs run again under the current settings.
+3. Play at normal speed first. **Space** pauses, **X** toggles quarter speed, comma and period step. Use **A/D** to orbit, **W/S** to tilt, **Q/Z** for camera height and **−/=** for zoom. Mouse bindings are drag to orbit, right-drag to pan and scroll to zoom. **V** hides marks, **C** includes clothing folds, **R** resets the view. **B** switches between the original and the same inputs run again under the current settings.
 
 ```sh
 ./combate captures
@@ -17,6 +32,21 @@ Use this checkout’s `./combate` from the project root. The launcher prefers Py
 ```
 
 A recorded exchange needs the same fighter measurements. Its preview can diverge when movement, damage or settings change. Report the build, which playback you saw, the tick, the affected body parts and a camera angle. Capture files stay on this computer.
+
+## Check CPU throw defense
+
+```sh
+./combate spar
+./combate spar --seed 6374 --samples 96 --csv
+./combate scan --suite none --bots 16 --seed 3721 --mirrors
+./combate --no-upload test .build/solo-check --suite none --pack combat/packs/grappling.json --bots 16 --seed 3721 --mirrors -j 1
+```
+
+`spar` starts at 80 cm and tests a clinch into a trip, a forward sweep and a backward Sasae against the CPU. The attacker tries to pin at the first opportunity. Each seed runs 24 trials across the three moves, both player slots and four lineups. The default 24 seeds give 576 trials. Reusing a seed pairs related trials, including mirrored inputs.
+
+Divide CPU breaks by catches to measure escapes from secured grips. A contest means both players reached before a grip settled. An interruption or a miss also precedes a catch. The CSV uses 60 Hz ticks starting at one, with zero for an absent event. Subtract `catch_tick` from `break_tick` only on `cpu-break` rows. A pin counts when control settles, before the bridge contest.
+
+Use `scan` to see both CPUs fight from normal starting distance. Use `test` to record and verify those exchanges in a fresh folder. The quick throw measurements do not create captures or upload history.
 
 ## Launch separate games
 
@@ -202,6 +232,10 @@ To check a throw after changing its footwork, run `./combate triage FOLDER --tak
 In a new fitted report, `heel_weight` and `forefoot_weight` are the mat’s relative support weights on each foot. They sum to at most one per foot before sharing the load across all body contacts. Check them alongside the lowest skin vertex (`sole_mm`) and the movement of vertices still touching the mat (`patch_mm`). The weights are rendering estimates. Older reports can still be opened without them.
 
 `--rig` adds `.rig.csv` with each upper arm, forearm, thigh and shin at every tick. Compare `rest_mm` with `fitted_mm` to check segment length. The two errors measure how far each fitted endpoint is from the joint requested by the simulation. A planted ankle or an unreachable hand can move during fitting. Use the named parent and child to trace the correction along the chain. Coordinates are metres in the fight space with Y up.
+
+In builds with torso sampling, `--rig` also saves `.torso.csv`. The inspector follows central front and back patches of skin and kit around spine 04 throughout the exchange. Check both sample counts before using a measurement. Both current fighters omit the covered skin here, so skin heights and depth are blank. Use the kit rows. `depth_mm` is the distance between patch centres. `front_y_mm` and `back_y_mm` are their heights above the mat. Use the fitted head and pelvis heights to distinguish whole-body motion from breathing. `travel_mm` is the requested expansion, so verify the fitted measurements separately. See the [landing checks](../unreal/playtest/README.md#review-a-landing) for sweeps, pins, stoppages and standing controls.
+
+In builds with pin sampling, check the pin owner's kit row after entry. A 20 × 20 grid at 10 mm spacing follows the midpoint of the two front patches. At each column the inspector subtracts the lower fighter’s highest torso garment surface from the upper fighter’s lowest one. `pin_samples` counts columns that hit both garments. `pin_overlaps` counts negative differences. `min_gap_mm` and `median_gap_mm` summarize those signed differences. Missing measurements stay blank. Compare the same tick, fighter order and pose from both sides. This measures vertical overlap in a small area. Folds and sloped surfaces affect it. It cannot measure skin penetration, pressure or the thickness of the cloth. A crossing's span in `.issues.csv` measures a different quantity.
 
 `--fabric` adds `.fabric.csv` for the skinned gear. Each triangle is assigned to one body region by bone influence. The two principal stretch ratios compare its fitted shape with its own reference pose, so bending a panel rigidly does not register as stretching. The means use reference area as weight. `area_above_120_pct` is the percentage of reference area stretched by more than 20% along some direction. `area_below_70_pct` is the percentage compressed by more than 30%. A sheared triangle can count in both. Triangles with a reference altitude of 0.25 mm or less are omitted. Check `peak_ratio` and its location against the surrounding area and neighbouring ticks. These are geometry diagnostics. They cannot establish fabric tension, material failure or collision depth.
 

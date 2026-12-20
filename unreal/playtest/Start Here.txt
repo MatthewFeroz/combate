@@ -1,0 +1,112 @@
+COMBATE    /    COMBINED REVIEW    /    20 DEC 2026
+Private Mac playtest    •    Apple silicon    •    macOS 14 or later
+
+Open Combate Playtest.app in Finder. Keep this copy local. It has a local
+signature only. If macOS blocks it, leave your security settings in place.
+
+YOUR FIRST MINUTE
+
+For a CPU fight, press Return twice. Win two rounds, then press Return
+to rematch. Use A and D to move, U and I to punch, J and K to kick,
+Space to guard, left Shift to crouch and Y to grab. H shows controls.
+Esc opens the menu. Choose Main menu to return to the title.
+
+After a CPU match, press R to retry the finish. Watch for your kit.
+The CPU repeats its last inputs. Try a different defense. You can
+tap an attack or grab during the countdown to queue your first move.
+R retries, Esc returns to the result and Return starts a rematch.
+The score stays the same. Tab saves your attempt once play resumes.
+
+For practice, press T at the title. Play each setup as often as you
+like. T tries it again, Return moves on and 1 switches to free training.
+
+In training, press F6 to turn on Infinite HP and start a fresh drill with
+both fighters at full health. Damage and injury numbers show each hit.
+Health and injuries reset immediately. Stamina, hit stun and guard breaks
+still apply. T keeps the choice. F6 turns it off with a fresh drill.
+On a pad, pause and go right to Training Tools, then up to Infinite HP.
+Press A on Xbox or Cross on PlayStation to confirm.
+Leaving training for fighter select, the title or a match turns it off.
+
+In solo training, 4 cycles through a close view of the pair, each fighter
+and the match view. In a close view use the arrow keys to turn and tilt,
+- and = or the wheel to zoom and R to recenter. Fights track automatically.
+
+  1   Stand still and tap K. Watch where the body kick lands.
+  2   Tap K again against a high guard. Compare the two health bars.
+  3   Kick against a moving guard. Watch the defender's feet and check
+      which part of the arm took the blow. Q swaps the two fighters.
+  4   Try K from farther out. Walk in with D, let go, then kick again.
+  5   Hold D and tap Y to sweep. Release both. Tap Y when PIN appears,
+      then hold Space to keep pressure. T sets up another try.
+
+WIN THE EXCHANGE
+
+Close in behind your guard. Tap Y to clinch, release it, then tap Y
+again for a trip or J for a knee. The Grappler can also tap U to sweep
+or I for a shoulder throw. Forward + Y sweeps directly. Back + Y
+attempts Sasae. If you get caught, tap Y as the grip closes.
+
+NO STABLE FOOTING means the hands reached without enough support.
+Plant a foot under the catch and watch for the opponent stepping away.
+NO GRIP means the hold did not form. GRIPS CLASHED means both fighters
+reached together. BROKE THE GRIP means a fighter escaped after the catch.
+
+On top, tap Y when PIN appears. Hold Space for pressure. When the
+opponent bridges, keep holding Space and match W or S to post once.
+On the bottom, tap Y during entry to escape early. If already pinned,
+hold W or S and tap Y to bridge. If blocked, release Y and tap again.
+Before a pin, W or S alone rolls on landing. A or D speeds up your rise.
+To follow a throw, close the distance and tap K while KICK is visible.
+The opponent can roll, rise early or move out of reach.
+
+Once you can move, tap a direction twice for a quick step. Hold the
+second tap to go farther. On a stick, push firmly both times and
+return through neutral in between. You need 12 stamina to start
+and spend 4. At the edge, circle with W or S or step in. Pushing
+straight into the edge won't spend stamina. You can still get hit.
+
+Hold RT or RB to guard on Xbox, R2 or R1 on PlayStation. If you hold
+both, guard stays up until you release both. You still need time and
+stamina to cover the incoming strike.
+
+Try U then I, or U, U, I. Release each button between taps. DMG is the
+last hit. COMBO adds hits during uninterrupted stun. STRING adds damage
+across an opening where the opponent could defend. F WINDOW counts the
+opening in frames. STAMINA is what the defender lost from the thin bar.
+Back plus U throws a hook. Release back for a jab after recovery.
+
+WATCH A LANDING
+
+Press T at the title, then 0 and the left bracket key [ in order.
+“Breathing on the mat” loops through a sweep, a few seconds on the
+floor and a stand-up. Watch the lower ribs and belt line. Use Space
+to pause and R to reset the view. Esc takes you back to training.
+
+TWO PLAYERS ON ONE KEYBOARD
+
+At the title, press D for two players. Press Return twice to fight or T
+to try the guided setups together. Player two guards manually with L.
+
+                 Move     Punch   Kick    Grab   Guard    Crouch
+  Player one     WASD     F G     V B     R      Space    Left Shift
+  Player two     Arrows   J K     N M     U      L        Right Shift
+
+WHEN SOMETHING LOOKS WRONG
+
+Press Tab during play to save the last exchange locally. Press F7 or
+backslash to review it, or Tab at the title. In Fight Studio use the
+comma and period to step, Space to play and N for the next event.
+A and D turn the camera. W and S tilt it. Use Q and Z to raise and
+lower the view, - and = to zoom, and R to recenter. Press G to show
+the selected .cmb replay in Finder or Esc to go back.
+In the inspector, the white text shows each fighter's action and age
+in ticks. The gold input is the command you pressed. For example, a jab
+button during Grappler's clinch can start a foot sweep. The bottom line
+shows the last event. The bar shows timing, including freezes on impact.
+The replay records the fight and inputs. It does not record your screen
+or microphone. Saves stay in this playtest's separate library.
+
+Known issues include sleeve overlap and limbs clipping during close
+contact and pins. An inspector highlight can also mark a fabric fold.
+When checking a replay, note the fighter, move and tick.

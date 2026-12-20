@@ -1,6 +1,8 @@
 #include "Ringside.h"
 #include "CombatDrill.h"
+#include "FighterExpression.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -328,7 +330,28 @@ void ARingsideArena::BeginPlay() {
     Present(0,true);
 }
 
+static constexpr float BackgroundLimit=8.f;
+
+void FRingsideState::SuspendDisplay() {
+    if(DrawingSuspended||!GEngine||!FViewport::IsGameRenderingEnabled()) return;
+    Blur();
+    ForegroundLimit=GEngine->GetMaxFPS();
+    if(ForegroundLimit<=0||ForegroundLimit>BackgroundLimit) GEngine->SetMaxFPS(BackgroundLimit);
+    FViewport::SetGameRenderingEnabled(false);
+    DrawingSuspended=true;
+}
+
+void FRingsideState::ResumeDisplay() {
+    if(!DrawingSuspended) return;
+    if(GEngine&&GEngine->GetMaxFPS()==BackgroundLimit) GEngine->SetMaxFPS(ForegroundLimit);
+    FViewport::SetGameRenderingEnabled(true);
+    DrawingSuspended=false;
+    PoseHistory={};
+    Dirty=true;
+}
+
 void ARingsideArena::EndPlay(const EEndPlayReason::Type Reason) {
+    if(Match) Match->ResumeDisplay();
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().RemoveAll(this);
     Audio->Stop();
     for(auto& Fighter:Fighters) if(IsValid(Fighter)) Fighter->Destroy();
@@ -387,6 +410,20 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         Film();
         return;
     }
+#if !WITH_EDITOR
+    if(!FApp::IsUnattended()&&!State.Capture) {
+        if(FApp::HasFocus()) {
+            State.WasForeground=true;
+            if(State.DrawingSuspended) {
+                State.ResumeDisplay();
+                DeltaSeconds=0;
+            }
+        } else if(State.WasForeground) {
+            State.SuspendDisplay();
+            return;
+        }
+    }
+#endif
     auto& Session=State.Session;
     for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
     State.Pointer(GetWorld()->GetGameViewport());
@@ -404,9 +441,10 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         UE_LOG(LogTemp,Display,TEXT("Drill paused at tick %d, frame %d, events %d, health %.3f / %.3f"),
             Session.game.available,Fight.frame,Fight.serial,Fight.player[0].vitality,Fight.player[1].vitality);
     }
+    Audio->SetQuiet(!fl::soundEnabled(Session.game));
     for(auto Cue:Session.sounds) Audio->PlayCue(Cue);
     Session.sounds.clear();
-    Present(DeltaSeconds,Steps||State.Dirty);
+    Present(DeltaSeconds,Steps||State.Dirty,Steps);
     State.Dirty=false;
     if(State.Capture&&Session.game.panel==fl::Stepping) {
         State.Capture=false;
@@ -510,25 +548,31 @@ void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSecond
     Lens.vertical=unit(cross(Lens.axis,Lens.ray));
 }
 
-void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
+void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
     auto& State=*Match;
     const auto& Game=State.Session.game;
     const auto& Fight=Game.displayed();
-    Refresh|=State.Inspect(GetActorTransform());
+    const bool Scanned=State.Inspect(GetActorTransform());
     if(Game.resets!=State.Resets) {
         State.Display.distance=0;
         State.Resets=Game.resets;
         State.Floor.Frame=-1;
     }
-    if(Refresh) {
+    if(Refresh||Scanned) {
+        const bool Cut=!State.PoseHistory.Advance(Game,Steps)||State.Display.distance==0;
+        if(Cut) {
+            auto* Player=Cast<APlayerController>(GetController());
+            if(Player&&Player->PlayerCameraManager) Player->PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
+        const auto Teleport=Cut||Scanned?ETeleportType::TeleportPhysics:ETeleportType::None;
         const int32 First=Fight.player[0].id,Second=Fight.player[1].id;
         const int32 Opponent=Second+(First==Second?2:0);
         for(int32 Index=0;Index<4;++Index) {
             bool Hidden=Index!=First&&Index!=Opponent;
             if(Fighters[Index]->IsHidden()!=Hidden) Fighters[Index]->SetActorHiddenInGame(Hidden);
         }
-        State.Skeleton[First].Present(Fight,0);
-        State.Skeleton[Opponent].Present(Fight,1);
+        State.Skeleton[First].Present(Fight,0,true,fl::liveExpression(Game,0),Teleport);
+        State.Skeleton[Opponent].Present(Fight,1,true,fl::liveExpression(Game,1),Teleport);
         State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
     Backdrop->SetVisibility(!Game.view.clay);
@@ -540,28 +584,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     if(Game.panel==fl::Play) State.Elapsed+=DeltaSeconds;
     bool Studio=Game.panel==fl::Studio&&!State.Reel.Window();
     State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Studio?fl::LabView{}:Game.view);
-    if(Studio) {
-        auto& Lens=State.Display.lens;
-        const auto& UI=State.Display.ui;
-        const auto& StudioView=Game.studio;
-        auto Turn=fl::yaw(StudioView.angle);
-        const auto* Detail=StudioView.closeUp?StudioView.audit.focus(StudioView.position):nullptr;
-        auto Offset=Lens.eye-Lens.center;
-        float Pitch=FMath::Atan2(Offset.y,fl::length(fl::flat(Offset)))+StudioView.tilt;
-        Lens.axis=Turn*Lens.axis;
-        auto Away=fl::cross(Lens.axis,fl::up)*FMath::Cos(Pitch)+fl::up*FMath::Sin(Pitch);
-        if(Detail) Lens.center=Detail->point;
-        Lens.center.y+=StudioView.lift;
-        Lens.eye=Lens.center+Away*fl::length(Offset);
-        Lens.ray=-Away;
-        Lens.vertical=fl::unit(fl::cross(Lens.axis,Lens.ray));
-        float Scale=.73f*StudioView.zoom*(Detail?2.35f:1.f);
-        Lens.zoomX*=Scale;
-        Lens.zoomY*=Scale;
-        float Depth=fl::length(Lens.eye-Lens.center);
-        Lens.eye-=Lens.axis*(Depth*fl::StudioReplay::sidebar/(UI.width*Lens.zoomX));
-        Lens.eye-=Lens.vertical*(Depth*57/(UI.height*Lens.zoomY));
-    }
+    if(Studio) State.Display.frameStudio(Game.studio);
     if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
     else if(!State.Reel.Window()) {
         State.Captures.Update();

@@ -39,7 +39,8 @@ def check(generator):
         takes[take[0]] = take
     recordings = json.loads(read_file('recordings.json'))
     controls = {control['token'] for control in data['controls']}
-    files = {'index.html': read_file('index.html'), 'data.js': measured}
+    files = {path: read_file(path) for path in ('index.html', 'lab.css', 'lab.js', 'Jost.ttf', 'Jost-OFL.txt')}
+    files['data.js'] = measured
     seen = set()
     stale = []
     for fighter in data['fighters']:
@@ -76,6 +77,15 @@ def export(files, folder):
     (folder / 'moves').mkdir()
     (folder / '.nojekyll').touch()
     page, data = files['index.html'], files['data.js']
+    for path in ('Jost.ttf', 'Jost-OFL.txt'):
+        (folder / path).write_bytes(files[path])
+    font_version = hashlib.sha256(files['Jost.ttf']).hexdigest()[:12].encode()
+    css = files['lab.css'].replace(b'"Jost.ttf"', b'"Jost.ttf?v=' + font_version + b'"')
+    for path in ('lab.css', 'lab.js'):
+        content = css if path == 'lab.css' else files[path]
+        (folder / path).write_bytes(content)
+        version = hashlib.sha256(content).hexdigest()[:12].encode()
+        page = page.replace(b'"' + path.encode() + b'"', b'"' + path.encode() + b'?v=' + version + b'"')
     for path, content in files.items():
         if path.startswith('moves/'):
             (folder / path).write_bytes(content)
@@ -113,7 +123,7 @@ def publish(files):
             return
         account = json.loads(subprocess.check_output(['gh', 'api', '--hostname', 'github.com', 'user'], cwd=folder))
         email = f"{account['id']}+{account['login']}@users.noreply.github.com"
-        git('-c', f'user.email={email}', 'commit', '-m', 'Update Fight Club frame data and move clips')
+        git('-c', f'user.email={email}', 'commit', '-m', 'Update Combate frame data and move clips')
         git('push', 'origin', 'HEAD:refs/heads/main')
 
 

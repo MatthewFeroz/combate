@@ -18,9 +18,11 @@ constexpr int directions=Left|Right|Far|Near;
 uint16_t stickCommand(float x,float y,uint16_t previous);
 Vec movementInput(uint16_t keys,Vec axis);
 struct Footwork {
+    static constexpr int longHold=8;
     int direction=0,held=0,window=0,burst=0;
     bool firm=false;
     void read(uint16_t keys,float balance);
+    void rejectBurst() {held=longHold; burst=0; firm=false;}
 };
 enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Sasae, Clinch, FootSweep, ShoulderThrow, MoveCount };
 enum Height { High, Mid, LowLine, Grab };
@@ -202,10 +204,12 @@ struct Doll {
     float rollTime=-1,rollSign=0;
     int rollLane=0,rollBuffer=0;
     bool rising=false;
-    static constexpr float rollLimit=.48f;
+    static constexpr float rollLimit=.48f,rearPlant=.97f;
     bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&(keys&Duck)&&ground>=.21f&&ground<.27f;}
     Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
+    bool canGroundKick() const {return active&&ground>=0&&ground<rearPlant;}
+    int recoverySlices() const;
     Pose start;
 };
 enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Held, Finished };
@@ -257,11 +261,23 @@ struct Fighter {
     Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
     bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false,recoverPushPivot=false;
+    bool gripLackedSupport=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
     void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0,const FootPlant *opposingLead=nullptr);
     void interrupt();
+    float breath() const {
+        return (std::sin(breathPhase)+.16f*std::sin(2*breathPhase))*(1+.48f*body.adrenaline);
+    }
+    float landedBreath() const {return breath()*ramp(0,.18f,doll.ground);}
+    float ribTravel(const Pose &sample) const {
+        if(!doll.active||doll.ground<0) return 0;
+        float free=vitality<=0?.85f:1-ramp(.29f,.8f,doll.ground);
+        float space=.42f+.58f*ramp(-.55f,.7f,sample.rotation[Waist].z.y);
+        float reference=doll.collapse==Collapse::None?0.f:doll.start.expansion;
+        return .007f*(sample.expansion-reference)*free*space;
+    }
     const Athlete &stats() const { return athletes[id]; }
     bool downKick() const {return (move==Chop||move==Round)&&lowAngle>0;}
     bool judoka() const {return id==0;}
@@ -293,8 +309,8 @@ struct Impact {
     bool trap=false;
     Vec travel{};
     int strikingPart=-1,guardPart=-1;
-    bool shoe=false;
-    float localDamage=0;
+    bool shoe=false,unsupported=false;
+    float localDamage=0,staminaLoss=0,stringDamage=0;
     float yawResponse(Vec pivot,const Athlete &body) const {
         float moment=cross(point-pivot,travel*impulse).y;
         float inertia=body.kg*.55f*sq(.096f*body.height);
@@ -328,10 +344,13 @@ struct Tie {
     }
 };
 struct Pin {
-    static constexpr int entry=22,loose=54,limit=114,bridgeFrames=18;
+    static constexpr int entry=22,loose=54,limit=114,bridgeFrames=24;
     static constexpr float postCost=10;
     int owner=-1,age=0,lane=0,bridgeAge=0,releasing=0;
     bool escaping=false,posted=false;
+    bool postHeld(const Fighter &top) const {
+        return lane&&!posted&&age>=entry&&top.balance>=postCost&&(top.input&Guard)&&(top.input&(Near|Far))==lane;
+    }
     float pressure=0,bridge=0;
     Vec origin,destination,heading;
 };
@@ -341,7 +360,7 @@ struct Fight {
     std::array<Drop,96> drops{};
     std::array<Drop,48> spray{};
     int nextDrop=0,nextSpray=0;
-    bool flowing=false;
+    bool flowing=false,infiniteHealth=false;
     void react(const Impact &hit);
     void advanceDrops(const std::array<Pose,2> &before);
     const Rig *rigs=nullptr;
@@ -355,6 +374,11 @@ struct Fight {
     Tie tie;
     int gripAge=0;
     Pin pin;
+    float ribTravel(int index,const Pose &pose) const {
+        const auto &fighter=player[index];
+        if(pin.owner!=index) return fighter.ribTravel(pose);
+        return .003f*(pose.expansion-fighter.interrupted.expansion)*ramp(0,Pin::entry,pin.age);
+    }
     bool canPin(int index) const;
     void groundInput();
     void advancePin();
@@ -366,7 +390,7 @@ struct Fight {
     void tick(uint16_t first,uint16_t second);
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }
-    Pose animate(int index,float fraction) const;
+    Pose animate(int index,float fraction,float priorCover=1) const;
     void shoulderGrip(const Pose (&previous)[2],float age);
     void holdArms(int index,const Pose &prior,const Pose &opponent);
     void fitGrip(int index,const Pose &prior,float time);

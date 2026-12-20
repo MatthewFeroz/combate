@@ -58,6 +58,13 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
         float phase=std::min(age,contact)/(start+2.f+delay);
         float room=knee?0.f:ramp(.94f,1.20f,fighter.moveRange);
         motion.lift=ramp(mix(.11f,.20f,room),knee?.94f:mix(.72f,.81f,room),phase)*(1-ramp(.31f,.96f,returnTime));
+        if(knee&&fighter.judoka()&&!fighter.fromClinch&&!fighter.earlyKneePlant&&age<start) {
+            const FootPlant &support=fighter.feet[fighter.leadSide()/sideStride];
+            if(!support.walking&&support.duration==5.f/ticksPerSecond) {
+                float planted=age-support.duration*ticksPerSecond;
+                motion.lift=std::min(motion.lift,sat((planted+.5f)*.18f));
+            }
+        }
         motion.pivot=.24f*ramp(.12f,.87f,phase)*(1-ramp(.12f,.82f,returnTime));
         motion.pelvis=.63f*motion.turn;
         motion.reach=ramp(knee?.38f:mix(.61f,.62f,crowd),1.05f,phase)*(1-ramp(.02f,.57f,returnTime));
@@ -292,6 +299,15 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
             float twist=std::atan2(dot(axis,cross(from,to)),dot(from,to));
             swing=mix(swing,hip+ankle,fighter.lowAngle);
             pole=mix(pole,turnAround(axis,twist*fold)*from,fighter.lowAngle*motion.lift);
+            if(fighter.move==Round&&fighter.connected&&fold<1&&other.doll.active&&other.doll.ground>Doll::rollLimit) {
+                float gather=ramp(Doll::rollLimit,bracePlant,other.doll.ground)*(1-ramp(rearPlant,riseTime,other.doll.ground));
+                float pull=gather*(1-sq(1-sat(fold/.28f)))*(1-ramp(.32f,1,fold));
+                Vec thigh=unit(fighter.contactKnee);
+                thigh.y*=1-ramp(.25f,.8f,std::abs(dot(thigh,inside)));
+                Basis withdraw=align(thigh,thigh-forward*(.24f*pull));
+                swing=hip+withdraw*(swing-hip);
+                pole=withdraw*pole;
+            }
         } else {
             float load=(1-ramp(.24f,.79f,motion.turn))*fighter.lowAngle;
             Vec chamber=hip+(forward*.215f-inside*.41f-up*.65f)*span;

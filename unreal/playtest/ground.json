@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "rest-on-mat",
+      "gap_m": 0.80,
+      "ticks": 440,
+      "attacker": [{"tick": 1, "press": ["forward", "throw"]}],
+      "defender": [{"tick": 35, "until": 330, "press": ["duck"]}],
+      "expect": {"events": ["grab", "land"], "defender_roll": false}
+    },
+    {
+      "name": "pin-pressure",
+      "gap_m": 0.80,
+      "ticks": 290,
+      "attacker": [
+        {"tick": 1, "press": ["forward", "throw"]},
+        {"tick": 56, "press": ["throw"]},
+        {"tick": 57, "until": 170, "press": ["guard"]}
+      ],
+      "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
+    },
+    {
+      "name": "backward-stop",
+      "gap_m": 0.88,
+      "ticks": 450,
+      "attacker": [{"tick": 1, "press": ["cross"]}, {"tick": 49, "press": ["cross"]}],
+      "defender": [{"tick": 11, "press": ["kick"]}]
+    }
+  ]
+}

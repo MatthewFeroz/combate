@@ -42,11 +42,28 @@ struct FClipReel {
     void Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds);
 };
 
+struct FFightPoseHistory {
+    int32 Tick=-1;
+    uint32 Revision=0;
+    bool Reviewing=false;
+    bool Advance(const fl::Game& Game,int32 Steps) {
+        const bool Review=Game.panel==fl::Studio;
+        const int32 Next=Review?Game.studio.position:Game.fight.frame;
+        const uint32 Source=Review?Game.studio.revision:Game.resets;
+        const bool Continuous=Tick>=0&&Review==Reviewing&&Revision==Source&&
+            Next>=Tick&&Next-Tick<=FMath::Max(1,Steps);
+        Tick=Next;
+        Revision=Source;
+        Reviewing=Review;
+        return Continuous;
+    }
+};
+
 struct FRingsideState {
     fl::CombatSession Session;
     FExchangeLibrary Captures;
     TSharedPtr<struct FStudioInspector> Inspector;
-    bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0);
+    bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0,bool StudyRig=false);
     bool InspectOne(const FTransform& Stage,const FString& Path,const FString& Stem,
                     int32 First,int32 Last,bool Resimulate,bool StudyCloth,bool StudyRig,bool GarmentPoses);
     bool InspectBatch(const FTransform& Stage);
@@ -59,12 +76,18 @@ struct FRingsideState {
     fl::Presentation Display{};
     fl::Hud Hud;
     FFighterSkeleton Skeleton[4];
+    FFightPoseHistory PoseHistory;
     uint32 Resets=0;
     int32 DrillWarmup=0;
     float Elapsed=0;
     bool Capture=false,Ready=false,Dirty=true,Dragging=false,Panning=false,Seeking=false;
+    bool WasForeground=false,DrawingSuspended=false;
+    float ForegroundLimit=0;
+    void SuspendDisplay();
+    void ResumeDisplay();
     int32 Devices[2]={-1,-1};
     uint16 Keyboard[2]{},Buttons[2]{},Stick[2]{};
+    bool TriggerGuard[2]{};
     FVector2f Axes[2]{};
 #if WITH_EDITOR
     void MeasureContacts(const FTransform& Stage);
@@ -74,6 +97,9 @@ struct FRingsideState {
     uint16 Keys(int32 Slot) const;
     void Dispatch(fl::Menu Action,int32 Back=1);
     bool Input(const FInputKeyEventArgs& Args);
-    void Pointer(UGameViewportClient* Client);
+#if PLATFORM_MAC && !WITH_EDITOR
+    TSharedPtr<struct FMatchPointer> WindowPointer;
+#endif
+    void Pointer(UGameViewportClient* Client,const FInputKeyEventArgs* Button=nullptr);
     void Blur();
 };

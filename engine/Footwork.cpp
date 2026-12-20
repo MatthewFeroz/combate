@@ -36,7 +36,7 @@ void Footwork::read(uint16_t keys,float balance) {
         return;
     }
     if(!next) {
-        if(held) window=firm&&held<=7&&!burst?11:0;
+        if(held) window=firm&&held<longHold&&!burst?11:0;
         else if(window>0) --window;
         held=burst=0;
         return;
@@ -45,10 +45,11 @@ void Footwork::read(uint16_t keys,float balance) {
         *this={};
         direction=next;
     }
-    firm=(held&&firm)||stickPressure(keys)>=.8f;
-    held=std::min(held+1,8);
+    const bool firmNow=stickPressure(keys)>=.8f;
+    firm=(held&&firm)||firmNow;
+    held=std::min(held+1,longHold);
     if(burst) --burst;
-    if(window&&held<=3&&firm&&balance>=12) burst=10;
+    if(window&&held<=3&&firmNow&&balance>=12) burst=10;
     if(held>=3||burst) window=0;
 }
 

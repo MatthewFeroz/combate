@@ -127,8 +127,7 @@ void Fight::advancePin() {
     if(!pin.escaping&&pin.age>0) {
         if(pin.lane&&!settled) release(true);
         if(!pin.escaping&&pin.lane&&++pin.bridgeAge>=Pin::bridgeFrames) {
-            bool match=(owner.input&(Near|Far))==pin.lane;
-            if(!pin.posted&&pressing&&match&&owner.balance>=Pin::postCost) {
+            if(pin.postHeld(owner)) {
                 owner.balance-=Pin::postCost;
                 pin.posted=true;
                 pin.bridgeAge=pin.lane=0;
@@ -524,6 +523,28 @@ static void landingLoad(Fighter &fighter,Site site,float amount) {
     }
     fighter.body.load(site,amount);
 }
+static void advanceGround(const Doll &doll,float &ground,float &rollTime,bool conscious) {
+    if(rollTime>=0&&rollTime<rollDuration) {
+        rollTime+=stepTime;
+        float recover=ramp(.24f,rollDuration,rollTime)-ramp(.24f,rollDuration,rollTime-stepTime);
+        if(ground<.40f) ground=std::min(.40f,ground+.34f*recover);
+        return;
+    }
+    constexpr float settleStart=.12f,settleEnd=settleStart+8.f/ticksPerSecond;
+    bool thrown=doll.thrownBy==FootSweep||doll.thrownBy==Trip||doll.thrownBy==Sasae;
+    bool settling=thrown&&!doll.rising&&conscious&&ground>=settleStart&&ground<settleEnd;
+    float drive=doll.rising?ramp(.06f,.32f,ground)*(1-ramp(.95f,1.4f,ground)):0.f;
+    ground+=stepTime*(settling?.5f:1+.35f*drive);
+}
+int Doll::recoverySlices() const {
+    float progress=std::max(0.f,ground),rollClock=rollTime;
+    int count=0;
+    while(progress<riseTime) {
+        advanceGround(*this,progress,rollClock,true);
+        ++count;
+    }
+    return count;
+}
 static void landThrow(Fight &fight,int index,int slice,float speed) {
     Fighter &fighter=fight.player[index];
     const Fighter &owner=fight.player[1-index];
@@ -538,8 +559,7 @@ static void landThrow(Fight &fight,int index,int slice,float speed) {
     fighter.takeDamage(damage,fight.tuning.scale(Tuning::Gray));
     fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*speed/3.8f);
     fighter.regen=70;
-    int riseSlices=int(std::ceil(riseTime/stepTime));
-    int advantage=(riseSlices+slice)/slices-std::max(0,owner.remaining()-1);
+    int advantage=(doll.recoverySlices()+slice)/slices-std::max(0,owner.remaining()-1);
     fight.report({Thrown,doll.thrownBy,Torso,1-index,0,advantage,damage,doll.landingImpulse,flat(doll.center),site});
 }
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
@@ -655,17 +675,13 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
             doll.velocity.y-=gravity*stepTime;
         }
     } else {
-        if(doll.rollTime>=0&&doll.rollTime<rollDuration) {
-            float progress=ramp(0,rollDuration,doll.rollTime);
-            doll.rollTime+=stepTime;
+        float beforeRoll=doll.rollTime;
+        if(!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,fighter.vitality>0);
+        if(beforeRoll!=doll.rollTime) {
+            float progress=ramp(0,rollDuration,beforeRoll);
             Vec slide=doll.escape*(ramp(0,rollDuration,doll.rollTime)-progress);
             doll.center+=slide;
             for(int foot:{0,1}) {doll.shoes[foot]+=slide;doll.hands[foot]+=slide;}
-            float recover=ramp(.24f,rollDuration,doll.rollTime)-ramp(.24f,rollDuration,doll.rollTime-stepTime);
-            if(doll.ground<.40f) doll.ground=std::min(.40f,doll.ground+.34f*recover);
-        } else if(!doll.waiting(fighter.input)) {
-            float drive=doll.rising?ramp(.06f,.32f,doll.ground)*(1-ramp(.95f,1.4f,doll.ground)):0.f;
-            doll.ground+=stepTime*(1+.35f*drive);
         }
         Vec before=doll.velocity;
         doll.velocity.y-=gravity*stepTime;
@@ -805,6 +821,7 @@ static Pose collapsePose(const Fighter &fighter,const Rig &rig) {
     const Doll &doll=fighter.doll;
     const Pose &start=doll.start;
     Pose pose=start;
+    pose.expansion=mix(start.expansion,fighter.breath(),ramp(0,.18f,doll.ground));
     auto &joint=pose.at;
     auto &rotation=pose.rotation;
     Basis base=facing(doll.heading);
@@ -957,7 +974,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         float lift=.134f-joint[Neck].y;
         joint[Head]=joint[Neck]+up*lift+unit(flat(neck),fighter.forward)*std::sqrt(std::max(0.f,length2(neck)-sq(lift)));
     }
-    pose.expansion=guard.expansion*rise;
+    pose.expansion=0;
     for(int foot:{0,1}) {
         int side=foot*sideStride;
         int hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
@@ -1299,6 +1316,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         float correction=(.00065f-low)*(1-ramp(.48f,.55f,doll.ground));
         for(Vec &point:joint) point.y+=correction;
     }
+    pose.expansion=mix(fighter.landedBreath(),guard.expansion,rise);
     return pose;
 }
 }

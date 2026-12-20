@@ -1,12 +1,17 @@
 #include "RingsideState.h"
+#include "FighterExpression.h"
 #include "Garment.h"
 #include "FabricStrain.h"
+#include "PinSurface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Async/Async.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#if WITH_EDITOR
+#include "Distance/DistTriangle3Triangle3.h"
+#endif
 
 namespace {
 fl::Vec ToFight(FVector3f Point) {return {Point.Y*.01f,Point.Z*.01f,-Point.X*.01f};}
@@ -31,6 +36,7 @@ struct FSurfaceModel {
     TArray<FSourcePoint> Vertices;
     TArray<FInfluence> Weights;
     TArray<FSurfacePart> Parts;
+    TArray<int32> Chest[2],Back[2];
     fl::surface::Tree Groups[fl::ZoneCount];
     fl::surface::Tree Arm[fl::ZoneCount],Sleeve[fl::ZoneCount];
     fl::surface::FabricPanel Panels[fl::ZoneCount];
@@ -90,6 +96,10 @@ struct FSurfaceModel {
                     Weights.Add({Bone,float(W)*(1.f/65535)});
                 }
                 Vertex.Count=Weights.Num()-Vertex.First;
+                if(!Face&&Vertex.Count&&Vertex.Zone==fl::Trunk) {
+                    int32 Surface=Actor.RibSide(Vertex.Rest);
+                    if(Surface) (Surface>0?Chest[Cloth]:Back[Cloth]).Add(Base+I);
+                }
                 if(!Vertex.Count) return false;
             }
             for(uint32 I=Section.BaseIndex;I<Section.BaseIndex+3*Section.NumTriangles;I+=3) {
@@ -160,6 +170,16 @@ struct FSurfacePose {
                 }
             }
         }
+        auto Center=[&](const TArray<int32>& Patch) {
+            fl::Vec Point{};
+            for(int32 I:Patch) Point+=Points[I];
+            return Point/float(FMath::Max(1,Patch.Num()));
+        };
+        for(int32 Kit:{0,1}) {
+            const auto& Front=Model->Chest[Kit];
+            const auto& Back=Model->Back[Kit];
+            Results.torso[Slot][Kit]={Center(Front),Center(Back),Front.Num(),Back.Num()};
+        }
         for(int32 I=0;I<fl::ZoneCount;I++) {
             if(!Model->Arm[I].faces.empty()&&!Model->Sleeve[I].faces.empty()) {
                 fl::surface::Sheet Skin,Cloth;
@@ -226,6 +246,8 @@ void Joints(const FFighterSkeleton& Actor,int32 Slot,const FTransform& Stage,fl:
     FTransform ToStage=Actor.Body->GetComponentTransform().GetRelativeTransform(Stage);
     auto Point=[&](int32 I) {return ToFight(FVector3f(ToStage.TransformPosition(Bones[I].GetLocation())));};
     auto Rest=[&](int32 I) {return ToFight(FVector3f(Actor.Rest[I].GetLocation()));};
+    Frame.head[Slot]=Point(Actor.Trunk[8]);
+    Frame.pelvis[Slot]=Point(Actor.Trunk[0]);
     for(int32 Side:{0,1}) {
         const auto& L=Actor.Limbs[Side];
         for(int Pad:{0,1}) Frame.soleLoad[Slot][Side][Pad]=float(Actor.SoleContact[Side][Pad].Load);
@@ -294,13 +316,85 @@ void FinishFrame(fl::Inspection& Audit,int32 Index) {
     Audit.complete++;
 }
 
+#if WITH_EDITOR
+double BoxGapSquared(const fl::surface::Bounds& A,const fl::surface::Bounds& B) {
+    auto X=A.lo-B.hi,Y=B.lo-A.hi;
+    return 1.e6*(fl::sq(FMath::Max3(X.x,Y.x,0.f))+fl::sq(FMath::Max3(X.y,Y.y,0.f))+fl::sq(FMath::Max3(X.z,Y.z,0.f)));
+}
+
+struct FFrameQuery {
+    const fl::surface::Sheet& Hand;
+    const fl::surface::Sheet& Target;
+    int32 Zone;
+    fl::PinGap& Result;
+    double Best;
+
+    void Visit(int32 I,int32 J) {
+        if(BoxGapSquared(Hand.boxes[I],Target.boxes[J])>=Best) return;
+        const auto& A=Hand.tree->nodes[I];
+        const auto& B=Target.tree->nodes[J];
+        if(A.left>=0&&(B.left<0||A.count>=B.count)) {
+            bool Left=BoxGapSquared(Hand.boxes[A.left],Target.boxes[J])<BoxGapSquared(Hand.boxes[A.right],Target.boxes[J]);
+            Visit(Left?A.left:A.right,J);
+            Visit(Left?A.right:A.left,J);
+        } else if(B.left>=0) {
+            bool Left=BoxGapSquared(Hand.boxes[I],Target.boxes[B.left])<BoxGapSquared(Hand.boxes[I],Target.boxes[B.right]);
+            Visit(I,Left?B.left:B.right);
+            Visit(I,Left?B.right:B.left);
+        } else {
+            auto Triangle=[](const fl::surface::Sheet& S,const fl::surface::Triangle& T) {
+                const auto& P=*S.points;
+                return UE::Geometry::FTriangle3d(Vector(P[T.a])*1000.,Vector(P[T.b])*1000.,Vector(P[T.c])*1000.);
+            };
+            for(int32 K=A.start;K<A.start+A.count&&Best>0;K++) {
+                const auto& Source=Hand.tree->faces[K];
+                if(Source.cloth) continue;
+                auto Box=Source.bounds(*Hand.points);
+                if(BoxGapSquared(Box,Target.boxes[J])>=Best) continue;
+                auto Palm=Triangle(Hand,Source);
+                for(int32 M=B.start;M<B.start+B.count&&Best>0;M++) {
+                    const auto& Face=Target.tree->faces[M];
+                    if(BoxGapSquared(Box,Face.bounds(*Target.points))>=Best) continue;
+                    UE::Geometry::FDistTriangle3Triangle3d Distance(Palm,Triangle(Target,Face));
+                    double Gap=Distance.GetSquared();
+                    if(Gap>=0&&Gap<Best) {
+                        Best=Gap;
+                        Result.frameGap=FMath::Sqrt(Gap);
+                        Result.frameZone=Zone;
+                        Result.frameKit=Face.cloth;
+                    }
+                }
+            }
+        }
+    }
+};
+#endif
+
 struct FSurfacePair {
     FSurfacePose Poses[2];
+    int32 PinOwner=-1,FrameHand=-1;
     fl::SurfaceCheck Crossings() const {
         fl::SurfaceCheck Results;
         std::vector<fl::Vec> Points[2];
         fl::surface::Sheet Sheets[2][fl::ZoneCount];
         for(int32 I:{0,1}) Poses[I].Skin(I,Points[I],Sheets[I],Results);
+        if(PinOwner>=0&&Results.torso[0][1].frontCount&&Results.torso[1][1].frontCount) {
+            auto Center=(Results.torso[0][1].front+Results.torso[1][1].front)*.5f;
+            Results.pinGap=fl::surface::verticalGap(Sheets[1-PinOwner][fl::Trunk],Sheets[PinOwner][fl::Trunk],Center);
+#if WITH_EDITOR
+            auto& Gap=Results.pinGap;
+            Gap.frameHand=FrameHand;
+            const auto& Hand=Sheets[1-PinOwner][FrameHand?fl::RightPalm:fl::LeftPalm];
+            double Best=DBL_MAX;
+            for(int32 Zone:{fl::Trunk,fl::LeftArm,fl::RightArm}) {
+                const auto& Target=Sheets[PinOwner][Zone];
+                if(Hand.boxes.empty()||Target.boxes.empty()||Best==0) continue;
+                FFrameQuery Query{Hand,Target,Zone,Gap,Best};
+                Query.Visit(0,0);
+                Best=Query.Best;
+            }
+#endif
+        }
         fl::surface::examine(Sheets,Results.marks);
         return Results;
     }
@@ -334,7 +428,7 @@ struct FStudioInspector {
         }
     }
 
-    bool Scan(FFighterSkeleton* Actors,const FTransform& Stage,fl::StudioReplay& Studio,FArchive* Garment,int32 First) {
+    bool Scan(FFighterSkeleton* Actors,const FTransform& Stage,fl::StudioReplay& Studio,FArchive* Garment,int32 First,bool StudyRig) {
         Collect(Studio);
         auto& Audit=Studio.audit;
         const int32 Count=Studio.length()+1;
@@ -350,10 +444,15 @@ struct FStudioInspector {
             if(Frame.sampled) continue;
             const auto& Fight=Studio.frames()[Tick];
             FSurfacePair Pair;
+            if(StudyRig&&Fight.pin.owner>=0&&Fight.pin.age>=fl::Pin::entry) {
+                Pair.PinOwner=Fight.pin.owner;
+                const auto& Bottom=Fight.player[1-Pair.PinOwner];
+                Pair.FrameHand=fl::dot(fl::cross(fl::up,Bottom.forward),Fight.pin.destination-Bottom.pos)>0?1:0;
+            }
             for(int32 Slot:{0,1}) {
                 const int32 Index=Fight.player[Slot].id+(Slot&&Fight.player[0].id==Fight.player[1].id?2:0);
                 auto& Actor=Actors[Index];
-                Actor.Present(Fight,Slot,false);
+                Actor.Present(Fight,Slot,false,fl::recordedExpression(Studio.frames(),Tick,Slot));
                 Joints(Actor,Slot,Stage,Frame);
                 if(!Audit.unavailable&&!Models[Index].Sample(Actor,Stage,Pair.Poses[Slot])) Audit.unavailable=true;
                 if(Garment&&!Audit.unavailable&&(!First||Tick>0)) {
@@ -385,9 +484,9 @@ struct FStudioInspector {
     }
 };
 
-bool FRingsideState::Inspect(const FTransform& Stage,FArchive* Garment,int32 First) {
+bool FRingsideState::Inspect(const FTransform& Stage,FArchive* Garment,int32 First,bool StudyRig) {
     auto& Game=Session.game;
     if(Game.panel!=fl::Studio||!Game.studio.inspecting) return false;
     if(!Inspector) Inspector=MakeShared<FStudioInspector>();
-    return Inspector->Scan(Skeleton,Stage,Game.studio,Garment,First);
+    return Inspector->Scan(Skeleton,Stage,Game.studio,Garment,First,StudyRig);
 }

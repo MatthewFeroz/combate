@@ -9,14 +9,18 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     constexpr int Bays=32;
     constexpr double Radius=fl::ringRadius*100.+39.;
     const double Half=Radius*FMath::Tan(UE_DOUBLE_PI/Bays);
-    for(int Bay=0;Bay<Bays;++Bay) {
-        double Angle=Bay*2*UE_DOUBLE_PI/Bays;
+    constexpr int OuterBays=80;
+    const double OuterRadius=Half/FMath::Tan(UE_DOUBLE_PI/OuterBays);
+    for(int Bay=0;Bay<Bays+OuterBays;++Bay) {
+        bool Outer=Bay>=Bays;
+        double Angle=Outer?(Bay-Bays)*2*UE_DOUBLE_PI/OuterBays:Bay*2*UE_DOUBLE_PI/Bays;
+        double Wall=Outer?OuterRadius:Radius;
         FVector Out(FMath::Cos(Angle),FMath::Sin(Angle),0),Right(-Out.Y,Out.X,0);
         auto Panel=[&](double Left,double Bottom,double End,double Top,double Depth,double V0,double V1,
                        FColor Tint=FColor::White,double U0=.002,double U1=.998) {
             int I=Points.Num();
             for(auto Corner:{FVector2D(Left,Bottom),FVector2D(End,Bottom),FVector2D(End,Top),FVector2D(Left,Top)}) {
-                Points.Add(Out*(Radius-Depth)+Right*Corner.X+FVector::UpVector*Corner.Y);
+                Points.Add(Out*(Wall-Depth)+Right*Corner.X+FVector::UpVector*Corner.Y);
                 Normals.Add(-Out);
                 Colors.Add(Tint);
             }
@@ -26,6 +30,17 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
         auto Timber=[&](double Left,double Bottom,double End,double Top,double Depth,uint8 Tone) {
             Panel(Left,Bottom,End,Top,Depth,.76,.99,FColor(Tone,Tone,Tone,176));
         };
+        if(Outer) {
+            Timber(-Half,-7,Half,421,0,95);
+            Panel(-Half,0,Half,149,.3,.503,.746,FColor(122,134,143,200));
+            Panel(-Half,162,Half,338,.3,.013,.058,FColor(188,165,126,220),.04,.28);
+            Timber(-Half,149,Half,162,1,144);
+            Timber(-Half,338,Half,354,1,151);
+            Timber(-Half,-2,-Half+6,354,1.5,92);
+            Timber(-1.5,162,1.5,338,1,83);
+            for(int Z=204;Z<338;Z+=44) Timber(-Half,Z,Half,Z+2,1,83);
+            continue;
+        }
         Timber(-Half,-5,Half,420,-1,24);
         auto Pad=[&](double Bottom,double Top,uint8 Low,uint8 High) {
             Panel(-Half+.45,Bottom,Half-.45,Top,0,.746-Top*.00163,.746-Bottom*.00163);
@@ -76,6 +91,28 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
         }
         Faces.Append({I,I+1,I+2});
     }
+    auto Backing=[&](FVector Center,FVector Across,FVector Rise) {
+        int I=Points.Num();
+        FVector Normal=FVector::CrossProduct(Rise,Across).GetSafeNormal();
+        Points.Append({Center-Across-Rise,Center+Across-Rise,Center+Across+Rise,Center-Across+Rise});
+        UV.Append({{.002,.99},{.998,.99},{.998,.76},{.002,.76}});
+        for(int K=0;K<4;++K) {
+            Normals.Add(Normal);
+            Colors.Emplace(113,106,100,210);
+        }
+        Faces.Append({I,I+1,I+2,I,I+2,I+3});
+    };
+    constexpr double Extent=3200.;
+    const FVector X(Extent,0,0),Y(0,Extent,0),Z(0,0,1610),Middle(0,0,1590);
+    Backing(Middle+X,Y,Z);
+    Backing(Middle-X,-Y,Z);
+    Backing(Middle+Y,-X,Z);
+    Backing(Middle-Y,X,Z);
+    Backing(Middle+Z,X,Y);
+    Backing(Middle-Z,X,-Y);
+    const FVector Cap(OuterRadius+Half,0,0),Side(0,OuterRadius+Half,0);
+    Backing(FVector(0,0,421),Cap,Side);
+    Backing(FVector(0,0,-6),Cap,-Side);
     Mesh.CreateMeshSection(0,Points,Faces,Normals,UV,Colors,{},false);
 }
 
