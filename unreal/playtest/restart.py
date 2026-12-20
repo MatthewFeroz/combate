@@ -38,13 +38,15 @@ def reopen(app, user, expected, run):
                 last_frame_sha256=digest(still))
 
 
-def check(app, first, latest):
+def check(app, first, latest, evidence=None):
     if fit.duration(first) >= fit.duration(latest):
         raise ValueError('Supply two distinct recordings, shorter first')
     binary, sandbox = packaged_game(app)
     tmp = sandbox / 'tmp'
     if not binary.is_file() or not tmp.is_dir() or sandbox.parent.name != 'com.matthewferoz.combate.playtest':
         raise ValueError('Use an extracted Combate Playtest app after the first fitted check')
+    if evidence is not None:
+        evidence.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='combate-restart-', dir=tmp) as temp:
         user = Path(temp)
         library = user / 'Saved/Captures'
@@ -64,16 +66,24 @@ def check(app, first, latest):
         if (before != {p.name: digest(p) for p in library.iterdir()}
                 or digest(older) != digest(first) or digest(newer) != digest(latest)):
             raise ValueError('A library file changed during playback')
+        if evidence is not None:
+            for step in result:
+                png = user / f"frames-{step['run']}" / f"{step['last_tick']:04}.png"
+                with (evidence / f"{step['run']}.png").open('xb') as out:
+                    out.write(png.read_bytes())
+            with (evidence / 'report.json').open('x') as out:
+                json.dump(result, out, indent=2)
         return result
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--app', type=Path, required=True)
+    cli.add_argument('--evidence', type=Path, help='Save the three rendered frames and a report in a new folder')
     cli.add_argument('first', type=Path)
     cli.add_argument('latest', type=Path)
     args = cli.parse_args()
     try:
-        print(json.dumps(check(args.app, args.first, args.latest), indent=2))
+        print(json.dumps(check(args.app, args.first, args.latest, args.evidence), indent=2))
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         cli.error(str(error))

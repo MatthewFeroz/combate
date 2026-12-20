@@ -20,6 +20,14 @@ nice -n 17 clang++ -std=c++20 -O1 -ffp-contract=off -Iengine -I.build -I"$dir" \
 
 The checker can also take one or more .cmb paths. It compares the decoded original to a fresh simulation of every tick using the current code and both current rigs. Use the matching build for exact reproduction. A changed simulation can legitimately differ from an older recording.
 
+## Play a CPU match
+
+Press Return twice at the title. Use Y to clinch, release it and tap again for an inside trip. Forward and Y attempts a direct sweep. Back and Y attempts Sasae. Follow a landing with Y to pin. On the bottom, hold W or S and tap Y to bridge. The top player can hold Space and match a bridge once. Release Y before a second attempt. Return starts a rematch after either side wins two rounds.
+
+For a quick timing check, use [the spar command](../../combat/CLI.md#check-cpu-throw-defense). The native checker also plays eight first-to-two matches through the menu and the game session across four lineups. One script advances to jab range and repeats the jab. The other guards on approach, attempts sweeps, pins and bridges. These are deliberate stress cases. The scores help identify repeated tactics and do not predict human win rates.
+
+The checker starts each rematch and tests the first attack. It tries both player slots on the first eligible break tick, the last and the first late tick. It also rewinds a sparring partner to a secured grip and checks that the same delayed response replays exactly. The CPU must anticipate the initial catch to break it. A clinch follow-up does not give it another attempt. Human defenders retain the original escape rules.
+
 ## Review a landing
 
 From the title, press T followed by 0 and the left bracket key. The last built-in Fight Studio scene loops a forward sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.
@@ -60,12 +68,14 @@ The build locks the two fictional fighters and their content. The archive compar
 For an offscreen restart check, provide two valid captures with different durations, shorter first. Use the ground pack above or existing recordings.
 
 ```sh
-nice -n 17 python3.15 unreal/playtest/restart.py --app "$app" \
+nice -n 17 python3.15 unreal/playtest/restart.py --app "$app" --evidence "$work/restart" \
   "$work/ground/part-1/pack-pin-pressure-0-12-p1.cmb" \
   "$work/ground/part-1/pack-rest-on-mat-0-12-p1.cmb"
 ```
 
 This launches three separate game processes using one temporary save folder. Each run renders the last tick reported by the game's latest-save path. The first opens the shorter file, the second opens the newer file and the third must recover the newer valid save even with a truncated file and an incomplete write ahead of it. The checker verifies the original file hashes. The live test below exercises creating a save, the title shortcut, bookmarks and camera input.
+
+The optional `--evidence` flag creates a new folder for the three final frames and `report.json`. Check that the last two runs show the same pose and duration. Small rendering variations can change the PNG hashes.
 
 Double-click the extracted app in Finder. Follow Start Here. Check both keyboard layouts, save with Tab, quit and reopen. Tab at the title opens the latest save. Brackets browse and G reveals the selected file. Check a saved exchange in the matching standalone checker and run the fitted inspection with and without `--resimulate`. Compare frame, rig and issue reports. Avoid concurrent runs in the same sandbox.
 

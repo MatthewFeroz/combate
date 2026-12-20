@@ -23,6 +23,160 @@ static void start(CombatSession& session,int a,int b,bool shared) {
     session.command(shared?Menu::TwoPlayers:Menu::OnePlayer);
 }
 
+static void rounds(int a,int b,bool press) {
+    CombatSession session;
+    start(session,a,b,false);
+    auto& game=session.game;
+    session.command(Menu::Accept);
+    assert(game.panel==Select&&game.mode==Solo);
+    session.command(Menu::Accept);
+    assert(game.panel==Play&&game.countdown);
+    int ticks=0,catches=0,breaks=0,lands=0,pins=0,rounds=0;
+    int jabs=0,misses=0,blocks=0,contests=0;
+    int starts=0,grounded=0,riseCatches=0,ready=0,shortWindow=0;
+    bool onMat=false;
+    while(!game.complete()&&ticks<24000) {
+        auto& fight=game.fight;
+        auto& self=fight.player[0];
+        int input=0;
+        if(game.live()) {
+            bool tap=!(self.input&attacks);
+            if(fight.pin.owner==0) input=Guard;
+            else if(fight.pin.owner==1) input=Far|(tap&&fight.pin.age>=Pin::entry?Throw:0);
+            else if(fight.tie.owner==0) input=fight.tie.move==Clinch&&fight.tie.age==12?Throw:0;
+            else if(fight.tie.owner==1||self.doll.active) input=Guard;
+            else if(fight.canPin(0)&&tap) input=Throw;
+            else if(self.phase()==Free||self.phase()==Shield) {
+                int forward=dot(fight.player[1].pos-self.pos,fight.axis)>0?Right:Left;
+                if(press) input=fight.separation()>.86f?forward|Guard:tap?forward|Throw:0;
+                else input=fight.separation()>1.12f?forward:tap?Jab:0;
+            }
+        }
+        auto serial=fight.serial;
+        bool held=fight.tie.owner==0;
+        auto& rival=fight.player[1];
+        bool down=rival.doll.active;
+        bool canMove=!down&&rival.move==Idle&&!rival.stun&&!rival.guardStun;
+        bool moving=game.live()&&!fight.freeze&&fight.tie.owner<0&&fight.pin.owner<0;
+        bool reaching=self.move==FootSweep;
+        int age=fight.tie.age;
+        int round=game.round;
+        assert(session.advance(1./60,input,0)==1);
+        ++ticks;
+        if(round!=game.round) {
+            assert(game.round==round+1&&game.countdown&&game.lastRound.length());
+            assert(game.exchange().recorded.back().winner>=0);
+            continue;
+        }
+        if(press&&moving) {
+            if(!reaching&&self.move==FootSweep) {
+                ++starts;
+                onMat=down;
+                grounded+=down;
+                ready=0;
+            }
+            if((reaching||self.move==FootSweep)&&canMove) ++ready;
+        }
+        if(fight.serial!=serial) {
+            auto result=fight.last.result;
+            if(result==Grabbed&&fight.tie.owner==0) {
+                ++catches;
+                riseCatches+=onMat;
+                shortWindow+=ready<9;
+            }
+            if(result==Broken&&held&&(fight.player[1].input&Throw)) {
+                ++breaks;
+                assert(age<Tie::escapeFrames);
+            }
+            contests+=result==Broken&&!held&&fight.pin.owner<0&&self.stun>0;
+            lands+=result==Thrown&&fight.last.attacker==0;
+            pins+=result==Pinned&&fight.pin.owner==0;
+            if(fight.last.move==Lead&&fight.last.attacker==0) {
+                ++jabs;
+                misses+=result==Miss;
+                blocks+=result==Blocked;
+            }
+        }
+        if(game.scored&&game.round>rounds) ++rounds;
+    }
+    assert(game.complete()&&rounds>=2&&game.exchange().length());
+    std::printf("  %d%d %-8s %d rounds, %d-%d, %d updates. ",a,b,press?"pressure":"jab",
+                rounds,game.wins[0],game.wins[1],ticks);
+    if(press) {
+        assert(riseCatches<=grounded&&catches-riseCatches<=starts-grounded);
+        std::printf("%d catches, %d CPU breaks, %d landings, %d pins, %d contests, "
+                    "%d sweep starts, %d/%d caught from ground starts, %d caught with <9 free ticks\n",
+                    catches,breaks,lands,pins,contests,starts,riseCatches,grounded,shortWindow);
+    }
+    else std::printf("%d jabs, %d misses, %d blocks\n",jabs,misses,blocks);
+    session.command(Menu::Accept);
+    assert(game.round==1&&!game.wins[0]&&!game.wins[1]&&game.mode==Solo&&game.countdown);
+    assert(!game.available&&!game.lastRound.length()&&game.fight.winner<0);
+    while(game.countdown) session.advance(1./60,0,0);
+    session.advance(1./60,Low,0);
+    assert(game.fight.player[0].move==Chop);
+}
+
+static void breaks(int a,int b) {
+    CombatSession session;
+    start(session,a,b,true);
+    auto& game=session.game;
+    game.spacing=.8f;
+    session.command(Menu::Training);
+    session.command(Menu::Accept);
+    assert(game.live()&&game.training()&&game.twoPlayers);
+    for(int attacker:{0,1}) for(int delay:{0,Tie::escapeFrames-1,Tie::escapeFrames}) {
+        session.sample(0,0);
+        session.command(Menu::Reset);
+        auto& fight=game.fight;
+        auto advance=[&](int first,int second) {session.advance(1./60,attacker?second:first,attacker?first:second);};
+        advance(facingKeys(Right|Throw,!attacker),0);
+        for(int t=0;t<25&&fight.tie.owner<0;t++) advance(0,0);
+        assert(fight.tie.owner==attacker);
+        for(int t=0;t<delay;t++) advance(0,0);
+        assert(fight.tie.age==delay);
+        advance(0,Throw);
+        assert((fight.last.result==Broken)==(delay<Tie::escapeFrames));
+    }
+}
+
+static void sparring(int a,int b) {
+    CombatSession session;
+    start(session,a,b,false);
+    auto& game=session.game;
+    auto& fight=game.fight;
+    game.spacing=.8f;
+    session.command(Menu::Training);
+    session.command(Menu::Accept);
+    game.dummy=Spar;
+    game.seed=3724;
+    session.advance(1./60,Right|Throw,0);
+    for(int t=0;t<25&&fight.tie.owner<0;t++) session.advance(1./60,0,0);
+    assert(fight.tie.owner==0&&fight.tie.age==0);
+    int caught=game.available;
+    while(fight.tie.owner==0&&game.available-caught<Tie::escapeFrames) session.advance(1./60,0,0);
+    int delay=game.available-caught;
+    assert(delay>=Tie::escapeFrames-1&&fight.last.result==Broken);
+    assert((fight.player[1].input&Throw)&&game.breakAt==-1);
+    std::vector<uint32_t> first,second;
+    auto original=game.exchange();
+    assert(ExchangeFormat::write(original,first));
+    session.command(Menu::Previous,delay);
+    assert(fight.tie.owner==0&&game.breakAt>=0);
+    for(int i=0;i<delay;i++) session.command(Menu::Step);
+    auto replayed=game.exchange();
+    assert(ExchangeFormat::write(replayed,second)&&first==second);
+    if(a) return;
+    session.command(Menu::Reset);
+    game.seed=3724;
+    for(int t=1;t<=62;t++) {
+        bool trip=fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==12;
+        session.advance(1./60,t==1||trip?Throw:0,0);
+        assert(fight.last.result!=Broken);
+    }
+    assert(fight.last.result==Thrown&&fight.last.move==Trip);
+}
+
 static void camera(CombatSession& session) {
     auto& studio=session.game.studio;
     const auto position=studio.position;
@@ -219,6 +373,12 @@ int main(int argc,char** argv) {
         return 1;
     }
     if(argc>1) return 0;
+    for(int a:{0,1}) for(int b:{0,1}) {
+        breaks(a,b);
+        sparring(a,b);
+        for(bool pressure:{false,true}) rounds(a,b,pressure);
+    }
+    std::puts("8 solo matches and rematches, 24 human break checks, 4 CPU break rewinds and 2 clinch conversions passed.");
     for(int a:{0,1}) for(int b:{0,1}) for(int delay:{0,30}) breathing(a,b,delay);
     for(int a:{0,1}) for(int b:{0,1}) for(bool shared:{false,true}) {
         CombatSession session;
