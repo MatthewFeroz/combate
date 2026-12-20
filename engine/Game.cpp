@@ -335,8 +335,9 @@ uint16_t Game::opponent(int slot) {
         if(step.jab!=Unlinked&&(step.cross==Unlinked||seed&256)) return botKeys=Jab;
         if(step.cross!=Unlinked) return botKeys=Cross;
     }
-    if(self.doll.canRoll()&&self.doll.brace>.6f&&self.doll.ground<.08f&&seed%3==0)
-        return botKeys=seed&256?Far:Near;
+    int away=dot(other.pos-self.pos,fight.axis)>0?Left:Right;
+    if(self.doll.active&&self.doll.riseTap&&self.doll.tapWindow) return botKeys=self.doll.tapWindow==10?0:away;
+    if(self.doll.canRoll()&&self.doll.brace>.6f&&self.doll.ground<.08f&&seed%3==0) return botKeys=away;
     if(think>0) {--think;botKeys&=~attacks;return botKeys;}
     seed=seed*1664525u+1013904223u;
     int choice=((seed>>16)^seed)%100;
@@ -344,7 +345,7 @@ uint16_t Game::opponent(int slot) {
     if(self.doll.active&&self.vitality>0) {
         if(self.doll.ground>riseTime-.18f&&fight.separation()<1.04f&&choice<53)
             return botKeys=Duck|Guard;
-        return botKeys=self.doll.canRoll()&&self.doll.ground>=.13f&&choice<48?(choice%2?Far:Near):Guard;
+        return botKeys=self.doll.canRoll()&&self.doll.ground>=.13f&&choice<48?away:Guard;
     }
     if(self.stun||self.guardStun||self.move!=Idle) {
         think=std::min(think,self.remaining());

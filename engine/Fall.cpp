@@ -237,17 +237,11 @@ void Fight::groundInput() {
         Fighter &down=player[index],&owner=player[1-index];
         Doll &doll=down.doll;
         if(!doll.active||down.vitality<=0||doll.rollTime>=0) continue;
-        int side=down.input&(Near|Far);
-        if(!side) side=down.pressed&(Near|Far);
-        if(side==Near||side==Far) {
-            doll.rollLane=side;
-            doll.rollBuffer=10;
-        } else if(side==(Near|Far)) doll.rollBuffer=0;
-        else if(doll.rollBuffer>0) doll.rollBuffer--;
+        if(doll.rollBuffer>0) doll.rollBuffer--;
         int horizontal=down.pressed&(Left|Right);
         if((down.input|down.pressed)&(Left|Right)) doll.rising=true;
         if(doll.tapWindow&&!--doll.tapWindow) doll.riseTap=0;
-        if(side||horizontal==(Left|Right)) doll.riseTap=doll.tapWindow=0;
+        if(horizontal==(Left|Right)) doll.riseTap=doll.tapWindow=0;
         else if(horizontal) {
             int lane=facingKeys(horizontal,dot(owner.pos-down.pos,axis)>0);
             if(doll.riseTap==lane&&doll.tapWindow) {

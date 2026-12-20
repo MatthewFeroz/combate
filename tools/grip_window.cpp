@@ -163,11 +163,11 @@ static int groundChecks() {
                     if(visible!=legal||visibleRoll!=q.doll.canRoll()) bad++;
                 }
                 int a=0,b=0;
-                if(mode=="early-roll"&&tick==1) b=Near;
+                if(mode=="early-roll"&&(tick==1||tick==3)) b=Left;
                 if(mode=="quick-rise") b=Left;
                 if(mode=="delay"&&tick<=30) b=Duck;
-                if(mode=="roll-vs-k"&&tick==15) b=Far;
-                if(mode=="roll-after"&&hits&&!escaped) b=Near;
+                if(mode=="roll-vs-k"&&(tick==15||tick==17)) b=Left;
+                if(mode=="roll-after"&&hits&&!escaped&&tick%2) b=Left;
                 if(!clock&&!spam) {
                     int at=mode=="late-k"?49:mode=="out"?55:24;
                     a=tick<at?(mode=="out"?Left:mode=="late-k"?0:Right):tick==at?(mode=="chase-j"?Low:Kick):0;

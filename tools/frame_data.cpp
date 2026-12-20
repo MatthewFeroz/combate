@@ -561,26 +561,26 @@ void groundCards(int id,Group &group) {
         }
         shoot(id,"ground-roll");
         Bout rolled(rival,gap);
-        Vec origin,sideways;
+        Vec origin;
         while(rolled.tick<700&&!stands) {
-            bool roll=rolled.tick==landing;
+            bool first=rolled.tick==landing,second=rolled.tick==landing+2;
             const Fighter &down=rolled.fight.player[1];
             float balance=down.balance;
-            if(roll) {origin=down.pos;sideways=unit(cross(rolled.fight.axis,up));}
-            rolled.step(rolled.tick==0?entry:0,roll?Near:0);
-            if(roll) cost=balance-down.balance;
+            if(first) origin=down.pos;
+            rolled.step(rolled.tick==0?entry:0,first||second?Right:0);
+            if(second) cost=balance-down.balance;
             if(rolled.tick>landing&&ready(down)) {
                 stands=rolled.tick+1;
-                travel=std::abs(dot(down.pos-origin,sideways));
+                travel=std::abs(dot(down.pos-origin,rolled.fight.axis));
             }
         }
         filming=nullptr;
         if(window&&stands) {
-            Card card{"ground-roll","Roll","You are on the ground",{Keys(Far|Near)}};
+            Card card{"ground-roll","Roll","You are on the ground",{Keys(Left),Keys(Left)}};
             card.timings.push_back({"Window",text("%d F",window),"grab",text("from landing, %.2f s",float(window)/ticksPerSecond)});
             card.timings.push_back({"Stand up",text("%d F",stands-landing),"recovery","after landing, rolling at once"});
             card.details.push_back({"Stamina",text("%.0f",cost),"",""});
-            card.details.push_back({"Travel",text("%.2f m",travel),"","sideways"});
+            card.details.push_back({"Travel",text("%.2f m",travel),"","backwards"});
             card.details.push_back({"Sample",text("%.2f m",gap),"",taken});
             group.cards.push_back(card);
         } else problem(text("no ground roll for %s",fighterNames[id]));

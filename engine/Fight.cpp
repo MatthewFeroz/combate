@@ -48,6 +48,13 @@ bool StringInput::queue(Move request,int age) {
 }
 static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
     Move request=readMove(input&~fighter.input,input,dot((input&Throw)?toward:fighter.forward,axis)>0);
+    uint16_t again=input&~fighter.input&fighter.pressed&(Left|Right);
+    Doll &doll=fighter.doll;
+    if(doll.active&&doll.rollTime<0&&(again==Left||again==Right)) {
+        doll.rollLane=facingKeys(again,dot(toward,axis)>0);
+        doll.rollBuffer=10;
+        doll.riseTap=doll.tapWindow=0;
+    }
     fighter.pressed|=input&~fighter.input;
     fighter.input=input;
     if(request==Idle) return;
