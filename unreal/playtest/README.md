@@ -30,11 +30,16 @@ From the title, press T followed by 0 and the left bracket key. The last built-i
 ./combate inspect "$work/ground" --app "$app" --no-daemon --rig --output "$work/recorded"
 ./combate inspect "$work/ground" --app "$app" --no-daemon --rig --resimulate --output "$work/preview"
 ./combate compare "$work/recorded" "$work/preview" --strict
+python3.15 unreal/playtest/landing.py "$work/recorded" --preview "$work/preview" > "$work/landing.csv"
 ```
 
-Use the extracted app path from the packaging step below. The torso reports track central patches of the actual fitted skin and clothing. Compare heights and patch separation over ticks 80 through 330 in rest-on-mat. Check the pin entrance, loaded interval and release in pin-pressure. In backward-stop, first confirm a knockout in the event log since half of these matchups serve as standing controls. Compare original captures to their own recorded results before resimulating them with changed physics.
+Use the extracted app path from the packaging step below. The two fitted meshes omit the covered central chest skin. The inspector reports zero samples and blank heights for that layer. The test follows the visible clothing and keeps the same vertices for each fighter throughout the exchange.
 
-Chest excursion is an animation and contact estimate derived from the fighter's simulated breathing phase. It reduces under load and blends out during recovery. The capsule approximates front expansion with a larger radius and a forward shift. Bone scaling compensates at the upper chest to preserve the head and arm chains. These checks do not establish medical breathing rates or collision accuracy for every posture.
+The checker compares frame, issue, rig and torso reports byte for byte in both modes. It checks 28 held intervals across 24 captures. Each sweep holds the defender on the mat from ticks 80 through 330. A pin loads the lower fighter's back and the upper fighter's chest from ticks 92 through 166, then both stand up. The backward-stop inputs produce four stoppages and four standing controls. Check the event log as well. For older captures, compare original playback to the original build before resimulating with current physics.
+
+These review thresholds apply to this scenario pack. Depth variation must exceed 2 mm with correlation above 0.95 to the requested travel. During the hold, each step of the free surface must stay under 2 mm. The supported surface, head and pelvis must each vary by less than 1 mm. The largest step of requested expansion over the entire clip must stay below 3 mm. A support measurement is the mean of a patch, so also look at individual folds and floor contact.
+
+Chest excursion is an animation and contact estimate derived from the fighter's simulated breathing phase. It reduces under load and blends out during recovery. The grounded defender's capsule approximates front expansion with a larger radius and a forward shift. In the top pin, fitted motion goes toward the back. Bone scaling compensates at the upper chest to preserve the head and arm chains. These checks do not establish medical breathing rates or collision accuracy for every posture.
 
 ## Prepare a separate local copy
 
@@ -51,6 +56,16 @@ app="$work/Extracted copy/Combate Playtest/Combate Playtest.app"
 ```
 
 The build locks the two fictional fighters and their content. The archive compares cooked inventories, checks loose and extracted files, adds notices, and verifies both local signatures after extraction. Read `Review/audit.json` outside the ZIP. Preserve the archive, private review and input manifest separately from scratch.
+
+For an offscreen restart check, provide two valid captures with different durations, shorter first. Use the ground pack above or existing recordings.
+
+```sh
+nice -n 17 python3.15 unreal/playtest/restart.py --app "$app" \
+  "$work/ground/part-1/pack-pin-pressure-0-12-p1.cmb" \
+  "$work/ground/part-1/pack-rest-on-mat-0-12-p1.cmb"
+```
+
+This launches three separate game processes using one temporary save folder. Each run renders the last tick reported by the game's latest-save path. The first opens the shorter file, the second opens the newer file and the third must recover the newer valid save even with a truncated file and an incomplete write ahead of it. The checker verifies the original file hashes. The live test below exercises creating a save, the title shortcut, bookmarks and camera input.
 
 Double-click the extracted app in Finder. Follow Start Here. Check both keyboard layouts, save with Tab, quit and reopen. Tab at the title opens the latest save. Brackets browse and G reveals the selected file. Check a saved exchange in the matching standalone checker and run the fitted inspection with and without `--resimulate`. Compare frame, rig and issue reports. Avoid concurrent runs in the same sandbox.
 

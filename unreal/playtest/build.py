@@ -91,7 +91,7 @@ def prepare(folder):
 def package(folder):
     user = folder / 'user'
     user.mkdir(exist_ok=True)
-    options = ['-corelimit=3', '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=16',
+    options = ['-NoSplash', '-NoSound', '-corelimit=3', '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=16',
                *FLAGS, f'-UserDir={user}/']
     command = ['nice', '-n', '15', 'bash', UE / 'Build/BatchFiles/RunUAT.sh', 'BuildCookRun',
                f'-project={folder}/unreal/FightClub.uproject', '-ubtargs=-WaitMutex -MaxParallelActions=2',
