@@ -47,7 +47,8 @@ struct FFighterSkeleton {
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
     bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh,USkeletalMesh& Gear);
     int32 RibSide(FVector3f Position) const;
-    void Present(const fl::Fight& Fight,int32 Slot,bool Render=true,float Tension=-1);
+    void Present(const fl::Fight& Fight,int32 Slot,bool Render=true,float Tension=-1,
+                 ETeleportType Teleport=ETeleportType::TeleportPhysics);
     void SetClay(UMaterialInterface* Material);
     void Soak(const fl::Fight& Fight,int32 Slot);
 };

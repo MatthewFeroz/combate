@@ -12,7 +12,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 UE = Path(os.environ.get('UE_ROOT', '/Users/Shared/Epic Games/UE_5.9')) / 'Engine'
-IDENTITY = 'com.matthewferoz.combate.playtest.loop1220c'
+IDENTITY = 'com.matthewferoz.combate.playtest.loop1220d'
 FLAGS = ['-ansimalloc', '-NoLLM', '-notraceserver', '-NoAnalytics', '-NoSendUnattendedBugReports']
 
 
@@ -81,7 +81,7 @@ def prepare(folder):
     with (folder / 'unreal/Config/DefaultEngine.ini').open('a') as config:
         config.write(f'\n[/Script/MacTargetPlatform.XcodeProjectSettings]\nBundleIdentifier={IDENTITY}\n')
     with (folder / 'unreal/Config/DefaultGame.ini').open('a') as config:
-        config.write('\n[/Script/EngineSettings.GeneralProjectSettings]\nProjectDisplayedTitle=Combate Loop Review C\n')
+        config.write('\n[/Script/EngineSettings.GeneralProjectSettings]\nProjectDisplayedTitle=Combate Loop Review D\n')
     inputs['unreal/Config/DefaultEngine.ini'] = sha(folder / 'unreal/Config/DefaultEngine.ini')
     inputs['unreal/Config/DefaultGame.ini'] = sha(folder / 'unreal/Config/DefaultGame.ini')
     inputs['unreal/Intermediate/FightClub/support_mesh.h'] = sha(support)

@@ -2,6 +2,7 @@
 #include "CombatDrill.h"
 #include "FighterExpression.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -345,6 +346,7 @@ void FRingsideState::ResumeDisplay() {
     if(GEngine&&GEngine->GetMaxFPS()==BackgroundLimit) GEngine->SetMaxFPS(ForegroundLimit);
     FViewport::SetGameRenderingEnabled(true);
     DrawingSuspended=false;
+    PoseHistory={};
     Dirty=true;
 }
 
@@ -441,7 +443,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     }
     for(auto Cue:Session.sounds) Audio->PlayCue(Cue);
     Session.sounds.clear();
-    Present(DeltaSeconds,Steps||State.Dirty);
+    Present(DeltaSeconds,Steps||State.Dirty,Steps);
     State.Dirty=false;
     if(State.Capture&&Session.game.panel==fl::Stepping) {
         State.Capture=false;
@@ -545,17 +547,23 @@ void FClipReel::Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSecond
     Lens.vertical=unit(cross(Lens.axis,Lens.ray));
 }
 
-void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
+void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
     auto& State=*Match;
     const auto& Game=State.Session.game;
     const auto& Fight=Game.displayed();
-    Refresh|=State.Inspect(GetActorTransform());
+    const bool Scanned=State.Inspect(GetActorTransform());
     if(Game.resets!=State.Resets) {
         State.Display.distance=0;
         State.Resets=Game.resets;
         State.Floor.Frame=-1;
     }
-    if(Refresh) {
+    if(Refresh||Scanned) {
+        const bool Cut=!State.PoseHistory.Advance(Game,Steps)||State.Display.distance==0;
+        if(Cut) {
+            auto* Player=Cast<APlayerController>(GetController());
+            if(Player&&Player->PlayerCameraManager) Player->PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
+        const auto Teleport=Cut||Scanned?ETeleportType::TeleportPhysics:ETeleportType::None;
         const int32 First=Fight.player[0].id,Second=Fight.player[1].id;
         const int32 Opponent=Second+(First==Second?2:0);
         for(int32 Index=0;Index<4;++Index) {
@@ -568,8 +576,8 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
                 return Game.past(Back);
             });
         };
-        State.Skeleton[First].Present(Fight,0,true,Tension(0));
-        State.Skeleton[Opponent].Present(Fight,1,true,Tension(1));
+        State.Skeleton[First].Present(Fight,0,true,Tension(0),Teleport);
+        State.Skeleton[Opponent].Present(Fight,1,true,Tension(1),Teleport);
         State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
     Backdrop->SetVisibility(!Game.view.clay);

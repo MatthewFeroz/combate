@@ -123,8 +123,10 @@ void ARingsideArena::ConnectionChanged(EInputDeviceConnectionState State,FPlatfo
 
 void FRingsideState::Blur() {
     Dragging=Panning=Seeking=false;
+    Hud.mouse={-1,-1};
     for(int Slot=0;Slot<2;++Slot) {
         Keyboard[Slot]=Stick[Slot]=Buttons[Slot]=0;
+        TriggerGuard[Slot]=false;
         Axes[Slot]=FVector2f::ZeroVector;
     }
     Session.sample(0,0);
@@ -135,6 +137,7 @@ void FRingsideState::Blur() {
 uint16 FRingsideState::Keys(int32 Slot) const {
     int32 Pad=Slot^int(Session.game.padSwap);
     uint16 Digital=Keyboard[Slot]|Buttons[Pad];
+    if(TriggerGuard[Pad]) Digital|=fl::Guard;
     return Digital|((Digital&fl::directions)?Stick[Pad]&fl::directions:Stick[Pad]);
 }
 
@@ -181,10 +184,13 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
 }
 
 void FRingsideState::Pointer(UGameViewportClient* Client) {
-    FVector2D Mouse,Size;
-    if(!Client||!Client->GetMousePosition(Mouse)) return;
-    Client->GetViewportSize(Size);
-    if(Size.X<=0||Size.Y<=0) return;
+    FVector2D Mouse,Size(0,0);
+    if(Client) Client->GetViewportSize(Size);
+    if(!Client||!Client->GetMousePosition(Mouse)||Mouse.X<0||Mouse.Y<0||Mouse.X>=Size.X||Mouse.Y>=Size.Y) {
+        Hud.mouse={-1,-1};
+        Dragging=Panning=Seeking=false;
+        return;
+    }
     auto Previous=Hud.mouse;
     Hud.mouse={float(Mouse.X/Size.X*Display.ui.width),float(Mouse.Y/Size.Y*Display.ui.height)};
     if(Session.game.panel==fl::Studio) {
@@ -212,6 +218,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     bool InMenu=Game.panel!=fl::Play&&Game.panel!=fl::Stepping;
     auto Key=Args.Key;
     if(Key==EKeys::LeftMouseButton||Key==EKeys::RightMouseButton) {
+        if(Hud.mouse.x<0) return true;
         bool Left=Key==EKeys::LeftMouseButton;
         auto Item=Hud.pick(Hud.mouse);
         if(Game.panel==fl::Studio&&!Left) {
@@ -290,11 +297,11 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     else if(Key==EKeys::Gamepad_RightThumbstick) Action=Menu::OpenCapture;
     else if(Key==EKeys::Gamepad_Special_Right) Action=Menu::Pause;
     else if(Key==EKeys::Gamepad_Special_Left) Action=Menu::Reset;
+    else if(Key==EKeys::Gamepad_RightTrigger) TriggerGuard[Slot]=Down;
     else {
         static const FKey Pad[]={EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right,EKeys::Gamepad_DPad_Up,EKeys::Gamepad_DPad_Down,
             EKeys::Gamepad_RightShoulder,EKeys::Gamepad_LeftTrigger,EKeys::Gamepad_FaceButton_Left,EKeys::Gamepad_FaceButton_Top,
             EKeys::Gamepad_FaceButton_Bottom,EKeys::Gamepad_FaceButton_Right,EKeys::Gamepad_LeftShoulder};
-        if(Key==EKeys::Gamepad_RightTrigger) Key=EKeys::Gamepad_RightShoulder;
         int Bit=0;
         while(Bit<11&&Pad[Bit]!=Key) ++Bit;
         if(Bit==11) return false;

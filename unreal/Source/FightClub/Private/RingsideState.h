@@ -42,6 +42,23 @@ struct FClipReel {
     void Follow(fl::Camera& Lens,const fl::Fight& Fight,float DeltaSeconds);
 };
 
+struct FFightPoseHistory {
+    int32 Tick=-1;
+    uint32 Revision=0;
+    bool Reviewing=false;
+    bool Advance(const fl::Game& Game,int32 Steps) {
+        const bool Review=Game.panel==fl::Studio;
+        const int32 Next=Review?Game.studio.position:Game.fight.frame;
+        const uint32 Source=Review?Game.studio.revision:Game.resets;
+        const bool Continuous=Tick>=0&&Review==Reviewing&&Revision==Source&&
+            Next>=Tick&&Next-Tick<=FMath::Max(1,Steps);
+        Tick=Next;
+        Revision=Source;
+        Reviewing=Review;
+        return Continuous;
+    }
+};
+
 struct FRingsideState {
     fl::CombatSession Session;
     FExchangeLibrary Captures;
@@ -59,6 +76,7 @@ struct FRingsideState {
     fl::Presentation Display{};
     fl::Hud Hud;
     FFighterSkeleton Skeleton[4];
+    FFightPoseHistory PoseHistory;
     uint32 Resets=0;
     int32 DrillWarmup=0;
     float Elapsed=0;
@@ -69,6 +87,7 @@ struct FRingsideState {
     void ResumeDisplay();
     int32 Devices[2]={-1,-1};
     uint16 Keyboard[2]{},Buttons[2]{},Stick[2]{};
+    bool TriggerGuard[2]{};
     FVector2f Axes[2]{};
 #if WITH_EDITOR
     void MeasureContacts(const FTransform& Stage);

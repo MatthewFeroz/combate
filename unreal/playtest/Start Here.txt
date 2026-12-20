@@ -1,4 +1,4 @@
-COMBATE    /    FIGHT LOOP REVIEW C    /    20 DEC 2026
+COMBATE    /    FIGHT LOOP REVIEW D    /    20 DEC 2026
 Private Mac playtest    •    Apple silicon    •    macOS 14 or later
 
 Open Combate Playtest.app in Finder. Keep this copy local. It has a local
@@ -19,11 +19,12 @@ both fighters at full health. Damage and injury numbers show each hit.
 Health and injuries reset immediately. Stamina, hit stun and guard breaks
 still apply. T keeps the choice. F6 turns it off with a fresh drill.
 On a pad, pause and go right to Training Tools, then up to Infinite HP.
+Press A on Xbox or Cross on PlayStation to confirm.
 Leaving training for fighter select, the title or a match turns it off.
 
 In solo training, 4 cycles through a close view of the pair, each fighter
 and the match view. In a close view use the arrow keys to turn and tilt,
-- and = to zoom and R to recenter. Fights track the action automatically.
+- and = or the wheel to zoom and R to recenter. Fights track automatically.
 
   1   Stand still and tap K. Watch where the body kick lands.
   2   Tap K again against a high guard. Compare the two health bars.
@@ -54,9 +55,13 @@ To follow a throw, close the distance and tap K while KICK is visible.
 The opponent can roll, rise early or move out of reach.
 
 For a quick step, tap a direction, release and press it again as you
-finish recovering. On a stick, return through neutral and push firmly
-the second time. The step costs stamina and needs room. An attack can
-still catch you.
+finish recovering. Push the stick firmly both times in the same
+direction, returning through neutral in between. The step costs
+stamina and needs room. An attack can still catch you.
+
+Hold RT or RB to guard on Xbox, R2 or R1 on PlayStation. If you hold
+both, guard stays up until you release both. You still need time and
+stamina to cover the incoming strike.
 
 Try U then I, or U, U, I. Release each button between taps. DMG is the
 last hit. COMBO adds hits during uninterrupted stun. STRING adds damage
@@ -88,6 +93,10 @@ comma and period to step, Space to play and N for the next event.
 A and D turn the camera. W and S tilt it. Use Q and Z to raise and
 lower the view, - and = to zoom, and R to recenter. Press G to show
 the selected .cmb replay in Finder or Esc to go back.
+In the inspector, the white text shows each fighter's action and age
+in ticks. The gold input is the command you pressed. For example, a jab
+button during Grappler's clinch can start a foot sweep. The bottom line
+shows the last event. The bar shows timing, including freezes on impact.
 The replay records the fight and inputs. It does not record your screen
 or microphone. Saves stay in this playtest's separate library.
 

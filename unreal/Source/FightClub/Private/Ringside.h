@@ -60,7 +60,7 @@ public:
     UMaterialInterface* GetOverlay() const { return Overlay; }
 
 private:
-    void Present(float DeltaSeconds,bool Refresh);
+    void Present(float DeltaSeconds,bool Refresh,int32 Steps=1);
     void Film();
     void ConnectionChanged(EInputDeviceConnectionState State,FPlatformUserId User,FInputDeviceId Device);
     UPROPERTY() TObjectPtr<UFightAudio> Audio;

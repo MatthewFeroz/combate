@@ -184,7 +184,7 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
     return Ready&&!Shared.IsEmpty();
 }
 
-void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render,float Tension) {
+void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render,float Tension,ETeleportType Teleport) {
     if(!Body.IsValid()||!Face.IsValid()) return;
     const auto& Player=Fight.player[Slot];
     const auto& Rig=Fight.rigs[Player.id];
@@ -345,11 +345,15 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot,bool Render,flo
             Parent=Target;
         }
     }
-    Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
+    Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,Teleport);
     Drive(*Body.Get(),Local);
     if(Garment) Garment->Fit(*this,Fight,Slot,Render);
     const auto Posed=Body->GetBoneSpaceTransformsView();
     for(const auto& Pair:Shared) FaceLocal[Pair.Key]=Posed[Pair.Value];
     Drive(*Face.Get(),FaceLocal,&Fight,Slot,Tension);
+    if(Render&&Teleport==ETeleportType::TeleportPhysics) {
+        Body->ClearMotionVector();
+        Face->ClearMotionVector();
+    }
     Soak(Fight,Slot);
 }

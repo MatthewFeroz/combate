@@ -90,6 +90,38 @@ Phase displayPhase(const Fight &fight,int index) {
     if(fighter.stun&&(fight.last.result==Broken||(other.active&&other.thrownBy!=Idle))) return Return;
     return fighter.visiblePhase();
 }
+std::string actionCaption(const Fight &fight,int index) {
+    const auto &pin=fight.pin;
+    const auto &tie=fight.tie;
+    const auto &f=fight.player[index];
+    if(pin.owner>=0) {
+        bool top=pin.owner==index;
+        if(pin.escaping) return text("Pin / %s / %d",fight.last.result==Broken?"Escape":"Release",pin.releasing);
+        if(pin.lane) {
+            const char *post=pin.postHeld(f)?"Posting":pin.posted||f.balance<Pin::postCost?"No post":"Defend";
+            return text("Bridge / %s / %d",top?post:"Escape attempt",pin.bridgeAge);
+        }
+        const char *upper=pin.age<Pin::entry?"Entry":pin.pressure>.5f?"Pressure":"Top";
+        return text("Pin / %s / %d",top?upper:"Bottom",pin.age);
+    }
+    if(tie.owner>=0) {
+        const char *role=tie.owner!=index?"Held":tie.move==Clinch?"Grip":"Attack";
+        return text("%s / %s / %d",moves[tie.move].name,role,tie.age);
+    }
+    auto phase=displayPhase(fight,index);
+    const char *name=f.guardStun?"Block stun":phases[phase];
+    if(f.move==Idle) return name;
+    if(f.connected&&f.contactAge>=0&&(phase==Windup||phase==Live)) {
+        name=f.contactAge>=f.stateAge-1?"Deflected":"Follow-through";
+        for(const auto *hit:{&fight.lastContact,&fight.trade}) {
+            int elapsed=fight.frame-hit->frame;
+            if(hit->attacker!=index||hit->move!=f.move||elapsed<1||elapsed>f.stateAge) continue;
+            if(hit->result==Hit||hit->result==Blocked||hit->result==Counter||hit->result==Crushed||hit->result==Knockout||hit->result==Clash)
+                name=elapsed==1?results[hit->result]:"Follow-through";
+        }
+    }
+    return text("%s / %s / %d",moves[f.move].name,name,f.stateAge);
+}
 Color tickColor(const Fight &before,const Fight &after,int index) {
     if(before.freeze) return bone;
     const Fighter &prior=before.player[index],&fighter=after.player[index];
@@ -210,16 +242,12 @@ void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
         }
         if(!game.training()) continue;
         bool bot=index&&game.dummy!=Manual;
-        std::string state=fight.tie.owner>=0?"Clinch":fighter.guardStun?"Block stun":phases[displayPhase(fight,index)];
-        const auto &pin=fight.pin;
-        if(pin.owner>=0) {
-            if(pin.escaping) state=fight.last.result==Broken?"Escape":"Release";
-            else if(pin.owner==index) state=pin.age<Pin::entry?"Pin entry":pin.pressure>.5f?"Pressure":"Top";
-            else state=pin.lane?"Bridge":pin.age<Pin::entry?"Down":"Pinned";
-        } else if(fighter.move!=Idle) state=text("%s   %s  %02d",moves[fighter.move].name,state.c_str(),fighter.stateAge);
-        else if(fighter.phase()==Free&&body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
-        else if(bot&&fighter.phase()==Free) state="CPU";
-        else if(game.pad[index]&&fighter.phase()==Free) state="Gamepad";
+        std::string state=actionCaption(fight,index);
+        if(fight.pin.owner<0&&fight.tie.owner<0&&fighter.phase()==Free) {
+            if(body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
+            else if(bot) state="CPU";
+            else if(game.pad[index]) state="Gamepad";
+        }
         ui.label(caps(state),outer,82,10.5f,quiet,Normal,index?1.f:0.f,1.6f);
         std::string note=site!=SiteCount?effect(fighter,site):text("%.0f KG   %.0f CM",fighter.stats().kg,fighter.stats().height*100);
         ui.label(caps(note),inner,82,10.5f,quiet,Normal,index?0.f:1.f,1.6f);
@@ -683,7 +711,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
         {"Lead hook",Jab,"Back + ","Back + X / Square"},{"Low kick",Low,"","A  /  Cross"},{"Body kick",Kick,"","B  /  Circle"},
         {"Push kick",Kick,"Fwd + ","Fwd + B / Circle"},{"Short knee",Low,"Back + ","Back + A / Cross"},
         {"Clinch",Throw,"","LB  /  L1"},{"Sasae",Throw,"Back + ","Back + LB / L1"},{"Foot sweep",Throw,"Fwd + ","Fwd + LB / L1"},
-        {"Move / sidestep",Left,"","Stick / D-pad"},{"Guard",Guard,"","RT / RB"},{"Crouch",Duck,"","LT  /  L2"}};
+        {"Move / sidestep",Left,"","Stick / D-pad"},{"Guard",Guard,"","RT or RB  /  R2 or R1"},{"Crouch",Duck,"","LT  /  L2"}};
     for(int row=0;row<int(std::size(rows));row++) {
         float baseline=top+120+23*row;
         ui.rect(left,baseline-18,row<Clinch?1012:570,1,fade(hair,.6f));
@@ -713,7 +741,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     ui.label("0   Fight studio     T   Reset     Q   Swap     [  ]   Distance     9   Dummy     C   Record P2",left+134,top+470,15,bone);
     ui.label("E   Volumes     X   Slow     , / .   Back / step     Esc   Resume     7   Study     8   Frame meter",left+134,top+504,15,bone);
     ui.label("CAMERA",left,top+538,10.5f,ash,Normal,0,2.2f);
-    ui.label("4   Orbit: pair / P1 / P2      Drag   Rotate      Wheel   Zoom      5   Clay      6   Stop on impact",left+134,top+538,15,bone);
+    ui.label("4   Pair / P1 / P2     Solo arrows   Turn     R   Recenter     - / =   Zoom     5   Clay     6   Stop on impact",left+134,top+538,15,bone);
     ui.label("SYSTEM",left,top+572,10.5f,ash,Normal,0,2.2f);
     ui.label("1 / 2 / 3   Training / Versus / CPU      P   Swap pads      Z   Hide HUD      O   Sound      Esc / Start   Pause",left+134,top+572,15,bone);
     ui.label("Pad:  A   Confirm     B   Cancel     Select   Reset     Start   Pause         /         H   Return",left+506,top+604,13,ash,Normal,.5f);

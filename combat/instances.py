@@ -35,7 +35,8 @@ def packaged_game(path):
     data = plistlib.loads(info.read_bytes())
     payload = data.get('CombatePayload') if path == app else None
     if payload in ('com.matthewferoz.combate.playtest', 'com.matthewferoz.combate.playtest.loop1220',
-                   'com.matthewferoz.combate.playtest.loop1220b'):
+                   'com.matthewferoz.combate.playtest.loop1220b', 'com.matthewferoz.combate.playtest.loop1220c',
+                   'com.matthewferoz.combate.playtest.loop1220d'):
         path = app = app / 'Contents/Helpers/Combate.app'
         data = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
         if data.get('CFBundleIdentifier') != payload or app.resolve() != app:
