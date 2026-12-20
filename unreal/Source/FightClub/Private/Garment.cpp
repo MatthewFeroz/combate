@@ -13,7 +13,7 @@ struct FGarmentPattern {
     struct FNode {
         FVector3f Rest;
         int32 First,Count,Side;
-        float Free;
+        float Free,Along,Forearm;
     };
     struct FStitch {
         int32 A,B;
@@ -25,6 +25,30 @@ struct FGarmentPattern {
     TArray<int32> Vertex,Node;
     TBitArray<> Draped;
 };
+
+namespace {
+struct FSleeveBend {
+    FVector3f Elbow,Axis,Normal;
+    float Amount;
+
+    FSleeveBend(FVector3f Shoulder,FVector3f Center,FVector3f Wrist):Elbow(Center) {
+        const auto Upper=(Center-Shoulder).GetSafeNormal();
+        const auto Lower=(Wrist-Center).GetSafeNormal();
+        Axis=(Upper+Lower).GetSafeNormal();
+        Normal=Axis^(Lower-Upper).GetSafeNormal();
+        Amount=FMath::SmoothStep(.35f,1.3f,1.f-(Upper|Lower));
+    }
+
+    void Separate(FVector3f& P,const FGarmentPattern::FNode& Node) const {
+        const float Weight=Node.Forearm*Amount;
+        if(Weight<=0) return;
+        const float Across=FMath::Abs((P-Elbow)|Normal);
+        const float Inside=1.f-FMath::SmoothStep(0.f,7.f,Across);
+        const float Gap=Node.Along*.32f+Inside*FMath::Min(0.f,Node.Along);
+        P+=Axis*(FMath::Max(0.f,Gap-((P-Elbow)|Axis))*Weight);
+    }
+};
+}
 
 bool FGarmentPose::Covers(int32 Index) const {
     return Pattern&&Pattern->Draped[Index];
@@ -39,6 +63,11 @@ void FGarmentPose::FSupport::Project(FVector3f& Point,float Weight) const {
 
 void FGarmentPose::Solve(const TArray<FMatrix44f>& Bones,TArray<FVector3f>& Positions) const {
     const auto& Cut=*Pattern;
+    auto Bend=[&](int32 Side) {
+        const auto& Arm=Arms[Side];
+        return FSleeveBend(Arm[0].A,Arm[2].A,Arm[3].A+Arm[3].Line);
+    };
+    const FSleeveBend Folds[]={Bend(0),Bend(1)};
     Positions.SetNumUninitialized(Cut.Nodes.Num());
     for(int32 I=0;I<Cut.Nodes.Num();++I) {
         const auto& V=Cut.Nodes[I];
@@ -47,6 +76,7 @@ void FGarmentPose::Solve(const TArray<FMatrix44f>& Bones,TArray<FVector3f>& Posi
             const auto& W=Cut.Weights[K];
             P+=FVector3f(Bones[W.Bone].TransformPosition(V.Rest))*W.Value;
         }
+        Folds[V.Side].Separate(P,V);
         Positions[I]=P;
     }
     const TArray<FVector3f> Anchor=Positions;
@@ -76,7 +106,10 @@ void FGarmentPose::Solve(const TArray<FMatrix44f>& Bones,TArray<FVector3f>& Posi
             const float Span=Offset.SizeSquared();
             const float Tether=Node.Free*6.f;
             if(Span>Tether*Tether) P=Anchor[I]+Offset*(Tether*FMath::InvSqrt(Span));
-            if(Pass%2) for(const auto& Part:Arms[Node.Side]) Part.Project(P,FMath::Min(1.f,Node.Free*2));
+            if(Pass%2) {
+                Folds[Node.Side].Separate(P,Node);
+                for(const auto& Part:Arms[Node.Side]) Part.Project(P,FMath::Min(1.f,Node.Free*2));
+            }
         }
     }
 }
@@ -90,7 +123,7 @@ void FGarmentPose::Apply(const TArray<FMatrix44f>& Bones,const FTransform3f& Sta
     }
 }
 
-bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
+bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material,const FFighterSkeleton& Actor) {
     auto* Render=Part.GetSkeletalMeshAsset()->GetResourceForRendering();
     if(!Render||Render->LODRenderData.IsEmpty()) return false;
     const auto& LOD=Render->LODRenderData[0];
@@ -101,6 +134,12 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
        !Buffers.PositionVertexBuffer.GetAllowCPUAccess()||!Buffers.StaticMeshVertexBuffer.GetNumTexCoords()||
        Buffers.ColorVertexBuffer.GetNumVertices()!=LOD.GetNumVertices()) return false;
     auto Pattern=MakeShared<FGarmentPattern>();
+    auto RestBend=[&](int32 Side) {
+        const auto& Arm=Actor.Limbs[Side];
+        auto Joint=[&](int32 Bone){return FVector3f(Actor.Rest[Bone].GetLocation());};
+        return FSleeveBend(Joint(Arm.Shoulder),Joint(Arm.Elbow),Joint(Arm.Wrist));
+    };
+    const FSleeveBend Rest[]={RestBend(0),RestBend(1)};
     Pattern->Draped.Init(false,LOD.GetNumVertices());
     TMap<FIntVector,int32> Weld;
     TSet<FIntPoint> Seen;
@@ -129,7 +168,10 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
                 const float Shoulder=FMath::SmoothStep(133.f,141.f,P.Z)*(1-FMath::SmoothStep(18.f,24.f,Lateral));
                 Free*=1-Shoulder;
                 if(Lateral>31) Free=1-.92f*FMath::SmoothStep(40.f,46.f,Lateral);
-                Pattern->Nodes.Add({P,Start,Pattern->Weights.Num()-Start,P.X<0?1:0,Free});
+                const int32 Side=P.X<0?1:0;
+                const float Station=(P-Rest[Side].Elbow)|Rest[Side].Axis;
+                const float Forearm=FMath::SmoothStep(-3.f,2.f,Station)*(1.f-FMath::SmoothStep(10.f,18.f,Station))*Free;
+                Pattern->Nodes.Add({P,Start,Pattern->Weights.Num()-Start,Side,Free,Station,Forearm});
             }
             Pattern->Vertex.Add(I);
             Pattern->Draped[I]=true;

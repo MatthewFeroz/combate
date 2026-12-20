@@ -10,6 +10,7 @@ public class FightClub : ModuleRules
         bUseUnity = false;
         PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ApplicationCore", "AudioMixer", "ProceduralMeshComponent", "AnimationCore", "RigLogicModule", "HairStrandsCore" });
         if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("GeometryCore");
+        if (Target.Platform == UnrealTargetPlatform.Mac && !Target.bBuildEditor) PrivateDependencyModuleNames.Add("SlateCore");
         string ProjectRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../.."));
         string Generated = Path.Combine(ProjectRoot, "Intermediate", "FightClub");
         if (!File.Exists(Path.Combine(Generated, "support_mesh.h")))

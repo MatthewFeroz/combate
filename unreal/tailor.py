@@ -250,7 +250,7 @@ def jacket(kit, top, gi):
         p[~top, 1] += (.049*(y-2)*smooth(102, 78, z))[~top]
         p[~top, 2] += (smooth(83, 73, z)*(.8 + 3.6*smooth(14, 22, ax)))[~top]
         color[(z < 75) & ~top] = black
-        color[(z >= 75) & (z < 76.3) & ~top] = gold
+        color[(z >= 75) & (z < 76.4) & ~top] = gold
     return color
 
 

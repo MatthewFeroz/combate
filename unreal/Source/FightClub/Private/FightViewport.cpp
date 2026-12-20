@@ -9,6 +9,87 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+#if PLATFORM_MAC && !WITH_EDITOR
+#include "GenericPlatform/GenericWindow.h"
+#include "Mac/CocoaThread.h"
+#include "Misc/ScopeLock.h"
+#include "Widgets/SWindow.h"
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSWindow.h>
+
+struct FMatchPointer {
+    struct FPoint {
+        FVector2D Unit;
+        double Time;
+        bool Left,Down;
+    };
+    FCriticalSection Lock;
+    TArray<FPoint,TInlineAllocator<8>> Edges;
+    TOptional<FVector2D> Held;
+    id Monitor=nil;
+
+    explicit FMatchPointer(void* Handle) {
+        MainThreadCall(^{
+            const auto Mask=NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskLeftMouseDragged|
+                NSEventMaskRightMouseDown|NSEventMaskRightMouseUp|NSEventMaskRightMouseDragged;
+            Monitor=[NSEvent addLocalMonitorForEventsMatchingMask:Mask handler:^NSEvent*(NSEvent* Event) {
+                if(Event.window!=Handle||!Event.window.keyWindow) return Event;
+                NSView* View=Event.window.contentView;
+                const auto Bounds=View.bounds;
+                if(NSIsEmptyRect(Bounds)) return Event;
+                const auto P=[View convertPoint:Event.locationInWindow fromView:nil];
+                const double Y=(P.y-NSMinY(Bounds))/NSHeight(Bounds);
+                const FVector2D Unit((P.x-NSMinX(Bounds))/NSWidth(Bounds),View.flipped?Y:1.-Y);
+                const bool Down=Event.type==NSEventTypeLeftMouseDown||Event.type==NSEventTypeRightMouseDown;
+                const bool Up=Event.type==NSEventTypeLeftMouseUp||Event.type==NSEventTypeRightMouseUp;
+                Record(Unit,Event.buttonNumber==0,Down,Up);
+                return Event;
+            }];
+        });
+    }
+
+    ~FMatchPointer() {
+        MainThreadCall(^{ if(Monitor) [NSEvent removeMonitor:Monitor]; });
+    }
+
+    void Record(FVector2D Unit,bool Left,bool Down,bool Up) {
+        FScopeLock Guard(&Lock);
+        if(Down||Up) {
+            if(Edges.Num()>=32) Edges.Reset();
+            Edges.Add(FPoint{Unit,FPlatformTime::Seconds(),Left,Down});
+        }
+        Held=Unit;
+    }
+
+    void Clear() {
+        FScopeLock Guard(&Lock);
+        Edges.Reset();
+        Held.Reset();
+    }
+
+    bool Position(const FInputKeyEventArgs* Button,bool Drag,FVector2D& Unit) {
+        FScopeLock Guard(&Lock);
+        if(!Button) {
+            if(!Drag||!Held.IsSet()) return false;
+            Unit=Edges.IsEmpty()?Held.GetValue():Edges[0].Unit;
+            return true;
+        }
+        const bool Left=Button->Key==EKeys::LeftMouseButton;
+        const bool Down=Button->Event!=IE_Released;
+        const double Now=FPlatformTime::Seconds();
+        for(int32 I=0;I<Edges.Num();++I) {
+            const FPoint& Edge=Edges[I];
+            if(Edge.Left!=Left||Edge.Down!=Down||Now-Edge.Time>.5) continue;
+            Unit=Edge.Unit;
+            Edges.RemoveAt(0,I+1,EAllowShrinking::No);
+            if(!Down&&Edges.IsEmpty()) Held.Reset();
+            return true;
+        }
+        return false;
+    }
+};
+#endif
+
 namespace {
 using Menu=fl::Menu;
 FRingsideState* FindFight(UWorld* World) {
@@ -99,7 +180,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
 
 bool UFightViewport::InputKey(const FInputKeyEventArgs& Args) {
     auto* State=FindFight(GetWorld());
-    if(State&&(Args.Key==EKeys::LeftMouseButton||Args.Key==EKeys::RightMouseButton)) State->Pointer(this);
+    if(State&&(Args.Key==EKeys::LeftMouseButton||Args.Key==EKeys::RightMouseButton)) State->Pointer(this,&Args);
     return (State&&State->Input(Args))||Super::InputKey(Args);
 }
 
@@ -122,6 +203,9 @@ void ARingsideArena::ConnectionChanged(EInputDeviceConnectionState State,FPlatfo
 }
 
 void FRingsideState::Blur() {
+#if PLATFORM_MAC && !WITH_EDITOR
+    if(WindowPointer) WindowPointer->Clear();
+#endif
     Dragging=Panning=Seeking=false;
     Hud.mouse={-1,-1};
     for(int Slot=0;Slot<2;++Slot) {
@@ -183,10 +267,22 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
     Dirty=true;
 }
 
-void FRingsideState::Pointer(UGameViewportClient* Client) {
+void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArgs* Button) {
     FVector2D Mouse,Size(0,0);
     if(Client) Client->GetViewportSize(Size);
-    if(!Client||!Client->GetMousePosition(Mouse)||Mouse.X<0||Mouse.Y<0||Mouse.X>=Size.X||Mouse.Y>=Size.Y) {
+    bool Valid=Client&&Client->GetMousePosition(Mouse);
+#if PLATFORM_MAC && !WITH_EDITOR
+    if(Client&&!WindowPointer&&!FApp::IsUnattended()&&!FParse::Param(FCommandLine::Get(),TEXT("ViewportPointer"))) {
+        if(auto Window=Client->GetWindow()) if(auto Native=Window->GetNativeWindow())
+            if(void* Handle=Native->GetOSWindowHandle()) WindowPointer=MakeShared<FMatchPointer>(Handle);
+    }
+    FVector2D Unit;
+    if(WindowPointer&&WindowPointer->Position(Button,Dragging||Panning||Seeking,Unit)) {
+        Mouse=Unit*Size;
+        Valid=true;
+    }
+#endif
+    if(!Valid||Size.X<=0||Size.Y<=0||Mouse.X<0||Mouse.Y<0||Mouse.X>=Size.X||Mouse.Y>=Size.Y) {
         Hud.mouse={-1,-1};
         Dragging=Panning=Seeking=false;
         return;

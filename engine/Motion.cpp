@@ -299,6 +299,15 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
             float twist=std::atan2(dot(axis,cross(from,to)),dot(from,to));
             swing=mix(swing,hip+ankle,fighter.lowAngle);
             pole=mix(pole,turnAround(axis,twist*fold)*from,fighter.lowAngle*motion.lift);
+            if(fighter.move==Round&&fighter.connected&&fold<1&&other.doll.active&&other.doll.ground>Doll::rollLimit) {
+                float gather=ramp(Doll::rollLimit,bracePlant,other.doll.ground)*(1-ramp(rearPlant,riseTime,other.doll.ground));
+                float pull=gather*(1-sq(1-sat(fold/.28f)))*(1-ramp(.32f,1,fold));
+                Vec thigh=unit(fighter.contactKnee);
+                thigh.y*=1-ramp(.25f,.8f,std::abs(dot(thigh,inside)));
+                Basis withdraw=align(thigh,thigh-forward*(.24f*pull));
+                swing=hip+withdraw*(swing-hip);
+                pole=withdraw*pole;
+            }
         } else {
             float load=(1-ramp(.24f,.79f,motion.turn))*fighter.lowAngle;
             Vec chamber=hip+(forward*.215f-inside*.41f-up*.65f)*span;

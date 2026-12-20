@@ -18,9 +18,11 @@ constexpr int directions=Left|Right|Far|Near;
 uint16_t stickCommand(float x,float y,uint16_t previous);
 Vec movementInput(uint16_t keys,Vec axis);
 struct Footwork {
+    static constexpr int longHold=8;
     int direction=0,held=0,window=0,burst=0;
     bool firm=false;
     void read(uint16_t keys,float balance);
+    void rejectBurst() {held=longHold; burst=0; firm=false;}
 };
 enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Sasae, Clinch, FootSweep, ShoulderThrow, MoveCount };
 enum Height { High, Mid, LowLine, Grab };
@@ -388,7 +390,7 @@ struct Fight {
     void tick(uint16_t first,uint16_t second);
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }
-    Pose animate(int index,float fraction) const;
+    Pose animate(int index,float fraction,float priorCover=1) const;
     void shoulderGrip(const Pose (&previous)[2],float age);
     void holdArms(int index,const Pose &prior,const Pose &opponent);
     void fitGrip(int index,const Pose &prior,float time);

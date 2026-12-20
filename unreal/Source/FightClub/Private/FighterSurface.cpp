@@ -6,6 +6,40 @@
 #include "GroomComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+
+namespace {
+bool InShortsTrimRow(float X,float Z) {
+    if(Z<76.3f||Z>81.f) return false;
+    const float Rise=.8f+3.6f*FMath::SmoothStep(14.f,22.f,FMath::Abs(X)/1.065f);
+    auto Height=[&](float Cut){return Cut+Rise*FMath::SmoothStep(0.f,10.f,83.f-Cut);};
+    return Z>=Height(76.3f)&&Z<Height(76.4f);
+}
+
+void FinishShortsTrim(USkeletalMeshComponent& Part) {
+    const auto* Render=Part.GetSkeletalMeshAsset()->GetResourceForRendering();
+    if(!Render||Render->LODRenderData.IsEmpty()) return;
+    const auto& Buffers=Render->LODRenderData[0].StaticVertexBuffers;
+    const auto& Positions=Buffers.PositionVertexBuffer;
+    const auto& Colors=Buffers.ColorVertexBuffer;
+    if(!Positions.GetAllowCPUAccess()||!Colors.GetAllowCPUAccess()||!Colors.GetVertexData()||
+       Colors.GetNumVertices()!=Positions.GetNumVertices()) return;
+    const FColor Gold(145,41,4,135);
+    TArray<FColor> Updated;
+    int32 Changes=0;
+    for(uint32 I=0;I<Colors.GetNumVertices();++I) {
+        const auto& P=Positions.VertexPosition(I);
+        if(!InShortsTrimRow(P.X,P.Z)||Colors.VertexColor(I)==Gold) continue;
+        if(Updated.IsEmpty()) Updated.Append(static_cast<const FColor*>(Colors.GetVertexData()),Colors.GetNumVertices());
+        Updated[I]=Gold;
+        ++Changes;
+    }
+    if(Changes) {
+        Part.SetVertexColorOverride(0,Updated);
+        UE_LOG(LogTemp,Display,TEXT("Combate shorts trim %d colors"),Changes);
+    }
+}
+}
 
 bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
     Actor.SetActorEnableCollision(false);
@@ -51,6 +85,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         UE_LOG(LogTemp,Error,TEXT("Missing fight gear %s"),*OutfitPath);
         return false;
     }
+    if(!Bind(*Body.Get(),*Face.Get(),*Gear)) return false;
     bool Dressed=false;
     for(auto* Part:Parts) {
         if(Part==Body.Get()||Part==Face.Get()||!Part->GetSkeletalMeshAsset()) continue;
@@ -62,6 +97,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
             Fabric->SetScalarParameterValue(TEXT("Kit"),Kit);
         }
         Part->SetForcedLOD(1);
+        if(Name==TEXT("Fighter02")) FinishShortsTrim(*Part);
         UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
         int32 Drape=Part->GetMaterialIndex(TEXT("Drape"));
@@ -71,7 +107,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         }
         if(Drape!=INDEX_NONE) {
             Garment=MakeShared<FFightGarment>();
-            if(!Garment->Bind(*Part,Drape)) {
+            if(!Garment->Bind(*Part,Drape,*this)) {
                 UE_LOG(LogTemp,Error,TEXT("Could not bind the draped panels of %s"),*OutfitPath);
                 return false;
             }
@@ -95,7 +131,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         if(Garment&&Garment->Source.Get()==Part) Garment->Cloth->SetOverlayMaterial(Layer);
         Fluids.Add(Layer);
     }
-    return Dressed&&Bind(*Body.Get(),*Face.Get(),*Gear);
+    return Dressed;
 }
 
 void FFighterSkeleton::Soak(const fl::Fight& Fight,int32 Slot) {

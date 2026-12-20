@@ -1,4 +1,4 @@
-COMBATE    /    FIGHT LOOP REVIEW D    /    20 DEC 2026
+COMBATE    /    FIGHT LOOP REVIEW E    /    20 DEC 2026
 Private Mac playtest    •    Apple silicon    •    macOS 14 or later
 
 Open Combate Playtest.app in Finder. Keep this copy local. It has a local
@@ -54,10 +54,11 @@ Before a pin, W or S alone rolls on landing. A or D speeds up your rise.
 To follow a throw, close the distance and tap K while KICK is visible.
 The opponent can roll, rise early or move out of reach.
 
-For a quick step, tap a direction, release and press it again as you
-finish recovering. Push the stick firmly both times in the same
-direction, returning through neutral in between. The step costs
-stamina and needs room. An attack can still catch you.
+Once you can move, tap a direction twice for a quick step. Hold the
+second tap to go farther. On a stick, push firmly both times and
+return through neutral in between. You need 12 stamina to start
+and spend 4. At the edge, circle with W or S or step in. Pushing
+straight into the edge won't spend stamina. You can still get hit.
 
 Hold RT or RB to guard on Xbox, R2 or R1 on PlayStation. If you hold
 both, guard stays up until you release both. You still need time and

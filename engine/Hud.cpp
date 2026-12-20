@@ -246,6 +246,7 @@ void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
         if(fight.pin.owner<0&&fight.tie.owner<0&&fighter.phase()==Free) {
             if(body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
             else if(bot) state="CPU";
+            else if(length2(fighter.pos)>=sq(ringRadius-.01f)) state="Edge  /  Circle or step in";
             else if(game.pad[index]) state="Gamepad";
         }
         ui.label(caps(state),outer,82,10.5f,quiet,Normal,index?1.f:0.f,1.6f);
@@ -699,6 +700,7 @@ void guides(Presentation &renderer,const Game &game) {
 void manual(Canvas &ui,const Game &game,const Hud &hud) {
     float left=ui.width*.5f-506,top=ui.height*.5f-301;
     ui.label("CONTROLS",left,top+39,28,bone,Light,0,8);
+    ui.label("Quick step    Tap a direction twice after recovery. Hold the second tap to travel farther.",left,top+64,14,ash);
     auto jab=keyName(game.layout(0),Jab),cross=keyName(game.layout(0),Cross);
     ui.label(text("Jab, jab, cross       %s   %s   %s",jab,jab,cross),left+506,top+36,16,bone,Normal,.5f);
     ui.label(game.twoPlayers?"2 PLAYERS":"1 PLAYER",left+1012,top+36,10.5f,ash,Normal,1,2.6f);

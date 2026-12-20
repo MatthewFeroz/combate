@@ -57,13 +57,35 @@ static void travel(int slot,bool swap,int key,bool wall,int hold) {
         tick(fight,slot,0);
     }
     Vec start=p.pos;
+    bool stopped=wall&&key==(slot?Right:Left);
     for(int i=0;i<14;i++) {
         tick(fight,slot,i==0||(i>=2&&i<2+hold)?key:0);
-        if(i==2) assert(p.footwork.burst==10&&p.balance==96);
+        if(stopped) assert(!p.footwork.burst&&p.balance==100&&!p.regen);
+        else if(i==2) assert(p.footwork.burst==10&&p.balance==96);
         if(i==3&&hold==1&&!wall) assert(!p.footwork.burst&&length(p.velocity)>0);
     }
     printf("rig%d slot%d dir%d wall%d hold%d dx%.1f dz%.1f mm\n",p.id,slot,key,wall,hold,
            (p.pos.x-start.x)*1000,(p.pos.z-start.z)*1000);
+}
+
+static void edgeEscape(int slot,bool swap) {
+    Fight fight;
+    fight.reset(rigs,1.57f,swap);
+    auto &p=fight.player[slot];
+    int back=slot?Right:Left;
+    for(int i=0;i<240;i++) tick(fight,slot,back);
+    tick(fight,slot,0);
+    p.balance=12;
+    p.regen=18;
+    for(int key:{back,0,back,0}) tick(fight,slot,key);
+    assert(p.balance==12&&p.regen==14&&!p.footwork.window);
+    Vec start=p.pos;
+    tick(fight,slot,Near);
+    tick(fight,slot,0);
+    tick(fight,slot,Near);
+    assert(p.balance==8&&p.regen==23&&p.footwork.burst==10);
+    for(int i=0;i<9;i++) tick(fight,slot,Near);
+    assert(length(p.pos-start)>.1f);
 }
 
 static void push(int slot,bool swap,Result expected) {
@@ -134,9 +156,10 @@ int main() {
     }
     commands();
     for(int slot:{0,1}) for(bool swap:{false,true}) {
+        edgeEscape(slot,swap);
         for(int key:{slot?int(Right):int(Left),int(Near),int(Far)}) {
             for(int hold:{1,10}) travel(slot,swap,key,false,hold);
-            travel(slot,swap,key,true,10);
+            for(int hold:{1,10}) travel(slot,swap,key,true,hold);
         }
         for(auto outcome:{Hit,Blocked,Miss}) push(slot,swap,outcome);
     }

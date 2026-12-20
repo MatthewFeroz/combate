@@ -97,6 +97,9 @@ struct FRingsideState {
     uint16 Keys(int32 Slot) const;
     void Dispatch(fl::Menu Action,int32 Back=1);
     bool Input(const FInputKeyEventArgs& Args);
-    void Pointer(UGameViewportClient* Client);
+#if PLATFORM_MAC && !WITH_EDITOR
+    TSharedPtr<struct FMatchPointer> WindowPointer;
+#endif
+    void Pointer(UGameViewportClient* Client,const FInputKeyEventArgs* Button=nullptr);
     void Blur();
 };
