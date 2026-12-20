@@ -280,6 +280,9 @@ struct Fighter {
     }
     const Athlete &stats() const { return athletes[id]; }
     bool downKick() const {return (move==Chop||move==Round)&&lowAngle>0;}
+    bool trackingBodyKick(const Fighter &other) const {
+        return move==Idle&&!doll.active&&other.move==Round&&!other.downKick()&&other.stateAge>=3;
+    }
     bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
     int start(Move action) const {

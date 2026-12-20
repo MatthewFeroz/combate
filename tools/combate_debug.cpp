@@ -109,6 +109,23 @@ bool test(const Rig (&rigs)[2]) {
     }
     check("limb lengths within 0.05 mm",maxError<=.05f);
     for(int slot:{0,1}) {
+        for(int start:{1,22,23,24,25}) {
+            Fight fight;
+            fight.reset(rigs,1.22f,std::array{1,1});
+            float peak=0;
+            for(int tick=1;tick<=30;tick++) {
+                int kick=tick==1?Kick:0,guard=tick>=start?Guard:0;
+                auto &defender=fight.player[1-slot];
+                Vec previous=defender.pose.at[RElbow];
+                fight.tick(slot?guard:kick,slot?kick:guard);
+                peak=std::max(peak,length(defender.pose.at[RElbow]-previous));
+            }
+            const auto &hit=fight.last;
+            bool caught=hit.result==Blocked&&hit.damage==0&&(start!=22||hit.frame==23);
+            bool late=hit.result==Hit&&hit.site==Ribs&&hit.damage>0;
+            check("body kick needs time to brace",hit.move==Round&&hit.attacker==slot&&(start<=23?caught:late));
+            check("body kick guard follows the arm",peak<.105f);
+        }
         for(int id:{0,1}) for(int mm:{690,700,710}) {
             Fight fight;
             fight.reset(rigs,mm/1000.f,std::array{id,id});

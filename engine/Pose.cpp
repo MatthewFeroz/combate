@@ -1275,7 +1275,8 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     if(tie.move==Sasae) heave=sasae.tip();
     float load=tied?ramp(2,10,heldAge)*(1-heave):0;
     float block=fighter.block;
-    if(moves[other.move].height==High&&priorCover<block) block=mix(priorCover,block,fraction);
+    bool trackingKick=fighter.trackingBodyKick(other);
+    if(trackingKick||(moves[other.move].height==High&&priorCover<block)) block=mix(priorCover,block,fraction);
     float duck=mix(fighter.duck,ease(fighter.duck),.42f);
     float resting=(1-coil)*(1-clinch)*(1-duck);
     float ready=resting*(1-.8f*block)*(1-motion.lift);
@@ -1520,7 +1521,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     if(pivotThrow(tie.move)&&!owner) rotation[Neck]=blendBasis(rotation[Neck],rotation[Chest]*pitch(.22f),heave);
     rotation[Head]=frameBase*roll(fighter.lean*1.4f)*yaw(.16f*twist+fighter.twist)*pitch(.085f+.09f*block+.24f*duck-.72f*fighter.recoil+(stats.height-other.stats().height)*.52f);
     seatSpine(rig,pose,(up*.004f+forward*.005f)*inhale);
-    block=fighter.block;
+    if(!trackingKick) block=fighter.block;
     for (int side : {0,sideStride}) {
         float hand=side==0?1.f:-1.f;
         bool lead=hand==sign;
@@ -1999,6 +2000,18 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             else guideBodyCross(pose,fighter,rig,side,target,forearm+handLength,hand*dot(fighter.aim-other.pos,lateral));
         }
         joint[wrist]=mix(joint[elbow],target,forearm/(forearm+handLength));
+        if(trackingKick&&hand==other.stats().lead&&(block>0||priorCover>0)&&!tied&&!fighter.stun) {
+            const auto &prior=fighter.pose.at;
+            Vec upper=prior[elbow]-prior[shoulder],lower=prior[wrist]-prior[elbow];
+            Vec nextUpper=joint[elbow]-joint[shoulder],nextLower=joint[wrist]-joint[elbow];
+            float distanceToGuard=std::max(length(nextUpper-upper),length(nextUpper+nextLower-upper-lower));
+            float step=stepTime*5.2f*scale;
+            if(distanceToGuard>step) {
+                float t=step/distanceToGuard;
+                joint[elbow]=joint[shoulder]+unit(mix(upper,nextUpper,t))*rig.span(shoulder,elbow);
+                joint[wrist]=joint[elbow]+unit(mix(lower,nextLower,t))*forearm;
+            }
+        }
         if(strike&&action==Hook) hookArm(pose,rig,fighter,motion,length(flat(other.pos-fighter.pos)));
         if(kicking&&!lead&&!linearKick(action)) {
             Vec arm=unit(frameBase*Vec{hand*.68f,-.54f,-.58f});
