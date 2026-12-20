@@ -208,7 +208,7 @@ void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
             ui.rect(inner+way*(2+7.f*dot)-.75f,23,1.5f,8,dot<game.wins[index]?opacity(bone,level):opacity(bone,.24f*level));
         }
         if(!game.training()) continue;
-        bool bot=index&&game.dummy!=Manual;
+        bool bot=index&&(game.dummy!=Manual||game.practicing());
         std::string state=fight.tie.owner>=0?"Clinch":fighter.guardStun?"Block stun":phases[displayPhase(fight,index)];
         const auto &pin=fight.pin;
         if(pin.owner>=0) {
@@ -232,7 +232,7 @@ std::string impactLabel(const Impact &hit) {
     return text("%.0f DMG",hit.damage);
 }
 void readout(Canvas &ui,const Game &game) {
-    float center=ui.width*.5f,base=ui.height-(game.training()?72:80);
+    float center=ui.width*.5f,base=ui.height-(game.practicing()?112:game.training()?72:80);
     const Fight &fight=game.fight;
     const auto &hit=fight.last;
     int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
@@ -323,7 +323,7 @@ void readout(Canvas &ui,const Game &game) {
         head={playerLabel(game,hit.attacker),caps(moves[hit.move].name),caps(results[hit.result])};
         tail={hit.site==SiteCount?caps(heights[moves[hit.move].height]):siteLabel(hit.site),impactLabel(hit),text("%+d F",hit.advantage)};
     }
-    if(!game.twoPlayers&&!game.pad[1]) {
+    if(game.practicing()||(!game.twoPlayers&&!game.pad[1])) {
         int inactive=soloRecording?0:1;
         std::erase_if(rows,[&](const Prompt &row){return row.player==inactive;});
         if(rows.empty()&&head.empty()) return;
@@ -338,7 +338,7 @@ void readout(Canvas &ui,const Game &game) {
         ui.rect(center-90*sat(clock),baseline-9.5f,180*sat(clock),2,bone);
     }
 }
-void verdict(Canvas &ui,const Game &game,const Hud &hud) {
+void verdict(Canvas &ui,const Game &game,Hud &hud) {
     const Fight &fight=game.fight;
     const auto &hit=fight.last;
     bool draw=fight.winner==2,stopped=hit.result==Knockout||fight.visionStop();
@@ -365,8 +365,51 @@ void verdict(Canvas &ui,const Game &game,const Hud &hud) {
         Site site=stopped&&hit.site!=SiteCount?hit.site:game.mainInjury(loser);
         if(site!=SiteCount) ui.label(siteLabel(site),right,rule+29,12.5f,opacity(red,show),Normal,1,4.2f);
     }
-    if(game.complete()) hints(game,ui,right,ui.height-44,{-1,{{"ENTER","REMATCH"}}},opacity(bone,show),1);
+    if(game.complete()) {
+        if(game.canRetryFinish()) {
+            Widget retry{left-8,ui.height-68,242,38,Menu::RetryFinish};
+            if(show>0) hud.widgets.push_back(retry);
+            hints(game,ui,left,ui.height-44,{-1,{{game.pad[0]?"X / SQUARE":"R","RETRY FINISH"}}},
+                  opacity(retry.contains(hud.mouse)?bone:rgb(0xf7bf73),show),0);
+        }
+        Widget rematch{right-180,ui.height-68,188,38,Menu::Accept};
+        if(show>0) hud.widgets.push_back(rematch);
+        hints(game,ui,right,ui.height-44,{-1,{{game.pad[0]?"A / CROSS":"ENTER","REMATCH"}}},opacity(bone,show),1);
+    }
     else ui.label("NEXT ROUND",right,ui.height-44,11,fade(quiet,show),Normal,1,2.6f);
+}
+void finishPrompt(Canvas& ui,const Game& game) {
+    const auto& retry=game.practice;
+    constexpr auto gold=rgb(0xf7bf73);
+    float center=ui.width*.5f;
+    if(game.practiceDone()) {
+        gradient(ui,ui.height-235,235,opacity(ink,0),opacity(ink,.98f));
+        float row=ui.height-125;
+        ui.rect(center-222,row-59,444,137,opacity(ink,.82f));
+        const auto& fight=game.fight;
+        if(fight.serial==game.past(game.available).serial) ui.label("NO NEW CONTACT",center,row-36,12,quiet,Bold,.5f,2);
+        else {
+            const auto& last=fight.last;
+            if(last.result==Broken) ui.label("GRIP BROKEN",center,row-36,12,bone,Bold,.5f,2);
+            else series(ui,center,row-36,11.5f,bone,{last.attacker?"CPU":"YOU",caps(moves[last.move].name),caps(results[last.result])},.5f);
+        }
+        ui.label("HEALTH LEFT",center-200,row,12,bone,Bold,0,2);
+        ui.label("MATCH",center+57,row,12,quiet,Bold,1,2);
+        ui.label("RETRY",center+200,row,12,gold,Bold,1,2);
+        ui.rect(center-200,row+10,400,1,hair);
+        for(int slot:{0,1}) {
+            float y=row+36+slot*29;
+            ui.label(slot?"CPU":"YOU",center-200,y,14,bone,Normal,0,2);
+            ui.label(text("%.1f",retry.originalHealth[slot]),center+57,y,20,quiet,Normal,1);
+            ui.label(text("%.1f",game.fight.player[slot].vitality),center+200,y,20,gold,Bold,1);
+        }
+        return;
+    }
+    float fraction=retry.ready?float(retry.ready)/ticksPerSecond:float(game.available)/retry.length;
+    ui.rect(center-215,102,430,36,opacity(ink,.88f));
+    auto cue=retry.ready?text("GET READY    /    YOUR KIT    %s",kitName(game,0)):"RETRY    /    CPU REPEATS ITS INPUTS";
+    ui.label(cue,center,125,13,bone,Bold,.5f,1.8f);
+    ui.rect(center-215,136,430*fraction,2,gold);
 }
 void title(Canvas &ui,const Game &game,Hud &hud) {
     float center=ui.width*.5f,left=center-reach,top=ui.height*.5f-90;
@@ -780,11 +823,24 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         gradient(ui,0,shade,opacity(ink,.84f),opacity(ink,game.training()?.7f:.56f));
         gradient(ui,shade,100,opacity(ink,game.training()?.7f:.56f),opacity(ink,0));
         if(game.training()) gradient(ui,ui.height-140,140,opacity(ink,0),opacity(ink,.86f));
-        if(over&&!game.training()) verdict(ui,game,*this);
+        if(game.practicing()) {
+            if(!game.practiceDone()) {
+                if(!game.practice.ready||fight.tie.owner>=0||fight.pin.owner>=0||fight.player[0].doll.active||fight.player[1].doll.active)
+                    readout(ui,game);
+                else hints(game,ui,center,ui.height-93,{-1,{{game.pad[0]?"RT / R2":"SPACE","GUARD"},{game.pad[0]?"LB / L1":"Y","GRAB"}}},bone,.5f);
+            }
+            finishPrompt(ui,game);
+        } else if(over&&!game.training()) verdict(ui,game,*this);
         else readout(ui,game);
         vitals(ui,game,*this,wake(game));
         float baseline=ui.height-16;
-        if(game.training()) {
+        if(game.practicing()) {
+            bool pad=game.pad[0];
+            button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):"R   Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
+            button(center-100,baseline-6,200,pad?"Start   Result":"Esc   Result",Menu::Cancel,false,bone);
+            if(!pad||game.practiceDone())
+                button(center+reach-205,baseline-6,205,pad?"A / Cross   Rematch":"Enter   Rematch",Menu::Accept,false,bone);
+        } else if(game.training()) {
             if(game.frontEnd) button(ui.width-193,108,163,game.trainingTuning==Tuning{}?"0   Fight studio":"0   Studio tuned",Menu::Studio);
             if(game.lesson!=Lesson::Off&&game.panel==Play&&!game.view.meter&&!game.slow) {
                 lessonPrompt(ui,game);
@@ -844,7 +900,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         }
         if(game.muted) ui.label("MUTED",ui.width-40,44,10.5f,ash,Normal,1,2.2f);
     }
-    if(game.frontEnd&&!game.hidden&&game.panel==Play&&!game.countdown)
+    if(game.frontEnd&&!game.hidden&&game.panel==Play&&!game.countdown&&(!game.practicing()||game.available))
         button(ui.width-345,108,150,"Tab   Capture",Menu::Capture,false,quiet);
     if(game.countdown>0) roundCall(ui,game);
     if(game.panel==Play||game.panel==Stepping) return;

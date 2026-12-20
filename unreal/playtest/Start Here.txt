@@ -11,6 +11,12 @@ to rematch. Use A and D to move, U and I to punch, J and K to kick,
 Space to guard, left Shift to crouch and Y to grab. H shows controls.
 Esc opens the menu. Choose Main menu to return to the title.
 
+After a CPU match, press R to retry the finish. Watch for your kit.
+The CPU repeats its last inputs. Try a different defense. You can
+tap an attack or grab during the countdown to queue your first move.
+R retries, Esc returns to the result and Return starts a rematch.
+The score stays the same. Tab saves your attempt once play resumes.
+
 For practice, press T at the title. Play each setup as often as you
 like. T tries it again, Return moves on and 1 switches to free training.
 

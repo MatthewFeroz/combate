@@ -1,5 +1,6 @@
 #pragma once
 #include "Game.hpp"
+#include <memory>
 
 
 namespace fl {
@@ -21,6 +22,15 @@ struct CombatSession {
     void clear();
     int advance(double seconds,uint16_t first,uint16_t second);
 private:
+    struct Finish {
+        Game result;
+        Fight start;
+        std::vector<ReplayInput> inputs;
+    };
+    std::unique_ptr<Finish> finish;
+    void retryFinish();
+    void leavePractice(bool rematch);
+    void practiceTick(uint16_t first);
     Panel priorPanel=Play;
     void studioCommand(Menu action,int arg);
     const CombatDrill* drill=nullptr;

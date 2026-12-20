@@ -28,6 +28,24 @@ For a quick timing check, use [the spar command](../../combat/CLI.md#check-cpu-t
 
 The checker starts each rematch and tests the first attack. It tries both player slots on the first eligible break tick, the last and the first late tick. It also rewinds a sparring partner to a secured grip and checks that the same delayed response replays exactly. The CPU must anticipate the initial catch to break it. A clinch follow-up does not give it another attempt. Human defenders retain the original escape rules.
 
+## Retry a finish
+
+On the solo result screen, choose **Retry finish** or press R. The matching pad button is X on Xbox or Square on PlayStation. Play the last exchange against the opponent's recorded inputs. The opponent can land a different hit or miss entirely if you move. The score remains final. The two columns show the health of both fighters at the end of the original exchange and the retry.
+
+Hold Space to guard or tap Y as the opponent reaches for a grip. During the one-second countdown the latest attack or grab tap queues for the first live tick with its original direction. Press R or T to start that exchange again, Esc to restore the original result or Return to rematch. On the pad use Select to retry during play, Start to return to the result, or X/Square to retry and A/Cross to rematch once the attempt ends. Tab can save an attempt. A replay opened with F7 stays separate from the result and cannot apply a tuning change to the attempt.
+
+The start looks back 90 ticks and can move up to 60 ticks earlier for an opening. A timeout can select the most recent event and up to one second afterward. Short rounds start at the earliest retained tick. When the original finish was a stoppage, surviving the clip ends the exercise.
+
+Run these from the same checkout and shell as the input checks above. The second invocation includes the focused pin test plus the full match and timeout scenarios. Choose a fresh output directory.
+
+```sh
+nice -n 17 clang++ -std=c++20 -O1 -ffp-contract=off -Iengine -I.build -I"$dir" \
+    unreal/playtest/retry.cpp "$dir"/{CombatPresentation,CombatSession,ExchangeFormat,FightSimulation}.cpp \
+    -lz -o "$work/retry"
+"$work/retry" --pin
+"$work/retry" "$work/attempts"
+```
+
 ## Review a landing
 
 From the title, press T followed by 0 and the left bracket key. The last built-in Fight Studio scene loops a forward sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.

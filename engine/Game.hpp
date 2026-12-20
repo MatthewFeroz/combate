@@ -15,7 +15,7 @@ enum class Menu {
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
-    FirstExchange,
+    FirstExchange, RetryFinish,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
@@ -42,6 +42,10 @@ struct LabFrame {
     bool recording;
     ReplayInput keys{};
 };
+struct FinishPractice {
+    int ready=0,length=0;
+    std::array<float,2> originalHealth{};
+};
 struct Game {
     Fight fight;
     LabView view;
@@ -66,6 +70,7 @@ struct Game {
     std::array<uint16_t,Exchange::capacity> tape{};
     std::vector<LabFrame> history;
     Exchange lastRound;
+    FinishPractice practice;
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
@@ -83,6 +88,9 @@ struct Game {
     void rewind(int ticksBack=1);
     uint16_t opponent(int slot=1);
     bool complete() const {return wins[0]>=2||wins[1]>=2;}
+    bool canRetryFinish() const {return frontEnd&&mode==Solo&&panel==Play&&complete()&&fight.winner>=0&&available;}
+    bool practicing() const {return practice.length>0;}
+    bool practiceDone() const {return practicing()&&(fight.winner>=0||available>=practice.length);}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
     bool followUp(int keys) const {

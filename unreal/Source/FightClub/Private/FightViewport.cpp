@@ -255,7 +255,8 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             if(Key==EKeys::A||Key==EKeys::D) {Dispatch(Menu::FirstFighter);return true;}
             if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Menu::SecondFighter);return true;}
         }
-        auto Action=Shortcut(Key,Game.panel);
+        auto Action=Key==EKeys::R&&(Game.canRetryFinish()||(Game.panel==fl::Play&&Game.practicing()))?
+            Menu::RetryFinish:Shortcut(Key,Game.panel);
         if(Down&&Action!=Menu::None) {
             Dispatch(Action);
             return true;
@@ -303,7 +304,8 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     if(Game.panel==fl::Select&&(Edge&(fl::Left|fl::Right|fl::Throw))) {
         bool Second=(Slot!=int(Game.padSwap))!=bool(Edge&fl::Throw);
         Action=Second?Menu::SecondFighter:Menu::FirstFighter;
-    } else if((InMenu||Game.complete())&&(Edge&fl::Low)) Action=Menu::Accept;
+    } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
+    else if((InMenu||Game.complete()||Game.practiceDone())&&(Edge&fl::Low)) Action=Menu::Accept;
     else if(InMenu&&(Edge&fl::Kick)) Action=Menu::Cancel;
     else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
     else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;

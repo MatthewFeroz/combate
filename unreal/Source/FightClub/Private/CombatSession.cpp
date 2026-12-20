@@ -25,6 +25,82 @@ void CombatSession::clear() {
     }
 }
 
+void CombatSession::retryFinish() {
+    if(!finish) {
+        if(!game.canRetryFinish()) return;
+        auto take=game.exchange();
+        int end=take.length();
+        while(end>0&&take.recorded[end-1].winner>=0) --end;
+        if(!end) return;
+        int anchor=end;
+        if(take.inputs[end-1].timeout) {
+            for(int i=end;i>0;i--) {
+                if(take.recorded[i].serial==take.recorded[i-1].serial) continue;
+                anchor=i;
+                end=std::min(end,i+ticksPerSecond);
+                break;
+            }
+        }
+        int start=std::max(0,anchor-3*ticksPerSecond/2);
+        for(int i=start;i>=std::max(0,start-ticksPerSecond);--i) {
+            auto& f=take.recorded[i];
+            auto& p=f.player[0];
+            if(!f.freeze&&!p.stun&&!p.guardStun&&p.move==Idle&&(!p.doll.active||p.doll.canRoll()||f.pin.owner>=0)) {
+                start=i;
+                break;
+            }
+        }
+        finish=std::make_unique<Finish>();
+        finish->start=take.recorded[start];
+        finish->inputs.assign(take.inputs.begin()+start,take.inputs.begin()+end);
+        std::swap(finish->result,game);
+        auto& result=finish->result;
+        game.resets=result.resets;
+        game.lineup=result.lineup;
+        game.frontEnd=true;
+        game.muted=result.muted;
+        game.padSwap=result.padSwap;
+        game.pad[0]=result.pad[0];
+        game.trainingTuning=finish->start.tuning;
+        game.practice.length=end-start;
+        for(int i:{0,1}) game.practice.originalHealth[i]=take.recorded[end].player[i].vitality;
+    }
+    game.fight=finish->start;
+    game.practice.ready=ticksPerSecond;
+    game.head=game.available=0;
+    game.shake=0;
+    game.cue={};
+    ++game.resets;
+    clear();
+}
+
+void CombatSession::leavePractice(bool rematch) {
+    auto next=game.resets+1;
+    game=std::move(finish->result);
+    finish.reset();
+    game.resets=next;
+    if(rematch) game.command(Menu::Accept);
+    clear();
+}
+
+void CombatSession::practiceTick(uint16_t first) {
+    if(game.practiceDone()) {
+        game.shake=game.shake>.001f?game.shake*.75f:0;
+        return;
+    }
+    const auto& keys=finish->inputs[game.available];
+    game.tick(first,keys.second);
+    auto& recorded=game.history[game.available-1].keys;
+    if(keys.timeout&&game.fight.winner<0) {
+        game.fight.timeout();
+        recorded.timeout=true;
+    }
+    if(keys.clearFootwork) {
+        for(auto& f:game.fight.player) f.footwork={};
+        recorded.clearFootwork=true;
+    }
+}
+
 static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning) {
     out.resize(studio.inputs.size()+1);
     out.front()=initial;
@@ -89,7 +165,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.draft=s.recorded[s.position].tuning;
     s.original=s.inspecting=s.markers=true;
     s.running=s.slow=s.guides=false;
-    s.canApply=game.training()&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
+    s.canApply=game.training()&&!finish&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
     s.notice=nullptr;
     s.recenter();
     simulateTake(s.preview,s.recorded.front(),s,s.draft);
@@ -233,6 +309,14 @@ void CombatSession::studioCommand(Menu action,int arg) {
 
 void CombatSession::command(Menu action,int ticksBack) {
     if(action==Menu::None) return;
+    if(game.panel!=Studio) {
+        if(action==Menu::RetryFinish) {retryFinish();return;}
+        if(finish) {
+            if(action==Menu::Reset) retryFinish();
+            if(action==Menu::Pause||action==Menu::Cancel||action==Menu::Accept) leavePractice(action==Menu::Accept);
+            return;
+        }
+    }
     if(game.panel==Pause&&action==Menu::Accept) action=game.pauseChoice();
     if(game.panel==Studio||action==Menu::Studio) {studioCommand(action,ticksBack);return;}
     if(action==Menu::Step) {
@@ -261,17 +345,22 @@ void CombatSession::sample(uint16_t first,uint16_t second) {
         bool start=(keys&directions)&&!(held[slot]&directions);
         held[slot]=keys;
         consumed[slot]&=keys;
-        if((game.panel!=Play&&game.panel!=Stepping)||game.complete()) consumed[slot]|=keys&attacks;
+        if((game.panel!=Play&&game.panel!=Stepping)||game.complete()||game.practiceDone()) consumed[slot]|=keys&attacks;
         else if(edge) {
             if(!slot&&game.study!=Idle&&!game.followUp(edge)) {
                 command(studyCommands[readMove(edge,keys,true)]);
                 consumed[slot]|=edge;
-            } else pending[slot]=(keys&~attacks)|edge|(pending[slot]&attacks);
+            } else pending[slot]=(keys&~attacks)|edge|(game.practice.ready?0:pending[slot]&attacks);
         } else if(start||((keys&directions)&&tap[slot])) tap[slot]=keys&~(Guard|Duck|attacks);
     }
 }
 
 void CombatSession::tick(bool step) {
+    if(game.practice.ready) {
+        --game.practice.ready;
+        tap[0]=tap[1]=0;
+        return;
+    }
     auto input=[&](int slot) {
         uint16_t live=held[slot]&~consumed[slot];
         if(pending[slot]) return uint16_t(pending[slot]|(live&attacks));
@@ -282,7 +371,8 @@ void CombatSession::tick(bool step) {
         const auto keys=drill->input(game.available+1,attacker);
         game.tick(keys[0],keys[1],step);
         if(game.available==drill->duration&&!repeat) game.panel=Stepping;
-    } else game.tick(input(0),input(1),step);
+    } else if(finish) practiceTick(input(0));
+    else game.tick(input(0),input(1),step);
     pending[0]=pending[1]=tap[0]=tap[1]=0;
     if(!game.muted&&game.cue.effect!=Silence) sounds.push_back(game.cue);
     game.cue={};
