@@ -26,12 +26,12 @@ class UFightAudio : public USynthComponent
     GENERATED_BODY()
 public:
     void PlayCue(fl::Cue Cue);
+    void SetQuiet(bool Quiet);
 private:
     virtual bool Init(int32& SampleRate) override;
     virtual int32 OnGenerateAudio(float* Output,int32 Samples) override;
-    fl::Voice Voices[8]{};
-    int32 NextVoice=0;
-    uint32 Seed=5521;
+    fl::RingsideMix Mixer;
+    bool Silenced=false;
     float Interval=0;
 };
 

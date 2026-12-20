@@ -1,4 +1,4 @@
-COMBATE    /    FIGHT LOOP REVIEW F    /    20 DEC 2026
+COMBATE    /    FIGHT LOOP REVIEW G    /    20 DEC 2026
 Private Mac playtest    •    Apple silicon    •    macOS 14 or later
 
 Open Combate Playtest.app in Finder. Keep this copy local. It has a local
