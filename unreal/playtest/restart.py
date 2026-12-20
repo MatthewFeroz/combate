@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from build import IDENTITY
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'combat'))
@@ -43,7 +44,7 @@ def check(app, first, latest, evidence=None):
         raise ValueError('Supply two distinct recordings, shorter first')
     binary, sandbox = packaged_game(app)
     tmp = sandbox / 'tmp'
-    if not binary.is_file() or not tmp.is_dir() or sandbox.parent.name != 'com.matthewferoz.combate.playtest':
+    if not binary.is_file() or not tmp.is_dir() or sandbox.parent.name != IDENTITY:
         raise ValueError('Use an extracted Combate Playtest app after the first fitted check')
     if evidence is not None:
         evidence.mkdir(parents=True)

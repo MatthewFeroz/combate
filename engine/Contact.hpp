@@ -13,7 +13,7 @@ struct GripContact {
 };
 GripContact fingerContact(const HandShape &shape,const std::array<Capsule,4> &zones,Vec fallback);
 float sasaeGap(const Fight &fight);
-bool secureGrip(const Fight &fight,int index,Vec &point);
+bool secureGrip(const Fight &fight,int index,Vec &point,bool &unsupported);
 Site faceSite(const Rig &rig,const Pose &pose,Vec point);
 struct Contact {
     Vec point;

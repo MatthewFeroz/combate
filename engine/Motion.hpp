@@ -11,7 +11,7 @@ inline float jabReach(float distance,float span) {
     return span-sq(spare+jabExtensionBand)/(4*jabExtensionBand);
 }
 constexpr float riseTime=1.46f, rollDuration=.49f;
-constexpr float bracePlant=.58f,rearPlant=.97f;
+constexpr float bracePlant=.58f,rearPlant=Doll::rearPlant;
 inline std::array<float,2> closestFractions(Vec a,Vec b,Vec c,Vec d) {
     Vec u=b-a,v=d-c,w=c-a;
     float uv=dot(u,v),uu=length2(u),vv=length2(v);

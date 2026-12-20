@@ -1,4 +1,5 @@
 #include "RingsideState.h"
+#include "FighterExpression.h"
 #include "Garment.h"
 #include "FabricStrain.h"
 #include "Misc/CommandLine.h"
@@ -370,7 +371,7 @@ struct FStudioInspector {
             for(int32 Slot:{0,1}) {
                 const int32 Index=Fight.player[Slot].id+(Slot&&Fight.player[0].id==Fight.player[1].id?2:0);
                 auto& Actor=Actors[Index];
-                Actor.Present(Fight,Slot,false);
+                Actor.Present(Fight,Slot,false,fl::recordedTension(Studio.frames(),Tick,Slot));
                 Joints(Actor,Slot,Stage,Frame);
                 if(!Audit.unavailable&&!Models[Index].Sample(Actor,Stage,Pair.Poses[Slot])) Audit.unavailable=true;
                 if(Garment&&!Audit.unavailable&&(!First||Tick>0)) {

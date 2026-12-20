@@ -14,7 +14,7 @@ Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset) {
     Vec rest=rig.bind[Shoulder+side]-base;
     return pose.at[Chest]+collar+unit(offset-collar,pose.rotation[Chest]*unit(rest))*length(rest);
 }
-static void hookArm(Pose &pose,const Rig &rig,const Fighter &fighter,const StrikeMotion &motion) {
+static void hookArm(Pose &pose,const Rig &rig,const Fighter &fighter,const StrikeMotion &motion,float gap) {
     int side=fighter.leadSide(),shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     auto &joint=pose.at;
     float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist);
@@ -26,13 +26,15 @@ static void hookArm(Pose &pose,const Rig &rig,const Fighter &fighter,const Strik
         forearm=unit(fighter.contactPoint-fighter.contactElbow);
     } else {
         Vec reach=fighter.aim-joint[shoulder];
-        float height=std::clamp(reach.y+.087f+.019f*(1-motion.swing),-.12f,.266f);
+        float standingReach=fighter.judoka()?1.08f:1.13f;
+        float overreach=ramp(standingReach+.5f*length(rig.handAxis(side)),standingReach+span,std::min(fighter.moveRange,gap));
+        float height=std::clamp(reach.y+.087f*(1-overreach)+.019f*(1-motion.swing),-.12f,mix(.266f,.50f*upper,overreach));
         float lift=std::clamp(height-.023f,-.20f*upper,.727f*upper);
         float a=std::sqrt(sq(upper)-sq(lift));
         float b=std::sqrt(sq(span)-sq(height-lift));
         float across=.060f-dot(joint[shoulder]-fighter.pos,outward);
         float depth=std::max(.115f,dot(reach,forward)+.041f-.208f*(1-motion.swing));
-        float spread=std::acos(std::clamp((sq(across)+sq(depth)-sq(a)-sq(b))/(2*a*b),-.59f,.16f+.45f*motion.swing));
+        float spread=std::acos(std::clamp((sq(across)+sq(depth)-sq(a)-sq(b))/(2*a*b),-.59f,.16f+.45f*motion.swing*(1-overreach)));
         float aim=std::atan2(across,depth);
         float arc=aim+std::atan2(b*std::sin(spread),a+b*std::cos(spread));
         arc+=.85f*(.77f-motion.swing);
@@ -1924,7 +1926,7 @@ Pose Fight::animate(int index,float fraction) const {
             else guideBodyCross(pose,fighter,rig,side,target,forearm+handLength,hand*dot(fighter.aim-other.pos,lateral));
         }
         joint[wrist]=mix(joint[elbow],target,forearm/(forearm+handLength));
-        if(strike&&action==Hook) hookArm(pose,rig,fighter,motion);
+        if(strike&&action==Hook) hookArm(pose,rig,fighter,motion,length(flat(other.pos-fighter.pos)));
         if(kicking&&!lead&&!linearKick(action)) {
             Vec arm=unit(frameBase*Vec{hand*.68f,-.54f,-.58f});
             Vec lower=unit(frameBase*Vec{hand*.74f,-.62f,-.16f});

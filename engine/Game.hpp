@@ -15,7 +15,7 @@ enum class Menu {
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
-    FirstExchange,
+    FirstExchange, InfiniteHealth,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
@@ -24,6 +24,15 @@ struct LabView {
     int focus=0;
     bool clay=false,catchHit=false,meter=false;
     float azimuth=0,elevation=.09f,range=1,offset=0;
+    void center(int target) {
+        focus=target;
+        azimuth=focus==2?.51f:focus==3?-.51f:0.f;
+        elevation=.09f;range=1;offset=0;
+    }
+    void rotate(float turn,float tilt) {
+        azimuth+=turn;
+        elevation=std::clamp(elevation+tilt,-.82f,1.32f);
+    }
     void zoom(float amount) {
         if(!focus) focus=1;
         range=std::clamp(range*std::exp(-amount),.32f,2.6f);
@@ -70,7 +79,7 @@ struct Game {
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
     static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
-    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
+    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step,Menu::InfiniteHealth};
     int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
     Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
     void boot(const Rig *models);
@@ -85,6 +94,9 @@ struct Game {
     bool complete() const {return wins[0]>=2||wins[1]>=2;}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
+    bool orbitKeys() const {
+        return training()&&!twoPlayers&&view.focus&&(panel==Play||panel==Stepping);
+    }
     bool followUp(int keys) const {
         if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);

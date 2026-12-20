@@ -63,6 +63,10 @@ struct FRingsideState {
     int32 DrillWarmup=0;
     float Elapsed=0;
     bool Capture=false,Ready=false,Dirty=true,Dragging=false,Panning=false,Seeking=false;
+    bool WasForeground=false,DrawingSuspended=false;
+    float ForegroundLimit=0;
+    void SuspendDisplay();
+    void ResumeDisplay();
     int32 Devices[2]={-1,-1};
     uint16 Keyboard[2]{},Buttons[2]{},Stick[2]{};
     FVector2f Axes[2]{};

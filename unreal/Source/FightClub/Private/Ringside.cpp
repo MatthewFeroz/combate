@@ -1,5 +1,6 @@
 #include "Ringside.h"
 #include "CombatDrill.h"
+#include "FighterExpression.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -328,7 +329,27 @@ void ARingsideArena::BeginPlay() {
     Present(0,true);
 }
 
+static constexpr float BackgroundLimit=8.f;
+
+void FRingsideState::SuspendDisplay() {
+    if(DrawingSuspended||!GEngine||!FViewport::IsGameRenderingEnabled()) return;
+    Blur();
+    ForegroundLimit=GEngine->GetMaxFPS();
+    if(ForegroundLimit<=0||ForegroundLimit>BackgroundLimit) GEngine->SetMaxFPS(BackgroundLimit);
+    FViewport::SetGameRenderingEnabled(false);
+    DrawingSuspended=true;
+}
+
+void FRingsideState::ResumeDisplay() {
+    if(!DrawingSuspended) return;
+    if(GEngine&&GEngine->GetMaxFPS()==BackgroundLimit) GEngine->SetMaxFPS(ForegroundLimit);
+    FViewport::SetGameRenderingEnabled(true);
+    DrawingSuspended=false;
+    Dirty=true;
+}
+
 void ARingsideArena::EndPlay(const EEndPlayReason::Type Reason) {
+    if(Match) Match->ResumeDisplay();
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().RemoveAll(this);
     Audio->Stop();
     for(auto& Fighter:Fighters) if(IsValid(Fighter)) Fighter->Destroy();
@@ -387,6 +408,20 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         Film();
         return;
     }
+#if !WITH_EDITOR
+    if(!FApp::IsUnattended()&&!State.Capture) {
+        if(FApp::HasFocus()) {
+            State.WasForeground=true;
+            if(State.DrawingSuspended) {
+                State.ResumeDisplay();
+                DeltaSeconds=0;
+            }
+        } else if(State.WasForeground) {
+            State.SuspendDisplay();
+            return;
+        }
+    }
+#endif
     auto& Session=State.Session;
     for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
     State.Pointer(GetWorld()->GetGameViewport());
@@ -527,8 +562,14 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
             bool Hidden=Index!=First&&Index!=Opponent;
             if(Fighters[Index]->IsHidden()!=Hidden) Fighters[Index]->SetActorHiddenInGame(Hidden);
         }
-        State.Skeleton[First].Present(Fight,0);
-        State.Skeleton[Opponent].Present(Fight,1);
+        auto Tension=[&](int32 Slot) {
+            if(Game.panel==fl::Studio) return fl::recordedTension(Game.studio.frames(),Game.studio.position,Slot);
+            return fl::transitionTension(Fight,Slot,Game.available,[&](int Back)->const fl::Fight& {
+                return Game.past(Back);
+            });
+        };
+        State.Skeleton[First].Present(Fight,0,true,Tension(0));
+        State.Skeleton[Opponent].Present(Fight,1,true,Tension(1));
         State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
     Backdrop->SetVisibility(!Game.view.clay);

@@ -3,6 +3,8 @@
 #include "Hud.hpp"
 #include <cassert>
 #include <cstdio>
+#include <filesystem>
+#include <string_view>
 #include <fstream>
 #include <zlib.h>
 
@@ -331,7 +333,170 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     return original;
 }
 
-static bool replay(const char* path) {
+static void practice(int a,int b,int slot) {
+    CombatSession session;
+    start(session,a,b,true);
+    auto& game=session.game;
+    auto& fight=game.fight;
+    game.spacing=.90f;
+    session.command(Menu::Training);
+    session.command(Menu::Accept);
+    assert(game.panel==Play&&game.training()&&!fight.infiniteHealth);
+    Presentation display;
+    Hud hud;
+    assert(std::ifstream("assets/type.bin",std::ios::binary).read((char*)display.ui.glyphs,sizeof(display.ui.glyphs)));
+    auto toggle=[&](bool visible){
+        hud.layout(display,game);
+        int found=0;
+        for(const auto& w:hud.widgets) if(w.action==Menu::InfiniteHealth) {
+            assert(hud.pick({w.left+w.width*.5f,w.top+w.height*.5f}).action==w.action);
+            for(const auto& item:hud.widgets) if(&item!=&w)
+                assert(item.left>=w.left+w.width||w.left>=item.left+item.width||item.top>=w.top+w.height||w.top>=item.top+item.height);
+            ++found;
+        }
+        assert(found==int(visible));
+    };
+    auto drill=[&](bool infinite) {
+        float damage=0;
+        int contacts=0;
+        for(int t=1;t<=600&&fight.winner<0&&damage<maxVitality*1.25f;t++) {
+            const auto &p=fight.player[slot];
+            int input=p.phase()==Free?(fight.separation()>.96f?facingKeys(Right,slot==0):Cross):0;
+            int serial=fight.serial;
+            session.advance(1./60,slot?0:input,slot?input:0);
+            if(infinite) {
+                assert(fight.winner<0);
+                for(auto &f:fight.player) {
+                    assert(f.vitality==maxVitality&&f.recoverable==0&&f.body.peak(Crown,RightEye)==0);
+                    assert(f.body.hand(0)==0&&f.body.hand(sideStride)==0);
+                }
+            }
+            if(fight.serial!=serial&&fight.last.hits) {
+                auto &hit=fight.last;
+                assert(hit.damage>0&&hit.localDamage>0&&hit.attacker==slot);
+                if(infinite) assert(hit.result==Hit&&fight.player[1-slot].stun);
+                if(!contacts) assert(hit.staminaLoss>0&&fight.player[slot].balance<100&&fight.player[1-slot].balance<100);
+                damage+=hit.damage;
+                contacts++;
+            }
+        }
+        std::printf("Practice %d%d P%d infinite %d hits %d dmg %.2f winner %d\n",a,b,slot+1,infinite,contacts,damage,fight.winner);
+        assert(contacts>=2&&(infinite?damage>maxVitality:fight.winner==slot));
+    };
+    toggle(true);
+    drill(false);
+    session.command(Menu::InfiniteHealth);
+    assert(fight.infiniteHealth&&fight.winner<0&&game.available==0);
+    session.command(Menu::Reset);
+    assert(fight.infiniteHealth);
+    drill(true);
+    auto take=game.exchange();
+    Exchange loaded;
+    std::vector<uint32_t> original,encoded;
+    assert(ExchangeFormat::write(take,original));
+    assert(ExchangeFormat::read(loaded,original,session.rigs));
+    for(const auto &state:loaded.recorded) assert(state.infiniteHealth);
+    assert(ExchangeFormat::write(loaded,encoded)&&encoded==original);
+    take.mode=Solo;
+    assert(!ExchangeFormat::write(take,encoded));
+    take.mode=Lab;
+    take.recorded.back().infiniteHealth=false;
+    assert(!ExchangeFormat::write(take,encoded));
+    session.review(std::move(loaded),"Practice",0,1);
+    session.command(Menu::Compare);
+    auto preview=game.exchange();
+    assert(ExchangeFormat::write(preview,encoded)&&encoded==original);
+    session.command(Menu::Cancel);
+    session.command(Menu::Pause);
+    session.command(Menu::Right);
+    session.command(Menu::Up);
+    assert(game.panel==Pause&&game.pauseChoice()==Menu::InfiniteHealth);
+    toggle(true);
+    session.command(Menu::Accept);
+    assert(game.panel==Pause&&!fight.infiniteHealth&&!game.available);
+    session.command(Menu::Pause);
+    drill(false);
+    for(auto mode:{Menu::Local,Menu::Cpu,Menu::Roster,Menu::Title}) {
+        if(!game.training()||game.panel!=Play) {
+            session.command(Menu::Title);
+            session.command(Menu::Training);
+            session.command(Menu::Accept);
+        }
+        assert(!fight.infiniteHealth);
+        session.command(Menu::InfiniteHealth);
+        assert(fight.infiniteHealth);
+        session.command(mode);
+        assert(!fight.infiniteHealth);
+        toggle(false);
+        session.command(Menu::InfiniteHealth);
+        assert(!fight.infiniteHealth);
+        if(mode==Menu::Local||mode==Menu::Cpu) {
+            assert(game.mode==(mode==Menu::Local?Versus:Solo));
+            session.command(Menu::Pause);
+            toggle(false);
+            session.command(Menu::InfiniteHealth);
+            assert(!fight.infiniteHealth);
+        }
+    }
+}
+
+static void retreatingGrip(int slot) {
+    CombatSession session;
+    start(session,0,0,true);
+    auto &f=session.game.fight;
+    f.reset(session.rigs,.80f,{0,0});
+    auto step=[&](int tick) {
+        int grab=tick==1?facingKeys(Left|Throw,slot==0):0;
+        int retreat=facingKeys(Left,slot==1);
+        f.tick(slot?retreat:grab,slot?grab:retreat);
+    };
+    for(int t=1;t<=16;t++) step(t);
+    assert(f.player[slot].gripLackedSupport&&!f.serial);
+    Exchange take,loaded;
+    take.recorded.push_back(f);
+    int away=facingKeys(Left,slot==1);
+    take.inputs.push_back({uint16_t(slot?away:0),uint16_t(slot?0:away)});
+    step(17);
+    assert(f.last.result==Miss&&f.last.move==Sasae&&f.last.unsupported);
+    take.recorded.push_back(f);
+    std::vector<uint32_t> raw,rerun;
+    assert(ExchangeFormat::write(take,raw)&&ExchangeFormat::read(loaded,raw,session.rigs));
+    assert(loaded.recorded.front().player[slot].gripLackedSupport);
+    session.review(std::move(loaded),"Retreat",0,1);
+    session.command(Menu::Compare);
+    auto preview=session.game.exchange();
+    assert(ExchangeFormat::write(preview,rerun)&&rerun==raw);
+}
+
+static void impacts(const char* path,const Exchange& take) {
+    constexpr const char* events[]={"","miss","hit","block","crush","counter","break","land","ko","grab","pin","release","clash"};
+    static_assert(std::size(events)==Clash+1);
+    auto name=std::filesystem::path(path).stem().string();
+    for(int t=1;t<=take.length();++t) {
+        const auto &after=take.recorded[t],&before=take.recorded[t-1];
+        if(after.serial==before.serial) continue;
+        for(const auto &h:{after.last,after.trade}) {
+            if(h.result==Quiet) continue;
+            int a=h.attacker,b=1-a;
+            const Fighter &p=after.player[a],&v=after.player[b];
+            float added=0,peak=0;
+            int site=SiteCount;
+            for(int i=0;i<SiteCount;i++) {
+                float value=p.body.injury(Site(i));
+                added+=std::max(0.f,value-before.player[a].body.injury(Site(i)));
+                if(value>peak) {site=i;peak=value;}
+            }
+            std::printf("%s,%d,%d,%d,%d,%s,%s,%s,%s,%.4f,%.4f,%.4f,%d,%d,%.4f,%.4f,%.4f,%.4f,%s,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%.5f,%.5f,%d,%d\n",
+                name.c_str(),t,a+1,p.id,v.id,moves[h.move].name,boxing[h.route].label,events[h.result],
+                h.site==SiteCount?"":siteNames[h.site],h.damage,h.localDamage,h.impulse,h.hits,h.gap,h.totalDamage,
+                before.player[b].vitality-v.vitality,before.player[b].balance-v.balance,p.balance,
+                site==SiteCount?"":siteNames[site],peak,added,int(p.body.critical()),int(v.body.critical()),int(v.guarding),
+                int(h.shoe),int(v.doll.active),int(p.downKick()),h.advantage,v.doll.ground,h.fraction,v.guardStun,v.stun);
+        }
+    }
+}
+
+static bool replay(const char* path,bool inspect) {
     CombatSession session;
     start(session,0,1,false);
     std::ifstream file(path,std::ios::binary|std::ios::ate);
@@ -340,7 +505,7 @@ static bool replay(const char* path) {
     if(size<=std::streamoff(sizeof header)||size>ExchangeFormat::maxBytes) return false;
     if(!file.seekg(0).read((char*)header,sizeof header)) return false;
     auto [tag,version,models,bytes,checksum]=header;
-    if(tag!=0x43584243||version!=ExchangeFormat::version||!bytes||bytes%4||bytes>ExchangeFormat::maxBytes||
+    if(tag!=0x43584243||version<1||version>ExchangeFormat::version||!bytes||bytes%4||bytes>ExchangeFormat::maxBytes||
        models!=crc32(0,(const Bytef*)session.rigs,sizeof session.rigs)) return false;
     std::vector<Bytef> compressed(size-std::streamoff(sizeof header));
     if(!file.read((char*)compressed.data(),compressed.size())) return false;
@@ -349,7 +514,8 @@ static bool replay(const char* path) {
     if(uncompress2((Bytef*)raw.data(),&length,compressed.data(),&consumed)!=Z_OK||
        length!=bytes||consumed!=compressed.size()||crc32(0,(const Bytef*)raw.data(),bytes)!=checksum) return false;
     Exchange take;
-    if(!ExchangeFormat::read(take,raw,session.rigs)) return false;
+    if(!ExchangeFormat::read(take,raw,session.rigs,version)) return false;
+    if(inspect) {impacts(path,take);return true;}
     session.review(std::move(take),"Playtest",0,1);
     session.command(Menu::Compare);
     auto preview=session.game.exchange();
@@ -368,7 +534,17 @@ static bool replay(const char* path) {
 }
 
 int main(int argc,char** argv) {
-    for(int i=1;i<argc;i++) if(!replay(argv[i])) {
+    if(argc==2&&std::string_view(argv[1])=="--practice") {
+        for(int slot:{0,1}) retreatingGrip(slot);
+        for(int a:{0,1}) for(int b:{0,1}) for(int slot:{0,1}) practice(a,b,slot);
+        return 0;
+    }
+    bool inspect=argc>1&&std::string_view(argv[1])=="--impacts";
+    if(inspect) {
+        if(argc<3) return 1;
+        std::puts("case,tick,attacker,source,target,move,string,event,site,damage,local_damage,impulse,hits,gap,combo_total,hp_loss,stamina_loss,attacker_stamina,attacker_site,attacker_peak,attacker_added,attacker_critical,target_critical,guarding,shoe,ground,ground_kick,advantage,ground_s,fraction,guard_stun,stun");
+    }
+    for(int i=inspect?2:1;i<argc;i++) if(!replay(argv[i],inspect)) {
         std::fprintf(stderr,"Invalid or non-reproducible exchange: %s\n",argv[i]);
         return 1;
     }
@@ -388,6 +564,9 @@ int main(int argc,char** argv) {
         assert(game.panel==Select);
         session.command(Menu::Accept);
         assert(game.mode==(shared?Versus:Solo)&&game.lesson==Lesson::Off);
+        session.command(Menu::Orbit);
+        session.command(Menu::OrbitRight);
+        assert(!game.view.focus&&!game.orbitKeys());
         session.command(Menu::Title);
         Presentation renderer;
         Hud hud;
@@ -398,6 +577,28 @@ int main(int argc,char** argv) {
         assert(first.action==Menu::FirstExchange);
         session.command(first.action);
         assert(game.twoPlayers==shared);
+        for(int target:{1,2,3}) {
+            session.command(Menu::Orbit);
+            assert(game.view.focus==target&&game.orbitKeys()!=shared);
+            auto view=game.view;
+            session.command(Menu::OrbitRight);
+            session.command(Menu::TiltUp);
+            if(shared) assert(game.view.azimuth==view.azimuth&&game.view.elevation==view.elevation);
+            else {
+                assert(game.view.azimuth>view.azimuth&&game.view.elevation>view.elevation);
+                for(int i=0;i<50;i++) session.command(Menu::TiltUp);
+                assert(game.view.elevation==1.32f);
+                session.command(Menu::ZoomIn);
+                assert(game.view.range<1);
+                session.command(Menu::ResetView);
+                assert(game.view.azimuth==view.azimuth&&game.view.elevation==view.elevation&&game.view.range==1);
+            }
+            session.command(Menu::Pause);
+            assert(!game.orbitKeys());
+            session.command(Menu::Pause);
+        }
+        session.command(Menu::Orbit);
+        assert(!game.view.focus&&!game.orbitKeys());
         for(auto page:{Lesson::BodyKick,Lesson::Guard,Lesson::MovingGuard,Lesson::Range,Lesson::Sweep}) {
             hud.layout(renderer,game);
             assert(hud.pick({1110,698}).action==Menu::Accept);
@@ -438,4 +639,5 @@ int main(int argc,char** argv) {
         assert(game.fight.player[0].move==Lead);
     }
     std::puts("120 first exchanges at 30/60/120 Hz passed, including camera bounds and reset, original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
+    return 0;
 }

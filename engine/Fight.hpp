@@ -202,10 +202,12 @@ struct Doll {
     float rollTime=-1,rollSign=0;
     int rollLane=0,rollBuffer=0;
     bool rising=false;
-    static constexpr float rollLimit=.48f;
+    static constexpr float rollLimit=.48f,rearPlant=.97f;
     bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&(keys&Duck)&&ground>=.21f&&ground<.27f;}
     Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
+    bool canGroundKick() const {return active&&ground>=0&&ground<rearPlant;}
+    int recoverySlices() const;
     Pose start;
 };
 enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Held, Finished };
@@ -257,6 +259,7 @@ struct Fighter {
     Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
     bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false,recoverPushPivot=false;
+    bool gripLackedSupport=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
@@ -304,8 +307,8 @@ struct Impact {
     bool trap=false;
     Vec travel{};
     int strikingPart=-1,guardPart=-1;
-    bool shoe=false;
-    float localDamage=0;
+    bool shoe=false,unsupported=false;
+    float localDamage=0,staminaLoss=0,stringDamage=0;
     float yawResponse(Vec pivot,const Athlete &body) const {
         float moment=cross(point-pivot,travel*impulse).y;
         float inertia=body.kg*.55f*sq(.096f*body.height);
@@ -339,10 +342,13 @@ struct Tie {
     }
 };
 struct Pin {
-    static constexpr int entry=22,loose=54,limit=114,bridgeFrames=18;
+    static constexpr int entry=22,loose=54,limit=114,bridgeFrames=24;
     static constexpr float postCost=10;
     int owner=-1,age=0,lane=0,bridgeAge=0,releasing=0;
     bool escaping=false,posted=false;
+    bool postHeld(const Fighter &top) const {
+        return lane&&!posted&&age>=entry&&top.balance>=postCost&&(top.input&Guard)&&(top.input&(Near|Far))==lane;
+    }
     float pressure=0,bridge=0;
     Vec origin,destination,heading;
 };
@@ -352,7 +358,7 @@ struct Fight {
     std::array<Drop,96> drops{};
     std::array<Drop,48> spray{};
     int nextDrop=0,nextSpray=0;
-    bool flowing=false;
+    bool flowing=false,infiniteHealth=false;
     void react(const Impact &hit);
     void advanceDrops(const std::array<Pose,2> &before);
     const Rig *rigs=nullptr;

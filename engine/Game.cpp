@@ -19,7 +19,9 @@ void Game::reset(bool all) {
     float sweat[2]={fight.player[0].sweat,fight.player[1].sweat};
     float gap=study==Idle?spacing:studySpacing;
     if(lesson!=Lesson::Off) gap=lesson==Lesson::Sweep?.80f:lesson==Lesson::Range?1.91f:1.22f;
+    bool infinite=training()&&fight.infiniteHealth;
     fight.reset(fight.rigs,training()?gap:1.68f,lineup);
+    fight.infiniteHealth=infinite;
     if(!all) for(int index:{0,1}) fight.player[index].sweat=sweat[index];
     if(training()) fight.tuning=trainingTuning;
 }
@@ -104,6 +106,7 @@ void Game::command(Menu command,int ticksBack) {
         }
     }
     if(command==Menu::Title||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
+        fight.infiniteHealth=false;
         mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
         reset(true);panel=Title;menuRow=0;
         return;
@@ -172,6 +175,13 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Swap&&(training()||panel==Pause||complete())) {std::swap(lineup[0],lineup[1]);reset(true);return;}
     if(command==Menu::Accept && complete()) {reset(true);return;}
     if(!training()) return;
+    if(command==Menu::InfiniteHealth) {
+        bool paused=panel==Pause;
+        fight.infiniteHealth=!fight.infiniteHealth;
+        reset(true);
+        if(paused) panel=Pause;
+        return;
+    }
     if(command==Menu::Previous) {rewind(ticksBack);return;}
     if(command==Menu::Meter) view.meter=!view.meter;
     if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudySweep)) {
@@ -181,10 +191,11 @@ void Game::command(Menu command,int ticksBack) {
         if(dummy>Crouch) dummy=Manual;
         reset(true);return;
     }
-    if(command==Menu::Orbit) {
-        view.focus=(view.focus+1)%4;
-        view.azimuth=view.focus==2?.51f:view.focus==3?-.51f:0.f;
-        view.elevation=.09f;view.range=1;view.offset=0;
+    if(command==Menu::Orbit) view.center((view.focus+1)%4);
+    if(orbitKeys()) {
+        if(command==Menu::OrbitLeft||command==Menu::OrbitRight) view.rotate(command==Menu::OrbitLeft?-pi/15:pi/15,0);
+        if(command==Menu::TiltUp||command==Menu::TiltDown) view.rotate(0,command==Menu::TiltUp?pi/30:-pi/30);
+        if(command==Menu::ResetView) view.center(view.focus);
     }
     if(command==Menu::Clay) view.clay=!view.clay;
     if(command==Menu::Catch) view.catchHit=!view.catchHit;

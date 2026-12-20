@@ -79,13 +79,13 @@ After a clinch, release the button. Tap Low Kick for a knee, Throw for an inside
 | Situation | What to do |
 | --- | --- |
 | Being thrown | Hold Guard before landing. Six airborne ticks give a full brace, reducing health loss by 45% and saving 12 stamina. |
-| Landing | Tap or hold a sidestep just before landing or within the first 0.48 seconds on the mat to roll once. The game remembers a side input for ten ticks. A roll costs 12 stamina and wins a simultaneous pin attempt. A late roll can still get hit. |
+| Landing | Tap or hold a sidestep just before landing or while **Roll** appears. After a neutral sweep, trip or sasae you have about 0.62 seconds. A quick rise shortens that. The game remembers a side input for ten ticks. A roll costs 12 stamina and wins a simultaneous pin attempt. A late roll can still get hit. |
 | Getting up | Hold Duck to delay getting up. Tap left or right for a quicker rise. With no input, the fighter gets up automatically. |
-| Ground kick | While standing, try Low or Body Kick after the opponent lands. The kick needs a clear path and can miss a rolling opponent. |
+| Ground kick | Follow the throw, then press Low or Body Kick while **Kick** appears. This is a window to start the kick. The foot still has to reach. A roll or an early rise can avoid it. |
 | Standing over the opponent | Face them and tap Throw when **Pin** appears. Entry costs 13 stamina. You get one attempt per fall. |
 | On top | Hold Guard to apply pressure. Both players spend stamina. Tap Throw to release. A loose pin starts releasing at 0.9 seconds unless a bridge is in progress. Even with pressure, release starts by 1.9 seconds. |
 | Under the pin | Tap Throw during the first 21 ticks after entry to escape immediately. Once settled, use sidestep + Throw to bridge to that side. |
-| Contesting a bridge | The top player has 18 ticks to hold Guard and match the direction. This costs 10 stamina and works once. The defender can tap again for a second escape attempt. |
+| Contesting a bridge | Hold Guard and match the indicated side through the end of the 24-tick bridge. **Posting** confirms the input. A successful post costs 10 stamina and works once. The defender can tap again for a second escape attempt. |
 
 Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 guards with `Space` and throws with `Y` solo or `R` on a shared keyboard. P2 uses `L` and `U`. The regular round clock keeps running on the ground.
 
@@ -96,6 +96,10 @@ Fighters start with 160 health. Head and body strikes, clean low kicks and hard 
 Injuries last for the round. A hurt knee changes your gait. Low kicks injure the leg and drain stamina. Standing guard leaves the leg open. Hold crouch and guard together to check the kick and protect your health. At timeout each leg costs up to 20 points based on its worst injury. Severe arm and hand injuries weaken punches. You can still punch, kick, guard, clinch and escape at maximum limb damage. Injury adds at most two startup ticks to a punch and four to a kick. Low stamina also limits power and makes your guard easier to break. The fight can still end at zero health or from a critical skull, neck, spine or pelvis injury.
 
 The HUD shows the most affected area in training and highlights major injuries in matches. Adrenaline temporarily reduces pain while injuries remain.
+
+In the Unreal playtest, **F6** starts a fresh training exchange with Infinite HP on or off. While on, both fighters recover health and injuries immediately. Hits still interrupt, move the opponent and cost stamina. **T** preserves the choice. Leaving practice clears it. In the pause menu, go right and then up to select Infinite HP.
+
+**DMG** shows the last hit. **COMBO** adds hits during uninterrupted stun. **STRING** includes linked attacks even when the defender had time to respond. **F WINDOW** counts the frames they had to act. **STAMINA** measures the defender’s immediate loss from the thin bar.
 
 Run `python3 unreal/launch.py --drill recover --loop` for a jab followed by a retreat. Try `guard-reply` for three guarded body kicks followed by a clinch, or `knee-limp` for four low kicks followed by a retreat, re-entry, sidestep and guard. Add `--fighter striker --slot 2` to injure the Grappler instead. The more damaged leg swings lower and spends less time supporting the fighter alone. The pelvis and shoulders follow the shift toward the stronger leg. Similar damage on both sides reduces speed without singling out a leg to favor.
 
@@ -122,7 +126,7 @@ For this shared-keyboard demo, select **2 Players** on the title screen, select 
 
 1. Press `1`, `6`, then `7`. Move Study loops P1's body kick and stops on impact. `E` shows the contact shapes and joint guides. `,` goes back one tick, `.` advances one tick and `Esc` resumes. `X` switches between normal and quarter speed.
 2. Pick another P1 attack with a key, pad or the on-screen row. Try `R`, `D + R` and `A + R` to compare the clinch, foot sweep and sasae. Study sets a starting gap for each move. `9` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
-3. `4` cycles the match camera, pair orbit, P1 and P2. In orbit, drag to rotate, right-drag to pan vertically and scroll to zoom. `5` toggles clay shading. Read the angles as measurements of the current game pose, not instructions to copy it.
+3. In training, `4` cycles the match camera, pair orbit, P1 and P2. Use `-` and `=` for zoom. In one-player Unreal training, use the arrows to turn and tilt the orbit camera and `R` to recenter. On a shared keyboard the arrows and `R` stay assigned to the fighters. Mouse controls are drag to rotate, right-drag to pan and wheel to zoom. `5` toggles clay shading. The angles measure the game pose.
 4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `9` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. In solo training you control P2 with the solo keys while recording. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start.
 5. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.
 

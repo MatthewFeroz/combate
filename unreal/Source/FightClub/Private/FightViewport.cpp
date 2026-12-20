@@ -90,7 +90,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         {EKeys::C,Menu::Record},{EKeys::X,Menu::Slow},{EKeys::Period,Menu::Step},
         {EKeys::Comma,Menu::Previous},{EKeys::E,Menu::Volumes},{EKeys::P,Menu::PadSide},
         {EKeys::Z,Menu::Hud},{EKeys::O,Menu::Mute},{EKeys::LeftBracket,Menu::Closer},
-        {EKeys::RightBracket,Menu::Farther}
+        {EKeys::RightBracket,Menu::Farther},{EKeys::F6,Menu::InfiniteHealth}
     };
     for(auto& Binding:Commands) if(Key==Binding.Key) return Binding.Value;
     return Menu::None;
@@ -202,10 +202,7 @@ void FRingsideState::Pointer(UGameViewportClient* Client) {
     auto& View=Session.game.view;
     if(!View.focus) return;
     float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
-    if(Dragging) {
-        View.azimuth-=(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f;
-        View.elevation=FMath::Clamp(View.elevation+Delta*3.1f,-.82f,1.32f);
-    }
+    if(Dragging) View.rotate(-(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f,Delta*3.1f);
     if(Panning) View.offset=FMath::Clamp(View.offset+Delta*View.range*1.5f,-1.3f,.57f);
 }
 
@@ -241,6 +238,11 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         }
         if(Down&&Game.view.focus) Game.view.zoom(Key==EKeys::MouseScrollUp?.086f:-.086f);
         return true;
+    }
+    if(Game.orbitKeys()&&Down) {
+        if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Key==EKeys::Left?Menu::OrbitLeft:Menu::OrbitRight);return true;}
+        if(Key==EKeys::Up||Key==EKeys::Down) {Dispatch(Key==EKeys::Up?Menu::TiltUp:Menu::TiltDown);return true;}
+        if(Key==EKeys::R) {Dispatch(Menu::ResetView);return true;}
     }
     bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right||Key==EKeys::W||Key==EKeys::A||
         Key==EKeys::S||Key==EKeys::D||Key==EKeys::Q||Key==EKeys::Z||Key==EKeys::Equals||Key==EKeys::Hyphen);

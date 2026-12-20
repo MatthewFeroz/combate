@@ -126,6 +126,8 @@ bool FFightGarment::Bind(USkeletalMeshComponent& Part,int32 Material) {
                 if(Pattern->Weights.Num()==Start) return false;
                 float Lateral=FMath::Abs(P.X);
                 float Free=FMath::SmoothStep(11.f,21.f,Lateral)*FMath::SmoothStep(100.f,114.f,P.Z);
+                const float Shoulder=FMath::SmoothStep(133.f,141.f,P.Z)*(1-FMath::SmoothStep(18.f,24.f,Lateral));
+                Free*=1-Shoulder;
                 if(Lateral>31) Free=1-.92f*FMath::SmoothStep(40.f,46.f,Lateral);
                 Pattern->Nodes.Add({P,Start,Pattern->Weights.Num()-Start,P.X<0?1:0,Free});
             }

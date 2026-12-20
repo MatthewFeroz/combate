@@ -198,7 +198,8 @@ void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
             bar(health,std::min(1.f,health+hit->damage/maxVitality*(1-ramp(18,54,age))),38,3,red);
         }
         bar(0,health,38,3,opacity(bone,fighter.recoverable>0?1.f:level));
-        bar(0,sat(fighter.balance*.01f),45,1,opacity(ash,level));
+        if(game.training()) bar(0,1,45,2,opacity(ash,.21f*level));
+        bar(0,sat(fighter.balance*.01f),45,game.training()?2:1,opacity(ash,level));
         const char *name=hud.names[fighter.id]?hud.names[fighter.id]:fighter.stats().name;
         ui.label(game.lineup[0]==game.lineup[1]?kitName(game,index):caps(name),outer,64,12.5f,opacity(bone,level),Normal,index?1.f:0.f,4.2f);
         Site site=game.mainInjury(index);
@@ -235,7 +236,7 @@ void readout(Canvas &ui,const Game &game) {
     float center=ui.width*.5f,base=ui.height-(game.training()?72:80);
     const Fight &fight=game.fight;
     const auto &hit=fight.last;
-    int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
+    int down=fight.player[0].doll.canGroundKick()?0:fight.player[1].doll.canGroundKick()?1:-1;
     bool falling=hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0;
     bool soloRecording=!game.twoPlayers&&game.recording;
     auto key=[&](int player,Command button){return caps(keyName(soloRecording?Single:game.layout(player),button));};
@@ -260,10 +261,10 @@ void readout(Canvas &ui,const Game &game) {
             std::string lane=pin.lane==Far?(game.pad[owner]||(owner&&!soloRecording)?"UP":"W"):(game.pad[owner]||(owner&&!soloRecording)?"DOWN":"S");
             rows.push_back({defender,{{"","BRIDGE"}}});
             if(pin.posted||fight.player[owner].balance<Pin::postCost) rows.push_back({-1,{{"","BREAKING FREE"}}});
-            else rows.push_back({owner,{{guard(owner),"+"},{lane,"HOLD TO POST"}}});
+            else rows.push_back({owner,{{guard(owner),"+"},{lane,pin.postHeld(fight.player[owner])?"POSTING   KEEP HOLDING":"HOLD TO POST"}}});
             clock=1-float(pin.bridgeAge)/Pin::bridgeFrames;
         } else {
-            rows.push_back({owner,{{guard(owner),"HOLD TO PIN"},{grab(owner),"RELEASE"}}});
+            rows.push_back({owner,{{guard(owner),pin.posted?"POSTED   HOLD PIN":"HOLD TO PIN"},{grab(owner),"RELEASE"}}});
             if(pin.age<Pin::entry) rows.push_back({defender,{{grab(defender),"TAP TO ESCAPE"}}});
             else rows.push_back({defender,{{steer(defender),"+"},{grab(defender),pin.posted?"BRIDGE AGAIN":"BRIDGE"}}});
             int limit=(fight.player[owner].input&Guard)&&fight.player[owner].balance>0?Pin::limit:Pin::loose;
@@ -287,20 +288,27 @@ void readout(Canvas &ui,const Game &game) {
         rows.push_back({defender,{{guard(defender),"BRACE"},{steer(defender),"ROLL ON LANDING"}}});
         clock=fight.player[defender].doll.brace;
     } else if(down>=0) {
-        if(fight.player[down].doll.brace>.5f) head={"BRACED"};
+        if(hit.hits&&hit.attacker!=down) head={siteLabel(hit.site),impactLabel(hit)};
+        else if(fight.player[down].doll.brace>.5f) head={"BRACED"};
         int owner=1-down;
         const auto &fighter=fight.player[down];
         std::string stand=game.pad[down]||(down&&!soloRecording)?"LEFT / RIGHT":"A / D";
         std::string delay=game.pad[down]?"LT / L2":key(down,Duck);
-        rows.push_back({down,{{steer(down),"ROLL"},{stand,"RISE"},{delay,"STAY DOWN"}}});
+        if(fighter.doll.canRoll()) {
+            rows.push_back({down,{{steer(down),"ROLL"},{stand,"RISE"},{delay,"STAY DOWN"}}});
+            clock=1-fighter.doll.ground/Doll::rollLimit;
+        }
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);
         if(fight.canPin(owner)) rows.push_back({owner,{{kick,"KICK"},{grab(owner),"PIN"}}});
-        else if(fight.player[owner].move==Idle&&!fight.player[owner].stun) rows.push_back({owner,{{kick,"KICK"}}});
-        clock=1-fighter.doll.ground/Doll::rollLimit;
+        else if(fight.player[owner].move==Idle&&!fight.player[owner].stun&&!fight.player[owner].guardStun)
+            rows.push_back({owner,{{kick,"KICK"}}});
+        if(!fighter.doll.canRoll()&&!rows.empty()) clock=1-fighter.doll.ground/Doll::rearPlant;
+    } else if(isGrab(hit.move)&&hit.result==Miss) {
+        if(!game.training()&&game.reaction()>32) return;
+        head={caps(moves[hit.move].name),hit.unsupported?"NO STABLE FOOTING":"NO GRIP"};
     } else if(!game.training()) {
         if(game.reaction()>32||!isGrab(hit.move)) return;
-        if(hit.result==Miss) head={caps(moves[hit.move].name),"NO GRIP"};
-        else if(hit.result==Broken) {
+        if(hit.result==Broken) {
             int back=1;
             while(back<=game.available&&game.past(back).serial==fight.serial) ++back;
             if(back>game.available||game.past(back).pin.owner>=0) return;
@@ -318,18 +326,27 @@ void readout(Canvas &ui,const Game &game) {
         tail={text("%s   %s   %+d F",playerLabel(game,hit.attacker),impactLabel(hit).c_str(),hit.advantage),text("%s   %s   %+d F",playerLabel(game,fight.trade.attacker),impactLabel(fight.trade).c_str(),fight.trade.advantage)};
     } else if(hit.route>FirstJab) {
         head={playerLabel(game,hit.attacker),caps(boxing[hit.route].label),hit.hits>1?text("%d HITS",hit.hits):hit.trap?"FRAME TRAP":caps(results[hit.result])};
-        if(hit.result!=Miss) tail={impactLabel(hit),hit.hits>1?text("%.0f TOTAL",hit.totalDamage):hit.gap<0?"CONTACT":hit.gap==0?"NO GAP":text("%d F WINDOW",hit.gap),text("%+d F",hit.advantage)};
+        if(hit.result!=Miss) {
+            tail={impactLabel(hit)};
+            if(hit.hits>1) tail.push_back(text("%.0f COMBO",hit.totalDamage));
+            if(hit.stringDamage>hit.totalDamage+.01f) tail.push_back(text("%.0f STRING",hit.stringDamage));
+            if(hit.gap>0) tail.push_back(text("%d F WINDOW",hit.gap));
+            else if(!hit.hits&&hit.gap==0) tail.push_back("NO GAP");
+            tail.push_back(text("%+d F",hit.advantage));
+        }
     } else if(hit.result!=Quiet) {
         head={playerLabel(game,hit.attacker),caps(moves[hit.move].name),caps(results[hit.result])};
         tail={hit.site==SiteCount?caps(heights[moves[hit.move].height]):siteLabel(hit.site),impactLabel(hit),text("%+d F",hit.advantage)};
     }
+    if(game.training()&&!tail.empty()&&hit.staminaLoss>0&&fight.trade.hits==0)
+        tail.push_back(text("-%.0f STAMINA",hit.staminaLoss));
     if(!game.twoPlayers&&!game.pad[1]) {
         int inactive=soloRecording?0:1;
         std::erase_if(rows,[&](const Prompt &row){return row.player==inactive;});
         if(rows.empty()&&head.empty()) return;
     }
     if(!game.training()) gradient(ui,ui.height-190,190,opacity(ink,0),opacity(ink,.8f));
-    float baseline=base;
+    float baseline=base-(!head.empty()&&rows.size()>1?26:0);
     if(!head.empty()) {series(ui,center,baseline,12.5f,accent,head,.5f);baseline+=24;}
     if(!tail.empty()) {series(ui,center,baseline-2,10.5f,quiet,tail,.5f);baseline+=24;}
     for(size_t index=0;index<rows.size();index++,baseline+=27) hints(game,ui,center,baseline,rows[index],index?fade(bone,.62f):bone,.5f);
@@ -785,7 +802,10 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         vitals(ui,game,*this,wake(game));
         float baseline=ui.height-16;
         if(game.training()) {
-            if(game.frontEnd) button(ui.width-193,108,163,game.trainingTuning==Tuning{}?"0   Fight studio":"0   Studio tuned",Menu::Studio);
+            if(game.frontEnd) {
+                button(ui.width-193,108,163,game.trainingTuning==Tuning{}?"0   Fight studio":"0   Studio tuned",Menu::Studio);
+                button(ui.width-543,108,196,fight.infiniteHealth?"F6   Infinite HP on":"F6   Infinite HP off",Menu::InfiniteHealth,fight.infiniteHealth);
+            }
             if(game.lesson!=Lesson::Off&&game.panel==Play&&!game.view.meter&&!game.slow) {
                 lessonPrompt(ui,game);
                 button(23,baseline,112,"T   Retry",Menu::Reset);
@@ -805,7 +825,9 @@ void Hud::layout(Presentation &renderer,const Game &game) {
             button(ui.width-151,row,119,"Esc   Menu",Menu::Pause);
             }
             if(game.view.meter) frameMeter(ui,game,*this);
-            if(game.view.focus) ui.label("DRAG   ROTATE      RIGHT DRAG   PAN      SCROLL   ZOOM",ui.width-40,136,10.5f,fade(ash,.8f),Normal,1,1.6f);
+            if(game.view.focus) ui.label(game.orbitKeys()&&game.frontEnd?
+                "ARROWS   ROTATE      - / =   ZOOM      R   RECENTER":"DRAG   ROTATE      RIGHT DRAG   PAN      SCROLL   ZOOM",
+                ui.width-40,136,10.5f,bone,Normal,1,1.6f);
             if(game.panel==Stepping||game.slow||game.volumes||game.study!=Idle||game.view.meter) {
                 std::vector<std::string> details={text("F %05d",fight.frame),game.panel==Stepping?"ESC  RESUME":game.slow?"0.25X":"LIVE"};
                 if(fight.freeze) details.push_back(text("STOP %d",fight.freeze));
@@ -868,12 +890,13 @@ void Hud::layout(Presentation &renderer,const Game &game) {
             int focus=game.view.focus;
             auto orbit=focus<2?std::string(focus?"4   Pair":"4   Orbit"):text("4   %s",playerLabel(game,focus-2));
             const char* namesTools[]={"0   Fight studio",orbit.c_str(),"5   Clay","6   Impact stop","7   Move study","8   Frame meter",
-                dummy,"E   Volumes",game.recording?"C   End loop":"C   Record rival","X   Slow motion",",   Rewind",".   Step"};
+                dummy,"E   Volumes",game.recording?"C   End loop":"C   Record rival","X   Slow motion",",   Rewind",".   Step",
+                fight.infiniteHealth?"F6   Infinite HP on":"F6   Infinite HP off"};
             const bool enabled[]={false,game.view.focus!=0,game.view.clay,game.view.catchHit,game.study!=Idle,game.view.meter,
-                game.dummy!=Manual,game.volumes,game.recording,game.slow,false,false};
+                game.dummy!=Manual,game.volumes,game.recording,game.slow,false,false,fight.infiniteHealth};
             static_assert(std::size(namesTools)==std::size(Game::trainingItems)&&std::size(enabled)==std::size(namesTools));
             for(int row=0;row<int(std::size(namesTools));row++) {
-                float baseline=mid-176+row*36;
+                float baseline=mid-186+row*33;
                 bool focus=game.menuRow==game.pauseCount()+row;
                 auto label=row==6?text("9   %s",namesTools[row]):std::string(namesTools[row]);
                 button(center+40,baseline,276,label,Game::trainingItems[row],enabled[row]||focus);

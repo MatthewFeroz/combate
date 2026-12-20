@@ -58,6 +58,13 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
         float phase=std::min(age,contact)/(start+2.f+delay);
         float room=knee?0.f:ramp(.94f,1.20f,fighter.moveRange);
         motion.lift=ramp(mix(.11f,.20f,room),knee?.94f:mix(.72f,.81f,room),phase)*(1-ramp(.31f,.96f,returnTime));
+        if(knee&&fighter.judoka()&&!fighter.fromClinch&&!fighter.earlyKneePlant&&age<start) {
+            const FootPlant &support=fighter.feet[fighter.leadSide()/sideStride];
+            if(!support.walking&&support.duration==5.f/ticksPerSecond) {
+                float planted=age-support.duration*ticksPerSecond;
+                motion.lift=std::min(motion.lift,sat((planted+.5f)*.18f));
+            }
+        }
         motion.pivot=.24f*ramp(.12f,.87f,phase)*(1-ramp(.12f,.82f,returnTime));
         motion.pelvis=.63f*motion.turn;
         motion.reach=ramp(knee?.38f:mix(.61f,.62f,crowd),1.05f,phase)*(1-ramp(.02f,.57f,returnTime));

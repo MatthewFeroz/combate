@@ -34,7 +34,8 @@ def packaged_game(path):
         return (app / 'Contents/MacOS/FightClub' if path == app else path), SANDBOX
     data = plistlib.loads(info.read_bytes())
     payload = data.get('CombatePayload') if path == app else None
-    if payload == 'com.matthewferoz.combate.playtest':
+    if payload in ('com.matthewferoz.combate.playtest', 'com.matthewferoz.combate.playtest.loop1220',
+                   'com.matthewferoz.combate.playtest.loop1220b'):
         path = app = app / 'Contents/Helpers/Combate.app'
         data = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
         if data.get('CFBundleIdentifier') != payload or app.resolve() != app:
