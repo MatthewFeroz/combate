@@ -260,12 +260,12 @@ void readout(Canvas &ui,const Game &game) {
             std::string lane=pin.lane==Far?(game.pad[owner]||(owner&&!soloRecording)?"UP":"W"):(game.pad[owner]||(owner&&!soloRecording)?"DOWN":"S");
             rows.push_back({defender,{{"","BRIDGE"}}});
             if(pin.posted||fight.player[owner].balance<Pin::postCost) rows.push_back({-1,{{"","BREAKING FREE"}}});
-            else rows.push_back({owner,{{guard(owner),""},{lane,"HOLD"}}});
+            else rows.push_back({owner,{{guard(owner),"+"},{lane,"HOLD TO POST"}}});
             clock=1-float(pin.bridgeAge)/Pin::bridgeFrames;
         } else {
             rows.push_back({owner,{{guard(owner),"HOLD TO PIN"},{grab(owner),"RELEASE"}}});
             if(pin.age<Pin::entry) rows.push_back({defender,{{grab(defender),"TAP TO ESCAPE"}}});
-            else rows.push_back({defender,{{steer(defender),""},{grab(defender),"TURN OUT"}}});
+            else rows.push_back({defender,{{steer(defender),"+"},{grab(defender),pin.posted?"BRIDGE AGAIN":"BRIDGE"}}});
             int limit=(fight.player[owner].input&Guard)&&fight.player[owner].balance>0?Pin::limit:Pin::loose;
             clock=1-float(pin.age)/limit;
         }
@@ -298,7 +298,18 @@ void readout(Canvas &ui,const Game &game) {
         else if(fight.player[owner].move==Idle&&!fight.player[owner].stun) rows.push_back({owner,{{kick,"KICK"}}});
         clock=1-fighter.doll.ground/Doll::rollLimit;
     } else if(!game.training()) {
-        return;
+        if(game.reaction()>32||!isGrab(hit.move)) return;
+        if(hit.result==Miss) head={caps(moves[hit.move].name),"NO GRIP"};
+        else if(hit.result==Broken) {
+            int back=1;
+            while(back<=game.available&&game.past(back).serial==fight.serial) ++back;
+            if(back>game.available||game.past(back).pin.owner>=0) return;
+            const auto &tie=game.past(back).tie;
+            if(tie.owner<0) head={"GRIPS CLASHED"};
+            else if(tie.move==Sasae&&tie.age==Tie::blockFrame) head={"FOOT BLOCK MISSED"};
+            else if(tie.move==Clinch&&tie.age>=Tie::choiceFrames) head={"CLINCH EXPIRED"};
+            else head={playerLabel(game,1-tie.owner),"BROKE THE GRIP"};
+        } else return;
     } else if(game.recording) {
         head={"REC",game.twoPlayers?playerLabel(game,1):"RIVAL WITH SOLO KEYS",text("%03d / 600",game.recorded)};
         rows.push_back({-1,{{"C","STOP AND LOOP"}}});
@@ -679,7 +690,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+368,14,bone);
     ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+387,14,ash);
     ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+406,14,ash);
-    ui.label("Guard braces. Sidestep rolls. Grab pins or escapes.",left+625,top+424,13,ash);
+    ui.label("Pinned? Hold a sidestep and tap grab to bridge.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
     ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);
     ui.label("0   Fight studio     T   Reset     Q   Swap     [  ]   Distance     9   Dummy     C   Record P2",left+134,top+470,15,bone);

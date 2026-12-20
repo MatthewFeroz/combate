@@ -37,7 +37,7 @@ struct Cue {
 struct LabFrame {
     Fight fight;
     Dummy dummy;
-    int cursor,recorded,think,botKeys;
+    int cursor,recorded,think,botKeys,breakAt;
     uint32_t seed;
     bool recording;
     ReplayInput keys{};
@@ -61,7 +61,7 @@ struct Game {
     bool pad[2]{},padSwap=false,scored=false;
     bool guardLesson() const {return lesson==Lesson::Guard||lesson==Lesson::MovingGuard;}
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
-    int cursor=0,recorded=0,think=0,botKeys=0;
+    int cursor=0,recorded=0,think=0,botKeys=0,breakAt=-1;
     uint32_t seed=3721,resets=0;
     std::array<uint16_t,Exchange::capacity> tape{};
     std::vector<LabFrame> history;

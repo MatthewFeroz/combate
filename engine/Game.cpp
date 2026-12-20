@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "Motion.hpp"
 
 namespace fl {
 void Game::boot(const Rig *models) {
@@ -11,6 +12,7 @@ void Game::reset(bool all) {
     scored=false; timer=3600;countdown=training()?0:95;
     resets++;
     think=botKeys=cursor=head=available=0;
+    breakAt=-1;
     seed=mode==Solo?seed*1664525u+1013904223u:3721*round;
     recording=false;shake=0;cue={};
     panel=underlay=Play;
@@ -23,7 +25,7 @@ void Game::reset(bool all) {
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
-    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,seed,recording};
+    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,breakAt,seed,recording};
     if(head==int(history.size())) history.push_back(sample);
     else history[head]=sample;
     head=(head+1)%int(tape.size());
@@ -64,7 +66,7 @@ void Game::rewind(int ticksBack) {
     available-=ticksBack;
     const LabFrame &prior=history[head];
     fight=prior.fight;fight.tuning=trainingTuning;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
-    think=prior.think;botKeys=prior.botKeys;seed=prior.seed;recording=prior.recording;
+    think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
 Site Game::mainInjury(int player) const {
@@ -188,7 +190,7 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Catch) view.catchHit=!view.catchHit;
     if(command==Menu::ZoomIn||command==Menu::ZoomOut) view.zoom(command==Menu::ZoomIn?.12f:-.12f);
     if(command==Menu::Dummy) {
-        recording=false;dummy=Dummy((dummy+1)%(study!=Idle?Crouch+1:recorded?Loop+1:Spar+1));cursor=think=0;
+        recording=false;dummy=Dummy((dummy+1)%(study!=Idle?Crouch+1:recorded?Loop+1:Spar+1));cursor=think=botKeys=0;breakAt=-1;
         if(study!=Idle) reset(true);
     }
     if(command==Menu::Volumes) volumes=!volumes;
@@ -202,6 +204,66 @@ void Game::command(Menu command,int ticksBack) {
         if(recording) {dummy=recorded?Loop:Manual;reset(true);}
         else {reset(true);recorded=0;recording=true;dummy=Manual;}
     }
+}
+static uint16_t standingInput(const Fight &fight,int slot,uint32_t seed,int choice) {
+    const auto &self=fight.player[slot],&other=fight.player[1-slot];
+    bool grappler=self.judoka();
+    int forward=dot(other.pos-self.pos,fight.axis)>0?Right:Left;
+    int back=forward==Right?Left:Right,side=seed&256?Far:Near;
+    float gap=fight.separation();
+    float retreat=dot(other.velocity,self.forward);
+    bool shell=other.block>.65f&&!other.guardStun;
+    bool open=other.phase()==Return&&other.remaining()>=self.start(Lead);
+    bool expectLow=(fight.last.attacker==1-slot&&fight.last.move==Chop)||self.body.legs()>.3f;
+    int action=(seed>>16)%100;
+    if(fight.last.attacker==1-slot&&isGrab(fight.last.move)&&fight.last.result==Miss&&
+       fight.frame-fight.last.frame<16&&gap<1.19f&&choice<74) return gap<.92f?back|Low:Jab;
+    if(fight.last.move==Lead&&fight.last.attacker==1-slot&&gap<1.29f) {
+        int since=fight.frame-fight.last.frame;
+        if(fight.last.result==Miss&&since<10&&choice<79) return gap<.92f?back|Jab:Jab;
+        if(fight.last.result!=Miss&&since<27&&choice<78) return choice<48?side|Duck:back|Guard;
+    }
+    const auto &last=fight.lastContact;
+    bool recovering=last.result==Thrown||((last.result==Broken||last.result==Released)&&self.doll.pinUsed);
+    if(recovering&&last.attacker!=slot&&fight.frame-last.frame<2*ticksPerSecond&&gap<1.05f&&choice<66)
+        return choice<48?Duck|side:back|Guard;
+    if(other.move!=Idle&&other.stateAge>=9&&other.phase()!=Return&&choice<(expectLow&&other.move==Chop?90:73)) {
+        Height group=moves[other.move].height;
+        if(group==LowLine) return Guard|Duck;
+        if((group==Grab||group==High)&&choice<22) return Duck;
+        return Guard;
+    }
+    if(self.balance<24&&choice<74) return gap<1.18f?back|Guard:side;
+    if(gap>1.52f) return choice<18?forward|side:forward;
+    if(expectLow&&!open&&choice>=85) return Duck|Guard;
+    if(other.duck>.5f) {
+        if(gap<.84f) return back|Low;
+        if(gap>1.19f) return choice<50?forward:Kick;
+        return choice<59?Kick:Duck|Cross;
+    }
+    bool inside=gap<.89f;
+    int grapple=grappler?(shell?78:48):(shell?38:12);
+    if(inside&&retreat<.45f&&!other.stun&&!other.guardStun&&self.balance>=20&&choice<grapple) {
+        if(grappler&&action<48) return Throw;
+        return Throw|(gap<.85f&&(seed&512)?back:forward);
+    }
+    if(open&&gap<(grappler?1.16f:1.25f)&&choice<67)
+        return gap<.98f?back|Jab:other.remaining()>self.start(Drive)?Cross:Jab;
+    if(inside&&choice>=65) return choice<80?back|Guard:Guard;
+    if(!inside&&choice<(grappler?(shell?76:56):(shell?32:15)))
+        return forward|(retreat<.25f&&(seed&128)?Guard:0);
+    if(choice>=92) return side|Guard;
+    if(choice>=83) return Guard;
+    if(gap>(grappler?1.19f:1.28f)) {
+        if(gap>1.38f&&action<52) return forward;
+        if(retreat>.45f||action>=84) return forward|Kick;
+        return action%2?Low:Kick;
+    }
+    if(inside&&action<27) return back|Low;
+    if(gap<1.03f&&action<49) return back|Jab;
+    if(shell&&action<57) return Low;
+    if(action<48) return Jab;
+    return action<64?Cross:action<74?Low:Kick;
 }
 uint16_t Game::opponent(int slot) {
     Fighter &self=fight.player[slot],&other=fight.player[1-slot];
@@ -229,8 +291,8 @@ uint16_t Game::opponent(int slot) {
             bool react=pin.bridgeAge>=10&&seed%3!=0;
             return botKeys=Guard|(react?pin.lane:0);
         }
-        int first=15+int(seed%24);
-        if(pin.age==first||pin.age==first+32)
+        int first=Pin::entry+14+int(seed%19);
+        if(pin.age==first||(pin.posted&&pin.age==first+39))
             return botKeys=Throw|((pin.posted!=bool(seed&256))?Far:Near);
         return botKeys=0;
     }
@@ -241,8 +303,18 @@ uint16_t Game::opponent(int slot) {
             constexpr int choices[]={Throw,Low,Jab,Cross};
             return botKeys=choices[(seed>>8)%(self.judoka()?4:2)];
         }
-        if(age==5&&seed%4==0) return botKeys=Throw;
-        return botKeys=fight.tie.move==Clinch&&age>=8&&seed%3?Guard:0;
+        if(breakAt>=0&&fight.frame>=breakAt&&age>=Tie::escapeFrames-2&&age<Tie::escapeFrames&&
+           fight.last.move==fight.tie.move) {
+            breakAt=-1;
+            return botKeys=Throw;
+        }
+        return botKeys=age>=Tie::escapeFrames&&seed%3?Guard:0;
+    }
+    if(!isGrab(other.move)||self.move!=Idle||self.stun||self.guardStun||self.doll.active) breakAt=-1;
+    else if(other.stateAge==4) {
+        bool ready=self.balance>=18&&dot(self.forward,unit(other.pos-self.pos))>.65f;
+        bool anticipate=(seed>>12)%100<(self.guarding?17u:self.judoka()?12u:8u);
+        breakAt=ready&&anticipate?fight.frame+13+int((seed>>19)%6):-1;
     }
     const auto &chain=self.punches;
     if(chain.contact>=0&&self.stateAge-chain.contact==2) {
@@ -252,55 +324,37 @@ uint16_t Game::opponent(int slot) {
         if(step.jab!=Unlinked&&(step.cross==Unlinked||seed&256)) return botKeys=Jab;
         if(step.cross!=Unlinked) return botKeys=Cross;
     }
-    if(think-->0) {botKeys&=~attacks;return botKeys;}
+    if(self.doll.canRoll()&&self.doll.brace>.6f&&self.doll.ground<.08f&&seed%3==0)
+        return botKeys=seed&256?Far:Near;
+    if(think>0) {--think;botKeys&=~attacks;return botKeys;}
     seed=seed*1664525u+1013904223u;
-    int choice=(seed>>16)%100;
-    think=5+choice%7;
-    if(self.doll.active&&self.vitality>0) return botKeys=self.doll.canRoll()&&choice<48?(choice%2?Far:Near):Guard;
-    if(self.stun||self.move!=Idle) return botKeys=0;
-    int forward=dot(self.forward,fight.axis)>0?Right:Left;
-    int back=forward==Right?Left:Right;
-    float gap=fight.separation();
+    int choice=((seed>>16)^seed)%100;
+    think=6+(seed>>8)%6;
+    if(self.doll.active&&self.vitality>0) {
+        if(self.doll.ground>riseTime-.18f&&fight.separation()<1.04f&&choice<53)
+            return botKeys=Duck|Guard;
+        return botKeys=self.doll.canRoll()&&self.doll.ground>=.13f&&choice<48?(choice%2?Far:Near):Guard;
+    }
+    if(self.stun||self.guardStun||self.move!=Idle) {
+        think=std::min(think,self.remaining());
+        return botKeys=self.stun||self.guardStun?Guard:0;
+    }
     if(other.doll.active) {
-        if(fight.canPin(slot)&&choice<65) return botKeys=Throw;
+        int forward=dot(other.pos-self.pos,fight.axis)>0?Right:Left;
+        float gap=fight.separation();
+        if(fight.canPin(slot)&&choice<(self.judoka()?86:37)) return botKeys=Throw;
+        if(other.doll.ground<.08f&&self.judoka()) {
+            think=2;
+            return botKeys=gap>1.03f?forward:Guard;
+        }
         if(other.doll.ground>=0&&other.doll.ground<.64f&&gap<1.24f&&choice<88)
             return botKeys=choice%2?Low:Kick;
         if(other.doll.ground>1.22f&&gap<1.1f&&choice<58) return botKeys=Jab;
         return botKeys=gap>1.13f?forward:Guard;
     }
-    bool expectLow=(fight.last.attacker==1-slot&&fight.last.move==Chop)||self.body.legs()>.3f;
-    if(other.move!=Idle&&other.stateAge>=6&&other.phase()!=Return&&choice<(expectLow&&other.move==Chop?90:73)) {
-        Height group=moves[other.move].height;
-        return botKeys=group==LowLine?Guard|Duck:group==Grab||(group==High&&choice<22)?Duck:Guard;
-    }
-    float retreat=std::max(0.f,dot(other.velocity,self.forward));
-    if(fight.last.move==Lead&&fight.last.attacker==1-slot&&reaction()<36&&gap<1.34f&&other.move!=Idle&&choice<89)
-        return botKeys=choice<62?Guard:Duck;
-    if(retreat>.45f&&gap<1.46f&&choice<55) return botKeys=forward|Kick;
-    if(gap>1.49f-.18f*retreat) return botKeys=forward;
-    bool missed=fight.last.attacker==slot&&fight.last.result==Miss;
-    if(missed&&gap>.8f&&other.duck>.5f) return botKeys=forward;
-    if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&choice<66) return botKeys=Jab;
-    if(expectLow&&other.phase()!=Return&&choice>=73) return botKeys=Duck|Guard;
-    if(other.duck>.5f) {
-        if(gap<.76f) return botKeys=back|Low;
-        if(gap>1.35f-.21f*retreat) return botKeys=forward;
-        if(choice<12) return botKeys=Guard|Duck;
-        return botKeys=choice<59?Kick:Duck|Cross;
-    }
-    if(choice<15) return botKeys=Guard;
-    if(choice<23) return botKeys=gap<1.32f?back:forward;
-    if(choice<33) return botKeys=choice%2?Far:Near;
-    if(gap<.76f&&choice<47) return botKeys=back|Low;
-    if(gap<.77f&&retreat<.48f&&choice<75) {
-        if(self.judoka()&&choice<66) return botKeys=Throw;
-        return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
-    }
-    if(gap>1.12f&&choice>=82) return botKeys=forward|Kick;
-    if(retreat>.48f&&gap<1.13f) return botKeys=Cross;
-    if(gap>1.32f&&choice<74) return botKeys=forward;
-    constexpr int buttons[]={Jab,Cross,Low,Kick};
-    return botKeys=buttons[choice%4];
+    botKeys=standingInput(fight,slot,seed,choice);
+    if(botKeys&attacks) breakAt=-1;
+    return botKeys;
 }
 void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}

@@ -1,4 +1,4 @@
-COMBATE    /    FIRST EXCHANGE
+COMBATE    /    FIGHT LOOP
 Private Mac playtest    •    Apple silicon    •    macOS 14 or later
 
 Open Combate Playtest.app in Finder. Keep this copy local. It has a local
@@ -6,7 +6,12 @@ signature only. If macOS blocks it, leave your security settings in place.
 
 YOUR FIRST MINUTE
 
-Press T at the title for First Exchange. Play each setup as often as you
+For a CPU fight, press Return twice. Win two rounds, then press Return
+to rematch. Use A and D to move, U and I to punch, J and K to kick,
+Space to guard, left Shift to crouch and Y to grab. H shows controls.
+Esc opens the menu. Choose Main menu to return to the title.
+
+For practice, press T at the title. Play each setup as often as you
 like. T tries it again, Return moves on and 1 switches to free training.
 
   1   Stand still and tap K. Watch where the body kick lands.
@@ -17,10 +22,21 @@ like. T tries it again, Return moves on and 1 switches to free training.
   5   Hold D and tap Y to sweep. Release both. Tap Y when PIN appears,
       then hold Space to keep pressure. T sets up another try.
 
-For a CPU match, press Return twice from the title. A and D move you
-back and forward. W and S sidestep. Space guards, left Shift crouches.
-U and I punch, J and K kick. Y clinches. H shows the full move list.
-Esc opens the menu. Choose Main menu to return to the title.
+WIN THE EXCHANGE
+
+Close in behind your guard. Tap Y to clinch, release it, then tap Y
+again for a trip or J for a knee. The Grappler can also tap U to sweep
+or I for a shoulder throw. Forward + Y sweeps directly. Back + Y
+attempts Sasae. If you get caught, tap Y as the grip closes.
+
+NO GRIP means you missed. GRIPS CLASHED means both fighters reached
+together. BROKE THE GRIP means a fighter escaped after the catch.
+
+On top, tap Y when PIN appears. Hold Space for pressure. When the
+opponent bridges, keep holding Space and match W or S to post once.
+On the bottom, tap Y during entry to escape early. If already pinned,
+hold W or S and tap Y to bridge. If blocked, release Y and tap again.
+Before a pin, W or S alone rolls on landing.
 
 WATCH A LANDING
 
