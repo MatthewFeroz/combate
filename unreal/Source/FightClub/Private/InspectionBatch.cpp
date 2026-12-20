@@ -49,10 +49,13 @@ bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,
         if(StudyRig) for(int32 Slot:{0,1}) for(int32 Kit:{0,1}) {
             const auto& Body=Fight.player[Slot];
             const auto& Patch=Frame.torso[Slot][Kit];
-            float Depth=Patch.frontCount&&Patch.backCount?1000*fl::length(Patch.front-Patch.back):0;
-            Torso+=FString::Printf(TEXT("%d,%d,%d,%s,%s,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.6f,%.6f,%d,%.4f\n"),
+            Torso+=FString::Printf(TEXT("%d,%d,%d,%s,%s,%d,%d,"),
                 Tick,Fight.frame,Slot+1,UTF8_TO_TCHAR(fl::athletes[Body.id].name),Kit?TEXT("kit"):TEXT("skin"),
-                Patch.frontCount,Patch.backCount,1000*Patch.front.y,1000*Patch.back.y,Depth,1000*Frame.head[Slot].y,
+                Patch.frontCount,Patch.backCount);
+            if(Patch.frontCount&&Patch.backCount)
+                Torso+=FString::Printf(TEXT("%.4f,%.4f,%.4f,"),1000*Patch.front.y,1000*Patch.back.y,1000*fl::length(Patch.front-Patch.back));
+            else Torso+=TEXT(",,,");
+            Torso+=FString::Printf(TEXT("%.4f,%.4f,%.4f,%.6f,%.6f,%d,%.4f\n"),1000*Frame.head[Slot].y,
                 1000*Frame.pelvis[Slot].y,1000*Fight.ribTravel(Slot,Body.pose),Body.breathPhase,
                 Body.doll.active?Body.doll.ground:-1.f,Fight.pin.owner+1,Fight.pin.pressure);
         }

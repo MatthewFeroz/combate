@@ -5,6 +5,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "FighterPose.generated.h"
 
+class USkeletalMesh;
+
 UCLASS(Transient)
 class UFighterPose : public UAnimInstance
 {
@@ -43,7 +45,8 @@ struct FFighterSkeleton {
     TArray<FTransform> Rest,Local,Global,FaceLocal;
     TArray<TPair<int32,int32>> Shared;
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
-    bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh);
+    bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh,USkeletalMesh& Gear);
+    int32 RibSide(FVector3f Position) const;
     void Present(const fl::Fight& Fight,int32 Slot,bool Render=true);
     void SetClay(UMaterialInterface* Material);
     void Soak(const fl::Fight& Fight,int32 Slot);

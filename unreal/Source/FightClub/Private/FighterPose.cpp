@@ -95,7 +95,13 @@ void UFighterPose::Submit(const TArray<FTransform>& Locals,const fl::Fight* Figh
     State.Curves.Emplace(TEXT("CTRL_expressions_jawOpen"),FMath::Lerp(Jaw,.24f,Relax));
 }
 
-bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh) {
+int32 FFighterSkeleton::RibSide(FVector3f Position) const {
+    FVector3f Delta=Position-FVector3f(Rest[Trunk[4]].GetLocation());
+    if(FMath::Abs(Delta.X)>6.5f||FMath::Abs(Delta.Z)>4.f||FMath::Abs(Delta.Y)<=2.5f) return 0;
+    return Delta.Y>0?1:-1;
+}
+
+bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh,USkeletalMesh& Gear) {
     for(auto* Component:{&Skin,&HeadMesh}) {
         Component->SetComponentTickEnabled(false);
         Component->bEnableUpdateRateOptimizations=false;
@@ -160,24 +166,30 @@ bool FFighterSkeleton::Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent&
         }
     }
     if(!Ready) return false;
-    const auto* RenderData=Skin.GetSkeletalMeshAsset()->GetResourceForRendering();
+    const auto* RenderData=Gear.GetResourceForRendering();
     if(!RenderData||RenderData->LODRenderData.IsEmpty()) return false;
     const auto& Vertices=RenderData->LODRenderData[0].StaticVertexBuffers.PositionVertexBuffer;
+    double Front=0,Back=0;
+    int32 FrontCount=0,BackCount=0;
+    if(Vertices.GetAllowCPUAccess()) for(uint32 V=0;V<Vertices.GetNumVertices();V++) {
+        const FVector3f Point=Vertices.VertexPosition(V);
+        int32 Side=RibSide(Point);
+        if(Side>0) {Front+=Point.Y;FrontCount++;}
+        if(Side<0) {Back+=Point.Y;BackCount++;}
+    }
+    if(FrontCount) Front/=FrontCount;
+    if(BackCount) Back/=BackCount;
+    if(!FrontCount||!BackCount||Front-Back<12||Front-Back>45) {
+        const double Depth=(Rest[Limbs[0].Shoulder].GetLocation()-Rest[Limbs[1].Shoulder].GetLocation()).Size()*.85;
+        Back=Rest[Trunk[4]].GetLocation().Y-.55*Depth;
+        Front=Back+Depth;
+    }
     for(int32 Band=0;Band<3;Band++) {
-        const auto& Bind=Rest[Trunk[Band+2]];
-        const auto Center=Bind.GetLocation();
-        double Front=0,Back=0;
-        if(Vertices.GetAllowCPUAccess()) for(uint32 V=0;V<Vertices.GetNumVertices();V++) {
-            FVector Delta=FVector(Vertices.VertexPosition(V))-Center;
-            if(FMath::Abs(Delta.X)>6.5||FMath::Abs(Delta.Z)>4.) continue;
-            Front=FMath::Max(Front,Delta.Y);
-            Back=FMath::Max(Back,-Delta.Y);
-        }
-        if(Front+Back<12||Front+Back>40) {Front=13;Back=10;}
-        const FVector Axis=Bind.InverseTransformVectorNoScale(FVector::RightVector);
+        const auto& Segment=Rest[Trunk[Band+2]];
+        const FVector Axis=Segment.InverseTransformVectorNoScale(FVector::RightVector);
         const FVector Diagonal=Axis*Axis;
-        Ribs[Band].Stretch=Diagonal/(Diagonal.SizeSquared()*(Front+Back));
-        Ribs[Band].Back=Back/(Front+Back);
+        Ribs[Band].Stretch=Diagonal/(Diagonal.SizeSquared()*(Front-Back));
+        Ribs[Band].Back=(Segment.GetLocation().Y-Back)/(Front-Back);
     }
     UE_LOG(LogTemp,Display,TEXT("Combate MetaHuman %s, %d bones, %s, %s, %d shared face joints"),
         *GetNameSafe(Skin.GetSkeletalMeshAsset()),Ref.GetNum(),*GetPathNameSafe(Data?Data->DNAAsset.Get():nullptr),

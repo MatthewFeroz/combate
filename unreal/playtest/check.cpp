@@ -103,6 +103,7 @@ static void breathing(int first,int second,int delay) {
     pin.reset(session.rigs,.80f,std::array<int,2>{first,second});
     for(int i=1;i<=110;i++) pin.tick(i==1?Right|Throw:i==56?Throw:i>56?Guard:0,0);
     assert(pin.pin.owner==0&&pin.pin.pressure>.99f);
+    assert(pin.ribTravel(0,pin.player[0].interrupted)==0);
     float phases[]={pin.player[0].breathPhase,pin.player[1].breathPhase};
     pin.timeout();
     for(int i=0;i<80;i++) {
@@ -128,6 +129,7 @@ static void breathing(int first,int second,int delay) {
             result.tick(0,0);
             if(i<160) continue;
             assert(down.doll.ground>1.55f);
+            if(kind!=Collapse::None) assert(result.ribTravel(1,down.doll.start)==0);
             float value=result.ribTravel(1,down.pose);
             bottom=std::min(bottom,value);
             top=std::max(top,value);

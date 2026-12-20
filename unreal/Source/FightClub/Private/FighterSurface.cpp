@@ -95,7 +95,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
         if(Garment&&Garment->Source.Get()==Part) Garment->Cloth->SetOverlayMaterial(Layer);
         Fluids.Add(Layer);
     }
-    return Dressed&&Bind(*Body.Get(),*Face.Get());
+    return Dressed&&Bind(*Body.Get(),*Face.Get(),*Gear);
 }
 
 void FFighterSkeleton::Soak(const fl::Fight& Fight,int32 Slot) {

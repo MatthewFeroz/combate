@@ -66,7 +66,6 @@ struct FSurfaceModel {
             }
             Group.Add(Zone);
         }
-        const FVector3f Ribs(Actor.Rest[Actor.Trunk[4]].GetLocation());
         const int32 Base=Vertices.Num();
         Vertices.AddZeroed(Lod.GetNumVertices());
         uint32 MainSection=0;
@@ -93,9 +92,8 @@ struct FSurfaceModel {
                 }
                 Vertex.Count=Weights.Num()-Vertex.First;
                 if(!Face&&Vertex.Count&&Vertex.Zone==fl::Trunk) {
-                    FVector3f Delta=Vertex.Rest-Ribs;
-                    if(FMath::Abs(Delta.X)<=6.5f&&FMath::Abs(Delta.Z)<=4.f&&FMath::Abs(Delta.Y)>2.5f)
-                        (Delta.Y>0?Chest[Cloth]:Back[Cloth]).Add(Base+I);
+                    int32 Surface=Actor.RibSide(Vertex.Rest);
+                    if(Surface) (Surface>0?Chest[Cloth]:Back[Cloth]).Add(Base+I);
                 }
                 if(!Vertex.Count) return false;
             }

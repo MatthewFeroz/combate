@@ -805,7 +805,7 @@ static Pose collapsePose(const Fighter &fighter,const Rig &rig) {
     const Doll &doll=fighter.doll;
     const Pose &start=doll.start;
     Pose pose=start;
-    pose.expansion=fighter.landedBreath();
+    pose.expansion=mix(start.expansion,fighter.breath(),ramp(0,.18f,doll.ground));
     auto &joint=pose.at;
     auto &rotation=pose.rotation;
     Basis base=facing(doll.heading);

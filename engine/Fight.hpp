@@ -270,7 +270,8 @@ struct Fighter {
         if(!doll.active||doll.ground<0) return 0;
         float free=vitality<=0?.85f:1-ramp(.29f,.8f,doll.ground);
         float space=.42f+.58f*ramp(-.55f,.7f,sample.rotation[Waist].z.y);
-        return .007f*sample.expansion*free*space;
+        float reference=doll.collapse==Collapse::None?0.f:doll.start.expansion;
+        return .007f*(sample.expansion-reference)*free*space;
     }
     const Athlete &stats() const { return athletes[id]; }
     bool downKick() const {return (move==Chop||move==Round)&&lowAngle>0;}
@@ -366,7 +367,9 @@ struct Fight {
     int gripAge=0;
     Pin pin;
     float ribTravel(int index,const Pose &pose) const {
-        return pin.owner==index?.003f*pose.expansion*ramp(0,Pin::entry,pin.age):player[index].ribTravel(pose);
+        const auto &fighter=player[index];
+        if(pin.owner!=index) return fighter.ribTravel(pose);
+        return .003f*(pose.expansion-fighter.interrupted.expansion)*ramp(0,Pin::entry,pin.age);
     }
     bool canPin(int index) const;
     void groundInput();
