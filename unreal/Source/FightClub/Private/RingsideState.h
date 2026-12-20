@@ -46,7 +46,7 @@ struct FRingsideState {
     fl::CombatSession Session;
     FExchangeLibrary Captures;
     TSharedPtr<struct FStudioInspector> Inspector;
-    bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0);
+    bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0,bool StudyRig=false);
     bool InspectOne(const FTransform& Stage,const FString& Path,const FString& Stem,
                     int32 First,int32 Last,bool Resimulate,bool StudyCloth,bool StudyRig,bool GarmentPoses);
     bool InspectBatch(const FTransform& Stage);

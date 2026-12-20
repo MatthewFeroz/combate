@@ -1,6 +1,7 @@
 #include "CombatSession.h"
 #include "ExchangeFormat.h"
 #include "Hud.hpp"
+#include "PinSurface.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -11,6 +12,39 @@
 #endif
 
 using namespace fl;
+
+static void pinSurface() {
+    using namespace fl::surface;
+    std::vector<Vec> low,high;
+    Tree mesh;
+    for(int i=0;i<6;i++) {
+        float start=-.12f+.04f*i;
+        int base=int(low.size());
+        for(float x:{start,start+.04f}) for(float z:{-.12f,.12f}) {
+            low.push_back({x,.41f+z*.5f,z});
+            high.push_back({x,.42f+z*.5f,z});
+        }
+        mesh.faces.push_back({base,base+1,base+2,true});
+        mesh.faces.push_back({base+3,base+1,base+2,true});
+    }
+    mesh.build(low);
+    Sheet bottom,top;
+    bottom.fit(mesh,low);
+    top.fit(mesh,high);
+    auto separated=verticalGap(bottom,top,{});
+    assert(separated.samples==400&&separated.overlaps==0&&std::abs(separated.minimum-10)<.001f);
+    auto reversed=verticalGap(top,bottom,{});
+    assert(reversed.samples==400&&reversed.overlaps==400&&std::abs(reversed.median+10)<.001f);
+    for(auto& p:high) p.y+=p.x-.01f;
+    top.fit(mesh,high);
+    auto tilted=verticalGap(bottom,top,{});
+    assert(tilted.samples==400&&tilted.overlaps==200&&std::abs(tilted.minimum+95)<.001f);
+    assert(std::abs(tilted.median)<.001f);
+    assert(verticalGap(bottom,top,{.12f,0,0}).samples==200);
+    assert(!verticalGap(bottom,top,{1,0,0}).samples);
+    for(auto& f:mesh.faces) f.cloth=false;
+    assert(!verticalGap(bottom,top,{}).samples);
+}
 
 static void start(CombatSession& session,int a,int b,bool shared) {
     auto& game=session.game;
@@ -219,6 +253,7 @@ int main(int argc,char** argv) {
         return 1;
     }
     if(argc>1) return 0;
+    pinSurface();
     for(int a:{0,1}) for(int b:{0,1}) for(int delay:{0,30}) breathing(a,b,delay);
     for(int a:{0,1}) for(int b:{0,1}) for(bool shared:{false,true}) {
         CombatSession session;

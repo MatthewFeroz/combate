@@ -41,6 +41,19 @@ These review thresholds apply to this scenario pack. Depth variation must exceed
 
 Chest excursion is an animation and contact estimate derived from the fighter's simulated breathing phase. It reduces under load and blends out during recovery. The grounded defender's capsule approximates front expansion with a larger radius and a forward shift. In the top pin, fitted motion goes toward the back. Bone scaling compensates at the upper chest to preserve the head and arm chains. These checks do not establish medical breathing rates or collision accuracy for every posture.
 
+## Review a pin
+
+Use a build that supports pin sampling for both sets of recordings. For a single held interval, compare one replay per matchup in each folder. Include the matching pressure hold as a control. The example covers the two bridge directions, a matched post and the escape in the turn drill. Record the same trial names in separate directories before and after a change.
+
+```sh
+./combate verify-move foot-sweep --mirrors --drill turn-pin --record "$work/sweeps"
+./combate inspect "$work/sweeps/part-1"/turn-pin-*.cmb "$work/ground/part-1"/pack-pin-pressure-*.cmb \
+    --editor --rig --ticks 55 191 --output "$work/fit"
+python3.15 unreal/playtest/pins.py "$previous/fit" "$work/fit" > "$work/pins.csv"
+```
+
+The fitted inspector samples the area between the two front rib patches. Check the overlap count and area sampled alongside the worst vertical gap and the connected trace length. Garment folds, coverage and posture affect all four. A longer trace alone cannot tell you that two bodies moved farther into each other. The comparison checks both fighters, tick continuity, pin ownership and pressure. Use `./combate compare` on the trial directories as well to check gameplay.
+
 ## Prepare a separate local copy
 
 Use a new directory for each build, archive and extraction. Run the Mac readiness check first. Keep one low-priority build in flight. Do not regenerate the file lists just to make an audit pass.

@@ -1,6 +1,7 @@
 #include "RingsideState.h"
 #include "Garment.h"
 #include "FabricStrain.h"
+#include "PinSurface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Async/Async.h"
@@ -313,11 +314,16 @@ void FinishFrame(fl::Inspection& Audit,int32 Index) {
 
 struct FSurfacePair {
     FSurfacePose Poses[2];
+    int32 PinOwner=-1;
     fl::SurfaceCheck Crossings() const {
         fl::SurfaceCheck Results;
         std::vector<fl::Vec> Points[2];
         fl::surface::Sheet Sheets[2][fl::ZoneCount];
         for(int32 I:{0,1}) Poses[I].Skin(I,Points[I],Sheets[I],Results);
+        if(PinOwner>=0&&Results.torso[0][1].frontCount&&Results.torso[1][1].frontCount) {
+            auto Center=(Results.torso[0][1].front+Results.torso[1][1].front)*.5f;
+            Results.pinGap=fl::surface::verticalGap(Sheets[1-PinOwner][fl::Trunk],Sheets[PinOwner][fl::Trunk],Center);
+        }
         fl::surface::examine(Sheets,Results.marks);
         return Results;
     }
@@ -351,7 +357,7 @@ struct FStudioInspector {
         }
     }
 
-    bool Scan(FFighterSkeleton* Actors,const FTransform& Stage,fl::StudioReplay& Studio,FArchive* Garment,int32 First) {
+    bool Scan(FFighterSkeleton* Actors,const FTransform& Stage,fl::StudioReplay& Studio,FArchive* Garment,int32 First,bool StudyRig) {
         Collect(Studio);
         auto& Audit=Studio.audit;
         const int32 Count=Studio.length()+1;
@@ -367,6 +373,7 @@ struct FStudioInspector {
             if(Frame.sampled) continue;
             const auto& Fight=Studio.frames()[Tick];
             FSurfacePair Pair;
+            if(StudyRig&&Fight.pin.age>=fl::Pin::entry) Pair.PinOwner=Fight.pin.owner;
             for(int32 Slot:{0,1}) {
                 const int32 Index=Fight.player[Slot].id+(Slot&&Fight.player[0].id==Fight.player[1].id?2:0);
                 auto& Actor=Actors[Index];
@@ -402,9 +409,9 @@ struct FStudioInspector {
     }
 };
 
-bool FRingsideState::Inspect(const FTransform& Stage,FArchive* Garment,int32 First) {
+bool FRingsideState::Inspect(const FTransform& Stage,FArchive* Garment,int32 First,bool StudyRig) {
     auto& Game=Session.game;
     if(Game.panel!=fl::Studio||!Game.studio.inspecting) return false;
     if(!Inspector) Inspector=MakeShared<FStudioInspector>();
-    return Inspector->Scan(Skeleton,Stage,Game.studio,Garment,First);
+    return Inspector->Scan(Skeleton,Stage,Game.studio,Garment,First,StudyRig);
 }
