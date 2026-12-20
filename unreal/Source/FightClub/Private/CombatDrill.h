@@ -4,8 +4,8 @@
 
 namespace fl {
 struct Beat {
-    int first;
-    uint16_t keys;
+    int first=0;
+    uint16_t keys=0;
     int last=0;
 };
 

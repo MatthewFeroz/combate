@@ -39,9 +39,18 @@ struct LabView {
     }
 };
 enum Sound { Silence, Swing, Strike, Cover, Ground, Bell, Fracture };
+inline Region strikeRegion(const Impact& hit) {
+    if(hit.damage<=0||(hit.result!=Hit&&hit.result!=Counter&&hit.result!=Knockout)) return None;
+    if(!isPunch(hit.move)&&!isKick(hit.move)) return None;
+    if(hit.region==Skull&&(hit.site==Crown||hit.site==Jaw||eyeSite(hit.site))) return Skull;
+    if(hit.region==Torso&&(hit.site==Ribs||hit.site==Pelvis)) return Torso;
+    return hit.region==Base?Base:None;
+}
 struct Cue {
     Sound effect=Silence;
     float gain=0,pan=0;
+    Region region=None;
+    float impulse=0;
 };
 struct LabFrame {
     Fight fight;

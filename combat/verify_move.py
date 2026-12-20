@@ -222,8 +222,8 @@ def record_local(binary: Path, source: str, version: int, trials: list[dict], ou
     out_dir.mkdir(parents=True, exist_ok=True)
     part_dir = out_dir / 'part-1'
     part_dir.mkdir(exist_ok=True)
-    manifest = dict(format=1, source=source, schema=version, parts=1,
-                    trials=[dict(t, part=1) for t in trials])
+    trials = [dict(t, part=1) for t in trials]
+    manifest = dict(format=1, source=source, schema=version, parts=1, trials=trials)
     run = batch.digest(batch.canonical(manifest))
     batch.write(out_dir / 'plan.json', batch.canonical(manifest) + b'\n')
     models = tuple(p.read_bytes() for p in batch.RIGS)
@@ -233,7 +233,7 @@ def record_local(binary: Path, source: str, version: int, trials: list[dict], ou
         list(pool.map(lambda chunk: batch.exercise(binary, chunk, part_dir, run, version, models), chunks))
     rows = []
     for t in trials:
-        meta = json.loads((part_dir / f"{t['key']}.json").read_bytes())['result']
+        meta = batch.check(part_dir, t, run)
         s = meta['summary']
         rows.append(dict(case=t['key'], ticks=t['ticks'], peak_tick=meta['marker'], **s))
     summary_path = out_dir / 'summary.csv'
