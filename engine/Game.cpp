@@ -421,7 +421,8 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
             bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released||hit.result==Clash;
             bool snap=hit.result==Knockout&&fight.player[1-hit.attacker].body.critical();
             if(hit.result!=Thrown) {
-                cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
+                cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f,
+                     strikeRegion(hit),hit.impulse};
                 shake=amount*(guard?.23f:.78f);
             }
         }

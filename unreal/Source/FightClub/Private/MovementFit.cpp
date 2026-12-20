@@ -242,7 +242,8 @@ bool FitSamples(FRingsideState& State,const FTransform& Stage,const FString& Inp
         auto& Skeleton=State.Skeleton[Sample.id];
         auto& Surface=Vertices[Sample.id];
         if(Surface.Group.IsEmpty()) Surface.Bind(Skeleton,Skeleton.Body.Get());
-        Skeleton.Present(Fight,Sample.slot);
+        auto Face=fl::expression(Fight,Sample.slot,0,[&](int)->const fl::Fight& {return Fight;});
+        Skeleton.Present(Fight,Sample.slot,true,Face);
         Surface.Measure(Skeleton,Stage,Sample,Probe,Csv);
     }
     return FFileHelper::SaveStringToFile(Csv,*Output,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

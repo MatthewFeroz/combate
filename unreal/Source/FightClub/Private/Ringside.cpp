@@ -441,6 +441,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
         UE_LOG(LogTemp,Display,TEXT("Drill paused at tick %d, frame %d, events %d, health %.3f / %.3f"),
             Session.game.available,Fight.frame,Fight.serial,Fight.player[0].vitality,Fight.player[1].vitality);
     }
+    Audio->SetQuiet(!fl::soundEnabled(Session.game));
     for(auto Cue:Session.sounds) Audio->PlayCue(Cue);
     Session.sounds.clear();
     Present(DeltaSeconds,Steps||State.Dirty,Steps);
@@ -570,14 +571,8 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
             bool Hidden=Index!=First&&Index!=Opponent;
             if(Fighters[Index]->IsHidden()!=Hidden) Fighters[Index]->SetActorHiddenInGame(Hidden);
         }
-        auto Tension=[&](int32 Slot) {
-            if(Game.panel==fl::Studio) return fl::recordedTension(Game.studio.frames(),Game.studio.position,Slot);
-            return fl::transitionTension(Fight,Slot,Game.available,[&](int Back)->const fl::Fight& {
-                return Game.past(Back);
-            });
-        };
-        State.Skeleton[First].Present(Fight,0,true,Tension(0),Teleport);
-        State.Skeleton[Opponent].Present(Fight,1,true,Tension(1),Teleport);
+        State.Skeleton[First].Present(Fight,0,true,fl::liveExpression(Game,0),Teleport);
+        State.Skeleton[Opponent].Present(Fight,1,true,fl::liveExpression(Game,1),Teleport);
         State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
     Backdrop->SetVisibility(!Game.view.clay);
