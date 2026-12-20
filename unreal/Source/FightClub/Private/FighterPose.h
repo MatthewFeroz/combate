@@ -13,7 +13,7 @@ class UFighterPose : public UAnimInstance
     GENERATED_BODY()
 public:
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
-    void Submit(const TArray<FTransform>& Pose,const fl::Fight* Fight=nullptr,int32 Slot=0);
+    void Submit(const TArray<FTransform>& Pose,const fl::Fight* Fight,int32 Slot,float Tension);
 };
 
 struct FFighterSkeleton {
@@ -47,7 +47,7 @@ struct FFighterSkeleton {
     bool Initialize(AActor& Actor,const FString& Name,int32 Kit);
     bool Bind(USkeletalMeshComponent& Skin,USkeletalMeshComponent& HeadMesh,USkeletalMesh& Gear);
     int32 RibSide(FVector3f Position) const;
-    void Present(const fl::Fight& Fight,int32 Slot,bool Render=true);
+    void Present(const fl::Fight& Fight,int32 Slot,bool Render=true,float Tension=-1);
     void SetClay(UMaterialInterface* Material);
     void Soak(const fl::Fight& Fight,int32 Slot);
 };

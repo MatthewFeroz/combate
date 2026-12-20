@@ -1,10 +1,9 @@
 #include "CombatSession.h"
-#include "ExchangeFormat.h"
+#include "ReadExchange.h"
 #include "Hud.hpp"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
-#include <zlib.h>
 
 #ifdef NDEBUG
 #error Playtest checks require assertions
@@ -334,22 +333,9 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
 static bool replay(const char* path) {
     CombatSession session;
     start(session,0,1,false);
-    std::ifstream file(path,std::ios::binary|std::ios::ate);
-    auto size=file.tellg();
-    uint32_t header[5];
-    if(size<=std::streamoff(sizeof header)||size>ExchangeFormat::maxBytes) return false;
-    if(!file.seekg(0).read((char*)header,sizeof header)) return false;
-    auto [tag,version,models,bytes,checksum]=header;
-    if(tag!=0x43584243||version!=ExchangeFormat::version||!bytes||bytes%4||bytes>ExchangeFormat::maxBytes||
-       models!=crc32(0,(const Bytef*)session.rigs,sizeof session.rigs)) return false;
-    std::vector<Bytef> compressed(size-std::streamoff(sizeof header));
-    if(!file.read((char*)compressed.data(),compressed.size())) return false;
-    std::vector<uint32_t> raw(bytes/4),simulated;
-    uLongf length=bytes,consumed=compressed.size();
-    if(uncompress2((Bytef*)raw.data(),&length,compressed.data(),&consumed)!=Z_OK||
-       length!=bytes||consumed!=compressed.size()||crc32(0,(const Bytef*)raw.data(),bytes)!=checksum) return false;
+    std::vector<uint32_t> raw,simulated;
     Exchange take;
-    if(!ExchangeFormat::read(take,raw,session.rigs)) return false;
+    if(!readExchange(path,session.rigs,take,raw)) return false;
     session.review(std::move(take),"Playtest",0,1);
     session.command(Menu::Compare);
     auto preview=session.game.exchange();

@@ -1,5 +1,6 @@
 #include "Ringside.h"
 #include "CombatDrill.h"
+#include "FighterExpression.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -527,8 +528,14 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
             bool Hidden=Index!=First&&Index!=Opponent;
             if(Fighters[Index]->IsHidden()!=Hidden) Fighters[Index]->SetActorHiddenInGame(Hidden);
         }
-        State.Skeleton[First].Present(Fight,0);
-        State.Skeleton[Opponent].Present(Fight,1);
+        auto Tension=[&](int32 Slot) {
+            if(Game.panel==fl::Studio) return fl::recordedTension(Game.studio.frames(),Game.studio.position,Slot);
+            return fl::transitionTension(Fight,Slot,Game.available,[&](int Back)->const fl::Fight& {
+                return Game.past(Back);
+            });
+        };
+        State.Skeleton[First].Present(Fight,0,true,Tension(0));
+        State.Skeleton[Opponent].Present(Fight,1,true,Tension(1));
         State.Floor.Update(*Mat,Fight,State.Skeleton[First],State.Skeleton[Opponent]);
     }
     Backdrop->SetVisibility(!Game.view.clay);
