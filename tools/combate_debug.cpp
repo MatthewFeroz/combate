@@ -108,6 +108,37 @@ bool test(const Rig (&rigs)[2]) {
         check("duck under jab",duck.player[1].vitality==maxVitality);
     }
     check("limb lengths within 0.05 mm",maxError<=.05f);
+    for(int slot:{0,1}) {
+        auto crossAt=[&](int attacker,int target,int mm,bool retreat=false) {
+            Fight fight;
+            fight.reset(rigs,mm/1000.f,slot?std::array{target,attacker}:std::array{attacker,target});
+            for(int tick=1;tick<=26&&!fight.serial;tick++) {
+                uint16_t punch=tick==1?Cross:0,defense=retreat&&tick>=11?facingKeys(Left,slot!=0):0;
+                fight.tick(slot?defense:punch,slot?punch:defense);
+            }
+            return fight.last;
+        };
+        auto jawHit=[&](const Impact& hit) {
+            return hit.attacker==slot&&hit.move==Drive&&hit.result==Hit&&hit.site==Jaw&&hit.damage>0;
+        };
+        struct Range {int attacker,target,first,last;};
+        for(auto [a,d,first,last]:{Range{0,0,1214,1215},Range{0,1,826,827},Range{0,1,1254,1255},
+                                   Range{1,0,1347,1348},Range{1,1,1374,1375},Range{1,1,1429,1434}}) {
+            auto prior=crossAt(a,d,first);
+            for(int mm=first+1;mm<=last;mm++) {
+                auto hit=crossAt(a,d,mm);
+                bool smooth=jawHit(prior)&&jawHit(hit)&&std::abs(hit.damage-prior.damage)<=6.4f;
+                if(mm==1430) smooth&=prior.frame==19&&hit.frame==19&&prior.stunFrames==hit.stunFrames;
+                if(!smooth) std::printf("P%d cross %d to %d mm: %.3f to %.3f HP\n",slot+1,mm-1,mm,prior.damage,hit.damage);
+                check("cross damage across 1 mm",smooth);
+                prior=hit;
+            }
+        }
+        check("cross at full reach",jawHit(crossAt(0,0,1221))&&crossAt(0,0,1222).result==Miss);
+        auto retreat=crossAt(0,1,1020,true);
+        check("cross against retreat",jawHit(retreat)&&retreat.damage>55&&retreat.stunFrames==24&&
+              crossAt(0,1,1025,true).result==Miss);
+    }
     Fight miss,high,low,raised;
     miss.reset(rigs,2.50f,false);
     high.reset(rigs,1.22f,false);
