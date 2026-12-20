@@ -1,4 +1,4 @@
-COMBATE    /    FIGHT LOOP REVIEW    /    20 DEC 2026
+COMBATE    /    FIGHT LOOP REVIEW C    /    20 DEC 2026
 Private Mac playtest    •    Apple silicon    •    macOS 14 or later
 
 Open Combate Playtest.app in Finder. Keep this copy local. It has a local
@@ -53,9 +53,10 @@ Before a pin, W or S alone rolls on landing. A or D speeds up your rise.
 To follow a throw, close the distance and tap K while KICK is visible.
 The opponent can roll, rise early or move out of reach.
 
-For a quick step, tap a direction, release and hold the same direction
-as you finish recovering. Use a firm input on a stick. The step costs
-stamina and needs room. An attack can still catch you.
+For a quick step, tap a direction, release and press it again as you
+finish recovering. On a stick, return through neutral and push firmly
+the second time. The step costs stamina and needs room. An attack can
+still catch you.
 
 Try U then I, or U, U, I. Release each button between taps. DMG is the
 last hit. COMBO adds hits during uninterrupted stun. STRING adds damage

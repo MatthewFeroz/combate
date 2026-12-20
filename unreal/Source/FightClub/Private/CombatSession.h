@@ -27,7 +27,12 @@ private:
     bool repeat=false;
     int attacker=0;
     double ticks=0,studioTicks=0;
-    uint16_t pending[2]{},held[2]{},consumed[2]{},tap[2]{};
+    struct InputLatch {
+        uint16_t sent=0,pending=0,tap=0,direction=0,release=0,repeatKeys=0;
+        void sample(uint16_t keys,uint16_t prior,uint16_t edge);
+        uint16_t take(uint16_t live);
+    } latch[2];
+    uint16_t held[2]{},consumed[2]{};
     void tick(bool step);
 };
 }

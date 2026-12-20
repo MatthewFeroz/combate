@@ -20,7 +20,7 @@ void CombatSession::rehearse(const CombatDrill& sequence,int fighter,int slot,bo
 void CombatSession::clear() {
     ticks=0;
     for(int slot:{0,1}) {
-        pending[slot]=tap[slot]=0;
+        latch[slot]={};
         consumed[slot]=held[slot]&attacks;
     }
 }
@@ -76,6 +76,7 @@ static void loadScene(Game& game,int scene) {
 
 void CombatSession::review(Exchange take,std::string name,int index,int total) {
     if(!take.length()||take.length()>Exchange::capacity||int(take.recorded.size())!=take.length()+1) return;
+    clear();
     if(game.panel!=Studio) priorPanel=game.panel;
     auto &s=game.studio;
     static_cast<Exchange&>(s)=std::move(take);
@@ -102,6 +103,7 @@ void CombatSession::studioCommand(Menu action,int arg) {
     if(game.panel!=Studio) {
         if(!game.training()||!game.frontEnd||(game.panel!=Play&&game.panel!=Pause&&game.panel!=Stepping)) return;
         priorPanel=game.panel;
+        clear();
         game.panel=Studio;
         s.draft=game.trainingTuning;
         s.canApply=true;
@@ -116,6 +118,7 @@ void CombatSession::studioCommand(Menu action,int arg) {
         if(action==Menu::Apply&&!s.canApply) {s.notice="Apply is available in Training";return;}
         if(action==Menu::Apply) game.fight.tuning=game.trainingTuning=s.draft;
         game.panel=action==Menu::Apply?Play:priorPanel;
+        clear();
         s.running=false;
         s.refresh();
         studioTicks=0;
@@ -253,37 +256,80 @@ void CombatSession::command(Menu action,int ticksBack) {
        (action==Menu::Previous&&game.available<history)) clear();
 }
 
+void CombatSession::InputLatch::sample(uint16_t keys,uint16_t prior,uint16_t edge) {
+    uint16_t dir=keys&directions;
+    bool start=dir&&!(prior&directions);
+    bool chord=keys&(Guard|Duck|attacks)||bool(dir&(dir-1));
+    if(chord||(dir&&dir!=direction)) {
+        if(!(repeatKeys&attacks)) repeatKeys=0;
+        direction=0;
+    }
+    if(edge) {
+        uint16_t repeated=edge&(sent|pending);
+        if(repeated) {
+            release=prior&~attacks;
+            repeatKeys=(keys&~attacks)|repeated;
+        }
+        if(edge&~repeated) pending=(keys&~attacks)|(edge&~repeated)|(pending&attacks);
+    } else if(dir) {
+        if(!chord) {
+            if(start&&dir==direction&&!repeatKeys) repeatKeys=keys;
+            direction=dir;
+        }
+        if(!repeatKeys&&(start||tap)) tap=keys&~(Guard|Duck|attacks);
+    }
+}
+
+uint16_t CombatSession::InputLatch::take(uint16_t live) {
+    uint16_t out=live;
+    if(pending) out=pending|(live&attacks);
+    else if(!(live&(directions|attacks))) out|=tap;
+    if(repeatKeys) {
+        uint16_t button=repeatKeys&attacks;
+        if(button) {
+            if(sent&button) {
+                out&=~button;
+                if(!pending&&(out&~attacks)==(repeatKeys&~attacks)) out=(out&attacks)|release;
+            } else if(!(pending&button)) {
+                out=repeatKeys|(out&attacks);
+                repeatKeys=0;
+            }
+        } else if(sent&directions) out=0;
+        else if(tap) out=tap;
+        else {
+            out=live&directions?live:repeatKeys;
+            repeatKeys=0;
+        }
+    }
+    sent=out;
+    pending=tap=0;
+    if(!repeatKeys) direction=out&(attacks|Duck|Guard)?0:out&directions;
+    return out;
+}
+
 void CombatSession::sample(uint16_t first,uint16_t second) {
     if(first||second) drill=nullptr;
     uint16_t inputs[]={first,second};
     for(int slot:{0,1}) {
-        uint16_t keys=inputs[slot],edge=keys&~held[slot]&attacks;
-        bool start=(keys&directions)&&!(held[slot]&directions);
+        uint16_t keys=inputs[slot],prior=held[slot],edge=keys&~prior&attacks;
         held[slot]=keys;
         consumed[slot]&=keys;
         if((game.panel!=Play&&game.panel!=Stepping)||game.complete()) consumed[slot]|=keys&attacks;
-        else if(edge) {
-            if(!slot&&game.study!=Idle&&!game.followUp(edge)) {
-                command(studyCommands[readMove(edge,keys,true)]);
-                consumed[slot]|=edge;
-            } else pending[slot]=(keys&~attacks)|edge|(pending[slot]&attacks);
-        } else if(start||((keys&directions)&&tap[slot])) tap[slot]=keys&~(Guard|Duck|attacks);
+        else if(edge&&!slot&&game.study!=Idle&&!game.followUp(edge)) {
+            command(studyCommands[readMove(edge,keys,true)]);
+            consumed[slot]|=edge;
+        } else latch[slot].sample(keys,prior,edge);
     }
 }
 
 void CombatSession::tick(bool step) {
-    auto input=[&](int slot) {
-        uint16_t live=held[slot]&~consumed[slot];
-        if(pending[slot]) return uint16_t(pending[slot]|(live&attacks));
-        return (live&(directions|attacks))?live:uint16_t(live|tap[slot]);
-    };
+    auto input=[&](int slot) {return latch[slot].take(held[slot]&~consumed[slot]);};
     if(drill&&repeat&&game.available==drill->duration) game.reset(true);
     if(drill&&game.available<drill->duration) {
         const auto keys=drill->input(game.available+1,attacker);
         game.tick(keys[0],keys[1],step);
         if(game.available==drill->duration&&!repeat) game.panel=Stepping;
     } else game.tick(input(0),input(1),step);
-    pending[0]=pending[1]=tap[0]=tap[1]=0;
     if(!game.muted&&game.cue.effect!=Silence) sounds.push_back(game.cue);
     game.cue={};
     if(game.panel!=Play) ticks=0;

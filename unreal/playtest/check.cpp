@@ -440,6 +440,50 @@ static void practice(int a,int b,int slot) {
     }
 }
 
+static void repeatInput(int slot,int hz) {
+    auto run=[&](int button,bool between,bool cancel) {
+        CombatSession session;
+        start(session,0,1,true);
+        auto &game=session.game;
+        game.spacing=.80f;
+        session.command(Menu::Training);
+        session.command(Menu::Accept);
+        assert(game.training()&&game.twoPlayers&&game.live());
+        int first=slot?0:button,second=slot?button:0;
+        int hold=button==Throw?20:button==Jab?10:4;
+        auto frames=[&](int count) {
+            for(int i=0;i<count*hz/ticksPerSecond;++i) session.advance(1./hz,first,second);
+        };
+        frames(hold);
+        session.sample(0,0);
+        if(!between) session.advance(1./60,0,0);
+        session.sample(first,second);
+        if(cancel) {
+            session.command(Menu::Studio);
+            assert(game.panel==Studio);
+            session.command(Menu::Cancel);
+        }
+        if(!between) session.advance(1./60,first,second);
+        frames(between?30:28);
+        auto take=game.exchange();
+        assert(take.length()==hold+30);
+        auto keys=[&](int i) {return slot?take.inputs[i].second:take.inputs[i].first;};
+        assert(keys(hold-1)==button);
+        if(cancel) {
+            for(int i=hold;i<take.length();++i) assert(!(keys(i)&attacks));
+        } else {
+            assert(!keys(hold)&&keys(hold+1)==button);
+            if(button&directions) assert(take.recorded[hold+2].player[slot].footwork.burst==10);
+            if(button==Throw) assert(take.recorded[hold+6].tie.move==Trip);
+        }
+        std::vector<uint32_t> words;
+        assert(ExchangeFormat::write(take,words));
+        return words;
+    };
+    for(int key:{int(slot?Right:Left),int(Jab),int(Throw)}) assert(run(key,true,false)==run(key,false,false));
+    run(Jab,true,true);
+}
+
 static void retreatingGrip(int slot) {
     CombatSession session;
     start(session,0,0,true);
@@ -535,6 +579,7 @@ static bool replay(const char* path,bool inspect) {
 
 int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--practice") {
+        for(int slot:{0,1}) for(int hz:{30,60,120}) repeatInput(slot,hz);
         for(int slot:{0,1}) retreatingGrip(slot);
         for(int a:{0,1}) for(int b:{0,1}) for(int slot:{0,1}) practice(a,b,slot);
         return 0;
