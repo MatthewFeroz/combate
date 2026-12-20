@@ -1290,14 +1290,22 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     float pressure=1-ramp(.78f,1.98f,length(other.pos-fighter.pos));
     float close=(1-ramp(.61f,1.02f,length(other.pos-fighter.pos)))*(1-clinch);
     float pocket=(1-ramp(.695f,.96f,length(other.pos-fighter.pos)))*(1-clinch);
+    auto neutral=[fraction](const Fighter &body,float frames) {
+        if(body.move==Idle) return 1.f;
+        float clock=body.stateAge+fraction;
+        return 1-ramp(0,frames,std::min(clock,body.duration(body.move)-clock));
+    };
+    float openGuard=neutral(fighter,6)*neutral(other,6-4*block)*(1-duck)*(1-clinch);
     float makeRoom=pocket*(1-coil)*(1-duck);
+    float relaxedGuard=pocket*openGuard*(1-block);
+    float shoulderTuck=makeRoom*(1-.75f*openGuard*(1-.25f*block));
     float shift=resting*(sway*(fighter.id?.022f:.029f)-.011f*pressure)-.024f*wind;
     float inhale=breath*(1-.72f*coil)-coil*.5f;
     pose.expansion=inhale;
     float attackTurn=(action==Hook?-.23f:action==Lead?jabTurn:isCross(action)?1.17f:linearKick(action)?.41f:kicking?.93f:throwing?.52f:0);
     float twist=sign*(stanceTurn+.12f*block+attackTurn*coil-(isCross(action)?.10f:.035f)*wind+.038f*sway+(fighter.id?.068f:-.064f)*resting)+fighter.twist;
     twist+=sign*((fighter.id?-.06f:-.185f)*ready-.041f*loadLead);
-    twist+=sign*(fighter.id?.24f:.405f)*makeRoom;
+    twist+=sign*(fighter.id?.24f:.405f)*shoulderTuck;
     if(action==Hook) twist+=sign*.24f*wind;
     float shortJab=action==Lead?1-ramp(.75f,1.04f,fighter.moveRange):0.f;
     twist-=sign*jabTurn*.64f*coil*shortJab;
@@ -1713,7 +1721,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             float shrug=fighter.legCheck*proximity*ramp(0,.11f,dot(approach,forward));
             raise+=(up*.036f-forward*.023f)*(shrug*scale);
         }
-        if(lead) raise+=(up*.044f-forward*.051f)*makeRoom;
+        if(lead) raise+=(up*.044f-forward*.051f)*shoulderTuck-forward*(.034f*relaxedGuard);
         joint[shoulder]=shoulderSocket(pose,rig,side,socket+raise);
         float reach=mix((fighter.id?.251f:.308f)-.060f*pressure+.014f*std::sin(cadence+.72f),.105f,close);
         Vec guard=joint[Head]+frameBase*Vec{hand*(lead?.132f:.137f),lead?(fighter.id?-.042f:-.06f):.002f,lead?reach:.126f}*scale;
@@ -1799,6 +1807,14 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         if(lead) guard+=(-forward*.044f+lateral*(hand*.024f))*(makeRoom*(1-block));
         float guardDepth=(.167f-(lead?.037f:0.f)*makeRoom)*scale;
         if((!strike||action==Hook)&&!tied) guard+=forward*std::max(0.f,guardDepth-dot(guard-joint[shoulder],forward))*(1-coverBody-coverTemple);
+        if(lead) {
+            float depth=dot(guard-fighter.pos,forward);
+            float clearance=fighter.id?.070f:.058f;
+            float reachLimit=distance*.5f-clearance;
+            float natural=dot(joint[Head]-fighter.pos,forward)+scale*(fighter.id?.225f:.248f);
+            guard+=(forward*(jointStop(natural,reachLimit,.045f)-depth)
+                   -up*(.041f*scale))*relaxedGuard;
+        }
         if(other.move==ShortKnee&&fighter.guarding&&fighter.duck>0&&fighter.duck<=.5f) {
             bool lowering=fighter.input&Duck;
             bool entering=lowering&&fighter.duck<.3f;
@@ -1903,7 +1919,10 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float releaseArm=strike&&fighter.connected?returning:1.f;
         target=mix(target,hanging,releaseArm*damage*.13f*(1-.74f*fighter.body.adrenaline)*(1-extend)*(1-block));
         Vec pole=-up*(1-.24f*protract)+lateral*(hand*(.17f+.33f*protract))-forward*.30f;
-        if(lead) pole+=(lateral*(hand*.24f)-forward*.45f)*makeRoom;
+        if(lead) {
+            pole+=(lateral*(hand*.24f)-forward*.45f)*makeRoom;
+            pole=mix(pole,-up+lateral*(hand*.22f)-forward*.52f,relaxedGuard);
+        }
         pole+=forward*(.18f*coverBody)+lateral*(hand*.31f*coverBody);
         pole+=forward*(.6f*coverTemple);
         pole+=(forward*(.72f-.34f*crowd)-lateral*(hand*.25f))*brace;
