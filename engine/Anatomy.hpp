@@ -353,11 +353,65 @@ inline void holdLeg(const Rig &rig,Pose &pose,int side) {
     }
     setLimb(pose,hip,socket,swivel(.5f*(low+high)),end);
 }
+inline void floorHinge(Pose &pose,int root,float floor) {
+    Vec origin=pose.at[root],bend=pose.at[root+1],end=pose.at[root+2];
+    if(bend.y>=floor) return;
+    Vec axis=unit(end-origin),center=origin+axis*dot(bend-origin,axis),normal=up-axis*axis.y;
+    float radius=length(bend-center);
+    if(length2(normal)<1e-7f||radius<.0001f) return;
+    float lift=std::clamp((floor-center.y)/(radius*length(normal)),-1.f,1.f);
+    normal=unit(normal);
+    Vec tangent=cross(axis,normal);
+    if(dot(tangent,bend-center)<0) tangent=-tangent;
+    setLimb(pose,root,origin,center+(normal*lift+tangent*std::sqrt(1-sq(lift)))*radius,end);
+}
+constexpr float restSlack=.03f;
+inline void layLimb(Pose &pose,int root,float hingeFloor,float endFloor,float amount) {
+    Vec origin=pose.at[root],bend=pose.at[root+1],end=pose.at[root+2];
+    float upper=length(bend-origin),lower=length(end-bend),reach=(upper+lower)*.995f;
+    Vec goal=end;
+    float raised=end.y-endFloor-restSlack;
+    if(raised>0) goal.y-=raised*amount;
+    goal=origin+limit(goal-origin,reach);
+    Vec hinge=bend;
+    auto sag=[&](Vec tip) {
+        hinge=jointIK(origin,tip,bend-origin,upper,lower);
+        float line=origin.y+(tip.y-origin.y)*upper/(upper+lower);
+        return hinge.y-std::max(hingeFloor,line)-restSlack;
+    };
+    float held=sag(goal);
+    if(held>0) {
+        float drop=goal.y-origin.y;
+        Vec straight=origin+unit(flat(goal-origin),flat(bend-origin))*std::sqrt(std::max(0.f,sq(reach)-sq(drop)))+up*drop;
+        float low=0,high=1;
+        for(int step=0;step<8;step++) {
+            float middle=.5f*(low+high);
+            (sag(mix(goal,straight,middle))>0?low:high)=middle;
+        }
+        goal=mix(goal,straight,high*amount);
+        sag(goal);
+    }
+    if(raised>0||held>0) setLimb(pose,root,origin,hinge,goal);
+}
+inline void restLimbs(const Fighter &fighter,const Rig &rig,Pose &pose) {
+    const Doll &doll=fighter.doll;
+    float limp=fighter.vitality<=0&&doll.active?ramp(.2f,.6f,doll.ground):0.f;
+    if(limp<=0) return;
+    float scale=fighter.stats().height/1.8f;
+    for(int side:{0,sideStride}) {
+        layLimb(pose,Shoulder+side,.10f,.10f,limp);
+        floorHinge(pose,Shoulder+side,.085f);
+        int foot=side/sideStride;
+        layLimb(pose,Hip+side,.084f*scale,soleHeight(pose.rotation[Ankle+side],rig,foot,pose.forefoot[foot]),limp);
+    }
+}
 inline void enforce(const Fighter &fighter,const Rig &rig,Pose &pose) {
+    restLimbs(fighter,rig,pose);
     holdNeck(rig,pose);
     for(int side:{0,sideStride}) {
         humanWrist(pose,rig,side,loadedHand(fighter,pose,side));
         holdLeg(rig,pose,side);
+        if(fighter.doll.active) floorHinge(pose,Hip+side,.05f);
     }
 }
 }
