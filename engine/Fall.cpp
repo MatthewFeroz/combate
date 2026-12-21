@@ -32,14 +32,15 @@ float rollLeft(const Fighter &fighter) {
     if(!knockedStiff(fighter)) return 0;
     return doll.ground<0?fallTurn(doll)-airTurn(doll):turnTo(fighter.forward,doll.aim);
 }
+constexpr float seatLift=.030f;
 float seatHeight(const Fighter &fighter) {
     if(fighter.doll.collapse==Collapse::Fold) return fighter.stats().height*.163f;
     if(fighter.doll.collapse==Collapse::Leg) return fighter.stats().height*.165f;
     if(fighter.doll.thrownBy==Sasae&&fighter.judoka()) return .204f;
-    if(fighter.doll.thrownBy!=Idle) return fighter.id?.152f:.195f;
+    if(fighter.doll.thrownBy!=Idle) return fighter.id?.152f+seatLift*outOnMat(fighter):.195f;
     float recline=ramp(.96f,1.54f,fighter.doll.angle);
     float side=std::abs(fighter.doll.roll);
-    float seat=fighter.id?mix(.134f,.145f,recline)+.019f*side:.190f+.022f*std::max(0.f,fighter.doll.roll);
+    float seat=fighter.id?mix(.134f,.145f,recline)+seatLift+.019f*side:.190f+.022f*std::max(0.f,fighter.doll.roll);
     float lying=std::sin(rollLeft(fighter));
     if(lying==0) return seat;
     return std::sqrt(sq(seat)*(1-sq(lying))+sq(fighter.id?sideSeat[1]:sideSeat[0])*sq(lying));
