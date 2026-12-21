@@ -45,6 +45,7 @@ float seatHeight(const Fighter &fighter) {
     return std::sqrt(sq(seat)*(1-sq(lying))+sq(fighter.id?sideSeat[1]:sideSeat[0])*sq(lying));
 }
 constexpr float backDepth=.169f;
+constexpr float matLift=.033f;
 constexpr float reclined=1.627f;
 constexpr float braceStart=.48f,braceLift=rearPlant+.025f;
 float postLimit(const Fighter &fighter,const Rig &rig,const Pose &pose,float loadArm,float palmHeight) {
@@ -1236,6 +1237,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
     float enter=ramp(0,.175f,doll.timer),rest=ramp(1.05f,reclined,doll.angle);
     float ground=standing?doll.ground:-1;
     float limp=fighter.vitality<=0&&doll.thrownBy==Idle?sq(ramp(.02f,.34f,doll.ground)):outOnMat(fighter);
+    float slack=knockedOut(fighter)?1.f:outOnMat(fighter);
     float sit=ramp(.27f,.76f,ground),gather=ramp(.59f,rearPlant,ground),rise=ramp(rearPlant,riseTime,ground);
     bool rolling=!doll.shoulderRoll()&&doll.rollTime>=0&&doll.rollTime<rollDuration;
     float rollPhase=rolling?std::sin(pi*ramp(0,rollDuration,doll.rollTime))*doll.rollSign:0.f;
@@ -1278,6 +1280,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
     if(lean<0) {
         float span=rig.span(Root,Waist)+rig.span(Waist,Chest);
         float depth=doll.thrownBy==Idle?(fighter.id?.170f+.016f*std::abs(doll.roll):.147f):backDepth+.012f*std::abs(rollPhase);
+        depth=mix(depth,std::max(depth,.170f)+matLift,slack);
         float correction=std::max(0.f,depth-joint[Root].y-spine.y.y*span);
         spine=turnAround(unit(cross(spine.y,up),base.x),correction/span)*spine;
     }
@@ -1305,7 +1308,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         }
         for(int bone:{Root,Waist,Chest,Neck,Head}) joint[bone].y-=adjust;
     }
-    float headRest=.134f;
+    float headRest=.134f+matLift*slack;
     if(knockedOut(fighter)&&doll.ground>=0) headRest+=rebound(1.5f*doll.landingImpulse/fighter.stats().kg,doll.ground);
     if(joint[Head].y<headRest) {
         Vec neck=joint[Head]-joint[Neck];
