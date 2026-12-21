@@ -46,6 +46,7 @@ bool StringInput::queue(Move request,int age) {
     else finish=follow;
     return true;
 }
+constexpr int grabBuffer=18,reapBuffer=24,crossGrabFrames=5,reapSwitchFrames=5;
 static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
     Move request=readMove(input&~fighter.input,input,dot((input&Throw)?toward:fighter.forward,axis)>0);
     uint16_t again=input&~fighter.input&fighter.pressed&(Left|Right);
@@ -58,12 +59,17 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
     fighter.pressed|=input&~fighter.input;
     fighter.input=input;
     if(request==Idle) return;
+    if(fighter.judoka()&&isGrab(request)&&isCross(fighter.move)&&fighter.punches.route==Unlinked&&fighter.stateAge<=crossGrabFrames) {
+        fighter.balance=std::min(100.f,fighter.balance+moves[fighter.move].cost);
+        fighter.interrupt();
+        fighter.interruptedMove=Drive;
+    }
     if((fighter.connected||fighter.phase()!=Return)&&fighter.punches.queue(request,fighter.stateAge)) {
         fighter.buffer=0;
         return;
     }
     fighter.pending=request;
-    fighter.buffer=isGrab(request)||fighter.move==Clinch?10:6;
+    fighter.buffer=isGrab(request)?grabBuffer:fighter.move==Clinch||(fighter.move==FootSweep&&fighter.judoka())?reapBuffer:6;
 }
 static void shortenClinchStep(Fighter &fighter,const Fighter &opponent) {
     FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
@@ -125,19 +131,20 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
     bool link=punches.ready(fighter.stateAge);
     bool fresh=fighter.move==Idle&&fighter.buffer&&!groundGrab;
     if (!fighter.doll.active && playable && !fighter.stun && !fighter.guardStun && (link||fresh)) {
+        bool reap=false;
         if(link) {
             fighter.interrupted=fighter.pose;fighter.reactionAge=0;
             punches={punches.next,punches.finish};
             fighter.move=boxing[punches.route].move;
         } else {
             fighter.move=fighter.pending;
-            if(opponent.doll.canGroundKick()&&isKick(fighter.move)) {
-                bool closeDown=length2(flat(opponent.pos-fighter.pos))<sq(1.25f);
-                fighter.move=(fighter.move==Round||fighter.move==Push||closeDown)?Round:Chop;
-            }
+            reap=fighter.judoka()&&(fighter.move==Clinch||fighter.move==FootSweep)&&((fighter.input&Cross)||fighter.interruptedMove==Drive);
+            if(reap) fighter.move=Clinch;
+            if(opponent.doll.canGroundKick()&&isKick(fighter.move)) fighter.move=fighter.move==Round||fighter.move==Push?Round:Chop;
             punches={fighter.move==Lead?FirstJab:Unlinked};
         }
         fighter.stateAge=0; fighter.buffer=0; fighter.connected=false;
+        if(reap) {fighter.pending=Drive;fighter.buffer=reapBuffer;}
         fighter.injuryDelay=body.delay(fighter.move,fighter.leadSide());
         fighter.enterTurn=0;
         if(isGrab(fighter.move)) {
@@ -1304,6 +1311,9 @@ static void handleTie(Fight &fight) {
     Fighter &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
     bool escape=(other.pressed&Throw);
     if (tie.age<Tie::escapeFrames&&escape) { breakHold(fight); return; }
+    if(tie.move==FootSweep&&owner.judoka()&&tie.age<reapSwitchFrames&&(owner.pressed&Cross)) {
+        tie.move=Clinch;tie.choice=ShoulderThrow;tie.age=0;
+    }
     if(tie.move==Clinch) {
         if(owner.pressed&Throw) {
             bool forward=dot(other.pos-owner.pos,fight.axis)>0;
@@ -1671,6 +1681,8 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if (grab0&&grab1) { breakHold(*this); break; }
         if ((grab0&&!impacts[1].result)||(grab1&&!impacts[0].result)) {
             int owner=grab1?1:0;
+            if(player[owner].judoka()&&player[owner].move==FootSweep&&player[owner].buffer&&isCross(player[owner].pending))
+                impacts[owner].move=player[owner].move=Clinch;
             tie={};tie.owner=owner;tie.move=player[owner].move;
             tie.anchor=(player[0].pos+player[1].pos)*.5f;tie.direction=player[owner].forward;
             auto& grabber=player[owner];
