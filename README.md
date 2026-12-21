@@ -4,7 +4,7 @@
 
 Our benchmark is more convincing movement and contact than UFC and other fighting games. That's a design goal, not a claim of measured accuracy. We check motion at full speed and frame by frame, from more than one angle. [Motion review](MOTION_REVIEW.md) records what still breaks down.
 
-The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi and can finish a clinch with a sweep or shoulder throw. The taller **Striker** wears red and black training gear. Strikes, injury stoppages and the round clock decide the result. A throw or pin alone cannot win.
+The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi and can finish a clinch with a sweep or Osoto-gari. The taller **Striker** wears red and black training gear. Strikes, injury stoppages and the round clock decide the result. Throws land twice as hard on the hardwood around the mat, and a throw there can finish a worn-down fighter. A throw on the mat or a pin alone cannot win.
 
 ## Play in Unreal Engine 5.9
 

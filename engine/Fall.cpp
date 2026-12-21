@@ -651,19 +651,21 @@ int Doll::recoverySlices() const {
     }
     return count;
 }
-static void landThrow(Fight &fight,int index,int slice,float speed) {
+static void landThrow(Fight &fight,int index,int slice,float speed,float hard) {
     Fighter &fighter=fight.player[index];
     const Fighter &owner=fight.player[1-index];
     const Doll &doll=fighter.doll;
+    const float surface=1.f+hard;
     Site site=pivotThrow(doll.thrownBy)?Spine:Pelvis;
-    float load=doll.landingDamage*.55f*std::min(1.4f,sq(speed/3.8f));
-    float damage=std::min(load*(1-.45f*doll.brace),std::max(0.f,fighter.vitality-1));
+    float load=doll.landingDamage*.55f*std::min(1.4f,sq(speed/3.8f))*surface;
+    float floorHp=hard>.5f?0.f:1.f;
+    float damage=std::min(load*(1-.45f*doll.brace),std::max(0.f,fighter.vitality-floorHp));
     landingLoad(fighter,site,load*.87f);
     landingLoad(fighter,sideSite(LShoulder,fighter.leadSide()),load*.70f);
     landingLoad(fighter,sideSite(LUpper,fighter.leadSide()),load*.49f);
-    fighter.body.stress(.68f);
+    fighter.body.stress(.68f*(1.f+.35f*hard));
     fighter.takeDamage(damage,fight.tuning.scale(Tuning::Gray));
-    fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*speed/3.8f);
+    fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*(1.f+.35f*hard)*speed/3.8f);
     fighter.regen=70;
     int advantage=(doll.recoverySlices()+slice)/slices-std::max(0,owner.remaining()-1);
     fight.report({Thrown,doll.thrownBy,Torso,1-index,0,advantage,damage,doll.landingImpulse,flat(doll.center),site});
@@ -759,11 +761,13 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
     bool stiff=knockedStiff(fighter);
     Tip tip=tipOver(doll,floor);
     auto land=[&](float speed) {
-        float rebound=speed*(.105f-.045f*doll.brace);
-        doll.landingImpulse=fighter.stats().kg*(speed+rebound);
+        const float hard=floorHardness(doll.center);
+        const float surface=1.f+hard;
+        float rebound=speed*(.105f+.035f*hard-.045f*doll.brace);
+        doll.landingImpulse=fighter.stats().kg*(speed+rebound)*(1.f+.45f*hard);
         doll.center.y=floor;doll.ground=0;doll.landed|=1u<<Root;
-        landingLoad(fighter,Pelvis,std::min(23.f,sq(speed)*.58f));
-        if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,speed);
+        landingLoad(fighter,Pelvis,std::min(23.f,sq(speed)*.58f)*surface);
+        if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,speed,hard);
         Vec slide=flat(doll.velocity);
         doll.velocity=slide-limit(slide,(speed+rebound)*(.29f+.07f*doll.brace))+up*rebound;
         return rebound;
@@ -839,7 +843,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
             doll.angle=reclined;
             if(doll.ground>=0) {
                 doll.landed|=1u<<Chest;
-                landingLoad(fighter,Spine,std::min(16.f,sq(doll.angularSpeed)*.44f));
+                landingLoad(fighter,Spine,std::min(16.f,sq(doll.angularSpeed)*.44f)*(1.f+floorHardness(doll.center)));
                 doll.angularSpeed*=-.12f;
             }
         }

@@ -4,6 +4,8 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/Canvas.h"
@@ -35,13 +37,17 @@ ARingsideArena::ARingsideArena() {
     Camera->SetFieldOfView(66.f);
     auto& Grade=Camera->PostProcessSettings;
     Grade.bOverride_VignetteIntensity=true;
-    Grade.VignetteIntensity=.36f;
+    Grade.VignetteIntensity=.34f;
     Grade.bOverride_AmbientOcclusionIntensity=true;
-    Grade.AmbientOcclusionIntensity=.86f;
+    Grade.AmbientOcclusionIntensity=.88f;
     Grade.bOverride_AmbientOcclusionRadiusInWS=true;
     Grade.AmbientOcclusionRadiusInWS=true;
     Grade.bOverride_AmbientOcclusionRadius=true;
-    Grade.AmbientOcclusionRadius=24.f;
+    Grade.AmbientOcclusionRadius=26.f;
+    Grade.bOverride_BloomIntensity=true;
+    Grade.BloomIntensity=.14f;
+    Grade.bOverride_BloomThreshold=true;
+    Grade.BloomThreshold=1.35f;
     auto Surface=[this](const TCHAR* Name) {
         auto* Mesh=CreateDefaultSubobject<UProceduralMeshComponent>(FName(Name));
         Mesh->SetupAttachment(RootComponent);
@@ -93,6 +99,44 @@ ARingsideArena::ARingsideArena() {
     Panel(TEXT("WindowRight"),FVector(-375,520,260),FLinearColor(.69f,.84f,1),2.05f);
     Panel(TEXT("Rim"),FVector(425,120,310),FLinearColor(1,.79f,.57f),3.15f);
     Panel(TEXT("MatBounce"),FVector(-240,0,-190),FLinearColor(.78f,.9f,1),.48f);
+
+    auto* DojoStageLights=CreateDefaultSubobject<USceneComponent>(TEXT("DojoStageLights"));
+    DojoStageLights->SetupAttachment(RootComponent);
+    auto LanternLight=[this,DojoStageLights](const TCHAR* Name,FVector Position,FLinearColor Color,float Candelas,float Radius) {
+        auto* Light=CreateDefaultSubobject<UPointLightComponent>(FName(Name));
+        Light->SetupAttachment(DojoStageLights);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetRelativeLocation(Position);
+        Light->SetLightColor(Color);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetIntensity(Candelas);
+        Light->SetAttenuationRadius(Radius);
+        Light->SetSourceRadius(16.f);
+        Light->SetSpecularScale(.45f);
+        Light->SetCastShadows(false);
+    };
+    const FLinearColor WarmAmber(1.f,.64f,.28f);
+    const FLinearColor SoftGold(1.f,.76f,.44f);
+    const FLinearColor CoolMoon(.48f,.68f,.96f);
+    LanternLight(TEXT("AndonKamizaL"),FVector(945,-545,126),WarmAmber,24.f,980.f);
+    LanternLight(TEXT("AndonKamizaR"),FVector(945, 545,126),WarmAmber,24.f,980.f);
+    LanternLight(TEXT("KamizaAccent"),FVector(960,0,340),SoftGold,18.f,950.f);
+    LanternLight(TEXT("HangBackL"),FVector(825,-720,415),WarmAmber,18.f,1050.f);
+    LanternLight(TEXT("HangBackR"),FVector(825, 720,415),WarmAmber,18.f,1050.f);
+    LanternLight(TEXT("AndonEntryL"),FVector(-945,-545,126),WarmAmber,18.f,900.f);
+    LanternLight(TEXT("AndonEntryR"),FVector(-945, 545,126),WarmAmber,18.f,900.f);
+    LanternLight(TEXT("MoonBayL"),FVector(0,-1220,260),CoolMoon,22.f,1200.f);
+    LanternLight(TEXT("MoonBayR"),FVector(0, 1220,260),CoolMoon,22.f,1200.f);
+    LanternLight(TEXT("ClerestoryFill"),FVector(0,0,655),CoolMoon,20.f,1450.f);
+
+    auto* Fog=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("DojoAtmosphere"));
+    Fog->SetupAttachment(DojoStageLights);
+    Fog->SetRelativeLocation(FVector(0,0,40));
+    Fog->SetFogDensity(.00016f);
+    Fog->SetFogHeightFalloff(.12f);
+    Fog->SetFogInscatteringColor(FLinearColor(.065f,.095f,.145f));
+    Fog->SetStartDistance(980.f);
+    Fog->SetFogMaxOpacity(.48f);
 }
 
 void ARingsideArena::BeginPlay() {
@@ -150,16 +194,33 @@ void ARingsideArena::BeginPlay() {
     auto* Pigment=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Marks.M_Marks"));
     auto* Mist=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Spray.M_Spray"));
     if(!Background||!Pigment||!Mist) return;
-    Backdrop->SetMaterial(0,Background);
     Marks->SetMaterial(0,Pigment);
     Marks->SetMaterial(1,Mist);
     if(Harbor) {
+        if(auto* StageLights=Cast<USceneComponent>(GetDefaultSubobjectByName(TEXT("DojoStageLights"))))
+            StageLights->SetVisibility(false,true);
+        Backdrop->SetMaterial(0,Background);
         const FColor White(255,255,255,202);
         Mat->CreateMeshSection(0,{{-600,-600,0},{-600,600,0},{600,600,0},{600,-600,0}},{0,1,2,0,2,3},
             {FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector},{{0,1},{1,1},{1,0},{0,0}},
             {White,White,White,White},{},false);
         BuildHarbor(*Backdrop);
     } else {
+        auto* Wood=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_DojoWood.M_DojoWood"));
+        auto* Glow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_DojoGlow.M_DojoGlow"));
+        auto* Metal=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_DojoMetal.M_DojoMetal"));
+        auto* SkyMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_DojoSky.M_DojoSky"));
+        auto* Rays=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_DojoRays.M_DojoRays"));
+        if(!Wood||!Glow||!Metal||!SkyMat||!Rays) {
+            UE_LOG(LogTemp,Error,TEXT("Missing upgraded Dojo stage materials under /Game/Arena"));
+            return;
+        }
+        Backdrop->SetMaterial(0,Wood);
+        Backdrop->SetMaterial(1,Background);
+        Backdrop->SetMaterial(2,Glow);
+        Backdrop->SetMaterial(3,Metal);
+        Backdrop->SetMaterial(4,SkyMat);
+        Backdrop->SetMaterial(5,Rays);
         State->Floor.Build(*Mat);
         BuildDojo(*Backdrop);
     }
@@ -593,6 +654,19 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
     }
     const auto& Lens=State.Display.lens;
     UpdateMarks(*Marks,Fight,Lens,State.Floor,Game.view.clay);
+    FString StageCam;
+    if(FParse::Value(FCommandLine::Get(),TEXT("StageCam="),StageCam,false)) {
+        TArray<FString> Parts;
+        StageCam.ParseIntoArray(Parts,TEXT(","),true);
+        if(Parts.Num()>=6) {
+            const FVector Eye(FCString::Atod(*Parts[0]),FCString::Atod(*Parts[1]),FCString::Atod(*Parts[2]));
+            const FVector Target(FCString::Atod(*Parts[3]),FCString::Atod(*Parts[4]),FCString::Atod(*Parts[5]));
+            const float Fov=Parts.Num()>=7?FCString::Atof(*Parts[6]):65.f;
+            Camera->SetFieldOfView(Fov);
+            Camera->SetRelativeLocationAndRotation(Eye,(Target-Eye).Rotation());
+            return;
+        }
+    }
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(1.f/Lens.zoomX)));
     Camera->SetRelativeLocationAndRotation(Vector(fl::toUnreal(Lens.eye))*100,Vector(fl::toUnreal(Lens.ray)).Rotation());
 }

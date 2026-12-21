@@ -206,6 +206,35 @@ bool test(const Rig (&rigs)[2]) {
         height=std::min(height,down.pose.at[Root].y);
     }
     check("sasae catch, landing and root height",grabbed&&landed&&height>=.05f);
+    {
+        auto runThrow=[&](float shiftX) {
+            Fight f;
+            f.reset(rigs,.72f,false);
+            if(shiftX!=0.f) {
+                for(auto& p:f.player) {
+                    p.pos.x+=shiftX;
+                    for(auto& pt:p.pose.at) pt.x+=shiftX;
+                    for(auto& foot:p.feet) foot.position.x+=shiftX;
+                }
+            }
+            float dmg=0,imp=0;
+            for(int t=0;t<160;t++) {
+                f.tick(t?0:Left|Throw,0);
+                if(f.last.result==Thrown&&f.last.damage>0) {
+                    dmg=f.last.damage;
+                    imp=f.last.impulse;
+                    break;
+                }
+            }
+            return std::pair<float,float>{dmg,imp};
+        };
+        auto [tatamiDmg,tatamiImp]=runThrow(0.f);
+        auto [woodDmg,woodImp]=runThrow(3.45f);
+        std::printf("  throw surface check: tatami=%.2f dmg (imp %.1f) vs hardwood=%.2f dmg (imp %.1f, %.2fx)\n",
+                    tatamiDmg,tatamiImp,woodDmg,woodImp,tatamiDmg>0?woodDmg/tatamiDmg:0.f);
+        check("hardwood throw deals 2x tatami landing damage",
+              tatamiDmg>0&&woodDmg>tatamiDmg*1.95f&&woodDmg<tatamiDmg*2.05f&&woodImp>tatamiImp*1.40f);
+    }
     auto sequence=[&]() {
         Fight fight;
         fight.reset(rigs,1.05f,false);

@@ -20,8 +20,8 @@ python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 
 python = python if python.exists() else sys.executable
 fighters = ('Fighter01', 'Fighter02')
 roster = ('grappler', 'striker')
-arena_textures = ('Ring', 'Tatami', 'Dojo', 'Overlay', 'Harbor')
-arena_materials = (*arena_textures, 'Clay', 'Marks', 'Fluids', 'Spray')
+arena_textures = ('Ring', 'Tatami', 'Dojo', 'DojoWood', 'DojoWoodN', 'DojoWashi', 'DojoSky', 'Overlay', 'Harbor')
+arena_materials = ('Ring', 'Tatami', 'Dojo', 'DojoWood', 'DojoGlow', 'DojoMetal', 'DojoSky', 'DojoRays', 'Overlay', 'Harbor', 'Clay', 'Marks', 'Fluids', 'Spray')
 
 
 def local_options():
