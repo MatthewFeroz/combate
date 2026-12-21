@@ -285,8 +285,71 @@ inline void holdNeck(const Rig &rig,Pose &pose) {
     seatHead(rig,pose);
     pose.at[Head]+=change*offset;
 }
+inline Basis limbTurn(Vec oldNear,Vec oldFar,Vec nextNear,Vec nextFar) {
+    Basis swing=align(oldNear,nextNear);
+    Vec axis=unit(nextNear);
+    float bent=std::min(length(cross(unit(oldNear),unit(oldFar))),length(cross(axis,unit(nextFar))));
+    return turnAround(axis,turnAbout(axis,swing*oldFar,nextFar)*ramp(.05f,.2f,bent))*swing;
+}
+inline void setLimb(Pose &pose,int root,Vec origin,Vec bend,Vec end) {
+    Vec a=pose.at[root+1]-pose.at[root],b=pose.at[root+2]-pose.at[root+1];
+    Vec c=bend-origin,d=end-bend;
+    pose.rotation[root]=limbTurn(a,b,c,d)*pose.rotation[root];
+    pose.rotation[root+1]=limbTurn(b,a,d,c)*pose.rotation[root+1];
+    pose.at[root]=origin;
+    pose.at[root+1]=bend;
+    pose.at[root+2]=end;
+}
+inline float legExcess(Basis pelvis,float hand,Vec thigh,Vec shin) {
+    Vec leg=pelvis.inverse()*thigh;
+    float raise=std::acos(std::clamp(-leg.y,-1.f,1.f));
+    float knee=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
+    float turn=turnAbout(thigh,-(align(-pelvis.y,thigh)*pelvis.z),shin)*hand;
+    return std::max(0.f,raise-hipRaiseLimit(leg.z,leg.x*hand)+margin)+
+        (std::max(0.f,turn-hipInward+margin)+std::max(0.f,-turn-hipOutward+margin))*ramp(10*degrees,turnDefined,knee);
+}
+inline void holdLeg(const Rig &rig,Pose &pose,int side) {
+    int hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
+    float hand=side?-1.f:1.f;
+    Basis pelvis=pose.rotation[Root];
+    Vec socket=pose.at[hip],bend=pose.at[knee],end=pose.at[ankle];
+    float span=rig.span(hip,knee),floor=std::min(bend.y,.055f)-.002f;
+    auto excess=[&](Vec joint) {
+        return legExcess(pelvis,hand,unit(joint-socket),unit(end-joint))+std::max(0.f,floor-joint.y)/span;
+    };
+    float least=excess(bend);
+    if(least<=solved||length2(end-socket)<1.e-6f) return;
+    Vec axis=unit(end-socket),offset=bend-socket;
+    auto swivel=[&](float angle) {return socket+turnAround(axis,angle)*offset;};
+    const float stride=4*degrees,reluctance=.15f;
+    float chosen=0;
+    for(int step=1;step<=45;step++) for(float sign:{1.f,-1.f}) {
+        float angle=sign*step*stride,value=excess(swivel(angle));
+        if(value<=solved) {
+            float outside=angle-sign*stride;
+            for(int pass=0;pass<10;pass++) {
+                float middle=.5f*(outside+angle);
+                (excess(swivel(middle))<=solved?angle:outside)=middle;
+            }
+            setLimb(pose,hip,socket,swivel(angle),end);
+            return;
+        }
+        if(value+reluctance*std::abs(angle)<least) {least=value+reluctance*std::abs(angle);chosen=angle;}
+    }
+    if(chosen==0) return;
+    float low=chosen-stride,high=chosen+stride;
+    auto cost=[&](float angle) {return excess(swivel(angle))+reluctance*std::abs(angle);};
+    for(int pass=0;pass<12;pass++) {
+        float first=low+(high-low)/3,second=high-(high-low)/3;
+        (cost(first)<cost(second)?high:low)=cost(first)<cost(second)?second:first;
+    }
+    setLimb(pose,hip,socket,swivel(.5f*(low+high)),end);
+}
 inline void enforce(const Fighter &fighter,const Rig &rig,Pose &pose) {
     holdNeck(rig,pose);
-    for(int side:{0,sideStride}) humanWrist(pose,rig,side,loadedHand(fighter,pose,side));
+    for(int side:{0,sideStride}) {
+        humanWrist(pose,rig,side,loadedHand(fighter,pose,side));
+        holdLeg(rig,pose,side);
+    }
 }
 }
