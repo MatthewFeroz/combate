@@ -345,7 +345,7 @@ struct Drop {
 struct Tie {
     static constexpr int escapeFrames=8,breakFrames=18,settleFrames=26,holdFrames=21,releaseStun=17,choiceFrames=46;
     static constexpr int blockFrame=17, sasaeFrames=30;
-    static constexpr float gripRange=.80f;
+    static constexpr float gripRange=.80f,settled=.76f,lunge=.17f,chase=.30f;
     Move choice=Idle;
     int owner=-1, age=0;
     Move move=Idle;

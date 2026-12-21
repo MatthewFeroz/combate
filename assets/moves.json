@@ -9,10 +9,10 @@
     {"id":6,"slug":"body-kick","name":"Body kick","height":"Mid","startup":21,"active":5,"recovery":25,"total":51,"step":0.15,"mass":0.14,"cost":15,"spacing":1.22,"keys":512,"afterClinch":0,"grapplerOnly":false},
     {"id":7,"slug":"push-kick","name":"Push kick","height":"Mid","startup":17,"active":5,"recovery":21,"total":43,"step":0.195,"mass":0.092,"cost":11,"spacing":1.32,"keys":514,"afterClinch":0,"grapplerOnly":false},
     {"id":8,"slug":"short-knee","name":"Short knee","height":"Mid","startup":11,"active":4,"recovery":17,"total":32,"step":0.082,"mass":0.115,"cost":9,"spacing":0.72,"keys":257,"afterClinch":0,"grapplerOnly":false},
-    {"id":9,"slug":"inside-trip","name":"Inside trip","height":"Grab","startup":11,"active":3,"recovery":23,"total":37,"step":0.115,"mass":0,"cost":10,"spacing":0.72,"keys":1024,"afterClinch":1024,"grapplerOnly":false},
-    {"id":10,"slug":"sasae","name":"Sasae","height":"Grab","startup":14,"active":3,"recovery":26,"total":43,"step":0.08,"mass":0,"cost":13,"spacing":0.72,"keys":1025,"afterClinch":0,"grapplerOnly":false},
-    {"id":11,"slug":"clinch","name":"Clinch","height":"Grab","startup":10,"active":4,"recovery":19,"total":33,"step":0.17,"mass":0,"cost":7,"spacing":0.72,"keys":1024,"afterClinch":0,"grapplerOnly":false},
-    {"id":12,"slug":"foot-sweep","name":"Foot sweep","height":"Grab","startup":11,"active":3,"recovery":23,"total":37,"step":0.15,"mass":0,"cost":8,"spacing":0.72,"keys":1026,"afterClinch":0,"grapplerOnly":false},
-    {"id":13,"slug":"osoto-gari","name":"Osoto-gari","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":16,"spacing":0.72,"keys":1024,"afterClinch":128,"grapplerOnly":true}
+    {"id":9,"slug":"inside-trip","name":"Inside trip","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":10,"spacing":0.72,"keys":1024,"afterClinch":4,"grapplerOnly":true},
+    {"id":10,"slug":"sasae","name":"Sasae","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":13,"spacing":0.72,"keys":1024,"afterClinch":1,"grapplerOnly":true},
+    {"id":11,"slug":"clinch","name":"Clinch","height":"Grab","startup":10,"active":4,"recovery":26,"total":40,"step":0.08,"mass":0,"cost":7,"spacing":0.72,"keys":1024,"afterClinch":0,"grapplerOnly":false},
+    {"id":12,"slug":"foot-sweep","name":"Foot sweep","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":8,"spacing":0.72,"keys":1024,"afterClinch":8,"grapplerOnly":true},
+    {"id":13,"slug":"osoto-gari","name":"Osoto-gari","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":16,"spacing":0.72,"keys":1024,"afterClinch":2,"grapplerOnly":true}
   ]
 }

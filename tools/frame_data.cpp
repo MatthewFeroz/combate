@@ -55,6 +55,7 @@ constexpr const char *levels[]={"High","Mid","Low","Grab"};
 constexpr const char *tokens[]={"Back","Forward","Far","Near","Guard","Crouch","Jab","Cross","Low","Kick","Throw"};
 constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X","Y","A","B","LB"};
 constexpr Keys buttons[]={Low,Throw,Jab,Cross,Kick};
+constexpr Keys finishes[]={Right,Left,Far,Near,Low,Jab};
 static_assert(std::size(fighterNames)==std::size(athletes));
 static_assert(std::size(tokens)==std::size(keyboardNames[Single])&&std::size(tokens)==std::size(gamepad));
 static_assert([] {
@@ -77,7 +78,7 @@ std::string span(int low,int high) {return low==high?"":text("%s to %s",signedFr
 int centimeters(float meters) {return int(std::lround(meters*100));}
 
 Keys command(Move move) {
-    return moves[move].keys;
+    return Keys(moves[move].keys|moves[move].afterClinch);
 }
 bool punches(Route goal,Route from,std::vector<Keys> &sequence) {
     if(size_t(from)>=std::size(boxing)||sequence.size()>std::size(boxing)) return false;
@@ -364,7 +365,7 @@ struct Grapple {
     int grip=0,start=0,release=0,landing=0,broken=0,acts[2]={0,0},engine=0;
     float damage=0;
     Move finish=Idle;
-    bool knee=false;
+    bool strike=false;
 };
 struct Hold {
     Keys entry=0,choice=0,defend=0;
@@ -392,10 +393,10 @@ Grapple grapple(int id,float gap,Hold hold) {
         }
         if(chosen&&!result.start) {
             if(bout.fight.tie.owner==0&&bout.fight.tie.move!=Clinch) {result.start=bout.tick;result.finish=bout.fight.tie.move;}
-            else if(bout.fight.tie.owner<0&&source.move==ShortKnee) {result.start=bout.tick;result.finish=ShortKnee;result.knee=true;}
+            else if(bout.fight.tie.owner<0&&(source.move==ShortKnee||source.move==Hook)) {result.start=bout.tick;result.finish=source.move;result.strike=true;}
         }
         if(!result.release&&target.doll.active) result.release=bout.tick;
-        if(bout.fight.winner>=0||result.knee) return result;
+        if(bout.fight.winner>=0||result.strike) return result;
         if(result.landing||result.broken) {
             for(int index:{0,1}) if(!result.acts[index]&&!bout.fight.freeze&&ready(bout.fight.player[index])) result.acts[index]=bout.tick+1;
             if(result.acts[0]&&result.acts[1]) return result;
@@ -451,7 +452,7 @@ Card grabCard(int id,Move move) {
     Window window=breakWindow(id,gap,{.entry=entry},held.grip);
     card.timings.push_back({"Break",text("%d F",window.after),"grab","Tap Throw after grip"+early(window)});
     if(move==Clinch) {
-        for(Keys button:buttons) {
+        for(Keys button:finishes) {
             Grapple chosen=grapple(id,gap,{.entry=entry,.choice=button,.limit=held.grip+60});
             if(!chosen.start) continue;
             card.timings.push_back({"Finish",text("%d F",chosen.start-held.grip),"grab","Earliest choice after grip"});
@@ -478,21 +479,20 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
     study.fight.player[0].id=id;
     study.fight.tie.owner=0;
     study.fight.tie.move=Clinch;
-    for(Keys button:buttons) {
+    for(Keys button:finishes) {
         Grapple chosen=grapple(id,gap,{.entry=entry,.choice=button});
         if(study.followUp(button)!=bool(chosen.start))
             problem(text("%s clinch input %u differs between Move Study and play",fighterNames[id],unsigned(button)));
         if(!chosen.start) continue;
         covered[chosen.finish]=true;
-        bool standing=chosen.finish!=Trip&&size_t(chosen.finish)<std::size(studyCommands);
-        std::string name=standing?text("Clinch %s",lower(moves[chosen.finish].name).c_str()):moves[chosen.finish].name;
+        std::string name=chosen.strike?text("Clinch %s",lower(moves[chosen.finish].name).c_str()):moves[chosen.finish].name;
         Card card{slugOf(name),name,"In the clinch",{button}};
         std::string sample=text("%.2f m",gap);
-        if(chosen.knee) {
-            StrikePlan plan{id,ShortKnee,Unlinked,{},gap};
+        if(chosen.strike) {
+            StrikePlan plan{id,chosen.finish,Unlinked,{},gap};
             strikeRows(card,plan,clinchChoice(button),chosen.start,nullptr,sample.c_str());
-            if(exchange(id,gap,clinchChoice(button),0,ShortKnee,Unlinked,chosen.start,false).released)
-                card.notes.push_back("The opponent is let go as the knee starts.");
+            if(exchange(id,gap,clinchChoice(button),0,chosen.finish,Unlinked,chosen.start,false).released)
+                card.notes.push_back("The opponent can guard once the strike starts.");
         } else {
             Hold late{.entry=entry,.choice=button,.wait=settled};
             Grapple delayed=grapple(id,gap,late);
@@ -508,7 +508,7 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
     }
 }
 void groundCards(int id,Group &group) {
-    int rival=1-id;
+    int rival=0;
     Keys entry=command(FootSweep);
     float gap=lab.studyGap(FootSweep);
     std::string setup=lower(moves[FootSweep].name);
@@ -592,7 +592,8 @@ void groundCards(int id,Group &group) {
     } else problem(text("%s does not land on %s, ground rows skipped",moves[FootSweep].name,fighterNames[id]));
 
     for(int side:{0,1}) {
-        int owner=side?rival:id;
+        if(!side&&id) continue;
+        int owner=0;
         Grapple thrown=grapple(owner,gap,{.entry=entry});
         if(!thrown.landing||!thrown.acts[1]) {
             problem(text("no pin setup after %s's sweep",fighterNames[owner]));
@@ -769,7 +770,7 @@ int main(int count,char **arguments) {
         Group strikes{"strikes","Strikes"},strings{"strings","Linked punches"},grabs{"grabs","Grabs"};
         Group clinch{"clinch","Clinch finishes"},ground{"ground","Breaks and ground"};
         for(size_t move=Idle+1;move<std::size(studyCommands);move++) {
-            if(move==Trip) continue;
+            if(moves[move].afterClinch) continue;
             if(moves[move].height==Grab) grabs.cards.push_back(grabCard(id,Move(move)));
             else strikes.cards.push_back(strikeCard(id,Move(move)));
             covered[move]=true;

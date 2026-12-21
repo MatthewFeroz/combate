@@ -344,7 +344,7 @@ void readout(Canvas &ui,const Game &game) {
             if(shared||!attacking) {
                 if(open) lines.push_back({defender,{{grab(defender),"TAP TO BREAK THE GRIP"}}});
                 else if(grappler) lines.push_back({defender,{{"","HOLD THE THROW'S DIRECTION TO STOP IT"},{guard(defender),"STOPS THE KNEE"}}});
-                else lines.push_back({defender,{{guard(defender),"HOLD TO BLOCK"}}});
+                else lines.push_back({defender,{{guard(defender),"STOPS THE KNEE"},{game.pad[defender]?"LT / L2":key(defender,Duck),"SLIPS THE HOOK"}}});
             }
             float line=middle+72;
             for(auto &row:lines) {hints(game,ui,center,line,row,bone,.5f);line+=25;}

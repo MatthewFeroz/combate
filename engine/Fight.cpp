@@ -207,9 +207,8 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         if(link) stepScale=ramp(.72f,1.23f,gap);
         fighter.stepDistance=moves[fighter.move].step*fighter.movePower*stepScale;
         if(fighter.move==Clinch) {
-            constexpr float lunge=.17f,settled=Tie::gripRange-.04f;
             float carried=std::max(0.f,dot(fighter.velocity,fighter.forward))*.13f;
-            fighter.stepDistance=std::max(0.f,std::min(gap-settled,lunge)-carried);
+            fighter.stepDistance=std::max(0.f,std::min(gap-Tie::settled,Tie::lunge)-carried);
         }
         float face=opponentRig.bind[Head].z+opponentRig.eyeLine.z+.0622f*opponent.stats().height/1.77f;
         fighter.aim=opponent.pos+opponent.forward*face;
@@ -354,7 +353,10 @@ static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playab
             return explosive?mix(u,u*u,.35f):u;
         };
         float push=burstPush(age+1.f/slices)-burstPush(age);
-        fighter.pos+=fighter.forward*(push*fighter.stepDistance);
+        float stride=push*fighter.stepDistance;
+        if(fighter.move==Clinch&&fighter.moveRange<=Tie::gripRange+Tie::lunge)
+            stride=std::min(push*Tie::chase,std::max(0.f,length(toTarget)-Tie::settled));
+        fighter.pos+=fighter.forward*stride;
     }
 }
 static void separate(Fighter &first,Fighter &second,float radius) {
