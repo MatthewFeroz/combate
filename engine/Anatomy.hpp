@@ -33,7 +33,7 @@ constexpr float shrugUp=40*degrees,shrugDown=10*degrees,protraction=30*degrees,r
 constexpr float armBehindLow=60*degrees,armBehindRaised=45*degrees,armAcross=50*degrees;
 constexpr float armInward=80*degrees,armOutward=90*degrees,elbowFlexion=150*degrees;
 constexpr float forearmTwist=85*degrees,wristFlexion=80*degrees,wristExtension=70*degrees,wristLoaded=90*degrees,wristSide=30*degrees;
-constexpr float hipFlexion=125*degrees,hipAbduction=45*degrees,hipExtension=30*degrees,hipAdduction=30*degrees;
+constexpr float hipFlexion=130*degrees,hipAbduction=65*degrees,hipExtension=30*degrees,hipAdduction=30*degrees;
 constexpr float hipInward=45*degrees,hipOutward=45*degrees,kneeFlexion=155*degrees;
 constexpr float toeOut=40*degrees,toeIn=30*degrees;
 constexpr float ankleDorsiflexion=38*degrees,anklePlantarflexion=50*degrees,ankleInversion=35*degrees,ankleEversion=15*degrees;
