@@ -18,6 +18,7 @@
 #include "Impact.cpp"
 #include "Motion.cpp"
 #include "Pose.cpp"
+#include "Ragdoll.cpp"
 #include "SupportMesh.cpp"
 
 #if defined(__clang__)

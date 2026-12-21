@@ -32,7 +32,6 @@ struct ExchangeCodec {
     void field(Route& v) {choice(v,OneTwoOne);}
     void field(Result& v) {choice(v,Clash);}
     void field(Region& v) {choice(v,None);}
-    void field(Collapse& v) {choice(v,int(Collapse::Fold));}
     template<class... T> void fields(T&... values) {(field(values),...);}
     template<class T,size_t N> void field(std::array<T,N>& items) {for(auto& item:items) field(item);}
     template<class T,size_t N> void field(T (&items)[N]) {for(auto& item:items) field(item);}
@@ -54,7 +53,7 @@ struct ExchangeCodec {
     void field(Bleed& b) {fields(b.supply,b.bead,b.velocity);}
     void field(Reaction& r) {fields(r.bend,r.spin,r.release);}
     void field(Doll& d) {
-        fields(d.collapse,d.weakSide,d.thrownBy,d.landingDamage,d.landingImpulse,d.brace,d.riseHeight,
+        fields(d.thrownBy,d.landingDamage,d.landingImpulse,d.brace,d.riseHeight,
                d.center,d.velocity,d.heading,d.aim,d.shoes,d.hands,d.shoeSpeed,d.handSpeed,d.deflection,
                d.deflectionSpeed,d.landed,d.active,d.pinUsed,d.timer,d.ground,d.angle,d.angularSpeed,d.roll,
                d.rollTime,d.rollSign,d.escape,d.braceFacing,d.start);
@@ -67,8 +66,10 @@ struct ExchangeCodec {
             fields(d.riseTap,d.tapWindow);
             valid&=(d.riseTap==0||d.riseTap==Left||d.riseTap==Right)&&d.tapWindow>=0&&d.tapWindow<=10;
         }
-        valid&=d.weakSide==0||d.weakSide==sideStride;
     }
+    void field(Quat& q) {fields(q.v,q.w);}
+    void field(RagdollPart& p) {fields(p.at,p.speed,p.spin,p.turn);}
+    void field(Ragdoll& r) {fields(r.part,r.socket,r.slack,r.sink,r.age,r.quiet,r.live);}
     void field(Fighter& f) {
         fields(f.body,f.punches,f.reaction,f.stains,f.cuts,f.id,f.pos,f.velocity,f.forward,f.aim,f.contactPoint,
             f.contactKnee,f.contactElbow,f.shinCarry,f.jabDeflection,f.contactShoe,f.freeClinchElbow,
@@ -86,6 +87,7 @@ struct ExchangeCodec {
             valid&=f.sweat>=0&&f.sweat<=1;
         }
         if(format>=6) field(f.gripLackedSupport);
+        if(format>=8) field(f.ragdoll);
         valid&=f.id>=0&&f.id<2&&f.stateAge>=0&&length2(f.pos)<10000;
     }
     void field(Impact& h) {
@@ -97,7 +99,7 @@ struct ExchangeCodec {
     }
     void field(Drop& d) {fields(d.position,d.velocity,d.radius,d.frame);}
     void field(Tie& t) {
-        fields(t.choice,t.owner,t.age,t.move,t.anchor,t.direction,t.priorRoot,t.priorShoes,t.priorWrists,
+        fields(t.choice,t.owner,t.age,t.move,t.anchor,t.direction,t.priorRoot,
                t.origin,t.heading,t.soles,t.entryVelocity);
         valid&=t.owner>=-1&&t.owner<2;
     }

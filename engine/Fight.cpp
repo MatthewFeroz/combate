@@ -146,6 +146,12 @@ static bool intoRingEdge(const Fighter &fighter,Vec axis,Vec toTarget) {
     Vec direction=unit(movementInput(fighter.input,movementLine(axis,toTarget)));
     return dot(direction,normal)>0&&std::abs(cross(direction,normal).y)<.00003f;
 }
+static Vec downedTarget(const Fighter &fighter,const Fighter &opponent) {
+    const auto &at=opponent.pose.at;
+    if(fighter.stomp()) return mix(at[Chest],at[Root],.55f);
+    bool right=length2(at[RKnee]-fighter.pos)<length2(at[Knee]-fighter.pos);
+    return mix(at[right?RKnee:Knee],at[Root],.23f);
+}
 static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &opponentRig,bool playable,const Tuning &tuning,Vec axis) {
     Body &body=fighter.body;
     if(fighter.doll.active&&fighter.vitality>0&&fighter.doll.ground>=riseTime) fighter.doll.active=false;
@@ -228,15 +234,10 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
                 float bias=1-ramp(.75f,1.3f,opponent.doll.ground);
                 fighter.lowAngle=bias;
                 if(downKick) {
-                    Vec near=opponent.pose.at[Knee+lead],other=opponent.pose.at[Knee+sideStride-lead];
-                    if(length2(other-fighter.pos)<length2(near-fighter.pos)) near=other;
-                    bool stompRange=length2(flat(opponent.pos-fighter.pos))<sq(1.25f);
-                    if(stompRange) {
-                        fighter.lowAngle=-std::max(.25f,bias);
-                        fighter.aim=mix(opponent.pose.at[Chest],opponent.pose.at[Root],.55f);
-                    } else {
-                        fighter.aim=mix(near,opponent.pose.at[Root],.23f);
-                    }
+                    Vec trunk=mix(opponent.pose.at[Chest],opponent.pose.at[Root],.55f);
+                    bool stompRange=length2(flat(trunk-fighter.pos))<sq(1.25f);
+                    if(stompRange) fighter.lowAngle=-std::max(.25f,bias);
+                    fighter.aim=downedTarget(fighter,opponent);
                 } else fighter.aim=mix(fighter.aim,opponent.pose.at[Ankle+lead],.6f*bias);
                 FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
                 float remaining=step.duration*(1-step.phase);
@@ -1222,6 +1223,7 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         auto& down=target.doll;
         Vec incoming=momentum/mass;
         down.velocity+=flat(incoming);
+        if(target.ragdoll.live&&target.vitality>0) joltBody(target,impact);
         if(impact.region==Base) {
             int leg=impact.site>=RightThigh;
             down.deflectionSpeed[leg]+=limit(incoming*3.2f,2.5f);
@@ -1393,10 +1395,6 @@ static void handleTie(Fight &fight) {
         if(tie.age==tie.duration()-1) {
             Pose prior=fight.displayPose(1-tie.owner);
             tie.priorRoot=prior.at[Root];
-            for(int foot:{0,1}) {
-                tie.priorShoes[foot]=prior.at[Ankle+foot*sideStride];
-                tie.priorWrists[foot]=prior.at[Wrist+foot*sideStride];
-            }
         }
         tie.age++;
         return;
@@ -1413,15 +1411,7 @@ static void handleTie(Fight &fight) {
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    for(int foot:{0,1}) {
-        other.doll.shoeSpeed[foot]=(other.doll.shoes[foot]-tie.priorShoes[foot])*ticksPerSecond;
-        other.doll.handSpeed[foot]=(other.doll.hands[foot]-tie.priorWrists[foot])*ticksPerSecond;
-        if(shoulder) {
-            other.doll.shoeSpeed[foot]=flat(other.doll.shoeSpeed[foot])*.35f+up*other.doll.shoeSpeed[foot].y;
-            other.doll.handSpeed[foot]=flat(other.doll.handSpeed[foot])*.35f+up*other.doll.handSpeed[foot].y;
-        }
-    }
-    other.doll.landingDamage=(sweep?52.f:shoulder?86.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);
@@ -1657,7 +1647,16 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
         for(int index:{0,1}) {
             auto &body=player[index];
-            jointLimits(body,rigs[body.id],body.pose,old[index],initial[index]);
+            const Rig &rig=rigs[body.id];
+            if(body.ragdoll.live) {
+                body.pose=bodyPose(body.ragdoll,rig,body.id,old[index]);
+                body.pose.expansion=mix(old[index].expansion,body.landedBreath(),.02f);
+                continue;
+            }
+            bool leaving=body.doll.active&&body.ragdoll.age<leaveTime;
+            if(leaving) body.pose=leaveBody(body.ragdoll,rig,body.id,body.pose);
+            jointLimits(body,rig,body.pose,old[index],initial[index]);
+            if(!leaving) trackBody(body.ragdoll,rig,body.id,body.pose,old[index],stepTime);
         }
         if (winner>=0||tie.owner>=0||freeze) continue;
         Impact impacts[2]={testContact(*this,0,old,slice,crossMotion[0]),testContact(*this,1,old,slice,crossMotion[1])};
@@ -1766,6 +1765,9 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if (fighter.guardStun) fighter.guardStun--;
         if (fighter.move!=Idle) {
             fighter.stateAge++;
+            const Fighter &target=player[1-index];
+            if(fighter.move==Round&&fighter.downKick()&&target.ragdoll.live&&fighter.stateAge<fighter.start(Round)-3)
+                fighter.aim+=limit(downedTarget(fighter,target)-fighter.aim,.02f);
             if(fighter.fromClinch&&fighter.judoka()) guideClinchHand(index,fighter.stateAge);
             if (!fighter.connected && fighter.stateAge==fighter.start(fighter.move)+moves[fighter.move].active) {
                 if(fighter.downKick()) {

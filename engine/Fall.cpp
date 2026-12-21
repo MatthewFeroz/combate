@@ -5,48 +5,15 @@
 
 namespace fl {
 namespace {
-constexpr float airTwist=.70f,stiffTurn=1.75f;
-constexpr float sideSeat[]={.21f,.17f};
-constexpr float rollStart=1.f,rollPull=12.f;
-float turnTo(Vec from,Vec to) {
-    return std::atan2(dot(cross(from,to),up),dot(from,to));
-}
-float fallTurn(const Doll &doll) {
-    return turnTo(doll.heading,doll.aim);
-}
-float airTurn(const Doll &doll) {
-    return std::clamp(fallTurn(doll),-airTwist,airTwist);
-}
-bool knockedOut(const Fighter &fighter) {
-    return fighter.vitality<=0&&fighter.doll.thrownBy==Idle&&fighter.doll.collapse==Collapse::None;
-}
-float outOnMat(const Fighter &fighter) {
-    const Doll &doll=fighter.doll;
-    return fighter.vitality<=0&&doll.thrownBy!=Idle?ramp(.27f,.72f,doll.ground):0.f;
-}
-bool knockedStiff(const Fighter &fighter) {
-    return knockedOut(fighter)&&std::abs(fallTurn(fighter.doll))<=stiffTurn;
-}
-float rollLeft(const Fighter &fighter) {
-    const Doll &doll=fighter.doll;
-    if(!knockedStiff(fighter)) return 0;
-    return doll.ground<0?fallTurn(doll)-airTurn(doll):turnTo(fighter.forward,doll.aim);
-}
-constexpr float seatLift=.030f;
+constexpr float handOver=.21f;
 float seatHeight(const Fighter &fighter) {
-    if(fighter.doll.collapse==Collapse::Fold) return fighter.stats().height*.163f;
-    if(fighter.doll.collapse==Collapse::Leg) return fighter.stats().height*.165f;
     if(fighter.doll.thrownBy==Sasae&&fighter.judoka()) return .204f;
-    if(fighter.doll.thrownBy!=Idle) return fighter.id?.152f+seatLift*outOnMat(fighter):.195f;
+    if(fighter.doll.thrownBy!=Idle) return fighter.id?.152f:.195f;
     float recline=ramp(.96f,1.54f,fighter.doll.angle);
     float side=std::abs(fighter.doll.roll);
-    float seat=fighter.id?mix(.134f,.145f,recline)+seatLift+.019f*side:.190f+.022f*std::max(0.f,fighter.doll.roll);
-    float lying=std::sin(rollLeft(fighter));
-    if(lying==0) return seat;
-    return std::sqrt(sq(seat)*(1-sq(lying))+sq(fighter.id?sideSeat[1]:sideSeat[0])*sq(lying));
+    return fighter.id?mix(.134f,.145f,recline)+.030f+.019f*side:.190f+.022f*std::max(0.f,fighter.doll.roll);
 }
 constexpr float backDepth=.169f;
-constexpr float matLift=.033f;
 constexpr float reclined=1.627f;
 constexpr float braceStart=.48f,braceLift=rearPlant+.025f;
 float postLimit(const Fighter &fighter,const Rig &rig,const Pose &pose,float loadArm,float palmHeight) {
@@ -57,53 +24,17 @@ float postLimit(const Fighter &fighter,const Rig &rig,const Pose &pose,float loa
     float vertical=std::sqrt(std::max(0.f,sq(fittedBack[fighter.id].arm-.012f)-length2(flat(reach))));
     return reach.y-palmHeight-vertical;
 }
-struct Tip {
-    Vec pivot,back;
-    float radius,from,to,start;
-    int rear;
-    float progress(float angle) const {return sat((angle-start)/std::max(.05f,reclined-start));}
-    float lean(float angle) const {return mix(from,to,progress(angle));}
-    Vec center(float angle) const {
-        float tilt=lean(angle);
-        return pivot+(back*std::sin(tilt)+up*std::cos(tilt))*radius;
-    }
-};
-Tip tipOver(const Doll &doll,float floor) {
-    const Pose &start=doll.start;
-    Tip tip;
-    tip.back=-doll.aim;
-    float raised=start.at[RAnkle].y-start.at[Ankle].y;
-    tip.rear=std::abs(raised)>.08f?raised<0?sideStride:0:dot(start.at[RAnkle]-start.at[Ankle],tip.back)>0?sideStride:0;
-    Vec reach=start.at[Root]-start.at[Ankle+tip.rear];
-    float along=dot(reach,tip.back);
-    tip.pivot=start.at[Root]-tip.back*along-up*reach.y;
-    tip.radius=std::max(.01f,std::hypot(along,reach.y));
-    tip.from=std::atan2(along,reach.y);
-    tip.to=std::acos(std::clamp((floor-tip.pivot.y)/tip.radius,-1.f,1.f));
-    Vec spine=unit(start.at[Neck]-start.at[Root],up);
-    tip.start=std::atan2(-dot(spine,doll.heading),spine.y);
-    return tip;
-}
-float rebound(float speed,float time) {
-    for(int hop=0;hop<3;hop++) {
-        speed*=.2f;
-        float flight=2*speed/gravity;
-        if(time<flight) return speed*time-.5f*gravity*sq(time);
-        time-=flight;
-    }
-    return 0;
-}
 Basis trackWrist(Basis previous,Basis goal) {
     Basis change=goal*previous.inverse();
     float turn=std::acos(std::clamp(.5f*(change.x.x+change.y.y+change.z.z-1),-1.f,1.f));
     return turn>.112f?partialRotation(change,.112f/turn)*previous:goal;
 }
-void integrate(Vec &point,Vec &speed,Vec goal,float strength,float damping,float floor,float bounce=0) {
+void integrate(Vec &point,Vec &speed,Vec goal,float strength,float damping,float floor) {
     speed+=((goal-point)*strength-up*gravity-speed*damping)*stepTime;
     point+=speed*stepTime;
     if(point.y<floor) {
         point.y=floor;
-        speed=flat(speed)*.91f-up*(std::min(0.f,speed.y)*bounce);
+        speed=flat(speed)*.91f;
     }
 }
 Vec hingeAtHeight(Vec root,Vec end,Vec hinge,float height) {
@@ -193,6 +124,7 @@ void Fight::groundInput() {
             pin.heading=unit(-outside-down.forward*.256f);
             pin.destination=limit(down.pos+outside*.428f-down.forward*.259f,ringRadius);
             owner.interrupt();owner.velocity={};owner.balance=std::max(0.f,owner.balance-13);
+            if(down.ragdoll.live) regainControl(index);
             down.interrupted=down.pose;
             down.doll.pinUsed=true;
             report({Grabbed,Clinch,Torso,pin.owner,0,0,0,0,down.pose.at[Chest]});
@@ -673,56 +605,107 @@ static void landThrow(Fight &fight,int index,int slice,float speed,float hard) {
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
     Fighter &fighter=player[index];
     Doll &doll=fighter.doll;
-    bool rising=doll.active;
-    Vec carried=doll.velocity;
     doll={};doll.active=true;doll.start=fighter.pose;
     doll.center=doll.start.at[Root];
     doll.thrownBy=thrownBy;
-    doll.velocity=thrownBy!=Idle?impulse:limit(flat(impulse)*.78f+flat(fighter.velocity)*.16f,1.58f)+up*std::min(0.f,impulse.y);
-    doll.heading=fighter.forward;
-    Vec across=cross(up,fighter.forward);
-    float offset=dot(doll.start.at[Chest]-doll.center,across);
-    const auto &received=trade.result!=Quiet&&trade.attacker!=index?trade:last;
-    if(rising) doll.velocity=carried;
-    bool knockout=received.result==Knockout&&received.attacker!=index&&received.frame==frame;
-    if(thrownBy==Idle&&!rising&&knockout) {
-        Site site=received.site;
-        bool leg=(site>=LThigh&&site<=LFoot)||(site>=RightThigh&&site<=RightFoot);
-        bool trunk=site==Ribs||site==Spine||site==Pelvis;
-        float pushed=dot(doll.velocity,across);
-        if(fighter.body.legsFailed()) {
-            doll.collapse=Collapse::Leg;
-            doll.weakSide=fighter.body.recent>=RightThigh?sideStride:0;
-        } else if(received.move==ShortKnee||trunk||leg) {
-            doll.collapse=Collapse::Fold;
-            doll.weakSide=received.move==ShortKnee?fighter.leadSide():leg?site>=RightThigh?sideStride:0:pushed<0?sideStride:0;
-        }
-        if(doll.collapse!=Collapse::None) {
-            Vec toward=across*(doll.weakSide?-1.f:1.f);
-            float drift=doll.collapse==Collapse::Leg?.46f:received.move==ShortKnee?.12f:std::clamp(std::abs(pushed)*.32f,.12f,.44f);
-            doll.velocity=-fighter.forward*std::clamp(-dot(doll.velocity,fighter.forward)*.32f,.12f,.44f);
-            doll.velocity+=toward*drift;
-        }
-    }
-    if(received.result==Knockout&&received.attacker!=index) offset+=dot(received.point-doll.center,across);
-    float spin=std::clamp(1.6f*offset,-.39f,.39f);
-    doll.aim=rising?fighter.forward:yaw(spin)*unit(-flat(impulse),fighter.forward);
-    if(thrownBy==FootSweep) doll.aim=yaw(.5f*spin)*doll.heading;
-    if(thrownBy==Sasae) doll.aim=unit(mix(doll.heading,doll.aim,.66f),doll.heading);
-    Vec spine=unit(doll.start.at[Neck]-doll.center,up);
-    doll.angle=std::atan2(-dot(spine,doll.heading),spine.y);
-    doll.angularSpeed=1.05f+length(doll.velocity)*.49f+.22f*std::abs(spin);
-    doll.roll=std::clamp(dot(impulse,across)*.3f+.105f*fighter.stats().lead+spin,-.36f,.36f);
-    for(int foot:{0,1}) {
-        int side=foot*sideStride;
-        doll.shoes[foot]=doll.start.at[Ankle+side];
-        doll.hands[foot]=doll.start.at[Wrist+side];
-        Vec swing=across*(spin*dot(doll.hands[foot]-doll.center,fighter.forward)*3.4f);
-        doll.shoeSpeed[foot]=flat(fighter.velocity)*.18f+flat(doll.shoes[foot]-doll.center)*.38f;
-        doll.handSpeed[foot]=impulse*.62f+swing;
-    }
+    doll.velocity=impulse;
+    doll.heading=doll.aim=fighter.forward;
     fighter.move=Idle;fighter.punches={};fighter.fromClinch=false;fighter.stun=0;fighter.guardStun=0;fighter.velocity={};
     fighter.guarding=false;fighter.buffer=0;fighter.reactionAge=100;
+    goLimp(index);
+    if(thrownBy==ShoulderThrow) driveBody(fighter.ragdoll,rigs[fighter.id],fighter.id,impulse);
+}
+static int struckBone(Site site) {
+    constexpr int trunk[]={Head,Head,Neck,Chest,Chest,Root};
+    constexpr int limb[]={Shoulder,Shoulder,Elbow,Elbow,Wrist,Wrist,Hip,Knee,Knee,Ankle,Ankle};
+    if(site<=Pelvis) return trunk[site];
+    if(eyeSite(site)) return Head;
+    if(site>=SiteCount) return Chest;
+    return site>=RightShoulder?limb[site-RightShoulder]+sideStride:limb[site-LShoulder];
+}
+void joltBody(Fighter &fighter,const Impact &impact) {
+    strikeBody(fighter.ragdoll,fighter.id,struckBone(impact.site),impact.point,impact.travel*impact.impulse);
+}
+void Fight::goLimp(int index) {
+    Fighter &fighter=player[index];
+    fighter.doll.start=fighter.pose;
+    releaseBody(fighter.ragdoll,rigs[fighter.id],fighter.id,fighter.pose);
+    const auto &received=trade.result!=Quiet&&trade.attacker!=index?trade:last;
+    if(received.result==Knockout&&received.attacker!=index&&received.frame==frame)
+        joltBody(fighter,received);
+}
+void Fight::fallBody(int index,int slice) {
+    Fighter &fighter=player[index];
+    const Fighter &other=player[1-index];
+    Doll &doll=fighter.doll;
+    Ragdoll &body=fighter.ragdoll;
+    bool awake=fighter.vitality>0;
+    doll.timer+=stepTime;
+    if(awake&&doll.ground<0) {
+        float intent=(fighter.input&Guard)?1.f:0.f;
+        doll.brace+=std::clamp(intent-doll.brace,-stepTime*10,stepTime*10);
+    }
+    const float hard=floorHardness(body.part[Root].at);
+    RagdollForces forces;
+    forces.tone=awake?mix(.30f,.45f,doll.brace):.8f*std::exp(-body.age/.10f);
+    forces.tuck=awake?ramp(.02f,.22f,body.age):0.f;
+    forces.friction=mix(.7f,.5f,hard);
+    forces.target=&doll.start;
+    forces.other=&other.pose;
+    forces.otherId=other.id;
+    float drop=std::max({0.f,-body.part[Root].speed.y,-body.part[Chest].speed.y});
+    RagdollLandings landed;
+    stepBody(body,rigs[fighter.id],fighter.id,forces,landed);
+    if(doll.ground>=0) {
+        if(!awake) doll.ground+=stepTime;
+        else if(!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,true);
+    }
+    for(int thigh:{Hip,RHip}) landed[Root]=std::max(landed[Root],landed[thigh]);
+    for(int bone:{Root,Waist,Chest,Head}) {
+        unsigned flag=1u<<bone;
+        if(landed[bone]<=0||(doll.landed&flag)) continue;
+        doll.landed|=flag;
+        float speed=landed[bone];
+        if(bone==Root) landingLoad(fighter,Pelvis,std::min(23.f,sq(speed)*.58f)*(1+hard));
+        if(bone==Chest) landingLoad(fighter,Spine,std::min(16.f,sq(speed)*.58f)*(1+hard));
+        if(doll.ground>=0||(awake&&bone==Head)) continue;
+        doll.ground=0;
+        doll.landingImpulse=fighter.stats().kg*drop*(1.08f-.045f*doll.brace+.45f*hard);
+        if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,drop,hard);
+    }
+    Vec offset=limit(flat(body.part[Root].at),ringRadius)-flat(body.part[Root].at);
+    if(length2(offset)>0) shiftBody(body,offset);
+    doll.center=body.part[Root].at;
+    doll.velocity=body.part[Root].speed;
+    fighter.pos=flat(doll.center);
+    Vec spine=body.part[Chest].at-body.part[Root].at;
+    if(length2(flat(spine))>sq(.12f)) fighter.forward=unit(mix(fighter.forward,-unit(flat(spine)),.08f),fighter.forward);
+}
+void Fight::regainControl(int index) {
+    Fighter &fighter=player[index];
+    Doll &doll=fighter.doll;
+    Ragdoll &body=fighter.ragdoll;
+    const Pose &pose=fighter.pose;
+    body.live=false;
+    body.age=0;
+    doll.start=pose;
+    doll.center=pose.at[Root];
+    doll.velocity=flat(body.part[Root].speed);
+    Vec spine=pose.at[Neck]-pose.at[Root];
+    fighter.forward=unit(-flat(spine),fighter.forward);
+    doll.heading=doll.aim=fighter.forward;
+    doll.angle=std::atan2(-dot(spine,fighter.forward),spine.y);
+    doll.angularSpeed=0;
+    doll.roll=std::clamp(std::asin(std::clamp(pose.rotation[Chest].x.y,-1.f,1.f)),-.36f,.36f);
+    doll.landed|=1u<<Root|1u<<Chest;
+    for(int foot:{0,1}) {
+        int side=foot*sideStride;
+        doll.shoes[foot]=pose.at[Ankle+side];
+        doll.hands[foot]=pose.at[Wrist+side];
+        doll.shoeSpeed[foot]=body.part[Ankle+side].speed;
+        doll.handSpeed[foot]=body.part[Wrist+side].speed;
+        doll.landed&=~(1u<<int(Ankle+side));
+    }
 }
 
 static void clearLanding(Vec &shoe,Vec &velocity,const Fighter &standing,Vec toward) {
@@ -754,124 +737,50 @@ static void clearLanding(Vec &shoe,Vec &velocity,const Fighter &standing,Vec tow
 void Fight::solveDoll(int index,Vec opponent,int slice) {
     Fighter &fighter=player[index];
     Doll &doll=fighter.doll;
+    if(fighter.vitality<=0&&!fighter.ragdoll.live) goLimp(index);
+    if(fighter.ragdoll.live) {
+        if(fighter.vitality<=0||(doll.rollTime<0&&(doll.ground<handOver||doll.waiting(fighter.input)))) return fallBody(index,slice);
+        regainControl(index);
+    }
     if(doll.ground>1.55f) return;
+    fighter.ragdoll.age+=stepTime;
     doll.timer+=stepTime;
     float floor=seatHeight(fighter);
     float priorGround=doll.ground;
-    bool stiff=knockedStiff(fighter);
-    Tip tip=tipOver(doll,floor);
-    auto land=[&](float speed) {
-        const float hard=floorHardness(doll.center);
-        const float surface=1.f+hard;
-        float rebound=speed*(.105f+.035f*hard-.045f*doll.brace);
-        doll.landingImpulse=fighter.stats().kg*(speed+rebound)*(1.f+.45f*hard);
-        doll.center.y=floor;doll.ground=0;doll.landed|=1u<<Root;
-        landingLoad(fighter,Pelvis,std::min(23.f,sq(speed)*.58f)*surface);
-        if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,speed,hard);
-        Vec slide=flat(doll.velocity);
-        doll.velocity=slide-limit(slide,(speed+rebound)*(.29f+.07f*doll.brace))+up*rebound;
-        return rebound;
-    };
-    if(stiff&&doll.ground<0) {
-        float gear=(reclined-tip.start)/std::max(.05f,tip.to-tip.from);
-        float pull=1.5f*gravity/fighter.stats().height*std::sin(tip.lean(doll.angle));
-        doll.angularSpeed=std::max(.8f,doll.angularSpeed+pull*gear*stepTime);
-        doll.angle=std::min(reclined,doll.angle+doll.angularSpeed*stepTime);
-        doll.center=tip.center(doll.angle);
-        doll.velocity=(doll.center-tip.center(doll.angle-doll.angularSpeed*stepTime))*(1/stepTime);
-        if(doll.angle>=reclined) land(std::max(0.f,-doll.velocity.y));
-    } else if(doll.ground<0) {
-        if(doll.thrownBy!=Idle) {
-            float intent=(fighter.input&Guard)?1.f:0.f;
-            doll.brace+=std::clamp(intent-doll.brace,-stepTime*10,stepTime*10);
-        }
-        if(doll.collapse!=Collapse::None) {
-            float brace=1-ramp(floor,floor+.22f,doll.center.y);
-            doll.velocity.y*=1-11.f*brace*stepTime;
-        }
-        float height=std::max(0.f,doll.center.y-floor);
-        float descent=.5f*gravity*sq(stepTime)-doll.velocity.y*stepTime;
-        if(descent>=height) {
-            float speed=std::sqrt(sq(doll.velocity.y)+2*gravity*height);
-            float contact=std::clamp((speed+doll.velocity.y)/gravity,0.f,stepTime);
-            doll.center+=flat(doll.velocity)*contact;
-            land(speed);
-            float remaining=stepTime-contact;
-            doll.center+=doll.velocity*remaining-up*(.5f*gravity*sq(remaining));
-            doll.velocity.y-=gravity*remaining;
-        } else {
-            doll.center+=flat(doll.velocity)*stepTime-up*descent;
-            doll.velocity.y-=gravity*stepTime;
-        }
-    } else {
-        float beforeRoll=doll.rollTime;
-        if(fighter.vitality<=0||!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,fighter.vitality>0);
-        if(beforeRoll>=0&&doll.rollTime<0) {
-            doll.timer=0;
-            doll.heading=doll.aim=fighter.forward;
-            doll.rising=false;
-        }
-        if(beforeRoll!=doll.rollTime) {
-            float duration=doll.slideLength();
-            float progress=ramp(0,duration,beforeRoll);
-            Vec slide=doll.escape*(ramp(0,duration,doll.rollTime)-progress);
-            doll.center+=slide;
-            for(int foot:{0,1}) {doll.shoes[foot]+=slide;doll.hands[foot]+=slide;}
-        }
-        Vec before=doll.velocity;
-        doll.velocity.y-=gravity*stepTime;
-        if(doll.center.y<=floor) doll.velocity-=limit(flat(before),.62f*gravity*stepTime);
-        doll.center+=(before+doll.velocity)*(.5f*stepTime);
-        if(doll.center.y<=floor) {
-            doll.center.y=floor;
-            doll.velocity.y=0;
-        }
+    float beforeRoll=doll.rollTime;
+    if(!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,true);
+    if(beforeRoll>=0&&doll.rollTime<0) {
+        doll.timer=0;
+        doll.heading=doll.aim=fighter.forward;
+        doll.rising=false;
     }
-    if(doll.collapse!=Collapse::None) {
-        fighter.pos=limit(flat(doll.center),ringRadius);
-        doll.center+=fighter.pos-flat(doll.center);
-        return;
+    if(beforeRoll!=doll.rollTime) {
+        float duration=doll.slideLength();
+        float progress=ramp(0,duration,beforeRoll);
+        Vec slide=doll.escape*(ramp(0,duration,doll.rollTime)-progress);
+        doll.center+=slide;
+        for(int foot:{0,1}) {doll.shoes[foot]+=slide;doll.hands[foot]+=slide;}
     }
-    if(stiff&&priorGround<0) {
-    } else if(!(doll.landed&(1u<<Chest))) {
-        if(pivotThrow(doll.thrownBy)&&doll.ground<0) {
-            float time=(doll.velocity.y+std::sqrt(sq(doll.velocity.y)+2*gravity*(doll.center.y-floor)))/gravity;
-            doll.angularSpeed=(reclined-doll.angle)/(time+stepTime);
-        } else doll.angularSpeed+=(4.2f+4.4f*std::sin(doll.angle))*stepTime;
-        doll.angle+=doll.angularSpeed*stepTime;
-        if(doll.angle>reclined) {
-            doll.angle=reclined;
-            if(doll.ground>=0) {
-                doll.landed|=1u<<Chest;
-                landingLoad(fighter,Spine,std::min(16.f,sq(doll.angularSpeed)*.44f)*(1.f+floorHardness(doll.center)));
-                doll.angularSpeed*=-.12f;
-            }
-        }
-    } else {
-        doll.angularSpeed+=((reclined-doll.angle)*214-doll.angularSpeed*24)*stepTime;
-        doll.angle+=doll.angularSpeed*stepTime;
+    Vec before=doll.velocity;
+    doll.velocity.y-=gravity*stepTime;
+    if(doll.center.y<=floor) doll.velocity-=limit(flat(before),.62f*gravity*stepTime);
+    doll.center+=(before+doll.velocity)*(.5f*stepTime);
+    if(doll.center.y<=floor) {
+        doll.center.y=floor;
+        doll.velocity.y=0;
     }
+    doll.angularSpeed+=((reclined-doll.angle)*214-doll.angularSpeed*24)*stepTime;
+    doll.angle+=doll.angularSpeed*stepTime;
     if(doll.thrownBy==Sasae&&doll.ground>=braceStart&&priorGround<braceStart)
         doll.braceFacing=unit(opponent,fighter.forward);
     if(doll.ground>=rearPlant&&priorGround<rearPlant) doll.riseHeight=fighter.pose.at[Root].y;
-    if(fighter.vitality>0&&doll.ground>.19f) {
+    if(doll.ground>.19f) {
         float track=1-ramp(.5f,bracePlant,doll.ground)+ramp(1.12f,1.37f,doll.ground);
         fighter.face(opponent,.022f*ramp(.19f,.55f,doll.ground)*track);
-    } else if(!stiff) {
-        if(doll.thrownBy==Idle||doll.ground<=.19f) fighter.forward=yaw(fallTurn(doll)*ramp(0,.34f,doll.timer))*doll.heading;
-    } else if(doll.ground<0) fighter.forward=yaw(airTurn(doll)*tip.progress(doll.angle))*doll.heading;
-    else {
-        float left=turnTo(fighter.forward,doll.aim),from=std::abs(fallTurn(doll)-airTurn(doll));
-        float speed=std::sqrt(sq(rollStart)+rollPull*std::max(0.f,std::cos(2*left)-std::cos(2*from)));
-        float step=std::min(std::abs(left),speed*stepTime);
-        Vec front=fighter.forward-doll.aim*dot(fighter.forward,doll.aim);
-        if(step>1e-6f) doll.center-=unit(front)*(floor*step);
-        fighter.forward=yaw(std::copysign(step,left))*fighter.forward;
     }
     fighter.pos=limit(flat(doll.center),ringRadius);
     doll.center+=fighter.pos-flat(doll.center);
-    Vec face=!stiff?fighter.forward:doll.ground<0?yaw(fallTurn(doll)-airTurn(doll))*fighter.forward:doll.aim;
-    Vec across=cross(up,face);
+    Vec across=cross(up,fighter.forward);
     const Rig &rig=rigs[fighter.id];
     float scale=fighter.stats().height/1.8f;
     float buckle=ramp(.04f,.43f,doll.timer);
@@ -884,23 +793,12 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         Vec out=foot?-across:across;
         bool lead=side==fighter.leadSide();
         float spread=(lead?.19f:.335f)+(foot?-1:1)*doll.roll*.16f;
-        Vec shoe=fighter.pos+(out*spread+face*(lead?.71f:.52f))*scale;
+        Vec shoe=fighter.pos+(out*spread+fighter.forward*(lead?.71f:.52f))*scale;
         shoe.y=rig.bind[Ankle+side].y;
         Vec hip=fighter.pose.at[Hip+side];
         float reach=rig.span(Hip+side,Knee+side)+rig.span(Knee+side,Ankle+side);
         Vec relaxed=hip+unit(shoe-hip)*reach*(lead?.999f:.985f);
-        shoe=mix(shoe,relaxed,stiff?1.f:settle);
-        if(stiff&&doll.ground<0) {
-            Vec planted=doll.start.at[Ankle+side];
-            if(side!=tip.rear) {
-                Basis carried=turnAround(cross(up,tip.back),tip.lean(doll.angle)-tip.from)*yaw(airTurn(doll)*tip.progress(doll.angle));
-                planted=doll.center+carried*(planted-doll.start.at[Root]);
-                Vec beside=hip+doll.shoes[tip.rear/sideStride]-fighter.pose.at[Hip+tip.rear];
-                planted=mix(planted,beside,.6f*sq(ramp(.3f,1.f,tip.progress(doll.angle))));
-            }
-            planted.y=std::max(planted.y,rig.bind[Ankle+side].y);
-            shoe=hip+limit(planted-hip,reach*.995f);
-        }
+        shoe=mix(shoe,relaxed,settle);
         float heel=mix(shoe.y,.078f*scale,ramp(.24f,1.4f,doll.angle));
         Vec &ankle=doll.shoes[foot],&speed=doll.shoeSpeed[foot];
         unsigned planted=1u<<int(Ankle+side);
@@ -916,13 +814,12 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         if(!(doll.landed&planted)) {
             float inside=doll.thrownBy!=Idle?ramp(.02f,.24f,-dot(ankle-hip,out)):0;
             shoe.y+=inside*.16f;
-            bool dropped=stiff&&doll.ground>=0;
-            integrate(ankle,speed,shoe,dropped?8.f:330*buckle,dropped?3.f:20.f,heel);
+            integrate(ankle,speed,shoe,330*buckle,20.f,heel);
             if(doll.thrownBy!=Idle&&doll.timer>.01f&&doll.rollTime<.14f)
                 clearLanding(ankle,speed,player[1-index],fighter.forward);
             if(doll.ground>=0&&ankle.y<=heel+.002f&&speed.y<=0&&inside==0) doll.landed|=planted;
         }
-        if(!lead&&fighter.vitality>0&&doll.ground>=bracePlant) {
+        if(!lead&&doll.ground>=bracePlant) {
             if(priorGround<bracePlant) {
                 doll.hands[foot]=doll.shoulderRoll()?doll.center+(out*.555f-fighter.forward*.09f)*(fighter.stats().height/1.89f):fighter.pose.at[Wrist+side];
             }
@@ -934,25 +831,7 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
         hand=mix(hand,fighter.pose.at[Shoulder+side]+(out*.43f+fighter.forward*.17f)*scale,brace);
         float wristHeight=fighter.id?.101f:.095f;
         hand.y=std::max(wristHeight,fighter.pose.at[Chest].y-.22f);
-        float slack=knockedOut(fighter)?1.f:outOnMat(fighter);
-        bool limp=slack>0;
-        if(limp) {
-            Vec held=hand;
-            Vec socket=fighter.pose.at[Shoulder+side];
-            float laid=ramp(.3f,1.4f,doll.angle);
-            Vec offset=(out*(lead?.26f:.18f)+face*((lead?.36f:.46f)*laid))*scale;
-            float landing=fallTurn(doll)-airTurn(doll);
-            if(stiff&&landing!=0&&(landing>0)==(foot==1)) {
-                float span=rig.span(Shoulder+side,Elbow+side)+rig.span(Elbow+side,Wrist+side);
-                offset=mix(offset,unit(offset)*(.96f*span),ramp(.05f,.25f,std::abs(std::sin(landing))));
-            }
-            hand=socket+offset;
-            hand.y=std::max(wristHeight,socket.y-.55f*scale);
-            float room=std::min(dot(hand-fighter.pose.at[Hip+side],out),dot(hand-fighter.pose.at[Knee+side],out));
-            hand+=out*std::max(0.f,.17f*scale-room);
-            hand=mix(held,hand,slack);
-        }
-        integrate(doll.hands[foot],doll.handSpeed[foot],hand,118*ramp(.01f,.26f,doll.timer),limp?13:7,wristHeight,limp?.25f:0.f);
+        integrate(doll.hands[foot],doll.handSpeed[foot],hand,118*ramp(.01f,.26f,doll.timer),7,wristHeight);
     }
 }
 static float handFloor(const Rig &rig,const Pose &pose,int hand) {
@@ -995,85 +874,6 @@ static void supportHands(Pose &pose,const Rig &rig) {
         pose.rotation[Wrist]=left;pose.rotation[RWrist]=rightHand;
         pose.knuckles[0]=left*rig.handAxis(0);pose.knuckles[1]=rightHand*rig.handAxis(sideStride);
     }
-}
-static Pose collapsePose(const Fighter &fighter,const Rig &rig) {
-    const Doll &doll=fighter.doll;
-    const Pose &start=doll.start;
-    Pose pose=start;
-    pose.expansion=mix(start.expansion,fighter.breath(),ramp(0,.18f,doll.ground));
-    auto &joint=pose.at;
-    auto &rotation=pose.rotation;
-    Basis base=facing(doll.heading);
-    float scale=fighter.stats().height/1.8f;
-    bool fold=doll.collapse==Collapse::Fold;
-    float sign=doll.weakSide?-1.f:1.f;
-    float time=doll.timer;
-    float drop=sat((start.at[Root].y-doll.center.y)/std::max(.01f,start.at[Root].y-seatHeight(fighter)));
-    float enter=ramp(0,.21f,time),settle=ramp(0,.32f,doll.ground);
-    float lean=fold?.78f+.47f*drop+.498f*settle:.50f+.23f*drop-.19f*settle;
-    float tip=fold?.09f+.16f*settle:.18f+.51f*drop+.77f*settle;
-    Basis spine=base*roll(-sign*tip)*pitch(lean);
-    joint[Root]=doll.center;
-    rotation[Root]=blendBasis(start.rotation[Root],base*roll(-sign*tip*.42f)*pitch(.19f+.25f*drop),enter);
-    for(int bone:{Waist,Chest,Neck,Head}) {
-        float tuck=bone==Waist?-.16f:bone==Chest?.04f:.24f;
-        rotation[bone]=blendBasis(start.rotation[bone],spine*pitch(tuck),enter);
-        Vec offset=start.at[bone]-start.at[bone-1];
-        joint[bone]=joint[bone-1]+unit(mix(offset,rotation[bone].y*rig.span(bone-1,bone),enter))*rig.span(bone-1,bone);
-    }
-    for(int foot:{0,1}) {
-        int side=foot*sideStride,hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
-        int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
-        bool weak=side==doll.weakSide;
-        float hand=foot?-1.f:1.f;
-        Vec out=base.x*hand;
-        joint[hip]=joint[Root]+rotation[Root]*(rig.bind[hip]-rig.bind[Root]);
-        float release=weak?ramp(.024f,.285f,time):ramp(.285f,.56f,time);
-        bool under=weak||fold;
-        Basis sole=base*yaw(hand*(under?.32f:.63f))*pitch(under?1.54f:-.46f);
-        rotation[ankle]=blendBasis(start.rotation[ankle],sole,release);
-        float floor=soleHeight(rotation[ankle],rig,foot);
-        Vec shoe=joint[Root]+(out*(under?.224f:.37f)+base.z*(under?-.16f:.47f))*scale;
-        shoe.y=floor;
-        shoe=mix(start.at[ankle],shoe,release);
-        shoe.y=std::max(floor,shoe.y)+.063f*std::sin(pi*release);
-        Vec pole=mix(start.at[knee]-start.at[hip],base.z+out*(under?1.02f:.62f)+(under?-up:up)*.76f,release);
-        Vec bend=jointIK(joint[hip],shoe,pole,rig.span(hip,knee),rig.span(knee,ankle));
-        bend=followHinge(joint[hip],shoe,bend,fighter.pose.at[knee],.032f);
-        joint[knee]=floorHinge(joint[hip],shoe,bend,(fold?.079f:.096f)*scale);
-        joint[ankle]=shoe;
-        Vec socket=rotation[Chest]*(rig.bind[shoulder]-rig.bind[Chest]);
-        joint[shoulder]=shoulderSocket(pose,rig,side,mix(start.at[shoulder]-start.at[Chest],socket,enter));
-        Vec guard=joint[Waist]+rotation[Waist]*Vec{hand*.092f,.033f,.20f}*scale;
-        Vec brace=joint[Root]+(base.z*(fold?.73f:.37f)+out*(fold?.33f:.56f))*scale;
-        brace.y=.066f*scale;
-        float catchFall=ramp(fold?.22f:.11f,.49f,time);
-        Vec goal=mix(guard,brace,catchFall*(weak||fold?1.f:0.f));
-        Vec carried=joint[Chest]+rotation[Chest]*(start.rotation[Chest].inverse()*(start.at[wrist]-start.at[Chest]));
-        Vec palm=mix(carried,goal,ramp(.015f,.31f,time));
-        Vec arm=mix(start.at[elbow]-start.at[shoulder],out-up*.69f-base.z*.42f,enter);
-        bend=jointIK(joint[shoulder],palm,arm,rig.span(shoulder,elbow),rig.span(elbow,wrist));
-        bend=followHinge(joint[shoulder],palm,bend,fighter.pose.at[elbow],.032f);
-        joint[elbow]=floorHinge(joint[shoulder],palm,bend,.093f*scale);
-        joint[wrist]=palm;
-        pose.grip[foot]=mix(start.grip[foot],weak||fold?.14f:.55f,ramp(.055f,.37f,time));
-    }
-    rotateLimbs(pose,rig);
-    for(int side:{0,sideStride}) {
-        int wrist=Wrist+side;
-        Vec out=base.x*(side?-1.f:1.f);
-        Basis rest=jointFrame(rig.handAxis(side),rig.palm[side?1:0]);
-        Basis prior=fighter.pose.rotation[wrist]*rest;
-        Vec forearm=joint[wrist]-joint[wrist-1];
-        Basis reach=align(prior.x,forearm)*prior;
-        Basis palm=jointFrame(base.z+out*.42f,-up);
-        Basis guide=blendBasis(reach,palm,1-ramp(.12f,.34f,joint[wrist].y));
-        Basis goal=blendBasis(start.rotation[wrist],guide*rest.inverse(),enter);
-        rotation[wrist]=trackWrist(fighter.pose.rotation[wrist],goal);
-        pose.knuckles[side?1:0]=rotation[wrist]*rig.handAxis(side);
-    }
-    supportHands(pose,rig);
-    return pose;
 }
 static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     const Doll &doll=fighter.doll;
@@ -1233,7 +1033,6 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
 }
 Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing) {
     const Doll &doll=fighter.doll;
-    if(doll.collapse!=Collapse::None) return collapsePose(fighter,rig);
     const Pose &start=doll.start;
     const Pose &guard=standing?*standing:start;
     Pose pose=start;
@@ -1241,8 +1040,6 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
     auto &rotation=pose.rotation;
     float enter=ramp(0,.175f,doll.timer),rest=ramp(1.05f,reclined,doll.angle);
     float ground=standing?doll.ground:-1;
-    float limp=fighter.vitality<=0&&doll.thrownBy==Idle?sq(ramp(.02f,.34f,doll.ground)):outOnMat(fighter);
-    float slack=knockedOut(fighter)?1.f:outOnMat(fighter);
     float sit=ramp(.27f,.76f,ground),gather=ramp(.59f,rearPlant,ground),rise=ramp(rearPlant,riseTime,ground);
     bool rolling=!doll.shoulderRoll()&&doll.rollTime>=0&&doll.rollTime<rollDuration;
     float rollPhase=rolling?std::sin(pi*ramp(0,rollDuration,doll.rollTime))*doll.rollSign:0.f;
@@ -1252,16 +1049,12 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
     Basis base=facing(fighter.forward);
     float post=fighter.stats().lead*ramp(.32f,.61f,ground)*(1-ramp(rearPlant,1.24f,ground));
     float tilt=(.70f+.29f*gather)*post;
-    bool knocked=knockedStiff(fighter);
-    float sideways=knocked?std::abs(std::sin(turnTo(fighter.forward,doll.aim))):0.f;
-    if(knocked) base=turnAround(cross(up,-doll.aim),-lean)*base*pitch(-lean);
-    Vec above=knocked?base.y:up,ahead=knocked?base.z:fighter.forward;
     Basis spine=base*pitch(lean)*yaw(bodyRoll*(1-sit)+1.36f*rollPhase-.34f*post)*roll(tilt);
     auto turn=[&](int bone,Basis goal) {return blendBasis(blendBasis(start.rotation[bone],goal,enter),guard.rotation[bone],rise);};
     float drive=ramp(.54f,.85f,ground);
     Vec weight=fighter.forward*(.097f*drive)+base.x*((.082f*drive-.057f)*post);
     joint[Root]=mix(doll.center+up*(.071f*sit+.168f*drive)+weight,guard.at[Root],rise);
-    rotation[Root]=turn(Root,base*pitch(lean*(knocked?1.f:mix(.69f,1.f,limp)))*yaw(bodyRoll*.5f+1.13f*rollPhase-.35f*post)*roll(.22f*tilt));
+    rotation[Root]=turn(Root,base*pitch(lean*.69f)*yaw(bodyRoll*.5f+1.13f*rollPhase-.35f*post)*roll(.22f*tilt));
     float scale=fighter.stats().height/1.89f;
     if(rolling) {
         Basis hip=rotation[Root];
@@ -1279,24 +1072,22 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         Vec offset=spine.y*span;
         float low=std::min((spine*(rig.bind[Shoulder]-rig.bind[Chest])).y,(spine*(rig.bind[RShoulder]-rig.bind[Chest])).y);
         float clearance=joint[Root].y+offset.y+low;
-        float load=std::max(0.f,mix(.139f,.072f,sideways)*scale-clearance);
-        spine=turnAround(knocked?unit(cross(spine.y,up),base.x):base.x,load/span)*spine;
+        float load=std::max(0.f,.139f*scale-clearance);
+        spine=turnAround(base.x,load/span)*spine;
     }
     if(lean<0) {
         float span=rig.span(Root,Waist)+rig.span(Waist,Chest);
         float depth=doll.thrownBy==Idle?(fighter.id?.170f+.016f*std::abs(doll.roll):.147f):backDepth+.012f*std::abs(rollPhase);
-        depth=mix(depth,std::max(depth,.170f)+matLift,slack);
         float correction=std::max(0.f,depth-joint[Root].y-spine.y.y*span);
         spine=turnAround(unit(cross(spine.y,up),base.x),correction/span)*spine;
     }
     rotation[Waist]=turn(Waist,spine);
-    float settle=doll.thrownBy==Idle?ramp(.16f,.42f,doll.ground)*rest:outOnMat(fighter);
+    float settle=doll.thrownBy==Idle?ramp(.16f,.42f,doll.ground)*rest:0.f;
     float arch=fighter.id?0.f:.020f*settle;
     rotation[Chest]=turn(Chest,spine*pitch(.08f*(1-rest)+.13f*sit-arch));
     float tuckHead=doll.brace*(1-ramp(.03f,.35f,doll.ground));
-    float chin=knockedOut(fighter)?mix(.25f,1.f,settle):1.f;
-    rotation[Neck]=turn(Neck,spine*roll(-.39f*tilt)*pitch(.235f*chin-(fighter.id?.18f:.04f)*rest-(fighter.id?.65f:.54f)*settle+.19f*tuckHead));
-    rotation[Head]=turn(Head,spine*roll(-.66f*tilt)*pitch(.32f*chin-.297f*rest-(fighter.id?.495f:.31f)*settle+.32f*tuckHead)*yaw(doll.roll*1.4f+.24f*post));
+    rotation[Neck]=turn(Neck,spine*roll(-.39f*tilt)*pitch(.235f-(fighter.id?.18f:.04f)*rest-(fighter.id?.65f:.54f)*settle+.19f*tuckHead));
+    rotation[Head]=turn(Head,spine*roll(-.66f*tilt)*pitch(.32f-.297f*rest-(fighter.id?.495f:.31f)*settle+.32f*tuckHead)*yaw(doll.roll*1.4f+.24f*post));
     for(int bone:{Waist,Chest,Neck,Head}) {
         int parent=bone-1;
         Vec initial=start.at[bone]-start.at[parent];
@@ -1313,21 +1104,11 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         }
         for(int bone:{Root,Waist,Chest,Neck,Head}) joint[bone].y-=adjust;
     }
-    float headRest=.134f+matLift*slack;
-    if(knockedOut(fighter)&&doll.ground>=0) headRest+=rebound(1.5f*doll.landingImpulse/fighter.stats().kg,doll.ground);
+    constexpr float headRest=.134f;
     if(joint[Head].y<headRest) {
         Vec neck=joint[Head]-joint[Neck];
         float lift=std::min(headRest-joint[Neck].y,length(neck));
         joint[Head]=joint[Neck]+up*lift+unit(flat(neck),fighter.forward)*std::sqrt(std::max(0.f,length2(neck)-sq(lift)));
-    } else if(knocked&&doll.ground>=0&&sideways>0) {
-        Vec neck=joint[Head]-joint[Neck];
-        float span=length(neck);
-        float height=neck.y-std::min(joint[Head].y-headRest,.6f*span)*sideways*ramp(0,.12f,doll.ground);
-        Vec lowered=unit(flat(neck),fighter.forward)*std::sqrt(std::max(0.f,sq(span)-sq(height)))+up*height;
-        Basis bend=align(neck,lowered);
-        rotation[Neck]=partialRotation(bend,.5f)*rotation[Neck];
-        rotation[Head]=bend*rotation[Head];
-        joint[Head]=joint[Neck]+lowered;
     }
     pose.expansion=0;
     for(int foot:{0,1}) {
@@ -1366,13 +1147,13 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         }
         if(!lead) shoe+=out*(.119f*sq(std::sin(pi*plant)));
         float open=sit*(1-rise);
-        Vec pole=mix(start.at[knee]-start.at[hip],above*std::sin(doll.angle)+ahead+out*((lead?.16f:.49f)+.82f*open),enter);
+        Vec pole=mix(start.at[knee]-start.at[hip],up*std::sin(doll.angle)+fighter.forward+out*((lead?.16f:.49f)+.82f*open),enter);
         if(!lead) pole=mix(pole,fighter.forward+out*.24f+up*.17f,ramp(.54f,.79f,ground));
         shoe+=flat(doll.deflection[foot])*(1-plant);
         pole+=doll.deflection[foot]*3.5f;
         pole=mix(pole,guard.at[knee]-guard.at[hip],rise);
         float relax=ramp(.0f,.47f,doll.ground)*(1-plant);
-        Basis sole=base*roll(-hand*(lead?.27f:.62f)*relax)*yaw(hand*mix(lead?.19f:.43f,lead?.75f:.6f,limp))*pitch(-std::max(0.f,doll.angle)*.82f);
+        Basis sole=base*roll(-hand*(lead?.27f:.62f)*relax)*yaw(hand*(lead?.19f:.43f))*pitch(-std::max(0.f,doll.angle)*.82f);
         float heel=(lead?.24f:1.02f)*ramp(lead?.41f:.68f,lead?.63f:.90f,ground)*(1-ramp(1.06f,1.44f,ground));
         pose.forefoot[foot]=start.forefoot[foot]*(1-enter)+guard.forefoot[foot]*plant+heel;
         Basis raised=guard.rotation[ankle]*pitch(heel);
@@ -1439,15 +1220,6 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
                 float shift=.5f*(margin+std::sqrt(sq(margin)+sq(.016f)));
                 shoe+=unit(flat(separation),out)*(std::min(.037f,shift)*steer);
             }
-        }
-        if(limp>0) {
-            float reach=rig.span(hip,knee)+rig.span(knee,ankle);
-            Vec wide=knocked?cross(up,doll.aim)*hand:out;
-            float span=std::sqrt(std::max(0.f,sq(reach*.998f)-sq(joint[hip].y-clearance)));
-            Vec laid=joint[hip]+unit((knocked?doll.aim:fighter.forward)+wide*(lead?.42f:.14f))*span;
-            laid.y=clearance;
-            shoe=mix(shoe,laid,limp);
-            pole=mix(pole,wide*.6f+above*.8f,limp);
         }
         bool carriedLeg=pivotThrow(doll.thrownBy)&&doll.ground<.25f;
         if(carriedLeg) shoe=freeAnkle(joint[hip],shoe,rig,side);
@@ -1528,7 +1300,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
             goal=mix(goal,swept,ramp(-.5f,0,std::cos(first)));
         }
         goal+=up*(plantHand*(1-plantHand)*.21f);
-        Vec hinge=mix(start.at[elbow]-start.at[shoulder],out*.68f-above*.54f-ahead*.28f,enter);
+        Vec hinge=mix(start.at[elbow]-start.at[shoulder],out*.68f-up*.54f-fighter.forward*.28f,enter);
         if(!lead) hinge=mix(hinge,-fighter.forward-up*.4f-out*.12f,plantHand*(1-ramp(braceLift,1.19f,ground)));
         Vec tuck=mix(goal,joint[Chest]+up*.28f+out*.13f,std::abs(rollPhase));
         if(reclinedRoll>0&&hand==doll.rollSign) {
@@ -1634,7 +1406,6 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         float freeArm=lead?1.f:ramp(.11f,.24f,handPoint.y)*(1-ramp(.26f,braceStart,ground));
         if(freeArm>0) fitElbow(fighter,rig,pose,side,enter*freeArm);
         humanArm(pose,fighter.pose,rig,side,lead?0.f:std::max(plantHand,1-ramp(.11f,.32f,handPoint.y)),elbowFloor-.002f);
-        if(knockedOut(fighter)) joint[elbow]=floorHinge(joint[shoulder],joint[wrist],joint[elbow],elbowFloor);
         pose.grip[foot]=mix(mix(start.grip[foot],.2f,enter),guard.grip[foot],release);
         pose.grip[foot]*=1-plantHand*(1-release);
         if(lead) pose.grip[foot]*=1-.8f*std::abs(post);
@@ -1689,15 +1460,14 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
         humanWrist(pose,rig,side,std::max(pose.post[i],1-ramp(.11f,.32f,joint[w].y)));
     }
     supportHands(pose,rig);
-    float touching=knocked&&doll.ground<0?ramp(.25f,.08f,doll.center.y-seatHeight(fighter)):0.f;
-    if((doll.thrownBy==Idle&&doll.ground>=0&&doll.ground<.55f)||touching>0) {
+    if(doll.thrownBy==Idle&&doll.ground>=0&&doll.ground<.55f) {
         float low=supportHeight(rig,fighter,pose);
         for(int foot:{0,1}) {
             int ankle=Ankle+foot*sideStride;
             low=std::min(low,joint[ankle].y-soleHeight(rotation[ankle],rig,foot)+.001f);
             low=std::min(low,handFloor(rig,pose,foot));
         }
-        float correction=doll.ground<0?std::max(0.f,.00065f-low)*touching:(.00065f-low)*(1-ramp(.48f,.55f,doll.ground));
+        float correction=(.00065f-low)*(1-ramp(.48f,.55f,doll.ground));
         for(Vec &point:joint) point.y+=correction;
     }
     pose.expansion=mix(fighter.landedBreath(),guard.expansion,rise);

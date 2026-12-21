@@ -1,6 +1,7 @@
 #pragma once
 #include "Math.hpp"
 #include "Tuning.hpp"
+#include "Ragdoll.hpp"
 #include <array>
 #include <cstdio>
 
@@ -198,10 +199,7 @@ struct Body {
     int delay(Move action,int lead) const;
     float power(Move action,int lead) const;
 };
-enum class Collapse { None, Leg, Fold };
 struct Doll {
-    Collapse collapse=Collapse::None;
-    int weakSide=0;
     Move thrownBy=Idle;
     float landingDamage=0,landingImpulse=0,brace=0,riseHeight=0;
     Vec center,velocity,heading,aim;
@@ -277,6 +275,7 @@ struct Fighter {
     bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false,recoverPushPivot=false;
     bool gripLackedSupport=false;
     Doll doll;
+    Ragdoll ragdoll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
     void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0,const FootPlant *opposingLead=nullptr);
@@ -289,8 +288,7 @@ struct Fighter {
         if(!doll.active||doll.ground<0) return 0;
         float free=vitality<=0?.85f:1-ramp(.29f,.8f,doll.ground);
         float space=.42f+.58f*ramp(-.55f,.7f,sample.rotation[Waist].z.y);
-        float reference=doll.collapse==Collapse::None?0.f:doll.start.expansion;
-        return .007f*(sample.expansion-reference)*free*space;
+        return .007f*sample.expansion*free*space;
     }
     const Athlete &stats() const { return athletes[id]; }
     bool stomp() const {return move==Round&&lowAngle<0;}
@@ -349,7 +347,7 @@ struct Tie {
     Move choice=Idle;
     int owner=-1, age=0;
     Move move=Idle;
-    Vec anchor, direction, priorRoot,priorShoes[2],priorWrists[2];
+    Vec anchor, direction, priorRoot;
     Vec origin[2],heading[2],soles[2][2],entryVelocity[2];
     int gripFrames() const {
         if(move==Clinch) return std::min(age,escapeFrames);
@@ -429,6 +427,9 @@ struct Fight {
     void alignGaze();
     void fall(int index,Vec impulse,Move thrownBy=Idle);
     void solveDoll(int index,Vec opponent,int slice);
+    void goLimp(int index);
+    void fallBody(int index,int slice);
+    void regainControl(int index);
     void landHands(int index,const Pose &before);
     void report(Impact impact);
     void checkFinish();
@@ -439,4 +440,5 @@ Vec tip(const Fighter &fighter,const Pose &pose);
 Capsule strikingLeg(const Fighter &fighter,const Pose &pose);
 float tipRadius(Move move);
 void rotateLimbs(Pose &pose,const Rig &rig);
+void joltBody(Fighter &fighter,const Impact &impact);
 }
