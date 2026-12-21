@@ -368,11 +368,11 @@ inline void floorHinge(Pose &pose,int root,float floor) {
 constexpr float restSlack=.03f;
 inline void layLimb(Pose &pose,int root,float hingeFloor,float endFloor,float amount) {
     Vec origin=pose.at[root],bend=pose.at[root+1],end=pose.at[root+2];
-    float upper=length(bend-origin),lower=length(end-bend),reach=(upper+lower)*.995f;
+    float upper=length(bend-origin),lower=length(end-bend),reach=(upper+lower)*.998f;
     Vec goal=end;
     float raised=end.y-endFloor-restSlack;
     if(raised>0) goal.y-=raised*amount;
-    goal=origin+limit(goal-origin,reach);
+    goal=origin+limit(goal-origin,(upper+lower)*.9995f);
     Vec hinge=bend;
     auto sag=[&](Vec tip) {
         hinge=jointIK(origin,tip,bend-origin,upper,lower);
@@ -396,11 +396,11 @@ inline void layLimb(Pose &pose,int root,float hingeFloor,float endFloor,float am
 inline void restLimbs(const Fighter &fighter,const Rig &rig,Pose &pose) {
     const Doll &doll=fighter.doll;
     float limp=fighter.vitality<=0&&doll.active?ramp(.2f,.6f,doll.ground):0.f;
+    limp*=1-ramp(.15f,.45f,std::abs(pose.rotation[Root].x.y));
     if(limp<=0) return;
     float scale=fighter.stats().height/1.8f;
     for(int side:{0,sideStride}) {
         layLimb(pose,Shoulder+side,.10f,.10f,limp);
-        floorHinge(pose,Shoulder+side,.085f);
         int foot=side/sideStride;
         layLimb(pose,Hip+side,.084f*scale,soleHeight(pose.rotation[Ankle+side],rig,foot,pose.forefoot[foot]),limp);
     }
@@ -409,6 +409,7 @@ inline void enforce(const Fighter &fighter,const Rig &rig,Pose &pose) {
     restLimbs(fighter,rig,pose);
     holdNeck(rig,pose);
     for(int side:{0,sideStride}) {
+        if(fighter.vitality<=0&&fighter.doll.active) floorHinge(pose,Shoulder+side,.085f);
         humanWrist(pose,rig,side,loadedHand(fighter,pose,side));
         holdLeg(rig,pose,side);
         if(fighter.doll.active) floorHinge(pose,Hip+side,.05f);

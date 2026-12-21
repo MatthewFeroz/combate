@@ -8,14 +8,15 @@ struct Camera {
     Vec across,vertical,eye,center;
     float scale;
     int width,height;
-    Camera(const Exchange& take,float orbit,float tilt,int w,int h):width(w),height(h) {
-        Vec axis=unit(flat(take.recorded.front().player[1].pos-take.recorded.front().player[0].pos));
+    Camera(const Exchange& take,const std::vector<int>& ticks,float orbit,float tilt,int w,int h):width(w),height(h) {
+        const Fight& middle=take.recorded.at(ticks.at(ticks.size()/2));
+        Vec axis=unit(flat(middle.player[1].pos-middle.player[0].pos));
         across=yaw(orbit*pi/180)*axis;
         eye=turnAround(across,-tilt*pi/180)*cross(across,up);
         vertical=cross(eye,across);
         surface::Bounds box{{1000,1000,0},{-1000,-1000,0}};
-        for(const auto& fight:take.recorded) for(int slot:{0,1}) {
-            auto pose=fight.displayPose(slot);
+        for(int tick:ticks) for(int slot:{0,1}) {
+            auto pose=take.recorded.at(tick).displayPose(slot);
             for(Vec p:pose.at) box.include({dot(p,across),dot(p,vertical),0});
         }
         Vec c=(box.lo+box.hi)*.5f;
@@ -108,7 +109,10 @@ void render(int argc,char** argv) {
         models[id].load(argv[3+id]);
     }
     Exchange take;
-    std::vector<uint32_t> raw=read<uint32_t>(std::cin,std::stoi(argv[5]));
+    int words=std::stoi(argv[5]);
+    if(words<1||words>ExchangeFormat::maxBytes/4) throw std::runtime_error("Capture too large");
+    std::vector<uint32_t> raw(words);
+    if(!std::cin.read(reinterpret_cast<char*>(raw.data()),sizeof(uint32_t)*size_t(words))) throw std::runtime_error("Incomplete capture");
     if(!ExchangeFormat::read(take,raw,rigs,std::stoi(argv[6]))) throw std::runtime_error("Cannot decode exchange");
     std::ofstream calibration;
     if(std::cin.peek()!=EOF) {
@@ -120,16 +124,18 @@ void render(int argc,char** argv) {
     std::cout<<'\n';
     int w=std::stoi(argv[7]),h=w*9/16;
     if(w<320||w>1920) throw std::runtime_error("Unsupported frame size");
-    std::vector<Camera> cameras;
-    for(int i=9;i<argc;i+=2) cameras.emplace_back(take,std::stof(argv[i]),std::stof(argv[i+1]),w,h);
+    bool clean=std::getenv("COMBATE_PREVIEW_CLEAN");
     std::istringstream selected(argv[8]);
-    int tick;
+    std::vector<int> ticks;
+    for(int tick;selected>>tick;) ticks.push_back(tick);
+    std::vector<Camera> cameras;
+    for(int i=9;i<argc;i+=2) cameras.emplace_back(take,ticks,std::stof(argv[i]),std::stof(argv[i+1]),w,h);
     Skin skins[2];
     surface::Sheet sheets[2][ZoneCount];
     std::ofstream issues("crossings.csv"),frames("frames.csv");
     issues<<"tick,from,to,material,span_mm,x_m,y_m,z_m,fold\n";
     frames<<"tick,frame,freeze,slot,side,sole_mm,blink,jaw,serial\n";
-    while(selected>>tick) {
+    for(int tick:ticks) {
         auto& fight=take.recorded.at(tick);
         Pose poses[]={fittedPose(fight,0),fittedPose(fight,1)};
         for(int slot:{0,1}) {
@@ -149,9 +155,9 @@ void render(int argc,char** argv) {
             Canvas canvas(camera);
             for(auto& pose:poses) for(int side:{0,sideStride}) canvas.shadow(pose.at[Ankle+side]);
             for(int slot:{0,1}) canvas.draw(models[fight.player[slot].id],skins[slot]);
-            for(auto& m:marks) if(m.first/ZoneCount!=m.second/ZoneCount)
+            if(!clean) for(auto& m:marks) if(m.first/ZoneCount!=m.second/ZoneCount)
                 for(auto trace:m.traces) canvas.ring(trace.a,2,{255,87,43});
-            for(auto hit:{fight.last,fight.trade}) if(hit.result>Miss&&tick&&fight.serial!=take.recorded[tick-1].serial)
+            if(!clean) for(auto hit:{fight.last,fight.trade}) if(hit.result>Miss&&tick&&fight.serial!=take.recorded[tick-1].serial)
                 canvas.ring(hit.point,std::max(7,w/60),{37,238,247});
             std::cout.write(reinterpret_cast<const char*>(canvas.pixels.data()),w*h*3);
         }
