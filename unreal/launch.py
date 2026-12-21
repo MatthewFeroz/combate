@@ -142,7 +142,7 @@ def stage_roster(editor):
             shutil.copytree(source_folder, folder)
 
 
-def build_editor(engine, module_only=False):
+def build_editor(engine, module_only=False, low_power=False, jobs=None):
     if windows:
         target = 'Win64'
         build = engine / 'Build/BatchFiles/Build.bat'
@@ -169,7 +169,17 @@ def build_editor(engine, module_only=False):
         stage_roster(editor)
     command = [*builder, 'FightClubEditor', target, 'Development', f'-Project={descriptor}', '-WaitMutex']
     if not windows:
-        command = ['nice', '-n', '15', *command, '-MaxParallelActions=2']
+        env_low = os.environ.get('COMBATE_LOW_POWER', '').lower() in ('1', 'true', 'yes')
+        quiet = low_power or env_low
+        if jobs is None:
+            env_jobs = os.environ.get('COMBATE_BUILD_JOBS')
+            if env_jobs and env_jobs.isdigit() and int(env_jobs) > 0:
+                jobs = int(env_jobs)
+            elif quiet:
+                jobs = 2
+            else:
+                jobs = min(8, max(4, (os.cpu_count() or 4) // 2))
+        command = [*(['nice', '-n', '15'] if quiet else []), *command, f'-MaxParallelActions={jobs}']
     subprocess.run(command, check=True)
     if module_only:
         return editor
@@ -230,6 +240,8 @@ def launch():
     parser.add_argument('--stop', action='store_true', help='Pause at the first impact')
     parser.add_argument('--harbor', action='store_true', help='Use the original harbor instead of the dojo')
     parser.add_argument('--capture', action='store_true', help='Save a screenshot on impact')
+    parser.add_argument('--low-power', action='store_true', help='Throttle Mac compile to 2 low-priority jobs')
+    parser.add_argument('--jobs', type=int, help='Override parallel C++ compile actions (default: up to 8)')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare', action='store_true', help='Stage data without requiring Unreal Editor')
     mode.add_argument('--build-only', action='store_true', help='Build and fit the roster without opening a window')
@@ -254,7 +266,7 @@ def launch():
     if args.prepare:
         prepare()
         return
-    editor = build_editor(engine_root(args.engine) / 'Engine', args.module_only)
+    editor = build_editor(engine_root(args.engine) / 'Engine', args.module_only, low_power=args.low_power, jobs=args.jobs)
     if args.build_only or args.module_only:
         return
     if args.measure:

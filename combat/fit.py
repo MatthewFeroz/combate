@@ -172,6 +172,13 @@ def inspect(args, sources, out):
     # Fast path 1: resident headless Unreal inspect worker (< 1s!) for CSV/rig/fabric inspection.
     if not args.play and not want_frames and not getattr(args, 'no_daemon', False):
         meta, sdir = inspect_server.is_matching_alive(args.editor, args.app)
+        if not (meta and sdir) and args.editor:
+            try:
+                inspect_server.start_server(args.editor, args.app)
+                meta, sdir = inspect_server.is_matching_alive(args.editor, args.app)
+            except (OSError, ValueError, subprocess.SubprocessError) as err:
+                print(f'Resident inspect server unavailable ({err}); using one-shot inspect.', file=sys.stderr)
+                meta, sdir = None, None
         if meta and sdir:
             with tempfile.TemporaryDirectory(prefix='combate-daemon-') as tmp:
                 data = Path(tmp)

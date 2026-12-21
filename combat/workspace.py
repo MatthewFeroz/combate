@@ -12,7 +12,19 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDER = ROOT.with_name(ROOT.name + '-Worktrees')
+
+
+def _worktrees_folder(root: Path) -> Path:
+    """Keep all sibling worktrees flat in the outermost *-Worktrees directory instead of nesting."""
+    resolved = root.resolve()
+    outermost = None
+    for parent in resolved.parents:
+        if parent.name.endswith('-Worktrees'):
+            outermost = parent
+    return outermost if outermost is not None else resolved.with_name(resolved.name + '-Worktrees')
+
+
+FOLDER = _worktrees_folder(ROOT)
 STATE = Path('.build/combate-workspace.json')
 CONTENT = Path('unreal/Content')
 GENERATED = ('Arena', 'CombatData', 'FightGear', 'FightLook', 'MetaHumans')
