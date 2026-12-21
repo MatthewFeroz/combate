@@ -324,12 +324,13 @@ void readout(Canvas &ui,const Game &game) {
             int viewer=shared?owner:soloRecording?1:0;
             bool attacking=viewer==owner,open=tie.age<Tie::breakFrames;
             std::string light=game.pad[owner]?"A / CROSS":key(owner,Low),jab=game.pad[owner]?"X / SQUARE":key(owner,Jab);
+            auto press=[&](const char *pad,Command button){return game.pad[viewer]?std::string(pad):key(viewer,button);};
             float middle=ui.height-(game.training()?178.f:184.f);
             gradient(ui,ui.height-300,300,opacity(ink,0),opacity(ink,.88f));
             series(ui,center,middle-62,12.5f,attacking?bone:clinch,{playerLabel(game,owner),attacking&&!shared?"YOU HAVE THE GRIP":"HAS THE GRIP"},.5f);
             const Fighter &self=fight.player[defender];
             Move picked=shared?Idle:attacking?tie.choice:self.buffer?self.pending:Idle;
-            if(grappler) throwMenu(ui,center,middle,{jab,game.pad[owner]?"Y / TRIANGLE":key(owner,Cross),light,game.pad[owner]?"B / CIRCLE":key(owner,Kick)},picked,!attacking,!attacking&&open);
+            if(grappler) throwMenu(ui,center,middle,{press("X / SQUARE",Jab),press("Y / TRIANGLE",Cross),press("A / CROSS",Low),press("B / CIRCLE",Kick)},picked,!attacking,!attacking&&open);
             std::vector<Prompt> lines;
             if(attacking&&!grappler) hints(game,ui,center,middle+5,{owner,{{jab,"HOOK"},{light,"KNEE"}}},bone,.5f);
             if(shared||!attacking) {
