@@ -950,18 +950,27 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     float scale=fighter.stats().height/1.8f;
     if(!forward) angle-=.45f*ramp(.60f,.88f,t);
     Basis path=facing(heading)*pitch(angle);
-    const Pose rest=t<.5f?doll.start:pose;
-    if(t<.5f) pose.at[Root].y=rest.at[Root].y;
+    const Pose base=pose;
+    const Pose rest=t<.5f?doll.start:base;
     auto &joint=pose.at;
     auto &rotation=pose.rotation;
     auto turnTo=[&](int bone,Basis goal) {
         return partialRotation(goal*rest.rotation[bone].inverse(),weight)*rest.rotation[bone];
     };
-    rotation[Root]=turnTo(Root,path*roll(side*(.11f+.18f*over)));
     float open=forward?0.f:ramp(.66f,.95f,t),tucked=1-open;
     float land=forward?0.f:ramp(.52f,.72f,t);
-    rotation[Waist]=turnTo(Waist,path*pitch(.26f-.13f*open)*roll(side*(.15f+.42f*over)));
+    float reach=forward?0.f:ramp(.44f,.60f,t),squat=forward?0.f:ramp(.60f,.76f,t);
+    float curl=mix(mix(.57f,1.15f,ramp(.08f,.42f,t)),.45f,ramp(.60f,.92f,t));
     Basis chest=path*pitch(.57f-.31f*open)*roll(side*(.18f+.87f*over))*yaw(-side*.28f*tucked);
+    float lean=side*std::min(.40f,.18f+.87f*over),twist=side*.28f*tucked;
+    Basis pelvis=forward?path*roll(side*(.11f+.18f*over)):chest*yaw(twist)*roll(-lean)*pitch(-curl);
+    Vec shift{};
+    for(int pass=forward?1:0;pass<2;pass++) {
+    pose=base;
+    if(t<.5f) joint[Root].y=rest.at[Root].y;
+    joint[Root]+=shift;
+    rotation[Root]=turnTo(Root,pelvis);
+    rotation[Waist]=turnTo(Waist,forward?path*pitch(.26f-.13f*open)*roll(side*(.15f+.42f*over)):pelvis*pitch(.46f*curl)*roll(.5f*lean)*yaw(-.5f*twist));
     rotation[Chest]=turnTo(Chest,chest);
     rotation[Neck]=turnTo(Neck,chest*roll(side*.38f*tucked)*pitch(.52f-.75f*open));
     rotation[Head]=turnTo(Head,chest*roll(side*.48f*tucked)*pitch(.78f+.10f*over-1.25f*open)*yaw(-side*.44f*tucked));
@@ -974,19 +983,16 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     Basis palms[2];
     float resting[2]={};
     Vec across=cross(up,heading);
-    Vec arrival=doll.center+doll.escape*(1-ramp(0,doll.slideLength(),doll.rollTime));
+    Vec remaining=doll.escape*(1-ramp(0,doll.slideLength(),doll.rollTime));
     Vec tuckedKnee[2],tuckedAnkle[2];
     auto plantFeet=[&](float raised) {
         for(int foot:{0,1}) {
             int offset=foot*sideStride;
             int hip=Hip+offset,knee=Knee+offset,ankle=Ankle+offset;
-            Vec out=across*(foot?-1.f:1.f);
             joint[hip]=joint[Root]+rotation[Root]*(rig.bind[hip]-rig.bind[Root]);
-            Vec goal=mix(tuckedAnkle[foot]+up*raised,rest.at[ankle],land);
+            Vec goal=mix(tuckedAnkle[foot]+up*raised,rest.at[ankle]+remaining,land);
             goal.y=std::max(goal.y,soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
-            Vec crouch=mix(heading*.80f+out*.45f+up*.35f,rest.at[knee]-rest.at[hip],1-weight);
-            Vec pole=mix(tuckedKnee[foot]+up*raised-joint[hip],crouch,land);
-            Vec bend=jointIK(joint[hip],goal,pole,rig.span(hip,knee),rig.span(knee,ankle));
+            Vec bend=jointIK(joint[hip],goal,tuckedKnee[foot]+up*raised-joint[hip],rig.span(hip,knee),rig.span(knee,ankle));
             joint[knee]=floorHinge(joint[hip],goal,bend,.09f*scale);
             joint[ankle]=goal;
         }
@@ -997,9 +1003,13 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         int shoulder=Shoulder+offset,elbow=Elbow+offset,wrist=Wrist+offset;
         float hand=foot?-1.f:1.f;
         bool leading=hand==side;
-        Basis legs=path*roll(side*.18f);
+        Basis legs=forward?path*roll(side*.18f):pelvis;
         float flex=2.17f+(leading?.08f:-.10f)+.10f*over;
         float shin=flex-(leading?2.46f:2.24f);
+        if(!forward) {
+            flex=mix(mix(1.95f+(leading?.07f:-.07f),2.10f,reach),2.06f,squat);
+            shin=flex-mix(mix(leading?2.32f:2.14f,1.90f,reach),2.40f,squat);
+        }
         joint[hip]=joint[Root]+rotation[Root]*(rig.bind[hip]-rig.bind[Root]);
         Vec thigh=legs*Vec{hand*.26f,-std::cos(flex),std::sin(flex)};
         Vec calf=legs*Vec{hand*.08f,-std::cos(shin),std::sin(shin)};
@@ -1008,8 +1018,9 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         joint[ankle]=joint[knee]+unit(mix(unit(rest.at[ankle]-rest.at[knee]),unit(calf),weight))*rig.span(knee,ankle);
         tuckedKnee[foot]=joint[knee];
         tuckedAnkle[foot]=joint[ankle];
-        rotation[ankle]=blendBasis(turnTo(ankle,legs*pitch(.22f-shin)*yaw(hand*.20f)),rest.rotation[ankle],land);
-        pose.forefoot[foot]=mix(pose.forefoot[foot]*(1-weight),rest.forefoot[foot],land);
+        float settle=forward?0.f:ramp(.70f,.88f,t);
+        rotation[ankle]=blendBasis(turnTo(ankle,legs*pitch(.22f-shin)*yaw(hand*.20f)),rest.rotation[ankle],settle);
+        pose.forefoot[foot]=mix(mix(pose.forefoot[foot]*(1-weight),.95f,reach*weight),rest.forefoot[foot],settle);
         Vec socket=rotation[Chest]*(rig.bind[shoulder]-rig.bind[Chest]);
         joint[shoulder]=shoulderSocket(pose,rig,offset,mix(rest.at[shoulder]-rest.at[Chest],socket,weight));
         float post=ramp(.32f,.99f,std::sin(angle+.46f))*(1-over);
@@ -1056,14 +1067,20 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         int ankle=Ankle+foot*sideStride;
         support=std::min(support,joint[ankle].y-soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
     }
-    float joints=std::min(.001f,joint[Chest].y-.12f*scale);
-    for(int offset:{0,sideStride}) joints=std::min({joints,joint[Shoulder+offset].y-.07f*scale,joint[Elbow+offset].y-.05f*scale});
-    support=std::min({mix(support,joints,land),handFloor(rig,pose,0),handFloor(rig,pose,1)});
+    if(pass) support=std::min({support,handFloor(rig,pose,0),handFloor(rig,pose,1)});
     float lift=std::max(.001f-support,.173f*scale-joint[Head].y)*ramp(0,.12f,weight);
+    if(!pass) {
+        Vec planted{};
+        for(int foot:{0,1}) planted+=flat(rest.at[Ankle+foot*sideStride]+remaining-tuckedAnkle[foot])*.5f;
+        Vec pinned=flat(doll.start.at[Shoulder]+doll.start.at[Shoulder+sideStride]-joint[Shoulder]-joint[Shoulder+sideStride])*.5f;
+        shift=mix(pinned,planted,land)+up*lift;
+        continue;
+    }
     for(Vec &p:joint) p.y+=lift;
     if(land>0) {
         plantFeet(lift);
         setHands();
+    }
     }
 }
 Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing) {
