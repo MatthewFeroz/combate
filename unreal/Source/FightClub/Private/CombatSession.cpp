@@ -402,7 +402,7 @@ void CombatSession::sample(uint16_t first,uint16_t second) {
         else if(game.practice.ready) {
             if(edge) latch[slot].pending=(keys&~attacks)|edge;
         } else if(edge&&!slot&&game.study!=Idle&&!game.followUp(edge)) {
-            command(studyCommands[readMove(edge,keys,true)]);
+            command(studyCommand(edge,keys));
             consumed[slot]|=edge;
         } else latch[slot].sample(keys,prior,edge);
     }

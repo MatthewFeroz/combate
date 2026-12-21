@@ -90,7 +90,7 @@ void pollPads() {
         if(lost||edge&PadStart) navigation=Menu::Pause;
         else if(navigation==Menu::None) {
             if(edge&PadSelect) navigation=Menu::Reset;
-            else if(!menu&&player==0&&game.study!=Idle&&(edge&attacks)&&!game.followUp(edge)) navigation=studyCommands[readMove(edge,keys,true)];
+            else if(!menu&&player==0&&game.study!=Idle&&(edge&attacks)&&!game.followUp(edge)) navigation=studyCommand(edge,keys);
             else if((menu||game.complete())&&(edge&Low)) navigation=Menu::Accept;
             else if(menu&&edge&Kick) navigation=Menu::Cancel;
             else if(game.panel==Title&&edge&Left) navigation=Menu::OnePlayer;
@@ -193,7 +193,7 @@ void keyEvent(sapp_keycode key,bool down) {
         uint16_t value=1<<bit;
         if(!down) keyboard[player]&=~value;
         else if(playing&&player==0&&game.study!=Idle&&(value&attacks)&&!game.followUp(value)) {
-            dispatch(studyCommands[readMove(value,keyboard[0],true)]);
+            dispatch(studyCommand(value,keyboard[0]));
             return;
         } else if(playing) {
             keyboard[player]|=value;

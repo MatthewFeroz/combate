@@ -13,6 +13,15 @@ uint16_t stickCommand(float x,float y,uint16_t previous) {
     int effort=std::clamp(int(std::round((radius-.18f)*6/.82f)),1,6);
     return uint16_t(keys|(((effort-1)*diagonals+sector)<<stickShift));
 }
+int leaning(uint16_t keys) {
+    int lean=keys&directions,code=keys>>stickShift;
+    if(code&&(lean&(Left|Right))&&(lean&(Far|Near))) lean&=(code-1)%diagonals<3?Left|Right:Far|Near;
+    return lean&(lean-1)?0:lean;
+}
+int freshLean(uint16_t keys,uint16_t before) {
+    if(keys>>stickShift) return leaning(keys)==leaning(before)?0:leaning(keys);
+    return leaning(keys&~before);
+}
 static float stickPressure(uint16_t keys) {
     int code=keys>>stickShift;
     return code?float(1+(code-1)/diagonals)/6:1.f;

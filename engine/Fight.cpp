@@ -46,9 +46,16 @@ bool StringInput::queue(Move request,int age) {
     else finish=follow;
     return true;
 }
-constexpr int grabBuffer=18,reapBuffer=24,crossGrabFrames=5,reapSwitchFrames=5;
-static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
-    Move request=readMove(input&~fighter.input,input,dot((input&Throw)?toward:fighter.forward,axis)>0);
+constexpr int grabBuffer=18,choiceBuffer=24,crossGrabFrames=5,freshSteps=5;
+static Move clinchChoice(const Fighter &fighter,int press,int lean,bool facesRight) {
+    if(press&Low) return ShortKnee;
+    if(!fighter.judoka()) return press&Jab?Hook:Idle;
+    return press&Cross?ShoulderThrow:throwToward(lean,facesRight);
+}
+static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,const Tie &tie,int index) {
+    const int edge=input&~fighter.input,lean=freshLean(input,fighter.input);
+    const bool facesTarget=dot(toward,axis)>0;
+    Move request=readMove(edge,input,(input&Throw)?facesTarget:dot(fighter.forward,axis)>0);
     uint16_t again=input&~fighter.input&fighter.pressed&(Left|Right);
     Doll &doll=fighter.doll;
     if(doll.active&&doll.rollTime<0&&(again==Left||again==Right)) {
@@ -56,20 +63,39 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward) {
         doll.rollBuffer=10;
         doll.riseTap=doll.tapWindow=0;
     }
-    fighter.pressed|=input&~fighter.input;
+    fighter.pressed|=edge;
     fighter.input=input;
+    if(tie.owner>=0&&tie.move==Clinch) {
+        Move choice=tie.owner==index?clinchChoice(fighter,edge,lean,facesTarget):throwToward(lean,!facesTarget);
+        if(choice) {fighter.pending=choice;fighter.buffer=choiceBuffer;}
+        return;
+    }
+    if(isGrab(request)) {
+        int early=lean?lean:fighter.footwork.held<=freshSteps?leaning(input):0;
+        if(fighter.judoka()) request=(input&Cross)||(isCross(fighter.move)&&fighter.stateAge<=crossGrabFrames)?ShoulderThrow:throwToward(early,facesTarget);
+        if(!request) request=Clinch;
+    } else {
+        bool reaching=fighter.move==Clinch&&fighter.phase()!=Return;
+        bool waiting=fighter.move!=Clinch&&fighter.buffer&&isGrab(fighter.pending);
+        Move choice=reaching||waiting?clinchChoice(fighter,edge,lean,facesTarget):Idle;
+        if(choice&&(reaching||isGrab(choice))) {
+            fighter.pending=choice;
+            if(reaching) fighter.buffer=choiceBuffer;
+            return;
+        }
+        if(reaching) return;
+    }
     if(request==Idle) return;
     if(fighter.judoka()&&isGrab(request)&&isCross(fighter.move)&&fighter.punches.route==Unlinked&&fighter.stateAge<=crossGrabFrames) {
         fighter.balance=std::min(100.f,fighter.balance+moves[fighter.move].cost);
         fighter.interrupt();
-        fighter.interruptedMove=Drive;
     }
     if((fighter.connected||fighter.phase()!=Return)&&fighter.punches.queue(request,fighter.stateAge)) {
         fighter.buffer=0;
         return;
     }
     fighter.pending=request;
-    fighter.buffer=isGrab(request)?grabBuffer:fighter.move==Clinch||(fighter.move==FootSweep&&fighter.judoka())?reapBuffer:6;
+    fighter.buffer=isGrab(request)?grabBuffer:6;
 }
 static void shortenClinchStep(Fighter &fighter,const Fighter &opponent) {
     FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
@@ -131,20 +157,18 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
     bool link=punches.ready(fighter.stateAge);
     bool fresh=fighter.move==Idle&&fighter.buffer&&!groundGrab;
     if (!fighter.doll.active && playable && !fighter.stun && !fighter.guardStun && (link||fresh)) {
-        bool reap=false;
+        bool chosen=false;
         if(link) {
             fighter.interrupted=fighter.pose;fighter.reactionAge=0;
             punches={punches.next,punches.finish};
             fighter.move=boxing[punches.route].move;
         } else {
-            fighter.move=fighter.pending;
-            reap=fighter.judoka()&&(fighter.move==Clinch||fighter.move==FootSweep)&&((fighter.input&Cross)||fighter.interruptedMove==Drive);
-            if(reap) fighter.move=Clinch;
+            chosen=moves[fighter.pending].afterClinch;
+            fighter.move=chosen?Clinch:fighter.pending;
             if(opponent.doll.canGroundKick()&&isKick(fighter.move)) fighter.move=fighter.move==Round||fighter.move==Push?Round:Chop;
             punches={fighter.move==Lead?FirstJab:Unlinked};
         }
-        fighter.stateAge=0; fighter.buffer=0; fighter.connected=false;
-        if(reap) {fighter.pending=Drive;fighter.buffer=reapBuffer;}
+        fighter.stateAge=0; fighter.buffer=chosen?choiceBuffer:0; fighter.connected=false;
         fighter.injuryDelay=body.delay(fighter.move,fighter.leadSide());
         fighter.enterTurn=0;
         if(isGrab(fighter.move)) {
@@ -182,9 +206,15 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         }
         if(link) stepScale=ramp(.72f,1.23f,gap);
         fighter.stepDistance=moves[fighter.move].step*fighter.movePower*stepScale;
+        if(fighter.move==Clinch) {
+            constexpr float lunge=.17f,settled=Tie::gripRange-.04f;
+            float carried=std::max(0.f,dot(fighter.velocity,fighter.forward))*.13f;
+            fighter.stepDistance=std::max(0.f,std::min(gap-settled,lunge)-carried);
+        }
         float face=opponentRig.bind[Head].z+opponentRig.eyeLine.z+.0622f*opponent.stats().height/1.77f;
         fighter.aim=opponent.pos+opponent.forward*face;
         fighter.aim.y=opponentRig.bind[Head].y-(fighter.move==Lead&&!link?.009f:.043f);
+        if(fighter.move==Hook&&fighter.fromClinch) fighter.aim=opponent.pose.chin()+up*.03f;
         if(fighter.move==BodyCross) {
             fighter.aim.y=opponentRig.bind[Chest].y-.16f;
             Vec head=opponent.pose.chin();
@@ -1150,7 +1180,7 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         source.contactPoint=source.pose.at[Wrist+lead]-shoulder;
     } else source.contactPoint=tip(source,source.pose);
     source.contactAge=source.stateAge+(slice+impact.fraction)/slices;
-    if(target.fromClinch) fight.guideClinchHand(1-impact.attacker,target.stateAge+(slice+impact.fraction)/slices);
+    if(target.fromClinch&&target.judoka()) fight.guideClinchHand(1-impact.attacker,target.stateAge+(slice+impact.fraction)/slices);
     target.interrupted=target.pose;
     target.interruptedMove=target.move;
     target.reactionAge=0;
@@ -1309,24 +1339,20 @@ static void breakHold(Fight &fight) {
 static void handleTie(Fight &fight) {
     Tie &tie=fight.tie;
     Fighter &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
-    bool escape=(other.pressed&Throw);
-    if (tie.age<Tie::escapeFrames&&escape) { breakHold(fight); return; }
-    if(tie.move==FootSweep&&owner.judoka()&&tie.age<reapSwitchFrames&&(owner.pressed&Cross)) {
-        tie.move=Clinch;tie.choice=ShoulderThrow;tie.age=0;
-    }
     if(tie.move==Clinch) {
-        if(owner.pressed&Throw) {
-            bool forward=dot(other.pos-owner.pos,fight.axis)>0;
-            tie.choice=readMove(Throw,owner.input,forward)==FootSweep?FootSweep:Trip;
-        }
-        else if(owner.pressed&Low) tie.choice=ShortKnee;
-        else if(owner.judoka()&&(owner.pressed&Jab)) tie.choice=FootSweep;
-        else if(owner.judoka()&&((owner.pressed&Cross)||((owner.input&Duck)&&(owner.pressed&Throw))||(tie.age>=Tie::escapeFrames&&(owner.input&Cross)&&tie.choice==Idle))) tie.choice=ShoulderThrow;
-        owner.buffer=other.buffer=0;
-        if(++tie.age<=Tie::escapeFrames) return;
+        if(tie.age<Tie::breakFrames&&(other.pressed&Throw)) {breakHold(fight);return;}
+        bool facesRight=dot(other.pos-owner.pos,fight.axis)>0;
+        if(owner.buffer) tie.choice=owner.pending;
+        else if(tie.choice==Idle&&tie.age>=Tie::settleFrames) tie.choice=clinchChoice(owner,owner.input&Cross,leaning(owner.input),facesRight);
+        owner.buffer=0;
+        bool matching=other.buffer&&throwToward(leaning(other.input),facesRight)==other.pending;
+        other.buffer=matching?2:0;
+        if(++tie.age<=Tie::breakFrames) return;
         if(tie.age>Tie::choiceFrames) {breakHold(fight);return;}
         if(tie.choice==Idle) return;
-        if(tie.choice!=ShortKnee) {
+        bool strike=!isGrab(tie.choice);
+        if(!strike) {
+            if(matching&&other.pending==tie.choice) {breakHold(fight);return;}
             Pose first=fight.displayPose(0);
             fight.player[1].pose=fight.displayPose(1);
             fight.player[0].pose=first;
@@ -1339,9 +1365,9 @@ static void handleTie(Fight &fight) {
             tie.heading[index]=fighter.forward;
             tie.entryVelocity[index]={};
         }
-        if(tie.choice==ShortKnee) {
-            owner.pending=ShortKnee;owner.buffer=1;
-            owner.fromClinch=true;
+        if(strike) {
+            owner.pending=tie.choice;owner.buffer=1;
+            owner.fromClinch=tie.choice==ShortKnee||tie.choice==Hook;
             fight.tie={};
         } else {
             tie.move=tie.choice;tie.age=0;
@@ -1350,7 +1376,6 @@ static void handleTie(Fight &fight) {
                 for(int index:{0,1}) for(int foot:{0,1}) tie.soles[index][foot]=fight.player[index].pose.at[Ankle+foot*sideStride];
             }
             owner.balance=std::max(0.f,owner.balance-moves[tie.move].cost*fight.tuning.scale(Tuning::Cost));
-            if(escape) breakHold(fight);
         }
         return;
     }
@@ -1475,8 +1500,8 @@ static void clearGuard(Fighter &fighter,const Rig &rig,const Fighter &other,cons
 }
 void Fight::tick(uint16_t first,uint16_t second) {
     Vec toward=player[1].pos-player[0].pos;
-    bufferCommand(player[0],first,axis,toward);
-    bufferCommand(player[1],second,axis,-toward);
+    bufferCommand(player[0],first,axis,toward,tie,0);
+    bufferCommand(player[1],second,axis,-toward,tie,1);
     if (freeze) { freeze--; return; }
     std::optional<std::array<Pose,2>> prior;
     if(flowing) prior.emplace(std::array<Pose,2>{player[0].pose,player[1].pose});
@@ -1511,7 +1536,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             fighter.vitality=std::min(maxVitality,fighter.vitality+recovered);
             fighter.recoverable-=recovered;
         }
-        if(fighter.fromClinch&&fighter.stateAge>0) {
+        if(fighter.fromClinch&&fighter.judoka()&&fighter.stateAge>0) {
             int lead=fighter.leadSide();
             fighter.pose.at[Elbow+lead]=fighter.freeClinchElbow;
             fighter.pose.at[Wrist+lead]=fighter.freeClinchWrist;
@@ -1595,12 +1620,15 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if(tie.move==Sasae) propStep(tie.age-1+time);
         for(int index:{0,1}) guideTripLeg(index,time);
         if(tie.move==Sasae) sasaeGrip(old,tie.age-1+time);
+        else if(plum())
+            for(int index:{0,1}) plumArms(index,old[index],tie.age-1+time);
         else if(tie.owner>=0&&tie.move!=ShoulderThrow)
             for(int index:{0,1}) holdArms(index,old[index],old[1-index]);
         if(tie.owner>=0) {
-            if(tie.move!=ShoulderThrow) fitGrip(tie.owner,old[tie.owner],time);
+            if(tie.move!=ShoulderThrow&&!plum()) fitGrip(tie.owner,old[tie.owner],time);
         } else for(int index:{0,1}) {
             if(isGrab(player[index].move)&&!player[1-index].doll.active) fitGrip(index,old[index],time);
+            if(plumStrike(index)) plumArms(index,old[index],player[index].stateAge+time);
         }
         float retract[2];
         for(int index:{0,1}) retract[index]=shoeObstruction(player[index],player[1-index],rigs[player[index].id],old[index]);
@@ -1681,8 +1709,6 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if (grab0&&grab1) { breakHold(*this); break; }
         if ((grab0&&!impacts[1].result)||(grab1&&!impacts[0].result)) {
             int owner=grab1?1:0;
-            if(player[owner].judoka()&&player[owner].move==FootSweep&&player[owner].buffer&&isCross(player[owner].pending))
-                impacts[owner].move=player[owner].move=Clinch;
             tie={};tie.owner=owner;tie.move=player[owner].move;
             tie.anchor=(player[0].pos+player[1].pos)*.5f;tie.direction=player[owner].forward;
             auto& grabber=player[owner];
@@ -1690,14 +1716,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 grabber.pose=displayPose(owner);
                 grabber.clinchReach=0;
             }
-            if(tie.move==Clinch&&grabber.judoka()&&(grabber.input&Duck)) tie.choice=ShoulderThrow;
-            if(tie.move==Clinch&&grabber.buffer) {
-                Move next=grabber.pending;
-                if(isGrab(next)) tie.choice=next==FootSweep?FootSweep:Trip;
-                else if(next==Chop) tie.choice=ShortKnee;
-                else if(grabber.judoka()&&next==Lead) tie.choice=FootSweep;
-                else if(grabber.judoka()&&isCross(next)) tie.choice=ShoulderThrow;
-            }
+            if(grabber.buffer) tie.choice=grabber.pending;
             bool tech=isGrab(player[1-owner].move) && player[1-owner].stateAge<6;
             for(int index:{0,1}) {
                 auto &fighter=player[index];
@@ -1722,7 +1741,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                         fighter.tripFoldAcross=fighter.stats().lead*dot(offset,cross(up,fighter.forward));
                     }
                 }
-                if(fighter.fromClinch) guideClinchHand(index,fighter.stateAge+time);
+                if(fighter.fromClinch&&fighter.judoka()) guideClinchHand(index,fighter.stateAge+time);
                 bool knee=tie.move==Clinch&&fighter.fromClinch&&fighter.move==ShortKnee;
                 fighter.interrupt();fighter.velocity={};
                 if(knee) fighter.interruptedMove=ShortKnee;
@@ -1745,7 +1764,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         if (fighter.guardStun) fighter.guardStun--;
         if (fighter.move!=Idle) {
             fighter.stateAge++;
-            if(fighter.fromClinch) guideClinchHand(index,fighter.stateAge);
+            if(fighter.fromClinch&&fighter.judoka()) guideClinchHand(index,fighter.stateAge);
             if (!fighter.connected && fighter.stateAge==fighter.start(fighter.move)+moves[fighter.move].active) {
                 if(fighter.downKick()) {
                     int rear=sideStride-fighter.leadSide();
@@ -1756,6 +1775,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 miss.route=fighter.punches.route;
                 miss.unsupported=fighter.gripLackedSupport;
                 report(miss);
+                if(isGrab(fighter.move)) fighter.buffer=0;
             }
             if (fighter.stateAge>=fighter.duration(fighter.move)) cancelMove(fighter);
         }

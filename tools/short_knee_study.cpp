@@ -26,7 +26,7 @@ void trial(int id,int rival,int slot,int cm,Scenario scenario) {
     for(int tick=1;tick<=80;tick++) {
         int attack=tie?(tick==1?Throw:tick==23?Low:0):tick==request?moves[expected].keys:0;
         if(tick<request&&(scenario==StepIn||scenario==StepOut)) attack=scenario==StepIn?Right:Left;
-        int defense=scenario==Cover?Guard:scenario==Crouch?Duck:scenario==Interrupt&&tick==1?Jab:scenario==Regrab&&tick==25?Throw:0;
+        int defense=scenario==Cover?Guard:scenario==Crouch?Duck:scenario==Interrupt&&tick==1?Jab:scenario==Regrab&&tick==32?Throw:0;
         int serial=fight.serial;
         Vec prior=a.pose.at[Knee+rear];
         attack=facingKeys(attack,!slot);

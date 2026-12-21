@@ -27,10 +27,11 @@
     },
     {
       "name": "braced-turn-release",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 115,
+      "ticks": 130,
       "attacker": [{"tick": 1, "press": ["back", "throw"]}],
-      "defender": [{"tick": 1, "until": 115, "press": ["guard"]}],
+      "defender": [{"tick": 1, "until": 130, "press": ["guard"]}],
       "expect": {"events": ["grab", "land"], "max_elbow_deg": 146, "max_elbow_turn_deg": 40, "max_wrist_turn_deg": 45}
     },
     {
@@ -73,54 +74,61 @@
     },
     {
       "name": "sweep-to-ground-kick",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 178,
-      "attacker": [{"tick": 1, "press": ["forward", "throw"]}, {"tick": 57, "press": ["kick"]}],
-      "expect": {"events": ["grab", "land", "hit"], "actions": ["Foot sweep", "Foot sweep", "Body kick"]}
+      "ticks": 196,
+      "attacker": [{"tick": 1, "press": ["near", "throw"]}, {"tick": 75, "press": ["kick"]}],
+      "expect": {"events": ["grab", "land", "hit"], "actions": ["Clinch", "Foot sweep", "Body kick"]}
     },
     {
       "name": "turn-to-ground-kick",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 174,
-      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 64, "press": ["kick"]}],
-      "expect": {"events": ["grab", "land", "hit"], "actions": ["Sasae", "Sasae", "Body kick"]}
+      "ticks": 189,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 79, "press": ["kick"]}],
+      "expect": {"events": ["grab", "land", "hit"], "actions": ["Clinch", "Sasae", "Body kick"]}
     },
     {
       "name": "roll-clear-of-kick",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 174,
-      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 64, "press": ["kick"]}],
-      "defender": [{"tick": 55, "press": ["back"]}, {"tick": 57, "press": ["back"]}],
-      "expect": {"events": ["grab", "land", "miss"], "actions": ["Sasae", "Sasae", "Body kick"]}
+      "ticks": 189,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 79, "press": ["kick"]}],
+      "defender": [{"tick": 70, "press": ["back"]}, {"tick": 72, "press": ["back"]}],
+      "expect": {"events": ["grab", "land", "miss"], "actions": ["Clinch", "Sasae", "Body kick"]}
     },
     {
       "name": "late-roll-recovery",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 180,
-      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 55, "press": ["kick"]}],
-      "defender": [{"tick": 74, "press": ["back"]}, {"tick": 76, "press": ["back"]}],
+      "ticks": 195,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 70, "press": ["kick"]}],
+      "defender": [{"tick": 89, "press": ["back"]}, {"tick": 91, "press": ["back"]}],
       "expect": {"max_knee_step_mm": 180}
     },
     {
       "name": "tap-roll-at-impact",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 165,
-      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 61, "press": ["low"]}],
-      "defender": [{"tick": 81, "press": ["back"]}, {"tick": 83, "press": ["back"]}],
+      "ticks": 180,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 76, "press": ["low"]}],
+      "defender": [{"tick": 96, "press": ["back"]}, {"tick": 98, "press": ["back"]}],
       "expect": {"events": ["grab", "land", "hit"], "defender_roll": true}
     },
     {
       "name": "roll-after-ground-kick",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 180,
-      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 61, "press": ["kick"]}],
-      "defender": [{"tick": 85, "press": ["back"]}, {"tick": 87, "press": ["back"]}],
+      "ticks": 195,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 76, "press": ["kick"]}],
+      "defender": [{"tick": 100, "press": ["back"]}, {"tick": 102, "press": ["back"]}],
       "expect": {"events": ["grab", "land", "hit"], "defender_roll": true, "max_knee_step_mm": 165}
     },
     {
       "name": "catch-and-rise",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 162,
+      "ticks": 177,
       "attacker": [{"tick": 1, "press": ["back", "throw"]}],
       "expect": {"events": ["grab", "land"], "max_elbow_turn_deg": 45, "max_wrist_turn_deg": 45, "defender_roll": false}
     }

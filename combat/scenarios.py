@@ -14,7 +14,7 @@ def keys(obj, required, extra=()):
         raise ValueError(f'Expected fields {required} and optional {extra}')
 
 
-def sequence(beats, ticks, slot):
+def sequence(beats, ticks, slot, attacking=False):
     if not isinstance(beats, list) or len(beats) > ticks * 4:
         raise ValueError('Use a list of button presses')
     inputs = [0] * ticks
@@ -28,7 +28,7 @@ def sequence(beats, ticks, slot):
             raise ValueError(f'Choose buttons from {list(BUTTONS)}')
         for key in buttons:
             mask = BUTTONS[key]
-            if slot and mask < 16:
+            if slot and mask < 16 and not (attacking and mask > 3 and 'throw' in buttons):
                 mask ^= 3 if mask < 4 else 12
             for i in range(start-1, end):
                 inputs[i] |= mask
@@ -38,7 +38,9 @@ def sequence(beats, ticks, slot):
 
 
 def encode(scene, slot):
-    keys(scene, ('name', 'gap_m', 'ticks'), ('attacker', 'defender', 'expect'))
+    keys(scene, ('name', 'gap_m', 'ticks'), ('attacker', 'defender', 'expect', 'fighter'))
+    if scene.get('fighter', 'grappler') != 'grappler':
+        raise ValueError('Only Grappler scenarios can name a fighter')
     name, gap, ticks = scene['name'], scene['gap_m'], scene['ticks']
     if not isinstance(name, str) or not re.fullmatch('[a-z][a-z0-9-]{0,44}', name):
         raise ValueError('Use a short lowercase scenario name with letters, numbers and hyphens')
@@ -61,7 +63,7 @@ def encode(scene, slot):
         elif type(v) not in (int, float) or not math.isfinite(v) or v < 0:
             raise ValueError(f'Invalid threshold for {k}')
     sides = [None, None]
-    sides[slot] = sequence(scene.get('attacker', []), ticks, slot)
+    sides[slot] = sequence(scene.get('attacker', []), ticks, slot, True)
     sides[1-slot] = sequence(scene.get('defender', []), ticks, 1-slot)
     return f'{gap} {ticks}\n' + ''.join(f'{a} {b}\n' for a, b in zip(*sides))
 

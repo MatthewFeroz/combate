@@ -18,6 +18,8 @@ enum Command : uint16_t {
 constexpr int attacks=Jab|Cross|Low|Kick|Throw;
 constexpr int directions=Left|Right|Far|Near;
 uint16_t stickCommand(float x,float y,uint16_t previous);
+int leaning(uint16_t keys);
+int freshLean(uint16_t keys,uint16_t before);
 Vec movementInput(uint16_t keys,Vec axis);
 struct Footwork {
     static constexpr int longHold=8;
@@ -52,11 +54,11 @@ constexpr Action moves[] = {
     {Round,"Body kick",MotionPath::Swing,Mid,Kick,1.22f,21,5,25,.15f,.14f,15},
     {Push,"Push kick",MotionPath::Thrust,Mid,Right|Kick,1.32f,17,5,21,.195f,.092f,11},
     {ShortKnee,"Short knee",MotionPath::Knee,Mid,Left|Low,.72f,11,4,17,.082f,.115f,9},
-    {Trip,"Inside trip",MotionPath::Hold,Grab,Throw,.72f,11,3,23,.115f,0,10,Throw},
-    {Sasae,"Sasae",MotionPath::Turn,Grab,Left|Throw,.72f,14,3,26,.08f,0,13},
-    {Clinch,"Clinch",MotionPath::Hold,Grab,Throw,.72f,10,4,19,.17f,0,7},
-    {FootSweep,"Foot sweep",MotionPath::Hold,Grab,Right|Throw,.72f,11,3,23,.15f,0,8},
-    {ShoulderThrow,"Osoto-gari",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
+    {Trip,"Inside trip",MotionPath::Hold,Grab,Throw,.72f,0,0,0,0,0,10,Far,true},
+    {Sasae,"Sasae",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,13,Left,true},
+    {Clinch,"Clinch",MotionPath::Hold,Grab,Throw,.72f,10,4,26,.08f,0,7},
+    {FootSweep,"Foot sweep",MotionPath::Hold,Grab,Throw,.72f,0,0,0,0,0,8,Near,true},
+    {ShoulderThrow,"Osoto-gari",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Right,true}
 };
 constexpr bool isGrab(Move action) {return moves[action].height==Grab;}
 constexpr bool pivotThrow(Move action) {return moves[action].path==MotionPath::Turn;}
@@ -82,6 +84,11 @@ constexpr Move readMove(uint16_t press,uint16_t input,bool facesRight) {
         }
         return fallback;
     }
+    return Idle;
+}
+constexpr Move throwToward(int lean,bool facesRight) {
+    lean=facingKeys(lean,facesRight);
+    for(const auto &action:moves) if(action.afterClinch&&action.afterClinch==lean) return action.id;
     return Idle;
 }
 static_assert(std::size(moves)==MoveCount);
@@ -336,8 +343,9 @@ struct Drop {
     int frame=0;
 };
 struct Tie {
-    static constexpr int escapeFrames=8,holdFrames=21,releaseStun=17,choiceFrames=46;
+    static constexpr int escapeFrames=8,breakFrames=18,settleFrames=26,holdFrames=21,releaseStun=17,choiceFrames=46;
     static constexpr int blockFrame=17, sasaeFrames=30;
+    static constexpr float gripRange=.80f;
     Move choice=Idle;
     int owner=-1, age=0;
     Move move=Idle;
@@ -405,6 +413,10 @@ struct Fight {
     Pose animate(int index,float fraction,float priorCover=1) const;
     void shoulderGrip(const Pose (&previous)[2],float age);
     void holdArms(int index,const Pose &prior,const Pose &opponent);
+    bool plum() const;
+    bool plumStrike(int index) const;
+    float plumBow(int index,float fraction) const;
+    void plumArms(int index,const Pose &prior,float age);
     void fitGrip(int index,const Pose &prior,float time);
     void updateKneeRelease(int index,Vec kneeStart);
     void clearKneeHands(int index,const Pose &previous);

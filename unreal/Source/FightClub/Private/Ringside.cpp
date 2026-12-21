@@ -255,7 +255,7 @@ void ARingsideArena::BeginPlay() {
         State->DrillWarmup=fl::ticksPerSecond;
         UE_LOG(LogTemp,Display,TEXT("Drill %s, Fighter %d in P%d, %.2f m, %d ticks"),
             *DrillName,Fighter+1,Slot+1,Drill->gap,Drill->duration);
-    } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<=fl::FootSweep) {
+    } else if(FParse::Value(FCommandLine::Get(),TEXT("FightStudy="),Study)&&Study>0&&Study<fl::MoveCount) {
         if(FParse::Param(FCommandLine::Get(),TEXT("FightSwap"))) Session.command(fl::Menu::Swap);
         if(FParse::Param(FCommandLine::Get(),TEXT("FightGuard"))) Session.command(fl::Menu::Dummy);
         Session.command(fl::studyCommands[Study]);

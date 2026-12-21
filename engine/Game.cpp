@@ -100,7 +100,7 @@ void Game::command(Menu command,int ticksBack) {
         if(command==Menu::Title||command==Menu::Roster||command==Menu::Training||
            command==Menu::Local||command==Menu::Cpu||command==Menu::Record||
            command==Menu::Dummy||command==Menu::Closer||command==Menu::Farther||
-           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudySweep)) {
+           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyOsoto)) {
             lesson=Lesson::Off;
             dummy=Manual;
         }
@@ -184,9 +184,10 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Previous) {rewind(ticksBack);return;}
     if(command==Menu::Meter) view.meter=!view.meter;
-    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudySweep)) {
+    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyOsoto)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
+        if(moves[study].grapplerOnly&&lineup[0]) study=Clinch;
         studySpacing=moves[study].spacing;
         if(dummy>Crouch) dummy=Manual;
         reset(true);return;
@@ -254,10 +255,7 @@ static uint16_t standingInput(const Fight &fight,int slot,uint32_t seed,int choi
     }
     bool inside=gap<.89f;
     int grapple=grappler?(shell?78:48):(shell?38:12);
-    if(inside&&retreat<.45f&&!other.stun&&!other.guardStun&&self.balance>=20&&choice<grapple) {
-        if(grappler&&action<48) return Throw;
-        return Throw|(gap<.85f&&(seed&512)?back:forward);
-    }
+    if(inside&&retreat<.45f&&!other.stun&&!other.guardStun&&self.balance>=20&&choice<grapple) return Throw;
     if(open&&gap<(grappler?1.16f:1.25f)&&choice<67)
         return gap<.98f?back|Jab:other.remaining()>self.start(Drive)?Cross:Jab;
     if(inside&&choice>=65) return choice<80?back|Guard:Guard;
@@ -311,21 +309,25 @@ uint16_t Game::opponent(int slot) {
         int age=fight.tie.age;
         if(fight.tie.owner==slot) {
             if(fight.tie.move!=Clinch||age!=12+int(seed%13)) return botKeys=0;
-            constexpr int choices[]={Throw,Low,Jab,Cross};
-            return botKeys=choices[(seed>>8)%(self.judoka()?4:2)];
+            constexpr int throws[]={Right,Left,Near,Far,Low},strikes[]={Low,Jab};
+            return botKeys=self.judoka()?throws[(seed>>8)%5]:strikes[(seed>>8)%2];
         }
-        if(breakAt>=0&&fight.frame>=breakAt&&age>=Tie::escapeFrames-2&&age<Tie::escapeFrames&&
-           fight.last.move==fight.tie.move) {
+        if(breakAt>=0&&fight.frame>=breakAt&&fight.tie.move==Clinch&&age<Tie::breakFrames) {
             breakAt=-1;
             return botKeys=Throw;
         }
-        return botKeys=age>=Tie::escapeFrames&&seed%3?Guard:0;
+        if(age<Tie::escapeFrames) return botKeys=0;
+        if(fight.tie.move==Clinch&&other.judoka()&&seed%3==1) {
+            constexpr int guesses[]={Right,Left,Near,Far};
+            return botKeys=guesses[(seed>>10)%4];
+        }
+        return botKeys=seed%3?Guard:0;
     }
     if(!isGrab(other.move)||self.move!=Idle||self.stun||self.guardStun||self.doll.active) breakAt=-1;
     else if(other.stateAge==4) {
         bool ready=self.balance>=18&&dot(self.forward,unit(other.pos-self.pos))>.65f;
-        bool anticipate=(seed>>12)%100<(self.guarding?17u:self.judoka()?12u:8u);
-        breakAt=ready&&anticipate?fight.frame+13+int((seed>>19)%6):-1;
+        bool anticipate=(seed>>12)%100<(self.guarding?30u:self.judoka()?26u:20u);
+        breakAt=ready&&anticipate?fight.frame+16+int((seed>>19)%8):-1;
     }
     const auto &chain=self.punches;
     if(chain.contact>=0&&self.stateAge-chain.contact==2) {
@@ -379,7 +381,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(isGrab(study)&&fight.winner<0&&(fight.player[1].doll.active||fight.pin.owner>=0)) period=fight.frame+1;
         if(!step&&fight.frame>=period) reset(true);
         first=fight.frame==0?action.keys:followUp(first)?first:0;
-        if(action.afterClinch&&fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==0) first=action.afterClinch;
+        if(action.afterClinch&&fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==0) first=facingKeys(action.afterClinch,dot(fight.player[1].pos-fight.player[0].pos,fight.axis)>0);
     }
     shake*=.75f;
     if(countdown>0) {

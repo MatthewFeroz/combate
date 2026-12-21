@@ -87,6 +87,7 @@ bool secureGrip(const Fight &fight,int index,Vec &point,bool &unsupported) {
     const auto &rig=fight.rigs[fighter.id];
     Pose pose=fight.displayPose(index);
     unsupported=false;
+    if(fight.separation()>Tie::gripRange) return false;
     auto zones=gripClothing(other,fight.displayPose(1-index));
     Vec contactSum{};
     int samples=0;

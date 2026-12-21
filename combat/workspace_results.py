@@ -32,9 +32,9 @@ def validate(trial, parts):
     if 'drill' in trial:
         spec = trial['drill']
         if (name == 'bots' or 'scenario' in trial or set(spec) != {'sha256', 'family', 'kind'}
-                or not SHA.fullmatch(spec['sha256']) or spec['family'] not in ('combat', 'movement', 'move', 'move-grappler')
+                or not SHA.fullmatch(spec['sha256']) or spec['family'].removesuffix('-grappler') not in ('combat', 'movement', 'move')
                 or spec['kind'] not in ('drill', 'strike', 'follow', 'throw', 'clinch')
-                or (spec['family'] == 'move-grappler' and trial['player'] != 0)):
+                or (spec['family'].endswith('-grappler') and trial['player'] != 0)):
             raise ValueError('Invalid drill fingerprint')
 
 

@@ -97,7 +97,7 @@ def build_trials(drills: list[str], catalogued: dict, mirrors: bool, quick: bool
     trials = []
     for name in drills:
         ticks, spec = catalogued[name]
-        grappler_only = spec['family'] == 'move-grappler'
+        grappler_only = spec['family'].endswith('-grappler')
         if quick:
             combos = [(0, 1, 0)] if grappler_only else [(0, 1, 0), (1, 0, 0)]
             for player, rival, slot in combos:

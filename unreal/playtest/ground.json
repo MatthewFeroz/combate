@@ -3,20 +3,22 @@
   "scenarios": [
     {
       "name": "rest-on-mat",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 440,
-      "attacker": [{"tick": 1, "press": ["forward", "throw"]}],
-      "defender": [{"tick": 35, "until": 330, "press": ["duck"]}],
+      "ticks": 458,
+      "attacker": [{"tick": 1, "press": ["near", "throw"]}],
+      "defender": [{"tick": 53, "until": 348, "press": ["duck"]}],
       "expect": {"events": ["grab", "land"], "defender_roll": false}
     },
     {
       "name": "pin-pressure",
+      "fighter": "grappler",
       "gap_m": 0.80,
-      "ticks": 290,
+      "ticks": 308,
       "attacker": [
-        {"tick": 1, "press": ["forward", "throw"]},
-        {"tick": 56, "press": ["throw"]},
-        {"tick": 57, "until": 170, "press": ["guard"]}
+        {"tick": 1, "press": ["near", "throw"]},
+        {"tick": 74, "press": ["throw"]},
+        {"tick": 75, "until": 188, "press": ["guard"]}
       ],
       "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
     },

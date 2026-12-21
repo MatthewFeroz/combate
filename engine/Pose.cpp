@@ -1,3 +1,4 @@
+#include "JabContact.hpp"
 #include "Motion.hpp"
 #include "Contact.hpp"
 #include "Fitted.hpp"
@@ -425,6 +426,7 @@ void Fight::alignGaze() {
                 float tuck=tie.move==ShoulderThrow?ramp(6,13,tie.motionAge(tie.age)):ramp(10,19,tie.motionAge(tie.age));
                 tracked=blendBasis(tracked,fighter.pose.rotation[Chest]*pitch(.38f),tuck);
             }
+            tracked=blendBasis(tracked,fighter.pose.rotation[Neck]*pitch(.10f),plumBow(index,0));
             fighter.pose.rotation[Head]=fighter.doll.active?blendBasis(fighter.pose.rotation[Head],tracked,ramp(.85f,riseTime,fighter.doll.ground)):tracked;
         }
     }
@@ -1044,6 +1046,77 @@ void Fight::holdArms(int index,const Pose &prior,const Pose &opponent) {
     }
 }
 
+bool Fight::plum() const {return tie.owner>=0&&tie.move==Clinch&&!player[tie.owner].judoka();}
+
+bool Fight::plumStrike(int index) const {
+    const Fighter &fighter=player[index];
+    return tie.owner<0&&fighter.fromClinch&&!fighter.judoka()&&(fighter.move==ShortKnee||fighter.move==Hook);
+}
+
+float Fight::plumBow(int index,float fraction) const {
+    if(plum()) return index==tie.owner?0.f:ramp(4,15,tie.age-1+fraction);
+    if(!plumStrike(1-index)||player[index].doll.active) return 0;
+    const Fighter &holder=player[1-index];
+    float landed=holder.start(holder.move)+1;
+    return 1-ramp(landed,landed+10,holder.stateAge+fraction);
+}
+
+void Fight::plumArms(int index,const Pose &prior,float age) {
+    Fighter &fighter=player[index];
+    const Fighter &other=player[1-index];
+    const Rig &rig=rigs[fighter.id];
+    Pose &pose=fighter.pose;
+    bool striking=tie.owner<0,holding=striking||index==tie.owner;
+    Vec skull=jab::head(other.pose,other.id);
+    const Basis &turn=other.pose.rotation[Head];
+    float scale=other.stats().height/1.8f;
+    for(int side:{0,sideStride}) {
+        int wrist=Wrist+side,shoulder=Shoulder+side,h=side!=0;
+        bool punching=striking&&fighter.move==Hook&&side==fighter.leadSide();
+        float free=0;
+        if(striking) {
+            float landed=fighter.start(fighter.move)+1;
+            free=punching?ramp(1,8,age):ramp(landed,landed+9,age);
+            free=std::max(free,ramp(.86f,1.05f,separation()));
+            if(free>=1) continue;
+        }
+        Vec outward=cross(up,fighter.forward)*(side?-1.f:1.f);
+        Vec palm,fingers,center,pole;
+        if(holding) {
+            float wrap=striking?1-ramp(0,.8f,free):ramp(1,13,age);
+            float around=mix(.80f,2.86f,wrap);
+            Vec beside=turn.x*(dot(turn.x,outward)<0?-1.f:1.f);
+            Vec radial=beside*std::sin(around)+turn.z*std::cos(around);
+            float near=side==fighter.leadSide()?.118f:.140f;
+            float clearance=mix(.180f,near,striking?wrap:ramp(8,15,age));
+            center=skull+radial*(clearance*scale)+turn.y*(mix(-.02f,.055f,wrap)*scale);
+            fingers=unit(beside*std::cos(around)-turn.z*std::sin(around)+turn.y*.45f);
+            palm=-radial;
+            pole=outward*.34f-up-fighter.forward*.12f;
+        } else {
+            center=other.pose.at[Root]+up*(.10f*scale)+outward*(.20f*scale)-fighter.forward*(.125f*scale);
+            fingers=unit(fighter.forward*.8f+up*.35f-outward*.15f);
+            palm=-outward;
+            pole=outward*.55f-up*.8f-fighter.forward*.5f;
+        }
+        Vec hand=center-fingers*length(rig.handAxis(side));
+        Basis rest=jointFrame(rig.handAxis(side),rig.palm[h]);
+        Basis loose=pose.rotation[wrist];
+        if(striking) {
+            float ease=ramp(.25f,1,free);
+            hand=mix(hand,pose.at[wrist],ease);
+            pole=mix(unit(pole),unit(pose.at[Elbow+side]-pose.at[shoulder]),ease);
+        }
+        Vec carry=prior.at[wrist]+limit(pose.at[shoulder]-prior.at[shoulder],.011f);
+        Vec goal=carry+limit(hand-carry,stepTime*(punching?9.f:6.f));
+        carryArm(pose,prior,rig,side,goal,pole,fighter.forward);
+        float turned=striking?1-free:ramp(3,11,age);
+        pose.rotation[wrist]=blendBasis(striking?loose:pose.rotation[wrist],jointFrame(fingers,palm)*rest.inverse(),turned);
+        limitWrist(pose,prior,rig,side,.132f);
+        pose.knuckles[h]=pose.rotation[wrist]*rig.handAxis(side);
+    }
+}
+
 void Fight::updateTripTurn(int index) {
     Fighter &fighter=player[index];
     const Fighter &other=player[1-index];
@@ -1269,7 +1342,8 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         isPunch(impact->move)&&!isKick(fighter.interruptedMove)&&!isGrab(fighter.interruptedMove);
     bool recoverArms=turnRecovery||hitRecovery;
     float heldAge=tie.motionAge(tie.age-1+fraction);
-    float clinch=tied?ramp(0,5,heldAge):0;
+    float bow=plumBow(index,fraction)*(1-ramp(0,.8f,fighter.duck));
+    float clinch=tied?ramp(0,5,heldAge):bow;
     int rear=sideStride-fighter.leadSide();
     float counterSweep=0;
     bool landingKick=tie.move==Trip&&!owner&&fighter.interrupted.at[Ankle+rear].y>bind[Ankle+rear].y+.001f;
@@ -1283,7 +1357,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     SasaeStep sasae{heldAge};
     float heave=tied&&tie.move!=Clinch?ramp(9,21,heldAge):0;
     if(tie.move==Sasae) heave=sasae.tip();
-    float load=tied?ramp(2,10,heldAge)*(1-heave):0;
+    float load=tied?ramp(2,10,heldAge)*(1-heave):bow;
     float block=fighter.block;
     bool trackingKick=fighter.trackingBodyKick(other);
     if(trackingKick||(moves[other.move].height==High&&priorCover<block)) block=mix(priorCover,block,fraction);
@@ -1358,10 +1432,15 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     if(throwing) tilt+=.045f*ramp(.25f,.9f,dot(other.forward,forward))*extend;
     if(action==Push) tilt-=mix(.38f,.58f,extensionRoom)*motion.lift;
     if(downward) dip+=.063f*fighter.groundBias()*motion.turn;
+    tilt+=(tied?.46f:.545f)*bow;
+    float drawn=!tied&&other.move==ShortKnee?ramp(1,9,other.stateAge+fraction):0;
+    shift-=(.13f-.10f*drawn)*bow;
+    tilt+=.07f*drawn*bow;
+    if(!tied) dip-=.067f*bow;
     if (tied) {
         twist=mix(twist,sign*(owner?.15f:-.1f),clinch);
         if(tie.move==Clinch) {
-            tilt+=(owner?.035f:.085f)*clinch;
+            tilt+=(owner?plum()?-.05f:.035f:.085f)*clinch;
             dip-=.067f*load;
         } else if(tie.move==FootSweep) {
             tilt+=owner?.16f*heave:-.81f*heave;
@@ -1535,6 +1614,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     rotation[Chest]=frameBase*roll(fighter.lean+.118f*protect-.12f*sign*duck+sign*(coil*(kicking?-.21f:.055f)-.027f*loadLead))*pitch(tilt)*yaw(twist);
     float snap=fighter.neckSnap*(1-1.72f*ramp(4,11,fighter.reactionAge));
     rotation[Neck]=frameBase*pitch(.32f+.28f*duck-.38f*fighter.recoil-.84f*snap)*yaw(.31f*twist+.4f*snap);
+    rotation[Neck]=rotation[Neck]*pitch(.26f*bow);
     if(pivotThrow(tie.move)&&!owner) rotation[Neck]=blendBasis(rotation[Neck],rotation[Chest]*pitch(.22f),heave);
     rotation[Head]=frameBase*roll(fighter.lean*1.4f)*yaw(.16f*twist+fighter.twist)*pitch(.085f+.09f*block+.24f*duck-.72f*fighter.recoil+(stats.height-other.stats().height)*.52f);
     seatSpine(rig,pose,(up*.004f+forward*.005f)*inhale);
@@ -1914,7 +1994,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             }
             target=softenReach(joint[shoulder],target,span,.085f);
         }
-        if(fighter.fromClinch&&action==ShortKnee&&lead) {
+        if(fighter.fromClinch&&fighter.judoka()&&action==ShortKnee&&lead) {
             float hold=(1-ramp(fighter.start(action),fighter.start(action)+10,age))*(1-ramp(.69f,.92f,length(other.pos-fighter.pos)));
             Vec grip=other.pose.at[Chest]+other.forward*.13f+lateral*(hand*.146f)+up*.081f;
             target=mix(target,grip,hold);
@@ -2350,7 +2430,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             pose.fingerLoss[indexHand][digit]=prior+std::clamp(loss-prior,-.012f,.012f);
         }
         if(fighter.body.visionLost()&&fighter.body.trauma[side?RightEye:LeftEye]>=100) curl=mix(curl,.31f,ramp(2,17,finishAge));
-        if(fighter.fromClinch&&side==fighter.leadSide()) curl=mix(.31f,.97f,returning);
+        if(fighter.fromClinch&&(side==fighter.leadSide()?action==ShortKnee:!fighter.judoka())) curl=mix(.31f,.97f,returning);
         pose.grip[side?1:0]=mix(fighter.interrupted.grip[side?1:0],curl,ramp(0,6,fighter.reactionAge));
     }
     return fighter.doll.active?fallenPose(fighter,rig,other,&pose):pose;

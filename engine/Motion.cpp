@@ -392,8 +392,9 @@ void placeClinch(Fight &fight,float age) {
     float engage=ramp(0,9,age);
     if(tie.move==Clinch) {
         Vec pressure=axis*(.017f*std::sin(age*.17f)*engage);
-        owner.pos=mix(tie.origin[tie.owner],tie.anchor-axis*.31f-across*.049f,engage)+pressure;
-        other.pos=mix(tie.origin[1-tie.owner],tie.anchor+axis*.31f+across*.049f,engage)+pressure;
+        float room=fight.plum()?.36f:.31f;
+        owner.pos=mix(tie.origin[tie.owner],tie.anchor-axis*room-across*.049f,engage)+pressure;
+        other.pos=mix(tie.origin[1-tie.owner],tie.anchor+axis*room+across*.049f,engage)+pressure;
     } else if(tie.move==FootSweep) {
         float draw=followThrough(6,21,age,.38f);
         owner.pos=mix(tie.origin[tie.owner],tie.anchor-axis*.39f-across*.04f,engage)-axis*(.11f*draw);

@@ -263,6 +263,24 @@ std::string impactLabel(const Impact &hit) {
     if(hit.region==Base||hit.site==LHand||hit.site==RightHand) return text("%.0f INJURY",hit.localDamage);
     return text("%.0f DMG",hit.damage);
 }
+struct GripKeys {std::string back,forward,up,down;};
+void compass(Canvas &ui,float center,float middle,const GripKeys &keys,bool facesRight,Move picked,bool shut) {
+    const std::string side[]={facesRight?keys.back:keys.forward,facesRight?keys.forward:keys.back};
+    auto option=[&](float x,float y,const std::string &cap,Move move,float anchor) {
+        const char *name=move==ShoulderThrow?"OSOTO-GARI":move==FootSweep?"SWEEP":move==Trip?"TRIP":"SASAE";
+        Color tint=move==picked?clinch:shut?fade(bone,.55f):bone;
+        float wide=std::max(30.f,ui.measure(cap,13,Bold,1)+16);
+        if(move==picked) ui.rect(x-wide*.5f,y-13,wide,26,fade(clinch,.28f));
+        frame(ui,x-wide*.5f,y-13,wide,26,fade(tint,.8f));
+        ui.label(cap,x,y+5,13,tint,Bold,.5f,1);
+        float edge=wide*.5f+10;
+        ui.label(name,anchor==.5f?x+edge:anchor==0?x+edge:x-edge,y+5,13,tint,Normal,anchor==.5f?0:anchor,2);
+    };
+    option(center,middle-31,keys.up,Trip,.5f);
+    option(center,middle+31,keys.down,FootSweep,.5f);
+    option(center-44,middle,side[0],facesRight?Sasae:ShoulderThrow,1);
+    option(center+44,middle,side[1],facesRight?ShoulderThrow:Sasae,0);
+}
 void readout(Canvas &ui,const Game &game) {
     float center=ui.width*.5f,base=ui.height-(game.practicing()?112:game.training()?72:80);
     const Fight &fight=game.fight;
@@ -304,18 +322,39 @@ void readout(Canvas &ui,const Game &game) {
         }
     } else if(fight.tie.owner>=0) {
         int owner=fight.tie.owner,defender=1-owner;
-        bool choosing=fight.tie.move==Clinch;
-        std::string light=game.pad[owner]?"A / CROSS":key(owner,Low);
-        if(choosing&&fight.player[owner].judoka()) {
-            std::string jab=game.pad[owner]?"X":key(owner,Jab),cross=game.pad[owner]?"Y":key(owner,Cross);
-            rows.push_back({owner,{{jab,"SWEEP"},{cross,"OSOTO-GARI"},{light,"KNEE"},{grab(owner),"TRIP"}}});
-        } else if(choosing) rows.push_back({owner,{{light,"KNEE"},{grab(owner),"TRIP"}}});
-        else head={caps(moves[fight.tie.move].name)};
-        if(fight.tie.move==FootSweep&&fight.tie.age<Tie::escapeFrames&&fight.player[owner].judoka())
-            rows.push_back({owner,{{game.pad[owner]?"Y":key(owner,Cross),"OSOTO-GARI"}}});
-        if(fight.tie.age<Tie::escapeFrames) rows.push_back({defender,{{grab(defender),"TAP TO BREAK"}}});
-        else if(choosing) rows.push_back({defender,{{"","GUARD KNEE"},{grab(defender),"BREAKS THROWS"}}});
-        else rows.push_back({defender,{{guard(defender),"HOLD TO BRACE"}}});
+        const auto &tie=fight.tie;
+        if(tie.move==Clinch) {
+            bool shared=!game.practicing()&&(game.twoPlayers||game.pad[1]),grappler=fight.player[owner].judoka();
+            int viewer=shared?owner:soloRecording?1:0;
+            bool attacking=viewer==owner,open=tie.age<Tie::breakFrames;
+            bool facesRight=dot(fight.player[defender].pos-fight.player[owner].pos,fight.axis)>0;
+            GripKeys arrows{"LEFT","RIGHT","UP","DOWN"};
+            if(!game.pad[viewer]&&(!viewer||soloRecording)) arrows={"A","D","W","S"};
+            if(!facesRight) std::swap(arrows.back,arrows.forward);
+            std::string light=game.pad[owner]?"A / CROSS":key(owner,Low),jab=game.pad[owner]?"X / SQUARE":key(owner,Jab);
+            float middle=ui.height-(game.training()?178.f:184.f);
+            gradient(ui,ui.height-300,300,opacity(ink,0),opacity(ink,.88f));
+            series(ui,center,middle-62,12.5f,attacking?bone:clinch,{playerLabel(game,owner),attacking&&!shared?"YOU HAVE THE GRIP":"HAS THE GRIP"},.5f);
+            const Fighter &self=fight.player[defender];
+            Move picked=shared?Idle:attacking?tie.choice:self.buffer?self.pending:Idle;
+            if(grappler) compass(ui,center,middle,arrows,facesRight,picked,!attacking&&open);
+            std::vector<Prompt> lines;
+            if(attacking&&grappler) lines.push_back({owner,{{light,"KNEE"}}});
+            if(attacking&&!grappler) hints(game,ui,center,middle+5,{owner,{{jab,"HOOK"},{light,"KNEE"}}},bone,.5f);
+            if(shared||!attacking) {
+                if(open) lines.push_back({defender,{{grab(defender),"TAP TO BREAK THE GRIP"}}});
+                else if(grappler) lines.push_back({defender,{{"","HOLD THE THROW'S DIRECTION TO STOP IT"},{guard(defender),"STOPS THE KNEE"}}});
+                else lines.push_back({defender,{{guard(defender),"HOLD TO BLOCK"}}});
+            }
+            float line=middle+72;
+            for(auto &row:lines) {hints(game,ui,center,line,row,bone,.5f);line+=25;}
+            float left=open?1-float(tie.age)/Tie::breakFrames:1-float(tie.age-Tie::breakFrames)/(Tie::choiceFrames-Tie::breakFrames);
+            ui.rect(center-90,middle-53,180,2,hair);
+            ui.rect(center-90*sat(left),middle-54,180*sat(left),3,open?clinch:bone);
+            return;
+        }
+        head={caps(moves[tie.move].name)};
+        rows.push_back({defender,{{guard(defender),"HOLD TO BRACE"}}});
         clock=1-float(fight.tie.age)/fight.tie.duration();
     } else if(falling) {
         int defender=1-hit.attacker;
@@ -353,6 +392,7 @@ void readout(Canvas &ui,const Game &game) {
             if(tie.owner<0) head={"GRIPS CLASHED"};
             else if(tie.move==Sasae&&tie.age==Tie::blockFrame) head={"FOOT BLOCK MISSED"};
             else if(tie.move==Clinch&&tie.age>=Tie::choiceFrames) head={"CLINCH EXPIRED"};
+            else if(tie.move==Clinch&&tie.age>=Tie::breakFrames) head={playerLabel(game,1-tie.owner),"READ THE THROW"};
             else head={playerLabel(game,1-tie.owner),"BROKE THE GRIP"};
         } else return;
     } else if(game.recording) {
@@ -532,6 +572,8 @@ void lessonPrompt(Canvas &ui,const Game &game) {
     const char *kick=game.pad[0]?"B / Circle":keyName(game.layout(0),Kick);
     const char *grab=game.pad[0]?"LB / L1":keyName(game.layout(0),Throw);
     const char *step=game.pad[0]?"forward":"D";
+    const char *down=game.pad[0]?"down":"S";
+    const char *jab=game.pad[0]?"X / Square":keyName(game.layout(0),Jab),*low=game.pad[0]?"A / Cross":keyName(game.layout(0),Low);
     const char *guard=game.pad[1]?"RT / R2":keyName(SharedRight,Guard);
     std::string cue;
     switch(game.lesson) {
@@ -549,19 +591,21 @@ void lessonPrompt(Canvas &ui,const Game &game) {
                 text("P2 holds %s to guard. P1 taps %s to kick.",guard,kick);
             break;
         case Lesson::Range:
-            cue=bodyKick&&hit.damage>0?"In range. Next, close the distance for a sweep.":
+            cue=bodyKick&&hit.damage>0?"In range. Next, close the distance and grab.":
                 bodyKick&&hit.result==Miss?text("Step in with %s, release it, then tap %s.",step,kick):
                 text("Try %s from here. Can you find the edge of your reach?",kick);
             break;
         case Lesson::Sweep:
             if(fight.pin.owner>=0) cue="Follow the pin controls below.";
             else if(fight.canPin(0)) cue=text("Tap %s now to pin.",grab);
-            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("In the clinch, hold %s and tap %s again.",step,grab);
+            else if(fight.tie.owner==0&&fight.tie.move==Clinch&&!fight.player[0].judoka()) cue=text("You have the grip. Tap %s for a hook or %s for a knee.",jab,low);
+            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("You have the grip. Press %s to sweep, or any direction to throw.",down);
             else if(fight.player[1].doll.active&&(fight.player[1].doll.rollTime>=0||fight.player[1].doll.ground>=Doll::rollLimit))
                 cue="The pin window closed. Retry or continue to free training.";
-            else if(fight.player[1].doll.active||fight.tie.owner==0) cue=text("Release both. Tap %s when PIN appears.",grab);
+            else if(fight.player[1].doll.active||fight.tie.owner==0) cue=text("Tap %s when PIN appears.",grab);
+            else if(!fight.player[0].judoka()&&hit.attacker==0&&hit.damage>0) cue="Clinch strike landed. Retry or continue to free training.";
             else if(hit.result==Thrown||hit.result==Released||hit.result==Broken) cue="Back on your feet. Retry or continue to free training.";
-            else cue=text("Hold %s and tap %s to sweep. Release both.",step,grab);
+            else cue=text("Tap %s to take a grip.",grab);
             break;
         case Lesson::Off: return;
     }
@@ -602,7 +646,7 @@ static const char *studyPhase(const Game &game) {
         if(fight.pin.lane) return "BRIDGE";
         return fight.pin.age<Pin::entry?"PIN ENTRY":"PIN";
     }
-    if(fight.tie.move==Clinch) return fight.tie.age<8?"GRIP":"CLINCH CHOICE";
+    if(fight.tie.move==Clinch) return fight.tie.age<Tie::breakFrames?"GRIP":"CLINCH CHOICE";
     if(fight.tie.owner>=0) return fight.tie.age<6?"GRIP":fight.tie.age<12?"WEIGHT SHIFT":fight.tie.move==FootSweep?"SWEEP":fight.tie.move==Trip?"REAP":"ROTATION";
     if(other.doll.active) {
         float time=other.doll.ground;
@@ -635,14 +679,15 @@ static void studyPanel(Canvas &ui,const Game &game) {
     ui.label(text("%02d   MOVE STUDY",game.study),left,top,10.5f,ash,Normal,0,2.2f);
     ui.label(caps(moves[game.study].name),left,top+31,18,bone,Light,0,3);
     ui.label(studyPhase(game),left,top+54,10.5f,bone,Normal,0,2.6f);
-    float active=source.start(game.study);
+    float active=source.start(grab?Clinch:game.study);
     bool grapple=grab&&fight.last.result!=Miss;
-    int hold=game.study==Clinch?Tie::choiceFrames:game.study==FootSweep?18:Tie::holdFrames;
+    Tie lead;lead.move=game.study;
+    int hold=grab&&game.study!=Clinch?Tie::breakFrames+1+lead.duration():Tie::choiceFrames;
     float duration=grapple?active+1+hold+Tie::releaseStun:source.duration(game.study);
     float span=186.f/duration;
     ui.rect(left,top+71,186,1,hair);
     ui.rect(left,top+70,span*active,3,ash);
-    ui.rect(left+span*active,top+70,span*(grapple?hold+1:moves[game.study].active),3,bone);
+    ui.rect(left+span*active,top+70,span*(grapple?hold+1:moves[grab?Clinch:game.study].active),3,bone);
     ui.rect(left+std::min(duration,float(fight.frame))*span-.5f,top+65,1,13,bone);
     auto stat=[&](int row,const char *label,std::string value){
         ui.label(label,left,top+98+22*row,13,ash);
@@ -650,7 +695,7 @@ static void studyPanel(Canvas &ui,const Game &game) {
     };
     if(grab) {
         stat(0,"Rival trunk tilt",text("%.0f deg",degreesBetween(other.pose.at[Neck]-other.pose.at[Root],up)));
-        int remaining=fight.tie.owner<0?(fight.frame<=active?Tie::escapeFrames:0):std::max(0,Tie::escapeFrames-fight.tie.age);
+        int remaining=fight.tie.owner<0?(fight.frame<=active?Tie::breakFrames:0):fight.tie.move==Clinch?std::max(0,Tie::breakFrames-fight.tie.age):0;
         stat(1,"Break window",text("%d F",remaining));
     } else {
         int hinge=studyHinge(game);
@@ -763,11 +808,11 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
         {"Jab",Jab,"","X  /  Square"},{"Cross",Cross,"","Y  /  Triangle"},{"Body cross",Cross,"","LT + Y  /  L2 + Triangle"},
         {"Lead hook",Jab,"Back + ","Back + X / Square"},{"Low kick",Low,"","A  /  Cross"},{"Body kick",Kick,"","B  /  Circle"},
         {"Push kick",Kick,"Fwd + ","Fwd + B / Circle"},{"Short knee",Low,"Back + ","Back + A / Cross"},
-        {"Clinch",Throw,"","LB  /  L1"},{"Sasae",Throw,"Back + ","Back + LB / L1"},{"Foot sweep",Throw,"Fwd + ","Fwd + LB / L1"},
+        {"Clinch",Throw,"","LB  /  L1"},
         {"Move / sidestep",Left,"","Stick / D-pad"},{"Guard",Guard,"","RT or RB  /  R2 or R1"},{"Crouch",Duck,"","LT  /  L2"}};
     for(int row=0;row<int(std::size(rows));row++) {
         float baseline=top+120+23*row;
-        ui.rect(left,baseline-18,row<Clinch?1012:570,1,fade(hair,.6f));
+        ui.rect(left,baseline-18,row<=ShortKnee?1012:570,1,fade(hair,.6f));
         auto &line=rows[row];
         ui.label(line.name,left,baseline,15,bone);
         ui.label(line.pad,left+offsets[3],baseline,15,ash);
@@ -778,16 +823,18 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
             if(line.button==Duck&&slot) label="R Shift or ;";
             ui.label(label,left+offsets[slot+1],baseline,15,bone);
         }
-        if(row>=Clinch) continue;
-        const Action &action=moves[row==Trip-1?Clinch:row==Clinch-1?FootSweep:Move(row+1)];
+        if(row>ShortKnee) continue;
+        const Action &action=moves[row==ShortKnee?Clinch:Move(row+1)];
         ui.label(heights[action.height],left+offsets[4],baseline,15,ash);
         ui.label(text("%d / %d",action.startup+game.fight.player[0].stats().delay,action.startup+game.fight.player[1].stats().delay),left+offsets[5],baseline,15,bone);
         ui.label(text("%d",action.active),left+offsets[6],baseline,15,bone);
         ui.label(text("%d",action.recovery),left+offsets[7],baseline,15,bone);
     }
-    ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+368,14,bone);
-    ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+387,14,ash);
-    ui.label(text("%s   /   Throw + cross for Osoto-gari. Jab sweeps.",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+406,14,ash);
+    ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+324,14,bone);
+    ui.label("In the clinch",left+625,top+350,14,bone);
+    ui.label(text("%s   /   Fwd Osoto-gari, back Sasae, up trip,",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+370,14,ash);
+    ui.label("down sweep, Low knee. Throw + Cross is Osoto-gari too.",left+625,top+388,14,ash);
+    ui.label(text("%s   /   Jab hook, Low knee.",hud.names[1]?hud.names[1]:"Striker"),left+625,top+406,14,ash);
     ui.label("Pinned? Hold a sidestep and tap grab to bridge.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
     ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);
@@ -933,12 +980,12 @@ void Hud::layout(Presentation &renderer,const Game &game) {
                 auto key=[&](Command button){return keyName(game.layout(0),button);};
                 const std::string labels[]={text("%s Jab",key(Jab)),text("%s Cross",key(Cross)),text("Shift+%s Body",key(Cross)),
                     text("A+%s Hook",key(Jab)),text("%s Low",key(Low)),text("%s Kick",key(Kick)),text("D+%s Push",key(Kick)),
-                    text("A+%s Knee",key(Low)),text("%s Tie",key(Throw)),text("A+%s Sasae",key(Throw)),text("D+%s Sweep",key(Throw))};
-                constexpr int edge[]={-615,-556,-478,-364,-281,-224,-164,-80,2,62,143,239};
-                constexpr Move actions[]={Lead,Drive,BodyCross,Hook,Chop,Round,Push,ShortKnee,Clinch,Sasae,FootSweep};
+                    text("A+%s Knee",key(Low)),text("%s Tie",key(Throw)),"Osoto","Sasae","Sweep","Trip"};
+                constexpr int edge[]={-615,-556,-478,-364,-281,-224,-164,-80,2,54,108,162,216,256};
+                constexpr Move actions[]={Lead,Drive,BodyCross,Hook,Chop,Round,Push,ShortKnee,Clinch,ShoulderThrow,Sasae,FootSweep,Trip};
                 static_assert(std::size(labels)==std::size(actions)&&std::size(edge)==std::size(actions)+1);
                 for(size_t index=0;index<std::size(actions);index++) button(center+edge[index],baseline,edge[index+1]-edge[index],labels[index],studyCommands[actions[index]],game.study==actions[index]);
-                button(center+239,baseline,134,text("9   %s",dummy),Menu::Dummy);
+                button(center+258,baseline,115,text("9   %s",dummy),Menu::Dummy);
                 button(33,362,96,"T   Reset",Menu::Reset);
                 button(130,362,110,"Q   Swap",Menu::Swap);
                 button(33,396,120,"E   Volumes",Menu::Volumes,game.volumes);

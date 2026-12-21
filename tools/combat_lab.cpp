@@ -24,6 +24,7 @@ bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
     std::puts("seed,slot,attacker,defender,move,catch_tick,break_tick,land_tick,pin_tick,outcome");
     for(int i=0;i<samples;++i) for(int slot:{0,1}) for(int a:{0,1}) for(int b:{0,1}) {
         for(Move move:{Clinch,FootSweep,Sasae}) {
+            if(moves[move].grapplerOnly&&a) continue;
             Game cpu;
             cpu.dummy=Spar;
             cpu.seed=seed+i;
@@ -32,8 +33,8 @@ bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
             int caught=0,tech=0,landed=0,pin=0;
             const char* outcome="interrupted";
             for(int t=1;t<=140;++t) {
-                int actor=t==1?facingKeys(moves[move].keys,!slot):0;
-                if(fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=Throw;
+                int actor=t==1?facingKeys(moves[move].keys|moves[move].afterClinch,!slot):0;
+                if(move==Clinch&&fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=a?Low:Far;
                 if(fight.canPin(slot)&&!(fight.player[slot].input&Throw)) actor=Throw;
                 if(fight.pin.owner==slot) actor=Guard;
                 bool held=fight.tie.owner==slot;
@@ -307,8 +308,8 @@ int main(int argc,char** argv) {
             }
             std::putchar('\n');
         };
-        for(const auto& d:drills) show(d,"combat");
-        for(const auto& d:movementDrills) show(d,"movement");
+        for(const auto& d:drills) show(d,d.grapplerOnly?"combat-grappler":"combat");
+        for(const auto& d:movementDrills) show(d,d.grapplerOnly?"movement-grappler":"movement");
         for(size_t i=0;i<exercises.size();++i) {
             const auto& move=moves[1+i/exerciseCount];
             const auto& d=exercises[i];

@@ -16,10 +16,14 @@ enum class Menu {
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange, InfiniteHealth, RetryFinish,
-    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
+    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep, StudyOsoto
 };
-constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
-static_assert(std::size(studyCommands)==FootSweep+1);
+constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep,Menu::StudyOsoto};
+static_assert(std::size(studyCommands)==MoveCount);
+constexpr Menu studyCommand(uint16_t press,uint16_t keys) {
+    Move move=readMove(press,keys,true),pick=move==Clinch?throwToward(keys&directions,true):Idle;
+    return studyCommands[pick?pick:move];
+}
 struct LabView {
     int focus=0;
     bool clay=false,catchHit=false,meter=false;
@@ -116,7 +120,7 @@ struct Game {
     }
     bool followUp(int keys) const {
         if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
-        int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);
+        int choices=Low|(fight.player[0].judoka()?Cross|directions:Jab);
         return fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices);
     }
     Site mainInjury(int player) const;

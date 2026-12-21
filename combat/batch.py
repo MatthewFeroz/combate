@@ -102,11 +102,13 @@ def check_definition(trial, roster):
     name = trial['name']
     if name.startswith('pack-'):
         scenarios.encode(trial['scenario'], trial['slot'])
+        if trial['scenario'].get('fighter') and trial['player'] != 0:
+            raise ValueError(f'{name} requires the Grappler')
         return
     expected = (capacity, None) if name == 'bots' else cases.get(name)
     if not expected or (trial['ticks'], trial.get('drill')) != expected:
         raise ValueError(f"{trial['key']} has changed or has no matching input fingerprint")
-    if expected[1] and expected[1]['family'] == 'move-grappler' and trial['player'] != 0:
+    if expected[1] and expected[1]['family'].endswith('-grappler') and trial['player'] != 0:
         raise ValueError(f'{name} requires the Grappler')
 
 
@@ -142,7 +144,7 @@ def select_trials(args, roster):
     names = list(dict.fromkeys(args.drill or []))
     if not names and (args.suite or not requested_moves):
         suite = args.suite or ('none' if custom else 'all')
-        names = [n for n, (_, spec) in catalogued.items() if n not in exercises and suite in ('all', spec['family'])]
+        names = [n for n, (_, spec) in catalogued.items() if n not in exercises and suite in ('all', spec['family'].removesuffix('-grappler'))]
     names += [n for n, move in exercises.items() if move in requested_moves and n not in names]
     missing = set(names) - catalogued.keys()
     if missing:
@@ -154,7 +156,8 @@ def select_trials(args, roster):
     requested += [('bots', args.seed + i, capacity) for i in range(args.bots)]
     trials = []
     for name, seed, duration in requested:
-        players = (0,) if name in catalogued and catalogued[name][1]['family'] == 'move-grappler' else (0, 1)
+        grappler = catalogued[name][1]['family'].endswith('-grappler') if name in catalogued else custom.get(name, {}).get('fighter')
+        players = (0,) if grappler else (0, 1)
         for player, slot in itertools.product(players, (0, 1)):
             for other in ([1-player, player] if args.mirrors or cases else [1-player]):
                 key = trial_key(name, seed, player, other, slot)
@@ -247,7 +250,7 @@ def expectations(trial, contacts, peaks):
     if expected != observed or any(c[4] != actor for c in contacts):
         return f'P{actor+1} expected {expected}, got {observed}'
     if kind == 'clinch' and case in ('defend', 'open'):
-        early = contacts[1][5] - contacts[0][5] <= 8
+        early = contacts[1][5] - contacts[0][5] <= 18
         if early != (case == 'defend'):
             return 'Unexpected clinch escape timing'
     return ''

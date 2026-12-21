@@ -22,12 +22,13 @@
     },
     {
       "name": "sweep-and-pin",
+      "fighter": "grappler",
       "gap_m": 0.8,
-      "ticks": 148,
+      "ticks": 166,
       "attacker": [
-        {"tick": 1, "press": ["forward", "throw"]},
-        {"tick": 56, "press": ["throw"]},
-        {"tick": 57, "until": 144, "press": ["guard"]}
+        {"tick": 1, "press": ["near", "throw"]},
+        {"tick": 74, "press": ["throw"]},
+        {"tick": 75, "until": 162, "press": ["guard"]}
       ],
       "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
     }

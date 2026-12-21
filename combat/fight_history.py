@@ -49,9 +49,9 @@ def checked_inputs(t, parts):
         spec = t['drill']
         if ('scenario' in t or t['name'] == 'bots' or not isinstance(spec, dict) or
                 set(spec) != {'sha256', 'family', 'kind'} or not SHA.fullmatch(spec['sha256']) or
-                spec['family'] not in ('combat', 'movement', 'move', 'move-grappler') or
+                spec['family'].removesuffix('-grappler') not in ('combat', 'movement', 'move') or
                 spec['kind'] not in ('drill', 'strike', 'follow', 'throw', 'clinch') or
-                (spec['family'] == 'move-grappler' and t['player'] != 0)):
+                (spec['family'].endswith('-grappler') and t['player'] != 0)):
             raise ValueError('Invalid drill fingerprint')
         data['drill'] = spec
     return data

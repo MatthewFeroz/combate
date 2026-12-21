@@ -3,41 +3,45 @@
   "scenarios": [
     {
       "name": "break-turn-throw",
+      "fighter": "grappler",
       "gap_m": 0.70,
-      "ticks": 72,
+      "ticks": 87,
       "attacker": [{"tick": 8, "press": ["back", "throw"]}],
-      "defender": [{"tick": 27, "press": ["throw"]}],
+      "defender": [{"tick": 42, "press": ["throw"]}],
       "expect": {"events": ["grab", "break"], "no_damage": true}
     },
     {
       "name": "sweep-side-control",
+      "fighter": "grappler",
       "gap_m": 0.72,
-      "ticks": 175,
-      "attacker": [{"tick": 1, "press": ["forward", "throw"]}, {"tick": 47, "press": ["throw"]}],
+      "ticks": 193,
+      "attacker": [{"tick": 1, "press": ["near", "throw"]}, {"tick": 65, "press": ["throw"]}],
       "expect": {"events": ["grab", "land", "grab", "pin", "release"], "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42}
     },
     {
       "name": "bridge-away-from-post",
+      "fighter": "grappler",
       "gap_m": 0.70,
-      "ticks": 285,
+      "ticks": 300,
       "attacker": [
         {"tick": 8, "press": ["back", "throw"]},
-        {"tick": 72, "press": ["throw"]},
-        {"tick": 73, "until": 136, "press": ["guard", "near"]}
+        {"tick": 87, "press": ["throw"]},
+        {"tick": 88, "until": 151, "press": ["guard", "near"]}
       ],
-      "defender": [{"tick": 108, "press": ["throw", "near"]}],
+      "defender": [{"tick": 123, "press": ["throw", "near"]}],
       "expect": {"events": ["grab", "land", "grab", "pin", "break"]}
     },
     {
       "name": "bridge-into-post",
+      "fighter": "grappler",
       "gap_m": 0.70,
-      "ticks": 285,
+      "ticks": 300,
       "attacker": [
         {"tick": 8, "press": ["back", "throw"]},
-        {"tick": 72, "press": ["throw"]},
-        {"tick": 73, "until": 136, "press": ["guard", "near"]}
+        {"tick": 87, "press": ["throw"]},
+        {"tick": 88, "until": 151, "press": ["guard", "near"]}
       ],
-      "defender": [{"tick": 108, "press": ["throw", "far"]}],
+      "defender": [{"tick": 123, "press": ["throw", "far"]}],
       "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
     }
   ]
