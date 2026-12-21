@@ -19,11 +19,12 @@ flowchart TD
     Trip --> Down
     Shoulder --> Down
 
-    Down -->|"Attacker: Kick (< 1.05 m)"| Stomp["Grounded Stomp onto Torso/Ribs (~34-42 dmg)"]
-    Down -->|"Attacker: Kick (1.05 m+)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
+    Down -->|"Attacker: Kick or Low (< 1.25 m)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
+    Down -->|"Attacker: Kick (1.25 m+)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
     Down -->|"Attacker: Grab (close)"| Pin["Side-Control Pin"]
 
-    Down -->|"Defender: Tap Dir / Neutral"| TechStand["Technical Stand-up"]
+    Down -->|"Defender: No input / Guard / Duck"| StayDown["Stays Down on Mat (no auto get-up)"]
+    Down -->|"Defender: Press any Dir or Attack"| TechStand["Technical Stand-up"]
     Down -->|"Defender: Double-tap Fwd"| FwdRoll["Forward Shoulder Roll"]
     Down -->|"Defender: Double-tap Back"| BackRoll["Backward Shoulder Roll"]
     Down -->|"Defender: Tap Guard on landing"| Brace["Breakfall Brace (-45% landing dmg)"]
@@ -41,5 +42,6 @@ flowchart TD
 | **Inside trip** | `Clinch -> Grab` | 11F | **28–34** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** | `Back + Grab` | 14F | **34–42** | Throws past your hip into immediate ground follow-up |
 | **Shoulder throw** *(Grappler)* | `Clinch -> Cross` | Clinch follow | **48–56** | Highest-impact slam; opens Stomp or Pin |
-| **Grounded Stomp** | `Kick` close (`< 1.05 m`) over downed foe | 21F | **34–42** | Heavy downward torso/ribs follow-up |
+| **Grounded Stomp** | `Kick` or `Low` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
+| **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |

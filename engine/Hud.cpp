@@ -325,13 +325,15 @@ void readout(Canvas &ui,const Game &game) {
         std::string stand=sway(down);
         std::string delay=game.pad[down]?"LT / L2":key(down,Duck);
         if(fighter.doll.canRoll()) {
-            rows.push_back({down,{{stand,"RISE"},{stand+" TWICE","ROLL"},{delay,"STAY DOWN"}}});
+            rows.push_back({down,{{stand,"RISE"},{stand+" TWICE","ROLL"}}});
             clock=1-fighter.doll.ground/Doll::rollLimit;
         }
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);
-        if(fight.canPin(owner)) rows.push_back({owner,{{kick,"KICK"},{grab(owner),"PIN"}}});
+        bool stompRange=length2(flat(fighter.pos-fight.player[owner].pos))<sq(1.25f);
+        const char *kickLabel=stompRange?"STOMP":"KICK";
+        if(fight.canPin(owner)) rows.push_back({owner,{{kick,kickLabel},{grab(owner),"PIN"}}});
         else if(fight.player[owner].move==Idle&&!fight.player[owner].stun&&!fight.player[owner].guardStun)
-            rows.push_back({owner,{{kick,"KICK"}}});
+            rows.push_back({owner,{{kick,kickLabel}}});
         if(!fighter.doll.canRoll()&&!rows.empty()) clock=1-fighter.doll.ground/Doll::rearPlant;
     } else if(isGrab(hit.move)&&hit.result==Miss) {
         if(!game.training()&&game.reaction()>32) return;

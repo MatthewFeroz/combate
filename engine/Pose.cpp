@@ -1351,7 +1351,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     float extensionRoom=action==Push?ramp(.81f,1.18f,fighter.moveRange):0;
     if(throwing) tilt+=.045f*ramp(.25f,.9f,dot(other.forward,forward))*extend;
     if(action==Push) tilt-=mix(.38f,.58f,extensionRoom)*motion.lift;
-    if(downward) dip+=.063f*fighter.lowAngle*motion.turn;
+    if(downward) dip+=.063f*fighter.groundBias()*motion.turn;
     if (tied) {
         twist=mix(twist,sign*(owner?.15f:-.1f),clinch);
         if(tie.move==Clinch) {
@@ -1419,7 +1419,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float fade=1-ramp(4,19,fighter.reactionAge);
         hips+=twistAtImpact*coupling*ramp(0,4,fighter.reactionAge)*fade;
     }
-    rotation[Root]=frameBase*pitch(.69f*tilt)*yaw(hips)*roll(.108f*protect-sign*motion.pelvis*(downward?action==Round?.25f:.11f:action==Round?.68f:action==Chop?.28f:.11f));
+    rotation[Root]=frameBase*pitch(.69f*tilt)*yaw(hips)*roll(.108f*protect-sign*motion.pelvis*(fighter.stomp()?.08f:downward?action==Round?.25f:.11f:action==Round?.68f:action==Chop?.28f:.11f));
     bool clinchKnee=action==ShortKnee&&fighter.fromClinch;
     if(clinchKnee) {
         float gather=1-ramp(.73f,.92f,fighter.moveRange);
@@ -1698,6 +1698,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
                 shoe=fighter.connected?blendBasis(fighter.contactShoe,frameBase*pitch(.43f),motion.fold):
                     frameBase*pitch(.43f-1.79f*motion.reach-1.05f*tuck);
             } else if(action==ShortKnee) shoe=frameBase*pitch(1.03f);
+            else if(fighter.stomp()) shoe=frameBase*pitch(.05f);
             rotation[ankle]=blendBasis(rotation[ankle],shoe,motion.lift);
             if(action==Push) {
                 Vec shin=unit(foot-joint[knee]);

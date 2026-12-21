@@ -345,7 +345,9 @@ uint16_t Game::opponent(int slot) {
     if(self.doll.active&&self.vitality>0) {
         if(self.doll.ground>riseTime-.18f&&fight.separation()<1.04f&&choice<53)
             return botKeys=Duck|Guard;
-        return botKeys=self.doll.canRoll()&&self.doll.ground>=.13f&&choice<48?away:Guard;
+        if(self.doll.canRoll()&&self.doll.ground>=.13f&&choice<48) return botKeys=away;
+        if(self.doll.ground>=.21f&&!self.doll.rising) return botKeys=away;
+        return botKeys=Guard;
     }
     if(self.stun||self.guardStun||self.move!=Idle) {
         think=std::min(think,self.remaining());

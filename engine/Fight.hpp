@@ -210,7 +210,7 @@ struct Doll {
     static constexpr float rollLimit=.48f,rearPlant=.97f,sideDuration=.49f;
     float rollLength() const {return shoulderRoll()?(forwardRoll()?1.17f:1.38f):sideDuration;}
     float slideLength() const {return rollLength()*(shoulderRoll()&&!forwardRoll()?.70f:1.f);}
-    bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&(keys&Duck)&&ground>=.21f&&ground<.27f;}
+    bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&ground>=.21f&&ground<.27f;}
     Vec escape,braceFacing;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
     bool canGroundKick() const {return active&&ground>=0&&ground<rearPlant;}
@@ -284,7 +284,9 @@ struct Fighter {
         return .007f*(sample.expansion-reference)*free*space;
     }
     const Athlete &stats() const { return athletes[id]; }
-    bool downKick() const {return (move==Chop||move==Round)&&lowAngle>0;}
+    bool stomp() const {return move==Round&&lowAngle<0;}
+    bool downKick() const {return (move==Chop||move==Round)&&lowAngle!=0;}
+    float groundBias() const {return std::abs(lowAngle);}
     bool trackingBodyKick(const Fighter &other) const {
         return move==Idle&&!doll.active&&other.move==Round&&!other.downKick()&&other.stateAge>=3;
     }

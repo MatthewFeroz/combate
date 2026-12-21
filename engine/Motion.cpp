@@ -91,20 +91,34 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
         float returnTime=(age-contact)/(end-contact);
         float open=action==Round&&!fighter.downKick()?.36f+.64f*ramp(.72f,1.24f,fighter.moveRange):0;
         float rotation=(driveAge-prep)/(start+1.f-prep);
-        motion.lift=ramp(0,.40f,phase)*(1-ramp(.36f,.94f,returnTime));
-        if(fighter.downKick()) motion.lift=ramp(0,.60f,phase)*(1-ramp(.31f,.98f,returnTime));
-        motion.pivot=ramp(prep,start+.5f,driveAge)*(1-ramp(.19f,.91f,returnTime));
-        motion.pelvis=curve(hipDrive,rotation)*(1-ramp(.05f,.86f,returnTime));
-        motion.counterArm=ramp(.15f,.96f,rotation)*(1-ramp(.05f,.79f,returnTime));
-        motion.counterHand=ramp(.26f,1.02f,rotation)*(1-ramp(.12f,.85f,returnTime));
-        motion.fold=ramp(0,.57f,returnTime);
-        float arc=curve(sweep,drive);
-        if(action==Round&&!fighter.downKick()) arc+=mix(.33f,.12f,open)*ramp(.45f,.78f,drive)*(1-ramp(.78f,1.02f,drive));
-        motion.swing=mix(arc,1.64f,motion.fold);
-        float flexion=mix(curve(kneeFlexion,drive),curve(roundFlexion,drive),open);
-        motion.bend=mix(flexion*(action==Chop||fighter.downKick()?.82f:1.f),82.f,ramp(0,.43f,returnTime))*pi/180.f;
-        motion.reach=mix(action==Round&&!fighter.downKick()?curve(elevation,drive):curve(lowElevation,drive),-.91f,motion.fold);
-        motion.turn=ramp(.14f,1.02f,rotation)*(1-ramp(.02f,.81f,returnTime));
+        if(fighter.stomp()) {
+            float climb=ramp(0.f,start*.62f,driveAge);
+            float smash=ramp(start*.44f,start+2.5f,driveAge);
+            motion.lift=ramp(0.f,start*.55f,age)*(1-ramp(.38f,.98f,returnTime));
+            motion.turn=climb*(1-ramp(.05f,.85f,returnTime));
+            motion.pivot=.18f*motion.turn;
+            motion.pelvis=.22f*motion.turn;
+            motion.counterArm=.42f*motion.turn;
+            motion.counterHand=.45f*motion.turn;
+            motion.swing=climb;
+            motion.reach=smash;
+            motion.fold=ramp(0,.72f,returnTime);
+        } else {
+            motion.lift=ramp(0,.40f,phase)*(1-ramp(.36f,.94f,returnTime));
+            if(fighter.downKick()) motion.lift=ramp(0,.60f,phase)*(1-ramp(.31f,.98f,returnTime));
+            motion.pivot=ramp(prep,start+.5f,driveAge)*(1-ramp(.19f,.91f,returnTime));
+            motion.pelvis=curve(hipDrive,rotation)*(1-ramp(.05f,.86f,returnTime));
+            motion.counterArm=ramp(.15f,.96f,rotation)*(1-ramp(.05f,.79f,returnTime));
+            motion.counterHand=ramp(.26f,1.02f,rotation)*(1-ramp(.12f,.85f,returnTime));
+            motion.fold=ramp(0,.57f,returnTime);
+            float arc=curve(sweep,drive);
+            if(action==Round&&!fighter.downKick()) arc+=mix(.33f,.12f,open)*ramp(.45f,.78f,drive)*(1-ramp(.78f,1.02f,drive));
+            motion.swing=mix(arc,1.64f,motion.fold);
+            float flexion=mix(curve(kneeFlexion,drive),curve(roundFlexion,drive),open);
+            motion.bend=mix(flexion*(action==Chop||fighter.downKick()?.82f:1.f),82.f,ramp(0,.43f,returnTime))*pi/180.f;
+            motion.reach=mix(action==Round&&!fighter.downKick()?curve(elevation,drive):curve(lowElevation,drive),-.91f,motion.fold);
+            motion.turn=ramp(.14f,1.02f,rotation)*(1-ramp(.02f,.81f,returnTime));
+        }
     } else if(action==Hook) {
         float drive=std::min(age,contact);
         float prepare=ramp(.25f*start,start+.35f,drive);
@@ -243,6 +257,31 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
         }
         return swing;
     }
+    if(fighter.stomp()) {
+        Vec forward=fighter.forward,inside=cross(up,forward)*fighter.stats().lead;
+        float span=upper+lower;
+        Vec toAim=fighter.aim-hip;
+        Vec flatAim=limit(flat(toAim),span*.76f);
+        Vec target=hip+flatAim;
+        target.y=std::clamp(fighter.aim.y,.13f,.26f);
+        Vec stompOffset=limit(target-hip,span-.014f);
+        Vec chamber=hip+flatAim*.38f-inside*(.04f*span)-up*(.38f*span);
+        Vec stompPole=unit(forward*1.15f+up*.45f-inside*.14f);
+        float liftPhase=ease(motion.swing);
+        float drivePhase=mix(ease(motion.reach),motion.reach*motion.reach,.25f);
+        Vec swing=mix(planted,chamber,liftPhase);
+        swing=mix(swing,hip+stompOffset,drivePhase);
+        float back=ease(motion.fold);
+        pole=mix(pole,stompPole,liftPhase*(1-back));
+        if(motion.fold>0) {
+            Vec from=hip+fighter.contactPoint;
+            Vec arc=up*(.10f*span*std::sin(pi*back));
+            swing=mix(from,planted,back)+arc;
+            if(length2(fighter.contactKnee)>1e-6f)
+                pole=mix(unit(fighter.contactKnee),pole,back);
+        }
+        return swing;
+    }
     float reach=std::sqrt(sq(upper)+sq(lower)+2*upper*lower*std::cos(motion.bend));
     Vec forward=fighter.forward,inside=cross(up,forward)*fighter.stats().lead;
     Vec aim=unit(flat(fighter.aim-hip),forward);
@@ -251,7 +290,7 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
     if(fighter.downKick()) {
         float height=std::clamp(fighter.aim.y,.18f,.42f);
         float downswing=std::atan2(height-hip.y,std::max(.27f,length(flat(fighter.aim-hip))));
-        incline=mix(incline,downswing,fighter.lowAngle*ramp(.36f,.92f,motion.turn)*(1-motion.fold));
+        incline=mix(incline,downswing,fighter.groundBias()*ramp(.36f,.92f,motion.turn)*(1-motion.fold));
     }
     if(fighter.move==Round&&!fighter.downKick()&&fighter.connected) {
         int rear=sideStride-other.leadSide();
@@ -297,8 +336,8 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
             Vec end=forward-inside*.36f;
             Vec to=unit(end-axis*dot(axis,end));
             float twist=std::atan2(dot(axis,cross(from,to)),dot(from,to));
-            swing=mix(swing,hip+ankle,fighter.lowAngle);
-            pole=mix(pole,turnAround(axis,twist*fold)*from,fighter.lowAngle*motion.lift);
+            swing=mix(swing,hip+ankle,fighter.groundBias());
+            pole=mix(pole,turnAround(axis,twist*fold)*from,fighter.groundBias()*motion.lift);
             if(fighter.move==Round&&fighter.connected&&fold<1&&other.doll.active&&other.doll.ground>Doll::rollLimit) {
                 float gather=ramp(Doll::rollLimit,bracePlant,other.doll.ground)*(1-ramp(rearPlant,riseTime,other.doll.ground));
                 float pull=gather*(1-sq(1-sat(fold/.28f)))*(1-ramp(.32f,1,fold));
@@ -309,7 +348,7 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
                 pole=withdraw*pole;
             }
         } else {
-            float load=(1-ramp(.24f,.79f,motion.turn))*fighter.lowAngle;
+            float load=(1-ramp(.24f,.79f,motion.turn))*fighter.groundBias();
             Vec chamber=hip+(forward*.215f-inside*.41f-up*.65f)*span;
             swing=mix(swing,chamber,load);
             pole=mix(pole,forward-inside*.22f+up*.54f,load*motion.lift);

@@ -160,7 +160,7 @@ void Fight::groundInput() {
         if(!doll.active||down.vitality<=0||doll.rollTime>=0) continue;
         if(doll.rollBuffer>0) doll.rollBuffer--;
         int horizontal=down.pressed&(Left|Right);
-        if((down.input|down.pressed)&(Left|Right)) doll.rising=true;
+        if((down.input|down.pressed)&(directions|attacks)) doll.rising=true;
         if(doll.tapWindow&&!--doll.tapWindow) doll.riseTap=0;
         if(horizontal==(Left|Right)) doll.riseTap=doll.tapWindow=0;
         else if(horizontal) {

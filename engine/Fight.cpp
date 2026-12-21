@@ -131,8 +131,10 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             fighter.move=boxing[punches.route].move;
         } else {
             fighter.move=fighter.pending;
-            if(opponent.doll.canGroundKick()&&isKick(fighter.move))
-                fighter.move=(fighter.move==Round||fighter.move==Push)?Round:Chop;
+            if(opponent.doll.canGroundKick()&&isKick(fighter.move)) {
+                bool closeDown=length2(flat(opponent.pos-fighter.pos))<sq(1.25f);
+                fighter.move=(fighter.move==Round||fighter.move==Push||closeDown)?Round:Chop;
+            }
             punches={fighter.move==Lead?FirstJab:Unlinked};
         }
         fighter.stateAge=0; fighter.buffer=0; fighter.connected=false;
@@ -187,14 +189,19 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
             int lead=opponent.leadSide();
             fighter.aim=opponent.pose.at[Knee+lead];
             if(opponent.doll.active&&opponent.doll.ground>=0) {
-                fighter.lowAngle=1-ramp(.75f,1.3f,opponent.doll.ground);
+                float bias=1-ramp(.75f,1.3f,opponent.doll.ground);
+                fighter.lowAngle=bias;
                 if(downKick) {
                     Vec near=opponent.pose.at[Knee+lead],other=opponent.pose.at[Knee+sideStride-lead];
                     if(length2(other-fighter.pos)<length2(near-fighter.pos)) near=other;
-                    // Close over a downed opponent: drive a downward stomp onto ribs/torso; at range: sweep into legs/hip.
-                    bool stompRange=length2(flat(opponent.pos-fighter.pos))<sq(1.05f);
-                    fighter.aim=stompRange?mix(opponent.pose.at[Chest],opponent.pose.at[Root],.45f):mix(near,opponent.pose.at[Root],.23f);
-                } else fighter.aim=mix(fighter.aim,opponent.pose.at[Ankle+lead],.6f*fighter.lowAngle);
+                    bool stompRange=length2(flat(opponent.pos-fighter.pos))<sq(1.25f);
+                    if(stompRange) {
+                        fighter.lowAngle=-std::max(.25f,bias);
+                        fighter.aim=mix(opponent.pose.at[Chest],opponent.pose.at[Root],.55f);
+                    } else {
+                        fighter.aim=mix(near,opponent.pose.at[Root],.23f);
+                    }
+                } else fighter.aim=mix(fighter.aim,opponent.pose.at[Ankle+lead],.6f*bias);
                 FootPlant &step=fighter.feet[fighter.leadSide()/sideStride];
                 float remaining=step.duration*(1-step.phase);
                 if(remaining>4.f/ticksPerSecond) {
@@ -993,7 +1000,8 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
         float impulse=effective*support/(effective+support)*incident*load;
         impulse*=clean*sweet*source.movePower*boxing[source.punches.route].force;
         float factor=line==0?1.69f:part==0?1.41f:line==1?.94f:.33f;
-        if(lowSweep) factor*=1.35f;
+        if(source.stomp()) factor*=1.55f;
+        else if(lowSweep) factor*=1.35f;
         if(move==Push) {
             if(!surface.shoe) factor*=.68f*ramp(0.f,6.f,drive);
             else if(part!=0) factor*=.62f;
