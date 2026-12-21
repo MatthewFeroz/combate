@@ -66,7 +66,7 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
             }
         }
         motion.pivot=.24f*ramp(.12f,.87f,phase)*(1-ramp(.12f,.82f,returnTime));
-        motion.pelvis=.63f*motion.turn;
+        motion.pelvis=(knee?.44f:.63f)*motion.turn;
         motion.reach=ramp(knee?.38f:mix(.61f,.62f,crowd),1.05f,phase)*(1-ramp(.02f,.57f,returnTime));
         if(!knee) motion.outside=1-ramp(.67f,1.24f,fighter.moveRange);
         else if(fighter.earlyKneePlant) {

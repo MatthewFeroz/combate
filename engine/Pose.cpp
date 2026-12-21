@@ -1336,6 +1336,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         coil-=unwind/attackTurn;
     }
     float dip=.018f+.30f*duck+.029f*wind+.082f*fighter.stumble+.042f*block+.11f*load;
+    dip-=.17f*fighter.legCheck;
     float tilt=.255f+.34f*duck+.06f*block+.021f*sway-.33f*fighter.recoil+.34f*fighter.stumble-.085f*close;
     if(fighter.body.visionLost()) tilt+=.31f*ramp(0,14,finishAge);
     if(action==Hook) {dip-=.012f*coil;tilt-=.074f*coil;}
@@ -1398,8 +1399,15 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float balance=.12f*extensionRoom*(1-ramp(.25f,.93f,motion.reach));
         root+=forward*((.123f-balance)*supportLoad);
     }
-    float hips=sign*(-.31f+(kicking?1.58f*motion.pelvis:attackTurn*.48f*transfer)-.095f*wind);
+    if(action==ShortKnee) root+=(forward*.023f+lateral*(sign*.014f))*(scale*motion.turn);
+    float hipTurn=kicking?1.58f*motion.pelvis:attackTurn*.48f*transfer,hipShare=1;
+    if(kicking&&!linearKick(action)) {
+        float allowed=std::max(0.f,mix(2.6f,2.055f,motion.lift)-motion.swing);
+        if(hipTurn>allowed) {hipShare=allowed/hipTurn;hipTurn=allowed;}
+    }
+    float hips=sign*(-.31f+hipTurn-.095f*wind);
     hips+=sign*((fighter.id?.052f:-.221f)*ready+.064f*loadLead);
+    if(other.move==ShortKnee&&other.fromClinch) hips=mix(hips,sign*-.06f,ramp(1,7,other.stateAge+fraction)*(1-ramp(13,21,other.stateAge+fraction)));
     if(action==Hook) {
         float pivot=motion.pivot;
         hips+=sign*(.23f*wind-(fighter.id?.13f:.34f)*pivot);
@@ -1411,7 +1419,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float fade=1-ramp(4,19,fighter.reactionAge);
         hips+=twistAtImpact*coupling*ramp(0,4,fighter.reactionAge)*fade;
     }
-    rotation[Root]=frameBase*pitch(.69f*tilt)*yaw(hips)*roll(.108f*protect-sign*motion.pelvis*(action==Round?.25f:.11f));
+    rotation[Root]=frameBase*pitch(.69f*tilt)*yaw(hips)*roll(.108f*protect-sign*motion.pelvis*(downward?action==Round?.25f:.11f:action==Round?.68f:action==Chop?.28f:.11f));
     bool clinchKnee=action==ShortKnee&&fighter.fromClinch;
     if(clinchKnee) {
         float gather=1-ramp(.73f,.92f,fighter.moveRange);
@@ -1459,7 +1467,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         bool lead=side==fighter.leadSide();
         const FootPlant &support=fighter.feet[foot];
         Basis flatShoe=facing(support.heading);
-        float pivot=lead&&kicking?sign*1.42f*motion.pivot:!lead&&isCross(action)?sign*.47f*transfer:0.f;
+        float pivot=lead&&kicking?sign*1.42f*motion.pivot*hipShare:!lead&&isCross(action)?sign*.47f*transfer:0.f;
         if(lead&&kicking) {
             const auto &otherFoot=other.feet[other.leadSide()/sideStride];
             Vec gap=otherFoot.position+otherFoot.heading*ballPivot(other.id).z-support.position-support.heading*ballPivot(fighter.id).z;
@@ -1518,7 +1526,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         root.y-=excess*(carried?1-ramp(12.f,16.4f,heldAge):1.f);
     }
     joint[Root]=root;
-    rotation[Waist]=frameBase*roll(.074f*protect)*pitch((carried?.69f+.31f*heave:.69f)*tilt)*yaw(mix(hips,twist,carried?.49f+.51f*heave:.49f));
+    rotation[Waist]=frameBase*roll(.074f*protect-(downward?0.f:sign*motion.pelvis*(action==Round?.34f:action==Chop?.14f:0.f)))*pitch((carried?.69f+.31f*heave:.69f)*tilt)*yaw(mix(hips,twist,carried?.49f+.51f*heave:.49f));
     rotation[Chest]=frameBase*roll(fighter.lean+.118f*protect-.12f*sign*duck+sign*(coil*(kicking?-.21f:.055f)-.027f*loadLead))*pitch(tilt)*yaw(twist);
     float snap=fighter.neckSnap*(1-1.72f*ramp(4,11,fighter.reactionAge));
     rotation[Neck]=frameBase*pitch(.32f+.28f*duck-.38f*fighter.recoil-.84f*snap)*yaw(.31f*twist+.4f*snap);
