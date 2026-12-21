@@ -1,6 +1,6 @@
 # Sasae-tsurikomi-ashi in Combate
 
-Back + Grab needs to make sense even with the camera stopped one frame before the fall. The thrower should be able to stand on one foot. The other sole should interrupt the step the opponent needs to recover. The hands should still have a reason to turn the shoulders. If the opponent could simply step forward through empty space, the throw has lost its explanation.
+Back from a grip needs to make sense even with the camera stopped one frame before the fall. The thrower should be able to stand on one foot. The other sole should interrupt the step the opponent needs to recover. The hands should still have a reason to turn the shoulders. If the opponent could simply step forward through empty space, the throw has lost its explanation.
 
 This is a study of the reference and the historical record, followed by design choices for two original fictional fighters. Sources checked on 18–19 December 2026. Page references use the numbers printed in the works. Links to scans open the relevant image or PDF page where available.
 

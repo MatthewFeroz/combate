@@ -436,3 +436,11 @@ The regular backward fall now supports each rig at the pelvis and upper back as 
 Across 96 consecutive ticks per controlled fall, both rigs and slots, neutral and two off-axis impulses, peak clothing depth below the mat fell from 55.10 to 1.72 mm for the Grappler and 22.45 to 1.08 mm for the Striker. Across 15 matched backward stoppages in 16 seeded CPU rounds, peak depth fell from 50.81 to 3.63 mm. Skin still dipped 1.61 mm below the mat. The lowest head surface could settle 13.25 mm above it in a rolled pose. Peak vertical head bone travel after the first 20 ms of pelvis support rose from 60.38 to 70.71 mm per tick in the CPU set. Check head deceleration at 240 Hz in the Striker fall from seed pair 45885 and 41807 before accepting continuity.
 
 These are fitted Unreal LOD0 CPU-skinned vertex heights at 60 Hz. They exclude hair and shader displacement. The support dimensions are estimates. Checked scripted game-speed editor playback from both obliques and consecutive packaged Mac frames around landing on both sides. The clip camera sometimes cropped a near hand. No physical pad, Windows or legacy renderer check.
+
+## Grip first, and the Striker's clasp behind the head · December 21, 2026
+
+Throw takes a grip and a direction picks the Grappler's throw. The Striker clasps both hands behind the head instead, breaks the posture forward and finishes with a knee or hook. The Grappler keeps his inside grips.
+
+At 0.80 m the held torso leans 29° on the Grappler and 25° on the Striker by 16 ticks into the grip. Through the knee both hands stay 0.09–0.14 m behind the head center until contact on age 14, then let go. In the hook the rear hand keeps the head and the lead hand leaves around the side. Across 640 scripted grips (both fighters, slots, two distances, four input timings, guarded and matched), the largest joint step was 200 mm per tick on a guarded mirror knee, from the existing inside-grip path. Clasp exits stayed at or below 159 mm.
+
+Hands still graze the neck and hips by a few millimeters, and forearms touch the defender's guard as the knee rises. The pull is a posed curve, not a solved neck load.

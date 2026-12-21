@@ -22,7 +22,7 @@ The checker can also take one or more .cmb paths. It compares the decoded origin
 
 ## Play a CPU match
 
-Press Return twice at the title. Use Y to clinch, release it and tap again for an inside trip. Forward and Y attempts a direct sweep. Back and Y attempts Sasae. Follow a landing with Y to pin. On the bottom, hold W or S and tap Y to bridge. The top player can hold Space and match a bridge once. Release Y before a second attempt. Return starts a rematch after either side wins two rounds.
+Press Return twice at the title. Use Y to take a grip, then forward, back, S or W to throw as the Grappler, or J and U to knee and hook as the Striker. Follow a landing with Y to pin. On the bottom, hold W or S and tap Y to bridge. The top player can hold Space and match a bridge once. Release Y before a second attempt. Return starts a rematch after either side wins two rounds.
 
 For a quick timing check, use [the spar command](../../combat/CLI.md#check-cpu-throw-defense). The native checker also plays eight first-to-two matches through the menu and the game session across four lineups. One script advances to jab range and repeats the jab. The other guards on approach, attempts sweeps, pins and bridges. These are deliberate stress cases. The scores help identify repeated tactics and do not predict human win rates.
 
@@ -61,7 +61,7 @@ nice -n 17 clang++ -std=c++20 -O1 -ffp-contract=off -Iengine -I.build -I"$dir" \
 
 ## Review a landing
 
-From the title, press T followed by 0 and the left bracket key. The last built-in Fight Studio scene loops a forward sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.
+From the title, press T followed by 0 and the left bracket key. The last built-in Fight Studio scene loops a foot sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.
 
 ```sh
 ./combate --no-upload test "$work/ground" --suite none --pack unreal/playtest/ground.json --mirrors -j 1

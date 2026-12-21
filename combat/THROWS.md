@@ -4,16 +4,16 @@ Complete map of standing clinch entries, throws, escapes, landing damage, ground
 
 ```mermaid
 flowchart TD
-    Stand["Standing Neutral (gap <= 0.85 m)"]
-    Stand -->|"Grab (Y / LB)"| Clinch["Clinch Grip (10F startup, 18F choice window)"]
-    Stand -->|"Back + Grab"| Sasae["Sasae-tsurikomi-ashi (14F) -> ~34-42 dmg"]
-    Stand -->|"Fwd + Grab"| Sweep["Foot Sweep (11F) -> ~25-30 dmg"]
-    Stand -->|"Grab + Cross, or Down + Grab (Grappler)"| Osoto["Osoto-gari (Major Outer Reap) -> ~47 dmg"]
+    Stand["Standing Neutral (gap <= 0.95 m)"]
+    Stand -->|"Grab (Y / LB)"| Clinch["Grip (10F Grappler, 12F Striker). Breakable for 18F, held up to 46F"]
 
-    Clinch -->|"Defender taps Grab early"| Break["Clinch Break -> back to Neutral"]
-    Clinch -->|"Low (J / X)"| Knee["Clinch Short Knee (11F)"]
-    Clinch -->|"Grab (Y / LB)"| Trip["Inside Trip (11F) -> ~28-34 dmg"]
-    Clinch -->|"Cross (I / Y, Grappler)"| Osoto
+    Clinch -->|"Defender taps Grab in the first 18F, or holds the throw's direction"| Break["Grip Break -> back to Neutral"]
+    Clinch -->|"Low (J / A)"| Knee["Clinch Knee (11F). Guard stops it"]
+    Clinch -->|"Jab (U / X, Striker)"| Hook["Clinch Hook (12F). Ducking slips it"]
+    Clinch -->|"Forward (Grappler)"| Osoto["Osoto-gari -> 46-53 dmg"]
+    Clinch -->|"Back (Grappler)"| Sasae["Sasae-tsurikomi-ashi -> 32-36 dmg"]
+    Clinch -->|"Down (Grappler)"| Sweep["Foot Sweep -> 23-26 dmg"]
+    Clinch -->|"Up (Grappler)"| Trip["Inside Trip -> 22-24 dmg"]
 
     Sasae --> Down["Opponent Downed on Mat"]
     Sweep --> Down
@@ -38,11 +38,13 @@ flowchart TD
 
 | Action | Input | Startup | Typical Damage (no brace) | Follow-up Advantage |
 | --- | --- | --- | --- | --- |
-| **Clinch** | `Grab` | 10F | 0 (grip entry) | Opens Short Knee, Inside Trip, Shoulder Throw |
-| **Foot sweep** | `Fwd + Grab` | 11F | **25–30** | Fast ground entry (Stomp / Ground Kick / Pin) |
-| **Inside trip** | `Clinch -> Grab` | 11F | **28–34** | Tight top position for Stomp or Side-Control Pin |
-| **Sasae** | `Back + Grab` | 14F | **34–42** | Throws past your hip into immediate ground follow-up |
-| **Osoto-gari** *(Grappler)* | `Grab + Cross` or `Down + Grab` (standing), or `Clinch -> Cross` | Clean 37F reap | **49** | Goh-inspired major outer leg reap slam; opens Stomp or Pin |
+| **Grip** | `Grab` | 10F Grappler, 12F Striker | 0 | Opens the choices below. Every choice starts 19F after the grip at the earliest |
+| **Foot sweep** *(Grappler)* | `Grip -> Down` | lands 46–47F after the grip | **23–26** | Fast ground entry (Stomp / Ground Kick / Pin) |
+| **Inside trip** *(Grappler)* | `Grip -> Up` | lands 53–54F after the grip | **22–24** | Tight top position for Stomp or Side-Control Pin |
+| **Sasae** *(Grappler)* | `Grip -> Back` | lands 58–59F after the grip | **32–36** | Throws past your hip into immediate ground follow-up |
+| **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Cross` | lands 60–62F after the grip | **46–53** | Major outer leg reap slam; opens Stomp or Pin |
+| **Clinch knee** | `Grip -> Low` | 11F | **31–38** Grappler, **60–63** Striker | Standing guard stops it |
+| **Clinch hook** *(Striker)* | `Grip -> Jab` | 12F | **17–19** | Ducking slips it |
 | **Grounded Stomp** | `Kick` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
 | **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |

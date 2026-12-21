@@ -37,15 +37,16 @@ and the match view. In a close view use the arrow keys to turn and tilt,
   3   Kick against a moving guard. Watch the defender's feet and check
       which part of the arm took the blow. Q swaps the two fighters.
   4   Try K from farther out. Walk in with D, let go, then kick again.
-  5   Hold D and tap Y to sweep. Release both. Tap Y when PIN appears,
+  5   Hold S and tap Y to sweep. Release both. Tap Y when PIN appears,
       then hold Space to keep pressure. T sets up another try.
 
 WIN THE EXCHANGE
 
-Close in behind your guard. Tap Y to clinch, release it, then tap Y
-again for a trip or J for a knee. The Grappler can also tap U to sweep
-or I for a shoulder throw. Forward + Y sweeps directly. Back + Y
-attempts Sasae. If you get caught, tap Y as the grip closes.
+Close in behind your guard and tap Y to take a grip. The Grappler then
+picks a throw: forward for Osoto-gari, back for Sasae, S for a sweep or
+W for a trip. The Striker clasps behind the head: J knees, U hooks. If
+you get caught, tap Y right away. After that, hold the throw's direction
+to stop it, guard the knee or duck the hook.
 
 NO STABLE FOOTING means the hands reached without enough support.
 Plant a foot under the catch and watch for the opponent stepping away.
@@ -101,8 +102,8 @@ A and D turn the camera. W and S tilt it. Use Q and Z to raise and
 lower the view, - and = to zoom, and R to recenter. Press G to show
 the selected .cmb replay in Finder or Esc to go back.
 In the inspector, the white text shows each fighter's action and age
-in ticks. The gold input is the command you pressed. For example, a jab
-button during Grappler's clinch can start a foot sweep. The bottom line
+in ticks. The gold input is the command you pressed. For example, back
+during the Grappler's grip starts a Sasae. The bottom line
 shows the last event. The bar shows timing, including freezes on impact.
 The replay records the fight and inputs. It does not record your screen
 or microphone. Saves stay in this playtest's separate library.

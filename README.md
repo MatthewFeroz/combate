@@ -4,7 +4,7 @@
 
 Our benchmark is more convincing movement and contact than UFC and other fighting games. That's a design goal, not a claim of measured accuracy. We check motion at full speed and frame by frame, from more than one angle. [Motion review](MOTION_REVIEW.md) records what still breaks down.
 
-The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi and can finish a clinch with a sweep or Osoto-gari. The taller **Striker** wears red and black training gear. Strikes, injury stoppages and the round clock decide the result. Throws land twice as hard on the hardwood around the mat, and a throw there can finish a worn-down fighter. A throw on the mat or a pin alone cannot win.
+The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi and owns the four throws. The taller **Striker** wears red and black training gear and clasps behind the head to knee or hook. Strikes, injury stoppages and the round clock decide the result. Throws land twice as hard on the hardwood around the mat, and a throw there can finish a worn-down fighter. A throw on the mat or a pin alone cannot win.
 
 ## Play in Unreal Engine 5.9
 
@@ -14,7 +14,7 @@ This local integration brings the playtest, CPU previews and frame guide togethe
 
 At the end of a solo match, press **R** to retry the finish. The CPU repeats its recorded inputs. Try another defense, then compare both fighters’ health. Press **Esc** for the original score or **Return** for a fresh match. See [finish retry](unreal/playtest/README.md#retry-a-finish).
 
-Choose 2 Players and Training for this takedown drill. Press `7`, then `D + R` for a foot sweep. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
+Choose 2 Players and Training for this takedown drill. Press `7`, then `S + R` for a foot sweep. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
 
 Open the [offline guide](frame-data/index.html) with its neighboring files for this build. The [public guide](https://matthewferoz.github.io/fight-club-frame-data/) is released separately. Choose a fighter and input layout. Tap a move to play or pause the development build recording and expand its details for timing and reach. Input counts as frame 1.
 
@@ -38,7 +38,7 @@ These clients share the combat code and retain the older Fighter 01 and 02 model
 
 Drag the left stick to move. Tap **Jab**, **Cross**, **Low**, **Kick** or **Grab** with your other thumb. Hold **Guard** to block, or hold **Duck** and **Guard** together to block low. Hold **Duck** and tap **Cross** for a body cross.
 
-The button labels change as you move. Push toward your opponent for **Push** and **Sweep**, or pull away for **Hook**, **Knee** and **Sasae**. Pause and tap **Moves** for the full guide.
+The button labels change as you move. Push toward your opponent for **Push**, or pull away for **Hook** and **Knee**. Pause and tap **Moves** for the full guide.
 
 ## Keyboard and gamepad
 
@@ -60,9 +60,9 @@ The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left
 | Body kick | K | B | M | B / Circle |
 | Push kick | Forward + K | Forward + B | Forward + M | Forward + B / Circle |
 | Short knee | Back + J | Back + V | Back + N | Back + A / Cross |
-| Clinch / break / pin | Y | R | U | LB / L1 |
-| Sasae | Back + Y | Back + R | Back + U | Back + LB / L1 |
-| Foot sweep | Forward + Y | Forward + R | Forward + U | Forward + LB / L1 |
+| Grab / break / pin | Y | R | U | LB / L1 |
+| Throws, holding a grip (Grappler) | WASD | WASD | Arrow keys | Stick / D-pad |
+| Knee / hook, holding a grip | J / U (Striker) | V / F (Striker) | N / J (Striker) | A / X (Striker) |
 
 Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. You can use injured limbs to attack, defend and grab.
 
@@ -76,9 +76,11 @@ Some keyboards drop simultaneous inputs. You can also use two standard-layout pa
 
 ## Close-range play
 
-In training press `7`, then `Y` solo or `R` on a shared keyboard to rehearse a clinch at 0.72 m. With either fighter, press Throw alone for the clinch, toward + Throw for a foot sweep or away + Throw for [sasae](combat/SASAE.md). Step outside and check the advancing shin while drawing the opponent forward. A grab can start from any angle. The fighter still has to turn, get a foot down and reach the opponent. Duck or step out before contact, or tap Throw in the eight frames after a grip to break it.
+In training press `7`, then `Y` solo or `R` on a shared keyboard to rehearse a grab at 0.72 m. Throw always takes a grip first. It reaches about 0.95 m, standing or walking in, and a miss leaves you open. Which way you are walking does not change it. Duck or step out before contact, or tap Throw in the first 18 frames (0.3 seconds) of the grip to break it.
 
-After a clinch, release the button. Tap Low Kick for a knee, Throw for an inside trip or toward + Throw for a foot sweep. The Grappler can also use Jab for a foot sweep or Cross for Osoto-gari. Pressing Throw and Cross together goes straight to Osoto-gari, even while walking forward. These choices follow the fighter when you swap with `Q`. The defender can guard the knee or try another break when a throw starts. Waiting through the 46-frame choice window separates both players.
+Once the grip holds, the Grappler picks a throw with a direction: forward for Osoto-gari, back for [sasae](combat/SASAE.md), down for the foot sweep, up for the inside trip. Press the direction with Throw or during the grip and the throw starts the moment the grip can no longer be broken. Low Kick is a knee. The defender stops a throw by holding the same direction.
+
+The Striker has no throws. He clasps both hands behind the head and picks Low Kick for a knee or Jab for a hook. Standing guard stops the knee and ducking slips the hook. The grip lasts 46 frames, then both players separate. These choices follow the fighter when you swap with `Q`.
 
 | Situation | What to do |
 | --- | --- |
@@ -129,7 +131,7 @@ Walk speed and acceleration affect movement on foot. Strike damage scales lost h
 For this shared-keyboard demo, select **2 Players** on the title screen, select Training, confirm the lineup and press `G` right after reset for a clean cross. Press `T`, hold P2's `L` and try the same attack against guard. Press `T` again, hold P2's `;` to duck and compare `G` with `Left Shift + G`. Use `8` to review the two input rows. Press `2` when you're ready to hand over the controllers.
 
 1. Press `1`, `6`, then `7`. Move Study loops P1's body kick and stops on impact. `E` shows the contact shapes and joint guides. `,` goes back one tick, `.` advances one tick and `Esc` resumes. `X` switches between normal and quarter speed.
-2. Pick another P1 attack with a key, pad or the on-screen row. Try `R`, `D + R` and `A + R` to compare the clinch, foot sweep and sasae. Study sets a starting gap for each move. `9` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
+2. Pick another P1 attack with a key, pad or the on-screen row. Try `S + R` and `A + R` to compare the foot sweep and sasae. Study sets a starting gap for each move. `9` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
 3. In training, `4` cycles the match camera, pair orbit, P1 and P2. Use `-` and `=` for zoom. In one-player Unreal training, use the arrows to turn and tilt the orbit camera and `R` to recenter. On a shared keyboard the arrows and `R` stay assigned to the fighters. Mouse controls are drag to rotate, right-drag to pan and wheel to zoom. `5` toggles clay shading. The angles measure the game pose.
 4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `9` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. In solo training you control P2 with the solo keys while recording. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start.
 5. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.
