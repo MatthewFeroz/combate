@@ -2,6 +2,16 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Body drop and hip throw · December 21, 2026
+
+The Grappler's grip now has four throws on four buttons: Jab body drop (tai-otoshi), Cross hip throw (o-goshi), Low sasae, Kick Osoto-gari. Directions still pick the older throws. The Grappler's grip knee is gone. The defender gets one guess: a held punch stops the two new throws, a held kick stops the rest.
+
+`engine/Throw.cpp` plays keyframes from `engine/ThrowKeys.inl`, estimated by eye from Kodokan demonstration footage. They place pelvis, spine, feet and hands; leg and arm chains keep their lengths. The thrown body is pushed clear of the thrower's trunk and legs. The entry, turn and lift are therefore authored, not solved. From release (0.72 s body drop, 1.00 s hip throw) the thrown fighter is the simulated body. The thrower holds the finish for 19 ticks before standing.
+
+Measured in the open drill on both rivals, both slots: lands on the back 1.03 s and 1.10 s after the grip locks, 23–30 and 50–51 damage, energy never rises more than 1 J in flight.
+
+Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
+
 ## Falls as a simulated body · December 21, 2026
 
 Every fall, knockout and takedown landing now runs on a jointed rigid body in `engine/Ragdoll.cpp`. The scripted stiff tip, fold, collapse and limp poses are deleted. Seventeen parts carry segment masses, inertia and the velocity they had at the blow or the release. Joints stop at the ranges in `engine/Anatomy.hpp`, and the clothed outline rests on the mat with friction. Parts of the body push each other apart. The other fighter is an obstacle that does not give way. A conscious fighter braces and tucks the chin; a knocked-out fighter has only passive joint stiffness. Hits on a downed fighter push the body. The body stays simulated until the fighter gets up, rolls or is pinned, then blends into that motion over 0.2 s.

@@ -263,23 +263,19 @@ std::string impactLabel(const Impact &hit) {
     if(hit.region==Base||hit.site==LHand||hit.site==RightHand) return text("%.0f INJURY",hit.localDamage);
     return text("%.0f DMG",hit.damage);
 }
-struct GripKeys {std::string back,forward,up,down;};
-void compass(Canvas &ui,float center,float middle,const GripKeys &keys,bool facesRight,Move picked,bool shut) {
-    const std::string side[]={facesRight?keys.back:keys.forward,facesRight?keys.forward:keys.back};
-    auto option=[&](float x,float y,const std::string &cap,Move move,float anchor) {
-        const char *name=move==ShoulderThrow?"OSOTO-GARI":move==FootSweep?"SWEEP":move==Trip?"TRIP":"SASAE";
-        Color tint=move==picked?clinch:shut?fade(bone,.55f):bone;
-        float wide=std::max(30.f,ui.measure(cap,13,Bold,1)+16);
-        if(move==picked) ui.rect(x-wide*.5f,y-13,wide,26,fade(clinch,.28f));
-        frame(ui,x-wide*.5f,y-13,wide,26,fade(tint,.8f));
-        ui.label(cap,x,y+5,13,tint,Bold,.5f,1);
-        float edge=wide*.5f+10;
-        ui.label(name,anchor==.5f?x+edge:anchor==0?x+edge:x-edge,y+5,13,tint,Normal,anchor==.5f?0:anchor,2);
-    };
-    option(center,middle-31,keys.up,Trip,.5f);
-    option(center,middle+31,keys.down,FootSweep,.5f);
-    option(center-44,middle,side[0],facesRight?Sasae:ShoulderThrow,1);
-    option(center+44,middle,side[1],facesRight?ShoulderThrow:Sasae,0);
+void throwMenu(Canvas &ui,float center,float middle,const std::array<std::string,4> &keys,Move picked,bool guessing,bool shut) {
+    constexpr Move options[]={BodyDrop,HipThrow,Sasae,ShoulderThrow};
+    for(int index=0;index<4;index++) {
+        Move move=options[index];
+        bool chosen=guessing?picked==(index<2?HipThrow:ShortKnee):picked==move;
+        Color tint=chosen?clinch:shut?fade(bone,.55f):bone;
+        float x=center+(index%2?26.f:-190.f),y=middle+(index<2?-20.f:18.f);
+        float wide=std::max(30.f,ui.measure(keys[index],13,Bold,1)+16);
+        if(chosen) ui.rect(x,y-13,wide,26,fade(clinch,.28f));
+        frame(ui,x,y-13,wide,26,fade(tint,.8f));
+        ui.label(keys[index],x+wide*.5f,y+5,13,tint,Bold,.5f,1);
+        ui.label(caps(moves[move].name),x+wide+10,y+5,13,tint,Normal,0,2);
+    }
 }
 void readout(Canvas &ui,const Game &game) {
     float center=ui.width*.5f,base=ui.height-(game.practicing()?112:game.training()?72:80);
@@ -327,23 +323,18 @@ void readout(Canvas &ui,const Game &game) {
             bool shared=!game.practicing()&&(game.twoPlayers||game.pad[1]),grappler=fight.player[owner].judoka();
             int viewer=shared?owner:soloRecording?1:0;
             bool attacking=viewer==owner,open=tie.age<Tie::breakFrames;
-            bool facesRight=dot(fight.player[defender].pos-fight.player[owner].pos,fight.axis)>0;
-            GripKeys arrows{"LEFT","RIGHT","UP","DOWN"};
-            if(!game.pad[viewer]&&(!viewer||soloRecording)) arrows={"A","D","W","S"};
-            if(!facesRight) std::swap(arrows.back,arrows.forward);
             std::string light=game.pad[owner]?"A / CROSS":key(owner,Low),jab=game.pad[owner]?"X / SQUARE":key(owner,Jab);
             float middle=ui.height-(game.training()?178.f:184.f);
             gradient(ui,ui.height-300,300,opacity(ink,0),opacity(ink,.88f));
             series(ui,center,middle-62,12.5f,attacking?bone:clinch,{playerLabel(game,owner),attacking&&!shared?"YOU HAVE THE GRIP":"HAS THE GRIP"},.5f);
             const Fighter &self=fight.player[defender];
             Move picked=shared?Idle:attacking?tie.choice:self.buffer?self.pending:Idle;
-            if(grappler) compass(ui,center,middle,arrows,facesRight,picked,!attacking&&open);
+            if(grappler) throwMenu(ui,center,middle,{jab,game.pad[owner]?"Y / TRIANGLE":key(owner,Cross),light,game.pad[owner]?"B / CIRCLE":key(owner,Kick)},picked,!attacking,!attacking&&open);
             std::vector<Prompt> lines;
-            if(attacking&&grappler) lines.push_back({owner,{{light,"KNEE"}}});
             if(attacking&&!grappler) hints(game,ui,center,middle+5,{owner,{{jab,"HOOK"},{light,"KNEE"}}},bone,.5f);
             if(shared||!attacking) {
                 if(open) lines.push_back({defender,{{grab(defender),"TAP TO BREAK THE GRIP"}}});
-                else if(grappler) lines.push_back({defender,{{"","HOLD THE THROW'S DIRECTION TO STOP IT"},{guard(defender),"STOPS THE KNEE"}}});
+                else if(grappler) lines.push_back({defender,{{"","HOLD A PUNCH TO STOP THE TOP ROW, A KICK TO STOP THE BOTTOM"}}});
                 else lines.push_back({defender,{{guard(defender),"STOPS THE KNEE"},{game.pad[defender]?"LT / L2":key(defender,Duck),"SLIPS THE HOOK"}}});
             }
             float line=middle+72;
@@ -832,8 +823,8 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     }
     ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+324,14,bone);
     ui.label("In the clinch",left+625,top+350,14,bone);
-    ui.label(text("%s   /   Fwd Osoto-gari, back Sasae, up trip,",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+370,14,ash);
-    ui.label("down sweep, Low knee. Throw + Cross is Osoto-gari too.",left+625,top+388,14,ash);
+    ui.label(text("%s   /   Jab body drop, Cross hip throw,",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+370,14,ash);
+    ui.label("Low Sasae, Kick Osoto-gari. Or press it with Throw.",left+625,top+388,14,ash);
     ui.label(text("%s   /   Jab hook, Low knee.",hud.names[1]?hud.names[1]:"Striker"),left+625,top+406,14,ash);
     ui.label("Pinned? Hold a sidestep and tap grab to bridge.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
@@ -980,9 +971,9 @@ void Hud::layout(Presentation &renderer,const Game &game) {
                 auto key=[&](Command button){return keyName(game.layout(0),button);};
                 const std::string labels[]={text("%s Jab",key(Jab)),text("%s Cross",key(Cross)),text("Shift+%s Body",key(Cross)),
                     text("A+%s Hook",key(Jab)),text("%s Low",key(Low)),text("%s Kick",key(Kick)),text("D+%s Push",key(Kick)),
-                    text("A+%s Knee",key(Low)),text("%s Tie",key(Throw)),"Osoto","Sasae","Sweep","Trip"};
+                    text("A+%s Knee",key(Low)),text("%s Tie",key(Throw)),"Osoto","Sasae","Drop","Hip"};
                 constexpr int edge[]={-615,-556,-478,-364,-281,-224,-164,-80,2,54,108,162,216,256};
-                constexpr Move actions[]={Lead,Drive,BodyCross,Hook,Chop,Round,Push,ShortKnee,Clinch,ShoulderThrow,Sasae,FootSweep,Trip};
+                constexpr Move actions[]={Lead,Drive,BodyCross,Hook,Chop,Round,Push,ShortKnee,Clinch,ShoulderThrow,Sasae,BodyDrop,HipThrow};
                 static_assert(std::size(labels)==std::size(actions)&&std::size(edge)==std::size(actions)+1);
                 for(size_t index=0;index<std::size(actions);index++) button(center+edge[index],baseline,edge[index+1]-edge[index],labels[index],studyCommands[actions[index]],game.study==actions[index]);
                 button(center+258,baseline,115,text("9   %s",dummy),Menu::Dummy);

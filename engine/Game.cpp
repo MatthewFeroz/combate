@@ -100,7 +100,7 @@ void Game::command(Menu command,int ticksBack) {
         if(command==Menu::Title||command==Menu::Roster||command==Menu::Training||
            command==Menu::Local||command==Menu::Cpu||command==Menu::Record||
            command==Menu::Dummy||command==Menu::Closer||command==Menu::Farther||
-           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyBodyDrop)) {
+           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyHipThrow)) {
             lesson=Lesson::Off;
             dummy=Manual;
         }
@@ -184,7 +184,7 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Previous) {rewind(ticksBack);return;}
     if(command==Menu::Meter) view.meter=!view.meter;
-    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyBodyDrop)) {
+    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyHipThrow)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
         if(moves[study].grapplerOnly&&lineup[0]) study=Clinch;
@@ -309,8 +309,8 @@ uint16_t Game::opponent(int slot) {
         int age=fight.tie.age;
         if(fight.tie.owner==slot) {
             if(fight.tie.move!=Clinch||age!=12+int(seed%13)) return botKeys=0;
-            constexpr int throws[]={Right,Left,Near,Far,Low},strikes[]={Low,Jab};
-            return botKeys=self.judoka()?throws[(seed>>8)%5]:strikes[(seed>>8)%2];
+            constexpr int throws[]={Jab,Cross,Low,Kick},strikes[]={Low,Jab};
+            return botKeys=self.judoka()?throws[(seed>>8)%4]:strikes[(seed>>8)%2];
         }
         if(breakAt>=0&&fight.frame>=breakAt&&fight.tie.move==Clinch&&age<Tie::breakFrames) {
             breakAt=-1;
@@ -318,8 +318,8 @@ uint16_t Game::opponent(int slot) {
         }
         if(age<Tie::escapeFrames) return botKeys=0;
         if(fight.tie.move==Clinch&&other.judoka()&&seed%3==1) {
-            constexpr int guesses[]={Right,Left,Near,Far};
-            return botKeys=guesses[(seed>>10)%4];
+            constexpr int guesses[]={Jab,Kick};
+            return botKeys=guesses[(seed>>10)%2];
         }
         return botKeys=seed%3?Guard:0;
     }

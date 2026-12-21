@@ -48,10 +48,19 @@ bool StringInput::queue(Move request,int age) {
 }
 constexpr int grabBuffer=18,choiceBuffer=24,crossGrabFrames=5,freshSteps=5;
 static Move clinchChoice(const Fighter &fighter,int press,int lean,bool facesRight) {
-    if(press&Low) return ShortKnee;
-    if(!fighter.judoka()) return press&Jab?Hook:Idle;
+    if(!fighter.judoka()) return press&Low?ShortKnee:press&Jab?Hook:Idle;
+    if(press&Low) return Sasae;
     if(press&Jab) return BodyDrop;
-    return press&Cross?ShoulderThrow:throwToward(lean,facesRight);
+    if(press&Cross) return HipThrow;
+    return press&Kick?ShoulderThrow:throwToward(lean,facesRight);
+}
+static Move throwGuess(int press,int lean,bool facesRight) {
+    if(press&(Jab|Cross)) return HipThrow;
+    return press&(Low|Kick)?ShortKnee:throwToward(lean,facesRight);
+}
+static bool stopsThrow(Move guess,Move move) {
+    if(guess==HipThrow) return keyedThrow(move);
+    return guess==ShortKnee?!keyedThrow(move):guess==move;
 }
 static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,const Tie &tie,int index) {
     const int edge=input&~fighter.input,lean=freshLean(input,fighter.input);
@@ -67,13 +76,13 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,co
     fighter.pressed|=edge;
     fighter.input=input;
     if(tie.owner>=0&&tie.move==Clinch) {
-        Move choice=tie.owner==index?clinchChoice(fighter,edge,lean,facesTarget):throwToward(lean,!facesTarget);
+        Move choice=tie.owner==index?clinchChoice(fighter,edge,lean,facesTarget):throwGuess(edge,lean,!facesTarget);
         if(choice) {fighter.pending=choice;fighter.buffer=choiceBuffer;}
         return;
     }
     if(isGrab(request)) {
         int early=lean?lean:fighter.footwork.held<=freshSteps?leaning(input):0;
-        if(fighter.judoka()) request=(input&Cross)||(isCross(fighter.move)&&fighter.stateAge<=crossGrabFrames)?ShoulderThrow:edge&Jab?BodyDrop:throwToward(early,facesTarget);
+        if(fighter.judoka()) request=(input&Cross)||(isCross(fighter.move)&&fighter.stateAge<=crossGrabFrames)?HipThrow:edge&Kick?ShoulderThrow:edge&Jab?BodyDrop:edge&Low?Sasae:throwToward(early,facesTarget);
         if(!request) request=Clinch;
     } else {
         bool reaching=fighter.move==Clinch&&fighter.phase()!=Return;
@@ -1373,14 +1382,14 @@ static void handleTie(Fight &fight) {
         if(owner.buffer) tie.choice=owner.pending;
         else if(tie.choice==Idle&&tie.age>=Tie::settleFrames) tie.choice=clinchChoice(owner,owner.input&Cross,leaning(owner.input),facesRight);
         owner.buffer=0;
-        bool matching=other.buffer&&throwToward(leaning(other.input),facesRight)==other.pending;
+        bool matching=other.buffer&&throwGuess(other.input,leaning(other.input),facesRight)==other.pending;
         other.buffer=matching?2:0;
         if(++tie.age<=Tie::breakFrames) return;
         if(tie.age>Tie::choiceFrames) {breakHold(fight);return;}
         if(tie.choice==Idle) return;
         bool strike=!isGrab(tie.choice);
         if(!strike) {
-            if(matching&&other.pending==tie.choice) {breakHold(fight);return;}
+            if(matching&&stopsThrow(other.pending,tie.choice)) {breakHold(fight);return;}
             Pose first=fight.displayPose(0);
             fight.player[1].pose=fight.displayPose(1);
             fight.player[0].pose=first;
@@ -1435,7 +1444,7 @@ static void handleTie(Fight &fight) {
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:92.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);

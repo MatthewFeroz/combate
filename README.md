@@ -78,7 +78,7 @@ Some keyboards drop simultaneous inputs. You can also use two standard-layout pa
 
 In training press `7`, then `Y` solo or `R` on a shared keyboard to rehearse a grab at 0.72 m. Throw always takes a grip first. It reaches about 0.95 m, standing or walking in, and a miss leaves you open. Which way you are walking does not change it. Duck or step out before contact, or tap Throw in the first 18 frames (0.3 seconds) of the grip to break it.
 
-Once the grip holds, the Grappler picks a throw with a direction: forward for Osoto-gari, back for [sasae](combat/SASAE.md), down for the foot sweep, up for the inside trip. Press the direction with Throw or during the grip and the throw starts the moment the grip can no longer be broken. Low Kick is a knee. The defender stops a throw by holding the same direction.
+Once the grip holds, the Grappler has four throws: Jab for the body drop, Cross for the hip throw, Low Kick for [sasae](combat/SASAE.md) and Kick for Osoto-gari. Press the button with Throw or during the grip and the throw starts the moment the grip can no longer be broken. A direction still works: forward for Osoto-gari, back for sasae, down for the foot sweep, up for the inside trip. The defender gets one guess: hold a punch to stop the body drop and hip throw, or a kick to stop the rest.
 
 The Striker has no throws. He clasps both hands behind the head and picks Low Kick for a knee or Jab for a hook. Standing guard stops the knee and ducking slips the hook. The grip lasts 46 frames, then both players separate. These choices follow the fighter when you swap with `Q`.
 
