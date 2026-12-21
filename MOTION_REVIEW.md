@@ -2,6 +2,31 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Knockout falls · December 21, 2026
+
+The blow that ends the round now picks the fall. In `Fight::fall` a knockout to the ribs, spine, pelvis or a leg takes the folding collapse that only the clinch knee used. A knockout to the head within 40° of straight on tips the body over stiff: the pelvis follows an arc about the rear foot, the trunk and pelvis stay in line, the other leg is carried with the body and lifts off the mat, and the pelvis and upper back land together. A head knockout more than 40° to the side keeps the earlier fall onto the seat and then the back. In every head knockout the arms hang from the shoulder and come to rest beside the body, the legs lie out straight, and the head lands and rebounds once.
+
+`anatomy::enforce` now also holds a rule for a knocked-out fighter on the mat. From 0.2 to 0.6 s after landing, a wrist or ankle more than 3 cm above its resting height is lowered, and an elbow or knee more than 3 cm above both the mat and the line between its neighbours is brought down by straightening the limb. Elbows of a knocked-out fighter stay 8.5 cm or more above the mat and knees of any downed fighter 5 cm or more.
+
+Measured over 640 CPU fights from seeds 3720 and 4100, both fighters and all four pairings, 48 knockouts. Only falls that finish before the 600-tick capture ends are counted at rest.
+
+- **Head, 12 finished falls.** At rest the knees sit 0.13–0.15 m above the mat (0.32–0.51 before), bent 12–17° (51–131°). The spine is bent −1 to 7° (−30 to −22°). The upper arms lie 39–73° from the trunk; before, the right arm was 57–141° and the left 28–130°, above shoulder level for the rear arm in most falls. No joint is outside range at rest (up to 4 before). No joint centre is lower than 0.05 m at any tick. The largest steps per tick are lead wrist 109 mm, rear wrist 138, elbow 96, knee 71 and ankle 72, against 108, 138, 96, 71 and 72.
+- **Stiff tip-over, 5 of those 12.** The body is down 69–90 ticks after the blow, against 44–53 for the seated fall; about 10 of those ticks are the freeze. The head's peak downward speed is 5.5–6.2 m/s (4.1–5.2 before). In the cross knockout of seed 3759, Striker against Grappler, the head lands at 0.144 m on tick 351, rises to 0.189 m by tick 357 and is back at 0.137 m on tick 363. Rendered every fourth tick, the four stiff falls of seed 3720 show no crossing between the fallen fighter's own parts beyond 4 mm.
+- **Fold, 28 knockouts: 21 body kicks to the ribs, 4 clinch knees, 3 low kicks.** The hands are now carried with the chest as it folds. The largest wrist step fell from 255 mm to 94 mm in the clinch-knee fold, which had the same jump before this change. The fold ends kneeling on shins and forearms with the pelvis 0.29 m up.
+
+All 1,000 local replays are identical in every recorded figure; none of them contains a knockout. No CPU fight changes an event or a health total.
+
+Still wrong or open:
+
+- A head blow more than 40° to the side does not twist to the side. A stiff fall that turned the body through the fall crossed the fallen fighter's legs by 243–342 mm in the 63° and 81° hooks and was withdrawn. It needs a landing on the side of the body, which does not exist yet.
+- In the head kick of seed 3747 the fallen fighter's right forearm passes 228 mm into his own shin on ticks 435–439. It was 101 mm before the arms hung.
+- The fold rests with four joints outside range, worst the toe turn at 27° over, and reaches 58° over on the way down. Two folds that began in the last second of a capture read 122° and 136° over at the ankle when the capture ends. The fold is a kneeling pose and is not limp.
+- The collapse used when both legs have failed put a knee 0.16 m under the mat when a low-kick knockout was sent into it for a test. That was before the knee floor was added and has not been run again.
+- The stiff fall raises the pelvis 3–4 cm as it passes over the rear foot, keeps the stance bend in the rear knee until landing, and never tips slower than 0.8 rad/s. The head rebound uses a restitution of 0.2 and the hands 0.25. These are estimates.
+- Not run in Unreal or on the Linux replays. Garment depth below the mat was not measured. Takedown falls are unchanged.
+
+Frames, captures, per-fall figures and the measuring tool are in `dist/Review/Playtest-20261220/Evidence/Falls1220`.
+
 ## Joint ranges · December 20, 2026
 
 Every pose passes `jointLimits` before contact and rendering. `engine/Anatomy.hpp` holds the range of each joint and measures a pose against it: spine, neck, shoulder girdle, shoulder, elbow, forearm, wrist, hip, knee and ankle. The neck, wrist bend, wrist side bend and forearm twist are now clamped there for every pose. Over the 1,000 local replays (115,120 ticks, both fighters), poses outside range fell from 5,162 to 0 for the neck, from 22,731 to 382 for forearm twist and from 5,221 to 68 for wrist side bend. No event, damage figure or largest joint step changed. The remaining forearm cases are the back-roll landing (up to 6° over) and clinch hands (up to 14°). The remaining wrist cases are the clinch knee (up to 19°).
