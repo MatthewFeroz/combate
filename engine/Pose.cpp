@@ -1754,18 +1754,16 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float taller=sat((other.stats().height-stats.height)/.12f);
         if(other.move==Round&&hand==other.stats().lead) {
             float clock=other.stateAge+fraction;
-            coverBody=block*ramp(3,14,clock)*(1-ramp(27,42,clock));
+            coverBody=block*ramp(1,10,clock)*(1-ramp(27,42,clock));
+            // Thai/MMA vertical forearm wall: keep hand high (chin/temple) while elbow seals ribs/hip across all ranges.
             float range=distance+other.stepDistance*ramp(1,other.start(Round)+1,clock);
-            float stretch=ramp(1.38f,1.60f,std::max(range,other.moveRange))*taller;
-            float lift=std::min(stretch,1-.45f*crowd);
-            float line=-.079f-.17f*crowd-.08f*jam+taller*(.03f+.083f*crowd+.048f*jam)+.11f*lift;
-            Vec outside={hand*(.226f-.058f*stretch),line,.286f-.115f*crowd-.091f*jam+.015f*stretch};
+            float stretch=ramp(1.15f,1.62f,std::max(range,other.moveRange));
             float across=-hand*dot(gap,cross(up,other.forward));
             float track=ramp(.015f,.14f,across);
-            float reach=ramp(.86f,1.46f,distance);
-            Vec low={hand*(.16f-.07f*reach),-.35f+.21f*reach-.07f*jam,.16f+.10f*reach-.06f*jam};
-            Vec high={hand*(-.05f+.12f*jam),-.30f+.33f*reach-.055f*jam,.23f+.04f*reach-.12f*jam};
-            check=joint[Chest]+frameBase*mix(outside,mix(low,high,taller),track)*scale;
+            float handY=mix(.02f,.22f,stretch)+.06f*taller-.08f*jam-.09f*(1-taller)*crowd;
+            Vec wallOutside={hand*(.195f-.035f*stretch),handY,.245f-.075f*crowd-.045f*jam};
+            Vec wallTrack={hand*(.110f-.035f*taller),handY-.02f,.230f-.065f*crowd-.045f*jam};
+            check=joint[Chest]+frameBase*mix(wallOutside,wallTrack,track)*scale;
             if(fighter.guardStun&&other.connected&&impact&&impact->result==Blocked&&impact->move==Round&&impact->site==sideSite(LElbow,side)) {
                 Vec caught=joint[shoulder]+(fighter.interrupted.fist(side)-fighter.interrupted.at[shoulder]);
                 float release=ramp(0,impact->stunFrames,fighter.reactionAge);
@@ -1773,7 +1771,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
                 coverBody=mix(coverBody,block*remaining,release);
                 check=mix(caught,check,release);
             }
-            brace=coverBody*taller*track;
+            brace=coverBody*(.65f+.35f*taller);
         }
         if(other.move==Drive&&hand==other.stats().lead) {
             float clock=other.stateAge+fraction,start=other.start(Drive);
@@ -1938,7 +1936,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             pole+=(lateral*(hand*.24f)-forward*.45f)*makeRoom;
             pole=mix(pole,-up+lateral*(hand*.22f)-forward*.52f,relaxedGuard);
         }
-        pole+=forward*(.18f*coverBody)+lateral*(hand*.31f*coverBody);
+        pole+=forward*(.22f*coverBody)+lateral*(hand*.34f*coverBody)-up*(other.move==Round?.72f*coverBody:0.f);
         pole+=forward*(.6f*coverTemple);
         pole+=(forward*(.72f-.34f*crowd)-lateral*(hand*.25f))*brace;
         float raisedGuard=fighter.legCheck*ramp(.66f,.98f,duck);
@@ -2017,7 +2015,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             Vec upper=prior[elbow]-prior[shoulder],lower=prior[wrist]-prior[elbow];
             Vec nextUpper=joint[elbow]-joint[shoulder],nextLower=joint[wrist]-joint[elbow];
             float distanceToGuard=std::max(length(nextUpper-upper),length(nextUpper+nextLower-upper-lower));
-            float step=stepTime*5.2f*scale;
+            float step=stepTime*9.5f*scale;
             if(distanceToGuard>step) {
                 float t=step/distanceToGuard;
                 joint[elbow]=joint[shoulder]+unit(mix(upper,nextUpper,t))*rig.span(shoulder,elbow);

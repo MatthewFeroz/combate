@@ -61,9 +61,9 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
     float speed=length(velocity);
     float stride=ramp(.25f,1.65f,speed);
     float lane=1-ramp(.84f,1.08f,gap);
-    float stepTimeSpan=mix(.151f,.130f,ramp(.40f,1.42f,speed))-.019f*ramp(1.42f,2.15f,speed);
-    stepTimeSpan-=.026f*ramp(1.f,2.5f,std::abs(turnRate));
-    if(footwork.burst) stepTimeSpan=std::min(stepTimeSpan,.111f);
+    float stepTimeSpan=mix(.142f,.122f,ramp(.40f,1.65f,speed))-.015f*ramp(1.65f,2.55f,speed);
+    stepTimeSpan-=.024f*ramp(1.f,2.5f,std::abs(turnRate));
+    if(footwork.burst) stepTimeSpan=std::min(stepTimeSpan,.098f);
     auto impairment=[&](int side) {
         float knee=body.injury(sideSite(LKnee,side))*.01f;
         return ramp(.16f,.90f,std::max(knee,.73f*body.leg(side)));
@@ -136,9 +136,10 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
             if(move==Idle||pivot) {
                 float remaining=foot.duration*(1-foot.phase);
                 Vec predicted=landing(index,remaining);
-                predicted=foot.origin+limit(predicted-foot.origin,std::min(.422f*scale,foot.duration*3.15f));
-                float steer=1-ramp(.32f,.81f,foot.phase);
-                foot.destination+=limit(predicted-foot.destination,stepTime*3.2f*steer);
+                predicted=foot.origin+limit(predicted-foot.origin,std::min(.44f*scale,foot.duration*3.25f));
+                float steer=1-ramp(.28f,.74f,foot.phase);
+                if(dot(predicted-foot.origin,foot.destination-foot.origin)<0) steer*=.35f;
+                foot.destination+=limit(predicted-foot.destination,stepTime*2.2f*steer);
                 Vec turn=yaw(turnRate*(remaining+.45f*stepTimeSpan))*heading[index];
                 foot.endHeading=unit(foot.endHeading+limit(turn-foot.endHeading,stepTime*6.f*steer));
             }
@@ -235,6 +236,6 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
     float duration=swingTime(next);
     Vec destination=landing(next,duration);
     Vec origin=feet[next].position;
-    step(next,origin+limit(destination-origin,std::min(.422f*scale,duration*3.15f)),duration);
+    step(next,origin+limit(destination-origin,std::min(.46f*scale,duration*3.45f)),duration);
 }
 }

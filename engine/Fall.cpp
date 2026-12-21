@@ -1059,11 +1059,11 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     Vec heading=unit(doll.escape*(forward?1.f:-1.f),fighter.forward);
     auto easeTurn=[](float x) {return x<.18f?sq(x)/.36f:x-.09f;};
     float turn=t<.5f?easeTurn(t)/.82f:1-easeTurn(1-t)/.82f;
-    float angle=-pi*.5f+(forward?2.12f*pi:-1.30f*pi)*turn;
+    float angle=-pi*.5f+(forward?2.12f*pi:-1.58f*pi)*turn;
     float over=ramp(.02f,.94f,-std::cos(angle+.50f));
     float side=doll.rollSign;
     float scale=fighter.stats().height/1.8f;
-    if(!forward) angle-=.45f*ramp(.60f,.88f,t);
+    if(!forward) angle-=.22f*ramp(.58f,.88f,t);
     Basis path=facing(heading)*pitch(angle);
     const Pose base=pose;
     const Pose rest=t<.5f?doll.start:base;
@@ -1072,9 +1072,9 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     auto turnTo=[&](int bone,Basis goal) {
         return partialRotation(goal*rest.rotation[bone].inverse(),weight)*rest.rotation[bone];
     };
-    float open=forward?0.f:ramp(.66f,.95f,t),tucked=1-open;
-    float land=forward?0.f:ramp(.52f,.72f,t);
-    float reach=forward?0.f:ramp(.44f,.60f,t),squat=forward?0.f:ramp(.60f,.76f,t);
+    float open=forward?0.f:ramp(.56f,.88f,t),tucked=1-open;
+    float land=forward?0.f:ramp(.51f,.70f,t);
+    float reach=forward?0.f:ramp(.38f,.54f,t),squat=forward?0.f:ramp(.54f,.72f,t);
     float curl=mix(mix(.57f,1.15f,ramp(.08f,.42f,t)),.45f,ramp(.60f,.92f,t));
     Basis chest=path*pitch(.57f-.31f*open)*roll(side*(.18f+.87f*over))*yaw(-side*.28f*tucked);
     float lean=side*std::min(.40f,.18f+.87f*over),twist=side*.28f*tucked;
@@ -1082,7 +1082,8 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
     Vec shift{};
     for(int pass=forward?1:0;pass<2;pass++) {
     pose=base;
-    if(t<.5f) joint[Root].y=rest.at[Root].y;
+    if(!forward) joint[Root].y=mix(doll.start.at[Root].y,base.at[Root].y,ramp(.72f,.96f,t));
+    else if(t<.5f) joint[Root].y=rest.at[Root].y;
     joint[Root]+=shift;
     rotation[Root]=turnTo(Root,pelvis);
     rotation[Waist]=turnTo(Waist,forward?path*pitch(.26f-.13f*open)*roll(side*(.15f+.42f*over)):pelvis*pitch(.46f*curl)*roll(.5f*lean)*yaw(-.5f*twist));
@@ -1183,7 +1184,14 @@ static void shoulderRollPose(Pose &pose,const Fighter &fighter,const Rig &rig) {
         support=std::min(support,joint[ankle].y-soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
     }
     if(pass) support=std::min({support,handFloor(rig,pose,0),handFloor(rig,pose,1)});
-    float lift=std::max(.001f-support,.173f*scale-joint[Head].y)*ramp(0,.12f,weight);
+    // Ground the rolling shoulder/back onto the mat during the backward roll instead of floating on a 31cm head bubble.
+    float headFloor=(forward?.173f:.110f)*scale;
+    float groundedRoll=!forward?ramp(0,.12f,weight)*(1-ramp(.68f,.92f,t)):0.f;
+    float lift=std::max(.001f-support,headFloor-joint[Head].y)*ramp(0,.12f,weight);
+    if(groundedRoll>0&&support>.002f) {
+        float drop=std::min(support-.002f,std::max(0.f,joint[Head].y-headFloor));
+        lift-=drop*groundedRoll;
+    }
     if(!pass) {
         Vec planted{};
         for(int foot:{0,1}) planted+=flat(rest.at[Ankle+foot*sideStride]+remaining-tuckedAnkle[foot])*.5f;

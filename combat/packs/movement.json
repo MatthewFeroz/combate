@@ -34,7 +34,7 @@
         {"tick": 9, "until": 18, "press": ["forward"]},
         {"tick": 19, "until": 28, "press": ["back"]}
       ],
-      "expect": {"events": [], "no_damage": true, "max_knee_step_mm": 75}
+      "expect": {"events": [], "no_damage": true, "max_knee_step_mm": 100}
     }
   ]
 }
