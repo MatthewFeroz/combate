@@ -54,7 +54,7 @@ constexpr Action moves[] = {
     {Sasae,"Sasae",MotionPath::Turn,Grab,Left|Throw,.72f,14,3,26,.08f,0,13},
     {Clinch,"Clinch",MotionPath::Hold,Grab,Throw,.72f,10,4,19,.17f,0,7},
     {FootSweep,"Foot sweep",MotionPath::Hold,Grab,Right|Throw,.72f,11,3,23,.15f,0,8},
-    {ShoulderThrow,"Shoulder throw",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
+    {ShoulderThrow,"Osoto-gari",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
 };
 constexpr bool isGrab(Move action) {return moves[action].height==Grab;}
 constexpr bool pivotThrow(Move action) {return moves[action].path==MotionPath::Turn;}
@@ -346,7 +346,7 @@ struct Tie {
         if(move==Trip) return std::clamp(age*2-escapeFrames,0,escapeFrames);
         return 0;
     }
-    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?37:move==Sasae?sasaeFrames:holdFrames;}
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?32:move==Sasae?sasaeFrames:holdFrames;}
     float motionAge(float time) const {
         if(move==ShoulderThrow) return time*holdFrames/duration();
         if(time<=escapeFrames||move==Clinch||move==Sasae||duration()==holdFrames) return time;

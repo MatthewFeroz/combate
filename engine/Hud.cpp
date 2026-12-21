@@ -306,7 +306,7 @@ void readout(Canvas &ui,const Game &game) {
         std::string light=game.pad[owner]?"A / CROSS":key(owner,Low);
         if(choosing&&fight.player[owner].judoka()) {
             std::string jab=game.pad[owner]?"X":key(owner,Jab),cross=game.pad[owner]?"Y":key(owner,Cross);
-            rows.push_back({owner,{{jab,"SWEEP"},{cross,"SHOULDER"},{light,"KNEE"},{grab(owner),"TRIP"}}});
+            rows.push_back({owner,{{jab,"SWEEP"},{cross,"OSOTO-GARI"},{light,"KNEE"},{grab(owner),"TRIP"}}});
         } else if(choosing) rows.push_back({owner,{{light,"KNEE"},{grab(owner),"TRIP"}}});
         else head={caps(moves[fight.tie.move].name)};
         if(fight.tie.age<Tie::escapeFrames) rows.push_back({defender,{{grab(defender),"TAP TO BREAK"}}});

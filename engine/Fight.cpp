@@ -1379,17 +1379,17 @@ static void handleTie(Fight &fight) {
         other.doll.shoeSpeed[foot]=(other.doll.shoes[foot]-tie.priorShoes[foot])*ticksPerSecond;
         other.doll.handSpeed[foot]=(other.doll.hands[foot]-tie.priorWrists[foot])*ticksPerSecond;
     }
-    other.doll.landingDamage=(sweep?52.f:shoulder?78.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?52.f:shoulder?106.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
-    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.35f:1.36f);
+    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);
     for(int foot:{0,1}) {
         int ankle=Ankle+sideStride*foot;
         FootPlant &plant=owner.feet[foot];
         plant={};plant.position=flat(owner.pose.at[ankle]);
         plant.heading=unit(flat(owner.pose.rotation[ankle].z),owner.forward);
     }
-    owner.stun=sweep?11:shoulder?13:tie.move==Sasae?13:Tie::releaseStun;
+    owner.stun=sweep?11:shoulder?11:tie.move==Sasae?13:Tie::releaseStun;
     fight.tie={};
 }
 static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
