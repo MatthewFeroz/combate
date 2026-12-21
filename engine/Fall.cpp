@@ -1,6 +1,7 @@
 #include "Motion.hpp"
 #include "Contact.hpp"
 #include "Fitted.hpp"
+#include "Anatomy.hpp"
 
 namespace fl {
 namespace {
@@ -58,147 +59,10 @@ Vec floorHinge(Vec root,Vec end,Vec hinge,float floor) {
     return hinge.y>=floor?hinge:hingeAtHeight(root,end,hinge,floor);
 }
 }
-static constexpr float degrees=pi/180;
-static float turnAbout(Vec axis,Vec from,Vec to) {
-    from=from-axis*dot(from,axis);to=to-axis*dot(to,axis);
-    if(length2(from)<1.e-8f||length2(to)<1.e-8f) return 0;
-    return std::atan2(dot(axis,cross(from,to)),dot(from,to));
-}
-static float behindLimit(float raised) {return mix(58.f,43.f,ramp(35*degrees,58*degrees,raised))*degrees;}
-static float shoulderExcess(Basis chest,float hand,Vec upper,Vec fore) {
-    Vec local=chest.inverse()*upper;
-    float raised=std::acos(std::clamp(-local.y,-1.f,1.f));
-    float behind=std::asin(std::clamp(-local.z,-1.f,1.f)),across=std::asin(std::clamp(-local.x*hand,-1.f,1.f));
-    float excess=std::max(0.f,behind-behindLimit(raised))+std::max(0.f,across-48*degrees);
-    float flex=std::acos(std::clamp(dot(upper,fore),-1.f,1.f));
-    float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,fore)*hand;
-    return excess+(std::max(0.f,turn-78*degrees)+std::max(0.f,-turn-88*degrees))*ramp(10*degrees,25*degrees,flex);
-}
-static float palmTwist(float hand,Vec upper,Vec fore,Basis grip) {
-    Vec hinge=cross(fore,upper);
-    if(length2(hinge)<1.e-6f) return 0;
-    return turnAbout(fore,unit(hinge)*-hand,(align(grip.x,fore)*grip).y)*hand;
-}
-static void humanArm(Pose &pose,const Pose &previous,const Rig &rig,int side,float planted,float floor) {
-    int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
-    float hand=side?-1.f:1.f;
-    auto &joint=pose.at;
-    Basis chest=pose.rotation[Chest];
-    Vec socket=joint[shoulder];
-    float a=rig.span(shoulder,elbow),b=rig.span(elbow,wrist);
-    auto excess=[&](Vec bend,Vec end) {
-        Vec upper=unit(bend-socket),fore=unit(end-bend);
-        float total=shoulderExcess(chest,hand,upper,fore)+std::max(0.f,floor-bend.y)/a;
-        float lean=length(flat(fore)),bent=ramp(.14f,.34f,length(cross(fore,upper)));
-        if(planted>0&&lean>.1f) {
-            float twist=palmTwist(hand,upper,fore,jointFrame(flat(fore),-up));
-            total+=planted*bent*ramp(.1f,.3f,lean)*std::max(0.f,std::abs(twist)-83*degrees);
-        }
-        return total;
-    };
-    const float tolerance=.5f*degrees,stride=5*degrees;
-    float least=excess(joint[elbow],joint[wrist]);
-    if(least<=tolerance) return;
-    Vec axis=unit(joint[wrist]-socket),offset=joint[elbow]-socket;
-    auto swivel=[&](float angle){return socket+turnAround(axis,angle)*offset;};
-    Vec carried=chest*(previous.rotation[Chest].inverse()*(previous.at[elbow]-previous.at[shoulder]));
-    float best=0,chosen=0,score=1.e9f;
-    bool found=false;
-    for(float sign:{1.f,-1.f}) for(int step=1;step<=36;step++) {
-        float angle=sign*step*stride,value=excess(swivel(angle),joint[wrist]);
-        if(value<least) {least=value;best=angle;}
-        if(value>tolerance) continue;
-        float outside=angle-sign*stride,inside=angle;
-        for(int pass=0;pass<10;pass++) {
-            float middle=.5f*(outside+inside);
-            (excess(swivel(middle),joint[wrist])<=tolerance?inside:outside)=middle;
-        }
-        float cost=std::abs(inside)*a*.2f+length(swivel(inside)-socket-carried);
-        if(cost<score) {score=cost;chosen=inside;found=true;}
-        break;
-    }
-    if(found) {joint[elbow]=swivel(chosen);return;}
-    Vec fore=joint[wrist]-swivel(best);
-    Vec local=chest.inverse()*unit(swivel(best)-socket);
-    for(int pass=0;pass<2;pass++) {
-        float back=std::sin(behindLimit(std::acos(std::clamp(-local.y,-1.f,1.f))));
-        if(-local.z>back) {
-            Vec rest=unit(Vec{local.x,local.y,0},Vec{0,-1,0})*std::sqrt(1-sq(back));
-            local={rest.x,rest.y,-back};
-        }
-        float edge=std::sin(48*degrees);
-        if(-local.x*hand>edge) {
-            Vec rest=unit(Vec{0,local.y,local.z},Vec{0,-1,0})*std::sqrt(1-sq(edge));
-            local={-hand*edge,rest.y,rest.z};
-        }
-    }
-    Vec upper=chest*local,bend=socket+upper*a;
-    Vec lower=unit(fore);
-    float flex=std::acos(std::clamp(dot(upper,lower),-1.f,1.f));
-    if(flex>10*degrees) {
-        float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,lower)*hand;
-        float over=std::max(0.f,turn-78*degrees)-std::max(0.f,-turn-88*degrees);
-        lower=turnAround(upper,-over*hand)*lower;
-    }
-    Vec end=bend+lower*b;
-    float drop=joint[wrist].y-bend.y;
-    if((planted>.5f||joint[wrist].y<.12f)&&std::abs(drop)<b)
-        end=bend+unit(flat(lower),flat(chest.z))*std::sqrt(sq(b)-sq(drop))+up*drop;
-    joint[elbow]=bend;
-    joint[wrist]=end;
-}
-static void humanWrist(Pose &pose,const Rig &rig,int side,float planted) {
-    int elbow=Elbow+side,wrist=Wrist+side,index=side?1:0;
-    float hand=side?-1.f:1.f;
-    Vec upper=unit(pose.at[elbow]-pose.at[elbow-1]),fore=unit(pose.at[wrist]-pose.at[elbow]);
-    Vec hinge=cross(fore,upper);
-    Basis rest=jointFrame(rig.handAxis(side),rig.palm[index]);
-    Basis grip=pose.rotation[wrist]*rest;
-    float twistLimit=mix(pi,83*degrees,ramp(.14f,.34f,length(hinge)));
-    Vec medial=unit(hinge,grip.z)*-hand;
-    auto twistOf=[&](Basis frame){return turnAbout(fore,medial,(align(frame.x,fore)*frame).y)*hand;};
-    Vec level=flat(fore);
-    float lean=length(level);
-    if(planted>0&&lean>.05f) {
-        Vec straight=level/lean;
-        float window=std::asin(std::min(1.f,std::sin(24*degrees)/lean));
-        float start=turnAbout(up,straight,flat(grip.x));
-        auto over=[&](float angle){return std::abs(twistOf(turnAround(up,angle-start)*grip))-twistLimit;};
-        float angle=std::clamp(start,-window,window);
-        if(over(angle)>0) {
-            float nearest=angle,least=over(angle);
-            bool found=false;
-            for(int step=1;step<=24&&!found;step++) for(float sign:{1.f,-1.f}) {
-                float trial=angle+sign*step*window/12;
-                if(std::abs(trial)>window) continue;
-                float value=over(trial);
-                if(value<least) {least=value;nearest=trial;}
-                if(value>0) continue;
-                float outside=trial-sign*window/12,inside=trial;
-                for(int pass=0;pass<8;pass++) {
-                    float middle=.5f*(outside+inside);
-                    (over(middle)<=0?inside:outside)=middle;
-                }
-                nearest=inside;found=true;
-                break;
-            }
-            angle=nearest;
-        }
-        grip=turnAround(up,(angle-start)*planted)*grip;
-    }
-    Vec local=grip.inverse()*fore;
-    float twist=twistOf(grip),extension=std::atan2(local.y,local.x),deviation=std::asin(std::clamp(local.z,-1.f,1.f));
-    float turned=std::clamp(twist,-twistLimit,twistLimit);
-    float extended=std::clamp(extension,-78*degrees,mix(68.f,88.f,planted)*degrees);
-    float deviated=std::clamp(deviation,-25*degrees,25*degrees);
-    if(turned!=twist||extended!=extension||deviated!=deviation) {
-        Basis neutral=jointFrame(fore,turnAround(fore,turned*hand)*medial);
-        Vec fingers=neutral*Vec{std::cos(deviated)*std::cos(extended),-std::cos(deviated)*std::sin(extended),-std::sin(deviated)};
-        grip=align(fore,fingers)*neutral;
-    }
-    pose.rotation[wrist]=grip*rest.inverse();
-    pose.knuckles[index]=pose.rotation[wrist]*rig.handAxis(side);
-}
+using anatomy::degrees;
+using anatomy::turnAbout;
+using anatomy::humanArm;
+using anatomy::humanWrist;
 bool Fight::canPin(int index) const {
     const Fighter &owner=player[index],&down=player[1-index];
     return winner<0&&pin.owner<0&&tie.owner<0&&!owner.doll.active&&owner.move==Idle&&!owner.stun&&!owner.guardStun&&

@@ -1,6 +1,7 @@
 #include "Motion.hpp"
 #include "Contact.hpp"
 #include "Fitted.hpp"
+#include "Anatomy.hpp"
 
 namespace fl {
 Basis jointFrame(Vec axis,Vec secondary) {
@@ -378,6 +379,7 @@ void jointLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior
         armLimits(body,rig,pose,prior,start,side);
         legLimits(body,rig,pose,start,side);
     }
+    anatomy::enforce(body,rig,pose);
 }
 
 void rotateLimbs(Pose &pose,const Rig &rig) {
