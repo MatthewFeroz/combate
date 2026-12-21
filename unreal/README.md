@@ -68,7 +68,7 @@ Choose one or two players at the title. In a match, `1` selects training, `2` lo
 | Low / body kick | J / K | V / B | N / M |
 | Throw / escape | Y | R | U |
 
-At close range, press Throw to take a grip. The Grappler then picks a throw: forward for Osoto-gari, back for sasae, down for a foot sweep or up for an inside trip. The Striker clasps behind the head and picks Low for a knee or Jab for a hook. A direction pressed with Throw is remembered.
+At close range, press Throw to take a grip. The Grappler then picks a throw: Jab for the body drop, Cross for the hip throw, Low for sasae or Kick for Osoto-gari. The Striker clasps behind the head and picks Low for a knee or Jab for a hook. A direction pressed with Throw is remembered.
 
 Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. In shared training press `7`, then `S + R` for a sweep. P2 can hold `L` to brace, tap a sidestep near landing to roll, hold Duck to stay down or press left or right to rise faster. A standing fighter can kick a grounded opponent within reach. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 

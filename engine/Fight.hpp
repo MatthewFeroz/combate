@@ -29,7 +29,7 @@ struct Footwork {
     void read(uint16_t keys,float balance);
     void rejectBurst() {held=longHold; burst=0; firm=false;}
 };
-enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Sasae, Clinch, FootSweep, ShoulderThrow, MoveCount };
+enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Sasae, Clinch, FootSweep, ShoulderThrow, BodyDrop, HipThrow, MoveCount };
 enum Height { High, Mid, LowLine, Grab };
 enum class MotionPath { Rest, Straight, Cross, Hook, Swing, Thrust, Knee, Hold, Turn };
 struct Action {
@@ -59,7 +59,9 @@ constexpr Action moves[] = {
     {Sasae,"Sasae",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,13,Left,true},
     {Clinch,"Clinch",MotionPath::Hold,Grab,Throw,.72f,10,4,26,.08f,0,7},
     {FootSweep,"Foot sweep",MotionPath::Hold,Grab,Throw,.72f,0,0,0,0,0,8,Near,true},
-    {ShoulderThrow,"Osoto-gari",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Right,true}
+    {ShoulderThrow,"Osoto-gari",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Right,true},
+    {BodyDrop,"Body drop",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,10,Jab,true},
+    {HipThrow,"Hip throw",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
 };
 constexpr bool isGrab(Move action) {return moves[action].height==Grab;}
 constexpr bool pivotThrow(Move action) {return moves[action].path==MotionPath::Turn;}
@@ -341,7 +343,7 @@ struct Drop {
     int frame=0;
 };
 struct Tie {
-    static constexpr int escapeFrames=8,breakFrames=18,settleFrames=26,holdFrames=21,releaseStun=17,choiceFrames=46;
+    static constexpr int escapeFrames=8,breakFrames=18,settleFrames=26,holdFrames=21,releaseStun=17,choiceFrames=46,followFrames=19;
     static constexpr int blockFrame=17, sasaeFrames=30;
     static constexpr float gripRange=.80f,settled=.76f,lunge=.17f,chase=.30f;
     Move choice=Idle;
@@ -354,10 +356,10 @@ struct Tie {
         if(move==Trip) return std::clamp(age*2-escapeFrames,0,escapeFrames);
         return 0;
     }
-    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?37:move==Sasae?sasaeFrames:holdFrames;}
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?37:move==Sasae?sasaeFrames:move==BodyDrop?43:move==HipThrow?60:holdFrames;}
     float motionAge(float time) const {
         if(move==ShoulderThrow) return time*holdFrames/duration();
-        if(time<=escapeFrames||move==Clinch||move==Sasae||duration()==holdFrames) return time;
+        if(time<=escapeFrames||move==Clinch||move==Sasae||move==BodyDrop||move==HipThrow||duration()==holdFrames) return time;
         return escapeFrames+(time-escapeFrames)*(holdFrames-escapeFrames)/(duration()-escapeFrames);
     }
 };
@@ -390,6 +392,7 @@ struct Fight {
         return nullptr;
     }
     Tie tie;
+    Tie follow;
     int gripAge=0;
     Pin pin;
     float ribTravel(int index,const Pose &pose) const {

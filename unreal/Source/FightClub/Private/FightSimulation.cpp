@@ -20,6 +20,7 @@
 #include "Pose.cpp"
 #include "Ragdoll.cpp"
 #include "SupportMesh.cpp"
+#include "Throw.cpp"
 
 #if defined(__clang__)
 #pragma clang diagnostic pop

@@ -385,6 +385,7 @@ static float followThrough(float start,float end,float age,float slope) {
 }
 void placeClinch(Fight &fight,float age) {
     const Tie &tie=fight.tie;
+    if(keyedThrow(tie.move)) {placeThrow(fight,age);return;}
     Fighter &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
     Vec axis=tie.direction;
     float sign=owner.stats().lead;
