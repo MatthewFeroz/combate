@@ -48,8 +48,9 @@ def simulation_files():
     files.extend(UE / p for p in ('CombatDrill.h', 'CombatSession.h', 'ExchangeFormat.h'))
     files.extend(engine / (p + '.cpp') for p in ('Body', 'Contact', 'Deform', 'Fall', 'Fight', 'Footwork',
                                                  'Game', 'Impact', 'Motion', 'Pose', 'SupportMesh'))
-    files.extend(engine / (p + '.hpp') for p in ('Contact', 'Deform', 'Fight', 'Fitted', 'Game', 'Inspection',
-                                                 'JabContact', 'Keyboard', 'Math', 'Motion', 'Studio', 'Tuning'))
+    files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Deform', 'Fight', 'Fitted', 'Game',
+                                                 'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Studio',
+                                                 'Tuning'))
     files.append(engine / 'LegProfiles.inl')
     return files
 
