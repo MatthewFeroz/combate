@@ -395,7 +395,8 @@ inline void layLimb(Pose &pose,int root,float hingeFloor,float endFloor,float am
 }
 inline void restLimbs(const Fighter &fighter,const Rig &rig,Pose &pose) {
     const Doll &doll=fighter.doll;
-    float limp=fighter.vitality<=0&&doll.active?ramp(.2f,.6f,doll.ground):0.f;
+    float from=doll.thrownBy==Idle?.2f:.62f;
+    float limp=fighter.vitality<=0&&doll.active?ramp(from,from+.4f,doll.ground):0.f;
     limp*=1-ramp(.15f,.45f,std::abs(pose.rotation[Root].x.y));
     if(limp<=0) return;
     float scale=fighter.stats().height/1.8f;
