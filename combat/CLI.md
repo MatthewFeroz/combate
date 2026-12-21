@@ -258,3 +258,7 @@ This is a read-only recommendation. It rechecks the verified Linux artifacts aga
 ## Other machines and local runs
 
 Use `./combate scan` and `./combate test` for native runs where local computation is appropriate. For manually managed workers with identical checkouts, create `./combate plan .build/run --parts 2 --mirrors`, copy the plan to each worker, run `./combate work .build/run --part 1` and `--part 2` separately, then collect both part directories beside the plan and run `./combate merge .build/run`. A result belongs to one plan and source signature. A rerun checks each completed trial before reuse. A machine may compile its own C++20 binary. Keep scan results separate from exact captures and compare numeric playback across platforms before assuming bitwise identity.
+
+## Motion tracks
+
+`./combate track CLIP.bvh NEW_DIR --reference NEUTRAL.bvh --end 5 --all-angles` fits a mocap clip to both fighters at 60 Hz and saves one capture per fighter and slot, the per-tick measurements, `summary.json` and a CPU preview of the first capture. The fighter plays the clip beside an idle opponent. Nothing in the clip can hit, block or be interrupted yet. `--reference` is a clip whose first frame stands upright. The joint names are those of NVIDIA's SOMA skeleton.

@@ -20,6 +20,7 @@ Play and capture
 Measure and review
   drills          List native drills, durations and families. Add --json for agents.
   render          Render a .cmb or prepare a private Linux worker kit without Unreal.
+  track           Play a BVH clip on both fighters as measured captures with a CPU preview.
   verify-move     Check a move in memory. Add --record DIR for a CPU player and sheet.
   review          Verify and render moves in parallel. Add --boat to prefer private Linux workers.
   inspect-server  Manage a resident headless Unreal inspect worker (<1s fitted checks).
@@ -189,7 +190,7 @@ def main():
     if action == 'render':
         import preview
         return preview.main()
-    if action in ('triage', 'compare', 'workspace'):
+    if action in ('triage', 'compare', 'workspace', 'track'):
         return __import__(action).main()
     if action == 'movement':
         return python_script('unreal/movement.py', *sys.argv[1:])
