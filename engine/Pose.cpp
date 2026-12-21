@@ -1362,9 +1362,10 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         } else if(tie.move==ShoulderThrow) {
             float stepIn=ramp(0,10,heldAge),swing=ramp(3.5f,11.5f,heldAge)*(1-ramp(11.5f,16,heldAge));
             float reap=ramp(10.5f,21,heldAge);
-            float descent=std::max(0.f,heldAge-14.f)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
-            tilt+=owner?.09f*stepIn+1.10f*reap:-.16f*stepIn-1.30f*reap;
-            dip+=owner?.045f*stepIn+.085f*reap:.02f*stepIn-.05f*reap*(1-reap)+.5f*gravity*sq(descent)/scale;
+            float drop=ramp(11.5f,21,heldAge);
+            float descent=std::max(0.f,heldAge-12.5f)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
+            tilt+=owner?.09f*stepIn+1.16f*reap:-.16f*stepIn-1.40f*reap;
+            dip+=owner?.045f*stepIn+.14f*reap:.02f*stepIn+.18f*drop*drop+.55f*gravity*sq(descent)/scale;
             if(owner) twist+=sign*(.20f*swing-.34f*reap);
             else twist-=sign*.14f*reap;
         } else if(tie.move==Trip) {

@@ -425,10 +425,10 @@ void placeClinch(Fight &fight,float age) {
     } else {
         float stepIn=ramp(0,10,age);
         float reap=followThrough(10.5f,21,age,.64f);
-        owner.pos=mix(tie.origin[tie.owner],tie.anchor-axis*.02f+across*.31f,stepIn)+axis*(.16f*reap);
-        other.pos=mix(tie.origin[1-tie.owner],tie.anchor+axis*.28f-across*.14f,engage)+(axis*.62f-across*.09f)*reap;
+        owner.pos=mix(tie.origin[tie.owner],tie.anchor+axis*.04f+across*.31f,stepIn)+axis*(.22f*reap);
+        other.pos=mix(tie.origin[1-tie.owner],tie.anchor+axis*.28f-across*.14f,engage)+(axis*.22f-across*.06f)*reap;
         owner.forward=yaw(sign*(.18f*stepIn-.32f*reap))*tie.heading[tie.owner];
-        other.forward=yaw(sign*(.10f*stepIn-.20f*reap))*tie.heading[1-tie.owner];
+        other.forward=yaw(sign*(.10f*stepIn-.18f*reap))*tie.heading[1-tie.owner];
     }
     float carry=age*sq(1-sat(age/9.f))/ticksPerSecond;
     for(int index:{0,1}) fight.player[index].pos+=tie.entryVelocity[index]*carry;
@@ -594,9 +594,9 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             float load=ramp(0,10,age);
             float reap=followThrough(outer?10.5f:12.f,21,age,.58f);
             Vec braced=tie.anchor+axis*(outer?.27f:.41f)-side*(outer?.05f:.27f)+up*ground;
-            Vec swept=other.pos-axis*(outer?.70f:.54f)-side*(outer?.02f:.26f)+up*(ground+(outer?.94f:.72f));
+            Vec swept=other.pos-axis*(outer?.56f:.42f)-side*(outer?.02f:.24f)+up*(ground+(outer?.76f:.56f));
             Vec baseFoot=mix(start,braced,load);
-            feet[foot]=mix(baseFoot,swept,reap)+(up*.09f-axis*.10f)*std::sin(pi*reap);
+            feet[foot]=mix(baseFoot,swept,reap)+(up*.08f-axis*.08f)*std::sin(pi*reap);
             pose.rotation[ankle]=blendBasis(pose.rotation[ankle],facing(-axis)*pitch(.68f),reap);
         }
         feet[foot].y=std::max(feet[foot].y,soleHeight(pose.rotation[ankle],fight.rigs[fight.player[index].id],foot,pose.forefoot[foot]));

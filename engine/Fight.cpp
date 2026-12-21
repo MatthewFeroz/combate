@@ -1372,14 +1372,19 @@ static void handleTie(Fight &fight) {
         fight.gripAge=0;
     }
     Vec velocity=(other.pose.at[Root]-tie.priorRoot)*ticksPerSecond;
+    if(shoulder) velocity=flat(velocity)*.32f+up*std::min(-3.4f,velocity.y);
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
     for(int foot:{0,1}) {
         other.doll.shoeSpeed[foot]=(other.doll.shoes[foot]-tie.priorShoes[foot])*ticksPerSecond;
         other.doll.handSpeed[foot]=(other.doll.hands[foot]-tie.priorWrists[foot])*ticksPerSecond;
+        if(shoulder) {
+            other.doll.shoeSpeed[foot]=flat(other.doll.shoeSpeed[foot])*.35f+up*other.doll.shoeSpeed[foot].y;
+            other.doll.handSpeed[foot]=flat(other.doll.handSpeed[foot])*.35f+up*other.doll.handSpeed[foot].y;
+        }
     }
-    other.doll.landingDamage=(sweep?52.f:shoulder?106.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?52.f:shoulder?86.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);
