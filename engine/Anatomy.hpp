@@ -44,6 +44,11 @@ inline float turnAbout(Vec axis,Vec from,Vec to) {
     return std::atan2(dot(axis,cross(from,to)),dot(from,to));
 }
 inline float armBehindLimit(float raised) {return mix(armBehindLow,armBehindRaised,ramp(35*degrees,58*degrees,raised));}
+inline float hipTurn(Basis pelvis,float hand,Vec thigh,Vec shin,float &defined) {
+    Vec front=cross(thigh,pelvis.x);
+    defined=ramp(.15f,.35f,length(front));
+    return defined>0?turnAbout(thigh,-front,shin)*hand:0.f;
+}
 inline float hipRaiseLimit(float forward,float outward) {
     float size=sq(forward)+sq(outward);
     if(size<1.e-8f) return hipFlexion;
@@ -111,7 +116,8 @@ inline Angles measure(const Fighter &fighter,const Rig &rig,const Pose &pose) {
         float knee=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
         set(at(KneeBend),knee,0,kneeFlexion);
         if(knee>turnDefined) {
-            set(at(HipTurn),turnAbout(thigh,-(align(-pelvis.y,thigh)*pelvis.z),shin)*hand,-hipOutward,hipInward);
+            float defined,turn=hipTurn(pelvis,hand,thigh,shin,defined);
+            if(defined>=1) set(at(HipTurn),turn,-hipOutward,hipInward);
             Vec toe=pose.rotation[Ankle+s]*ballPivot(fighter.id);
             set(at(ToeTurn),turnAbout(shin,thigh,toe)*hand,-toeIn,toeOut);
         }
@@ -304,9 +310,9 @@ inline float legExcess(Basis pelvis,float hand,Vec thigh,Vec shin) {
     Vec leg=pelvis.inverse()*thigh;
     float raise=std::acos(std::clamp(-leg.y,-1.f,1.f));
     float knee=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
-    float turn=turnAbout(thigh,-(align(-pelvis.y,thigh)*pelvis.z),shin)*hand;
+    float defined,turn=hipTurn(pelvis,hand,thigh,shin,defined);
     return std::max(0.f,raise-hipRaiseLimit(leg.z,leg.x*hand)+margin)+
-        (std::max(0.f,turn-hipInward+margin)+std::max(0.f,-turn-hipOutward+margin))*ramp(10*degrees,turnDefined,knee);
+        (std::max(0.f,turn-hipInward+margin)+std::max(0.f,-turn-hipOutward+margin))*ramp(10*degrees,turnDefined,knee)*defined;
 }
 inline void holdLeg(const Rig &rig,Pose &pose,int side) {
     int hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
@@ -321,22 +327,24 @@ inline void holdLeg(const Rig &rig,Pose &pose,int side) {
     if(least<=solved||length2(end-socket)<1.e-6f) return;
     Vec axis=unit(end-socket),offset=bend-socket;
     auto swivel=[&](float angle) {return socket+turnAround(axis,angle)*offset;};
-    const float stride=4*degrees,reluctance=.15f;
+    const float stride=4*degrees,reluctance=.5f;
     float chosen=0;
-    for(int step=1;step<=45;step++) for(float sign:{1.f,-1.f}) {
+    bool held=false;
+    for(int step=1;step<=45&&reluctance*step*stride<least;step++) for(float sign:{1.f,-1.f}) {
         float angle=sign*step*stride,value=excess(swivel(angle));
-        if(value<=solved) {
-            float outside=angle-sign*stride;
-            for(int pass=0;pass<10;pass++) {
-                float middle=.5f*(outside+angle);
-                (excess(swivel(middle))<=solved?angle:outside)=middle;
-            }
-            setLimb(pose,hip,socket,swivel(angle),end);
-            return;
-        }
-        if(value+reluctance*std::abs(angle)<least) {least=value+reluctance*std::abs(angle);chosen=angle;}
+        float cost=std::max(0.f,value-solved)+reluctance*std::abs(angle);
+        if(cost<least) {least=cost;chosen=angle;held=value<=solved;}
     }
     if(chosen==0) return;
+    if(held) {
+        float outside=chosen-std::copysign(stride,chosen),angle=chosen;
+        for(int pass=0;pass<10;pass++) {
+            float middle=.5f*(outside+angle);
+            (excess(swivel(middle))<=solved?angle:outside)=middle;
+        }
+        setLimb(pose,hip,socket,swivel(angle),end);
+        return;
+    }
     float low=chosen-stride,high=chosen+stride;
     auto cost=[&](float angle) {return excess(swivel(angle))+reluctance*std::abs(angle);};
     for(int pass=0;pass<12;pass++) {
