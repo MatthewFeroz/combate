@@ -23,6 +23,8 @@ constexpr int parents[BoneCount]={-1,Root,Waist,Chest,Neck,Chest,Shoulder,Elbow,
 constexpr float shares[BoneCount]={.1117f,.1633f,.1596f,.0140f,.0554f,.0271f,.0162f,.0061f,.1416f,.0433f,.0137f,.0271f,.0162f,.0061f,.1416f,.0433f,.0137f};
 constexpr float strength[Ankle+1]={0,340,300,45,35,70,45,10,300,240,130};
 constexpr float tissue[Ankle+1]={0,55,50,9,7,2.5f,1.5f,.6f,16,6,7};
+constexpr float clothing[Ankle+1]={.019f,.019f,.019f,.008f,.009f,.018f,.022f,0,.020f,.010f,0};
+constexpr float fleshBend=115*degrees,flesh=90,restingElbow=10*degrees;
 constexpr float damping[Ankle+1]={0,9,8,1.6f,1.2f,1.6f,.8f,.12f,3.5f,2.2f,.7f};
 
 int kind(int bone) {return bone>=RShoulder?bone-sideStride:bone;}
@@ -179,7 +181,7 @@ Build assemble(const Rig &rig,int id) {
             Vec direction=unit(Vec{float(x),float(y),float(z)}),best;
             float farthest=-1e9f;
             for(Vec point:cloud[bone]) if(dot(point,direction)>farthest) {farthest=dot(point,direction);best=point;}
-            best=best-build.center[bone];
+            best=best+direction*(clothing[kind(bone)]*scale)-build.center[bone];
             bool known=false;
             for(Vec point:hull) known|=length2(point-best)<sq(.008f);
             if(known) continue;
@@ -286,13 +288,20 @@ Basis hold(int bone,Basis local) {
         float turn=std::atan2(toe.x,toe.z)*hand,held=std::clamp(turn,-anatomy::toeIn,anatomy::toeOut);
         return held==turn?foot:yaw((held-turn)*hand)*foot;
     }
-    case Wrist:
-        return box(anatomy::wristSide,anatomy::wristSide,anatomy::wristExtension,anatomy::wristFlexion,-anatomy::forearmTwist,anatomy::forearmTwist);
+    case Wrist: {
+        Vec fore=local.inverse()*up,ahead=align(local.y,up)*local.z;
+        float flexed=std::atan2(-fore.x*hand,fore.y),side=std::asin(std::clamp(fore.z,-1.f,1.f)),twist=std::atan2(ahead.x,ahead.z);
+        float f=std::clamp(flexed,-anatomy::wristExtension,anatomy::wristFlexion),s=std::clamp(side,-anatomy::wristSide,anatomy::wristSide);
+        float t=std::clamp(twist,-anatomy::forearmTwist,anatomy::forearmTwist);
+        if(f==flexed&&s==side&&t==twist) return local;
+        Vec held{-std::cos(s)*std::sin(f)*hand,std::cos(s)*std::cos(f),std::sin(s)};
+        return yaw(t-twist)*local*align(held,fore);
+    }
     case Knee: case Elbow: {
         float bend=std::atan2(local.y.z,local.y.y);
         float full=type==Knee?anatomy::kneeFlexion:-anatomy::elbowFlexion;
-        float middle=.5f*full,offset=std::remainder(bend-middle,2*pi);
-        return pitch(middle+std::clamp(offset,-std::abs(middle),std::abs(middle)));
+        float least=type==Elbow?-restingElbow:0,middle=.5f*(full+least),room=.5f*std::abs(full-least);
+        return pitch(middle+std::clamp(std::remainder(bend-middle,2*pi),-room,room));
     }
     case Hip: {
         Vec along=-local.y;
@@ -495,7 +504,7 @@ struct Solver {
                 pair(Elbow+side,trunk);pair(Wrist+side,trunk);
                 if(trunk!=Chest) pair(Shoulder+side,trunk);
             }
-            for(int leg:{0,sideStride}) {pair(Elbow+side,Hip+leg);pair(Wrist+side,Hip+leg);pair(Knee+leg,Shoulder+side);}
+            for(int leg:{0,sideStride}) {pair(Wrist+side,Ankle+leg);pair(Elbow+side,Hip+leg);pair(Wrist+side,Hip+leg);pair(Knee+leg,Shoulder+side);}
             pair(Wrist+side,Head);pair(Elbow+side,Head);
         }
         pair(Elbow,RElbow);pair(Wrist,RElbow);pair(RWrist,Elbow);
@@ -528,6 +537,11 @@ struct Solver {
         }
         for(int bone=1;bone<BoneCount;bone++)
             rotate(bone,toward(bone,relaxed(bone)),1/(tissue[kind(bone)]*(model.mass[Root]/8.f)*sq(interval)));
+        for(int bone:{Knee,RKnee}) {
+            Basis local=frame[parents[bone]].inverse()*frame[bone];
+            float bend=std::atan2(local.y.z,local.y.y);
+            if(bend>fleshBend) rotate(bone,toward(bone,pitch(fleshBend)),1/(flesh*(model.mass[Root]/8.f)*sq(interval)));
+        }
         for(int pass=0;pass<2;pass++) {
             for(int bone=1;bone<BoneCount;bone++) {
                 attach(bone);

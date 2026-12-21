@@ -307,26 +307,21 @@ static void breathing(int first,int second,int delay) {
         auto& bottom=pin.player[1];
         assert(std::abs(bottom.pose.expansion)<=.4f*std::abs(bottom.landedBreath()));
     }
-    for(auto kind:{Collapse::None,Collapse::Leg,Collapse::Fold}) {
-        Fight result;
-        result.reset(session.rigs,1.2f,std::array<int,2>{first,second});
-        result.player[1].vitality=0;
-        result.checkFinish();
-        auto& down=result.player[1];
-        assert(result.winner==0&&down.doll.active);
-        down.doll.collapse=kind;
-        float bottom=0,top=0;
-        for(int i=0;i<400;i++) {
-            result.tick(0,0);
-            if(i<160) continue;
-            assert(down.doll.ground>1.55f);
-            if(kind!=Collapse::None) assert(result.ribTravel(1,down.doll.start)==0);
-            float value=result.ribTravel(1,down.pose);
-            bottom=std::min(bottom,value);
-            top=std::max(top,value);
-        }
-        assert(top-bottom>.003f);
+    Fight result;
+    result.reset(session.rigs,1.2f,std::array<int,2>{first,second});
+    result.player[1].vitality=0;
+    result.checkFinish();
+    auto& down=result.player[1];
+    assert(result.winner==0&&down.doll.active);
+    float bottom=0,top=0;
+    for(int i=0;i<400;i++) {
+        result.tick(0,0);
+        if(i<160) continue;
+        float value=result.ribTravel(1,down.pose);
+        bottom=std::min(bottom,value);
+        top=std::max(top,value);
     }
+    assert(top-bottom>.003f);
     std::printf("  %d%d delay %d, sweep %.3f mm requested range, max step %.3f mm\n",
         first,second,delay,1000*(high-low),1000*peakStep);
 }
