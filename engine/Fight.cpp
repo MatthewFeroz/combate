@@ -910,6 +910,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
         bool exposed=intercept&&part%2==0&&exposedKick;
         if(intercept) {
             if(!lowSweep&&!exposed&&(!cover||first==2||target.duck>.5f)) continue;
+            if(lowSweep&&shield==target.leadSide()) continue;
         } else if(first==2?part<2:first==1?!lowSweep&&part>1:part!=0) continue;
         int line=lowSweep&&!intercept&&part>=2?2:first;
         if(lowSweep&&intercept) line=1;
@@ -1019,6 +1020,30 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
         earliest.shoe=surface.shoe;
     }
     return earliest;
+}
+
+static void knockFrame(Fight &fight,const Pose (&old)[2],int index) {
+    Fighter &source=fight.player[index],&target=fight.player[1-index];
+    bool swinging=source.phase()==Live||(source.phase()==Windup&&source.stateAge>=source.start(source.move)*.54f);
+    if(!source.downKick()||!target.doll.active||source.connected||!swinging) return;
+    int arm=target.leadSide(),rear=sideStride-source.leadSide();
+    Contact touch;
+    for(int part:{arm?8:6,arm?9:7}) {
+        Contact next=sweepLow(source,fight.rigs[source.id],old[index],target,fight.rigs[target.id],old[1-index],part);
+        if(next.fraction<touch.fraction) touch=next;
+    }
+    if(touch.fraction>1) return;
+    Vec knee=source.pose.at[Knee+rear],ankle=source.pose.at[Ankle+rear];
+    float along=sat(dot(touch.point-knee,ankle-knee)/std::max(.0001f,length2(ankle-knee)));
+    Vec shin=mix(knee-old[index].at[Knee+rear],ankle-old[index].at[Ankle+rear],along)/stepTime;
+    shin.y=std::max(shin.y,0.f);
+    Vec line=unit(shin,source.forward);
+    float speed=dot(shin,line),gain=speed-dot(target.doll.frameKnockSpeed,line);
+    if(gain<=0) return;
+    target.doll.frameKnockSpeed+=line*gain;
+    float given=target.stats().kg*.02f*gain;
+    source.movePower*=1-std::min(.5f,given/(source.stats().kg*moves[source.move].mass*std::max(1.f,speed)));
+    target.body.load(sideSite(LHand,arm),given*injuryScale);
 }
 
 void Fight::report(Impact impact) {
@@ -1599,6 +1624,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             jointLimits(body,rigs[body.id],body.pose,old[index],initial[index]);
         }
         if (winner>=0||tie.owner>=0||freeze) continue;
+        for(int index:{0,1}) knockFrame(*this,old,index);
         Impact impacts[2]={testContact(*this,0,old,slice,crossMotion[0]),testContact(*this,1,old,slice,crossMotion[1])};
         for(int index:{0,1}) player[index].gripLackedSupport|=impacts[index].unsupported;
         Contact clash=sweepClash(*this,old);

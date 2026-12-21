@@ -198,6 +198,7 @@ struct Doll {
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
     Vec deflection[2],deflectionSpeed[2];
+    Vec frameKnock,frameKnockSpeed;
     unsigned landed=0;
     bool active=false,pinUsed=false;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;

@@ -767,6 +767,8 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
     float scale=fighter.stats().height/1.8f;
     float buckle=ramp(.04f,.43f,doll.timer);
     float settle=ramp(-.01f,.47f,doll.ground);
+    doll.frameKnockSpeed-=(doll.frameKnock*300.f+doll.frameKnockSpeed*28.f)*stepTime;
+    doll.frameKnock+=doll.frameKnockSpeed*stepTime;
     for(int foot:{0,1}) {
         Vec &offset=doll.deflection[foot],&v=doll.deflectionSpeed[foot];
         v-=(offset*525.f+v*33.f)*stepTime;
@@ -1425,6 +1427,11 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const
             float free=ramp(.22f,.52f,ground);
             if(rolling) free*=1-ramp(.01f,.13f,std::abs(rollPhase));
             handPoint=mix(goal,handPoint,free);
+        }
+        if(lead) {
+            Vec knocked=handPoint+doll.frameKnock-joint[shoulder];
+            float reach=(rig.span(shoulder,elbow)+rig.span(elbow,wrist))*.97f;
+            handPoint=joint[shoulder]+limit(knocked,std::max(reach,length(handPoint-joint[shoulder])));
         }
         if(lead&&other.downKick()&&other.connected&&ground>0) {
             int side=sideStride-other.leadSide();

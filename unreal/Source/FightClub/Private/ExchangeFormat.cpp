@@ -67,6 +67,7 @@ struct ExchangeCodec {
             fields(d.riseTap,d.tapWindow);
             valid&=(d.riseTap==0||d.riseTap==Left||d.riseTap==Right)&&d.tapWindow>=0&&d.tapWindow<=10;
         }
+        if(format>=8) fields(d.frameKnock,d.frameKnockSpeed);
         valid&=d.weakSide==0||d.weakSide==sideStride;
     }
     void field(Fighter& f) {
