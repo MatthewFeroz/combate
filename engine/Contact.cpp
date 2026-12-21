@@ -86,13 +86,6 @@ bool secureGrip(const Fight &fight,int index,Vec &point,bool &unsupported) {
     const auto &fighter=fight.player[index],&other=fight.player[1-index];
     const auto &rig=fight.rigs[fighter.id];
     Pose pose=fight.displayPose(index);
-    Vec base=other.pos+other.velocity*(4.f/ticksPerSecond);
-    float leg=rig.span(Hip,Knee)+rig.span(Knee,Ankle);
-    bool supported=false;
-    for(int foot:{0,1}) {
-        Vec reach=flat(base-pose.at[Ankle+foot*sideStride]);
-        if(fighter.feet[foot].grounded()&&length2(reach)<=sq(leg*.78f)) supported=true;
-    }
     unsupported=false;
     auto zones=gripClothing(other,fight.displayPose(1-index));
     Vec contactSum{};
@@ -111,10 +104,6 @@ bool secureGrip(const Fight &fight,int index,Vec &point,bool &unsupported) {
         }
     }
     if(!samples) return false;
-    if(!supported) {
-        unsupported=true;
-        return false;
-    }
     point=contactSum/float(samples);
     return true;
 }

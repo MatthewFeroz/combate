@@ -335,7 +335,7 @@ void readout(Canvas &ui,const Game &game) {
         if(!fighter.doll.canRoll()&&!rows.empty()) clock=1-fighter.doll.ground/Doll::rearPlant;
     } else if(isGrab(hit.move)&&hit.result==Miss) {
         if(!game.training()&&game.reaction()>32) return;
-        head={caps(moves[hit.move].name),hit.unsupported?"NO STABLE FOOTING":"NO GRIP"};
+        head={caps(moves[hit.move].name),"NO GRIP"};
     } else if(!game.training()) {
         if(game.reaction()>32||!isGrab(hit.move)) return;
         if(hit.result==Broken) {
