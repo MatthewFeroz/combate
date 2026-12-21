@@ -42,7 +42,7 @@ flowchart TD
 | **Foot sweep** | `Fwd + Grab` | 11F | **25–30** | Fast ground entry (Stomp / Ground Kick / Pin) |
 | **Inside trip** | `Clinch -> Grab` | 11F | **28–34** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** | `Back + Grab` | 14F | **34–42** | Throws past your hip into immediate ground follow-up |
-| **Osoto-gari** *(Grappler)* | `Down + Grab` (standing) or `Clinch -> Cross` | Clean 32F reap | **47** | Goh-inspired major outer leg reap slam; opens Stomp or Pin |
+| **Osoto-gari** *(Grappler)* | `Down + Grab` (standing) or `Clinch -> Cross` | Clean 37F reap | **49** | Goh-inspired major outer leg reap slam; opens Stomp or Pin |
 | **Grounded Stomp** | `Kick` or `Low` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
 | **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |

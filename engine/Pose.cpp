@@ -615,16 +615,24 @@ void Fight::shoulderGrip(const Pose (&previous)[2],float age) {
         limitWrist(pose,previous[index],rig,side);
         pose.grip[hand]=mix(pose.grip[hand],index==tie.owner?.72f:.22f*(1-open),engage);
     };
-    // Pull opponent's near sleeve/arm cleanly outside thrower's hip
-    Vec oppSleeve=base.at[Chest]+sideAxis*(.28f+.09f*reap)-up*(.04f+.28f*reap)+tie.direction*(.26f+.08f*reap);
-    Vec oppPole=sideAxis*.82f-up*.42f-tie.direction*.30f;
+    int farArm=sideStride-nearArm;
+    float release=ramp(14.f,20.f,age);
+    // Opponent's near arm pulled cleanly outside thrower's lead hip
+    Vec oppSleeve=base.at[Chest]+sideAxis*(.36f+.08f*reap)-up*(.04f+.22f*reap)+tie.direction*(.22f+.08f*reap);
+    Vec oppPole=sideAxis*.95f-up*.35f+tie.direction*.25f;
     place(1-tie.owner,nearArm,oppSleeve,oppPole,0,-sideAxis);
+    // Opponent's far arm stays cleanly outside their own far shoulder, then opens into breakfall
+    Vec farSocket=receiver.at[Shoulder+farArm];
+    Vec frameHand=mix(farSocket+oppChest.z*.32f-sideAxis*.12f-up*.04f,
+        farSocket+oppChest.z*.24f-sideAxis*.36f-up*.08f,open);
+    Vec framePole=-sideAxis*.95f-up*.35f+oppChest.z*.40f;
+    place(1-tie.owner,farArm,frameHand,framePole,0,sideAxis);
     // Thrower's lead hand grips opponent's sleeve/wrist on the outside
-    Vec sleeveGrip=receiver.at[Wrist+nearArm]-unit(receiver.at[Wrist+nearArm]-receiver.at[Elbow+nearArm])*.045f+sideAxis*.060f;
-    place(tie.owner,lead,sleeveGrip,sideAxis*.78f-up*.65f-chest.z*.25f,length(rigs[owner.id].handAxis(lead)),-sideAxis);
-    // Thrower's rear hand grips opponent's upper chest/collar and drives them backward & down
-    Vec collar=receiver.at[Chest]+oppChest.z*.18f+oppChest.y*.06f-sideAxis*.04f;
-    place(tie.owner,rear,collar,-sideAxis*.55f-up*.78f+chest.z*.38f,length(rigs[owner.id].handAxis(rear)),-oppChest.z);
+    Vec sleeveGrip=receiver.at[Wrist+nearArm]-unit(receiver.at[Wrist+nearArm]-receiver.at[Elbow+nearArm])*.045f+sideAxis*.070f;
+    place(tie.owner,lead,sleeveGrip,sideAxis*.90f-up*.55f-chest.z*.25f,length(rigs[owner.id].handAxis(lead)),-sideAxis);
+    // Thrower's rear hand grips opponent's near-side collar with elbow clear outside the torso
+    Vec collar=receiver.at[Chest]+oppChest.z*(.27f+.10f*release)+oppChest.y*(.11f+.08f*release)+sideAxis*.18f;
+    place(tie.owner,rear,collar,sideAxis*.32f-up*.30f-tie.direction*.78f,length(rigs[owner.id].handAxis(rear)),-oppChest.z);
 }
 static bool outsideTie(const Fighter &fighter,const Fighter &other,int side) {
     bool posted=other.fromClinch&&other.move==ShortKnee;
@@ -1360,13 +1368,13 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             twist+=(owner?-.51f:.34f)*heave;
             dip+=owner?.032f*heave-.081f*load:.11f*heave+.18f*sq(sat((heldAge-9)/12))-.069f*load*(1-ramp(14,19,heldAge));
         } else if(tie.move==ShoulderThrow) {
-            float stepIn=ramp(0,10,heldAge),swing=ramp(3.5f,11.5f,heldAge)*(1-ramp(11.5f,16,heldAge));
-            float reap=ramp(10.5f,21,heldAge);
-            float drop=ramp(11.5f,21,heldAge);
-            float descent=std::max(0.f,heldAge-12.5f)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
-            tilt+=owner?.09f*stepIn+1.16f*reap:-.16f*stepIn-1.40f*reap;
-            dip+=owner?.045f*stepIn+.14f*reap:.02f*stepIn+.18f*drop*drop+.55f*gravity*sq(descent)/scale;
-            if(owner) twist+=sign*(.20f*swing-.34f*reap);
+            float stepIn=ramp(0,8.0f,heldAge),swing=ramp(6.5f,13.0f,heldAge)*(1-ramp(13.0f,17.0f,heldAge));
+            float reap=ramp(12.5f,21,heldAge);
+            float drop=ramp(13.0f,21,heldAge);
+            float descent=std::max(0.f,heldAge-13.5f)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
+            tilt+=owner?.08f*stepIn+1.12f*reap:-.16f*stepIn-1.40f*reap;
+            dip+=owner?.045f*stepIn+.13f*reap:.02f*stepIn+.18f*drop*drop+.55f*gravity*sq(descent)/scale;
+            if(owner) twist+=sign*(.18f*swing-.32f*reap);
             else twist-=sign*.14f*reap;
         } else if(tie.move==Trip) {
             tilt+=owner?.19f*heave:-.12f*clinch-.70f*heave;
