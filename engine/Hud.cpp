@@ -311,6 +311,8 @@ void readout(Canvas &ui,const Game &game) {
             rows.push_back({owner,{{jab,"SWEEP"},{cross,"OSOTO-GARI"},{light,"KNEE"},{grab(owner),"TRIP"}}});
         } else if(choosing) rows.push_back({owner,{{light,"KNEE"},{grab(owner),"TRIP"}}});
         else head={caps(moves[fight.tie.move].name)};
+        if(fight.tie.move==FootSweep&&fight.tie.age<Tie::escapeFrames&&fight.player[owner].judoka())
+            rows.push_back({owner,{{game.pad[owner]?"Y":key(owner,Cross),"OSOTO-GARI"}}});
         if(fight.tie.age<Tie::escapeFrames) rows.push_back({defender,{{grab(defender),"TAP TO BREAK"}}});
         else if(choosing) rows.push_back({defender,{{"","GUARD KNEE"},{grab(defender),"BREAKS THROWS"}}});
         else rows.push_back({defender,{{guard(defender),"HOLD TO BRACE"}}});
@@ -333,9 +335,10 @@ void readout(Canvas &ui,const Game &game) {
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);
         bool stompRange=length2(flat(fighter.pos-fight.player[owner].pos))<sq(1.25f);
         const char *kickLabel=stompRange?"STOMP":"KICK";
-        if(fight.canPin(owner)) rows.push_back({owner,{{kick,kickLabel},{grab(owner),"PIN"}}});
+        std::string low=game.pad[owner]?"A / CROSS":key(owner,Low);
+        if(fight.canPin(owner)) rows.push_back({owner,{{kick,kickLabel},{low,"LOW KICK"},{grab(owner),"PIN"}}});
         else if(fight.player[owner].move==Idle&&!fight.player[owner].stun&&!fight.player[owner].guardStun)
-            rows.push_back({owner,{{kick,kickLabel}}});
+            rows.push_back({owner,{{kick,kickLabel},{low,"LOW KICK"}}});
         if(!fighter.doll.canRoll()&&!rows.empty()) clock=1-fighter.doll.ground/Doll::rearPlant;
     } else if(isGrab(hit.move)&&hit.result==Miss) {
         if(!game.training()&&game.reaction()>32) return;
@@ -784,7 +787,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     }
     ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+368,14,bone);
     ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+387,14,ash);
-    ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+406,14,ash);
+    ui.label(text("%s   /   Throw + cross for Osoto-gari. Jab sweeps.",hud.names[0]?hud.names[0]:"Grappler"),left+625,top+406,14,ash);
     ui.label("Pinned? Hold a sidestep and tap grab to bridge.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
     ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);

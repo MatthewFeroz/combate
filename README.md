@@ -78,7 +78,7 @@ Some keyboards drop simultaneous inputs. You can also use two standard-layout pa
 
 In training press `7`, then `Y` solo or `R` on a shared keyboard to rehearse a clinch at 0.72 m. With either fighter, press Throw alone for the clinch, toward + Throw for a foot sweep or away + Throw for [sasae](combat/SASAE.md). Step outside and check the advancing shin while drawing the opponent forward. A grab can start from any angle. The fighter still has to turn, get a foot down and reach the opponent. Duck or step out before contact, or tap Throw in the eight frames after a grip to break it.
 
-After a clinch, release the button. Tap Low Kick for a knee, Throw for an inside trip or toward + Throw for a foot sweep. The Grappler can also use Jab for a foot sweep or Cross for a shoulder throw. These choices follow the fighter when you swap with `Q`. The defender can guard the knee or try another break when a throw starts. Waiting through the 46-frame choice window separates both players.
+After a clinch, release the button. Tap Low Kick for a knee, Throw for an inside trip or toward + Throw for a foot sweep. The Grappler can also use Jab for a foot sweep or Cross for Osoto-gari. Pressing Throw and Cross together goes straight to Osoto-gari, even while walking forward. These choices follow the fighter when you swap with `Q`. The defender can guard the knee or try another break when a throw starts. Waiting through the 46-frame choice window separates both players.
 
 | Situation | What to do |
 | --- | --- |
