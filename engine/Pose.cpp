@@ -1298,6 +1298,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     const Fighter &fighter=player[index],&other=player[1-index];
     const Athlete &stats=fighter.stats();
     const Rig &rig=rigs[fighter.id];
+    if (fighter.ragdoll.live) return fighter.pose;
     if (fighter.doll.active && (fighter.vitality<=0 || fighter.doll.ground<.19f)) return fallenPose(fighter,rig,other);
     Pose pose;
     Joints &joint=pose.at;
