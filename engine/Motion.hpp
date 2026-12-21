@@ -87,6 +87,9 @@ void guideArm(Pose &pose,const Rig &rig,int side,Vec target,Vec pole,float weigh
 void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side,float localStep=0);
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
 void placeClinch(Fight &fight,float age);
+bool keyedThrow(Move move);
+void placeThrow(Fight &fight,float age);
+std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
 Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing=nullptr);
 }

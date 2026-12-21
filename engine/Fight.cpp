@@ -50,6 +50,7 @@ constexpr int grabBuffer=18,choiceBuffer=24,crossGrabFrames=5,freshSteps=5;
 static Move clinchChoice(const Fighter &fighter,int press,int lean,bool facesRight) {
     if(press&Low) return ShortKnee;
     if(!fighter.judoka()) return press&Jab?Hook:Idle;
+    if(press&Jab) return BodyDrop;
     return press&Cross?ShoulderThrow:throwToward(lean,facesRight);
 }
 static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,const Tie &tie,int index) {
@@ -72,7 +73,7 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,co
     }
     if(isGrab(request)) {
         int early=lean?lean:fighter.footwork.held<=freshSteps?leaning(input):0;
-        if(fighter.judoka()) request=(input&Cross)||(isCross(fighter.move)&&fighter.stateAge<=crossGrabFrames)?ShoulderThrow:throwToward(early,facesTarget);
+        if(fighter.judoka()) request=(input&Cross)||(isCross(fighter.move)&&fighter.stateAge<=crossGrabFrames)?ShoulderThrow:edge&Jab?BodyDrop:throwToward(early,facesTarget);
         if(!request) request=Clinch;
     } else {
         bool reaching=fighter.move==Clinch&&fighter.phase()!=Return;
@@ -1345,6 +1346,24 @@ static void breakHold(Fight &fight) {
     fight.tie={}; fight.freeze=4;
     fight.report({Broken,move,Torso,owner,0,0,0,0,(fight.player[0].pos+fight.player[1].pos)*.5f+up*1.25f});
 }
+static void plantFeet(Fighter &fighter) {
+    for(int foot:{0,1}) {
+        int ankle=Ankle+sideStride*foot;
+        FootPlant &plant=fighter.feet[foot];
+        plant={};plant.position=flat(fighter.pose.at[ankle]);
+        plant.heading=unit(flat(fighter.pose.rotation[ankle].z),fighter.forward);
+    }
+}
+static void followThrow(Fight &fight) {
+    Fighter &owner=fight.player[fight.follow.owner];
+    if(fight.tie.owner>=0||!owner.stun||owner.doll.active) {fight.follow={};return;}
+    owner.pose=throwPose(fight,fight.follow,fight.follow.age+owner.reactionAge)[fight.follow.owner];
+    plantFeet(owner);
+    if(owner.reactionAge<Tie::followFrames) return;
+    owner.interrupted=owner.pose;
+    owner.reactionAge=0;
+    fight.follow={};
+}
 static void handleTie(Fight &fight) {
     Tie &tie=fight.tie;
     Fighter &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
@@ -1416,17 +1435,13 @@ static void handleTie(Fight &fight) {
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:92.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);
-    for(int foot:{0,1}) {
-        int ankle=Ankle+sideStride*foot;
-        FootPlant &plant=owner.feet[foot];
-        plant={};plant.position=flat(owner.pose.at[ankle]);
-        plant.heading=unit(flat(owner.pose.rotation[ankle].z),owner.forward);
-    }
-    owner.stun=sweep?11:shoulder?11:tie.move==Sasae?13:Tie::releaseStun;
+    plantFeet(owner);
+    if(keyedThrow(tie.move)) {fight.follow=tie;owner.velocity={};}
+    owner.stun=keyedThrow(tie.move)?Tie::followFrames+Tie::releaseStun:sweep?11:shoulder?11:tie.move==Sasae?13:Tie::releaseStun;
     fight.tie={};
 }
 static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
@@ -1576,7 +1591,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 for(int bone=0;bone<BoneCount;++bone)
                     if(bone!=Ankle&&bone!=RAnkle&&bone!=Knee&&bone!=RKnee) fighter.interrupted.at[bone]+=motion;
             }
-            if(tie.owner>=0||(fighter.doll.active&&fighter.doll.ground>=bracePlant&&fighter.doll.ground<1.2f)) continue;
+            if(tie.owner>=0||follow.owner==index||(fighter.doll.active&&fighter.doll.ground>=bracePlant&&fighter.doll.ground<1.2f)) continue;
             if(last.result==Broken&&fighter.interruptedMove==Sasae&&fighter.stun&&fighter.reactionAge<=10) {
                 fighter.face(index?-line:line,.033f);
                 continue;
@@ -1613,23 +1628,29 @@ void Fight::tick(uint16_t first,uint16_t second) {
             crossMotion[index].freeHand[slice]=tip(player[index],player[index].pose);
             crossMotion[index].translation=player[index].pos-priorPosition[index];
         }
+        const bool keyed=tie.owner>=0&&keyedThrow(tie.move);
+        if(keyed) {
+            auto poses=throwPose(*this,tie,tie.age-1+time);
+            for(int index:{0,1}) player[index].pose=poses[index];
+        }
+        if(follow.owner>=0) followThrow(*this);
         if(tie.move==ShoulderThrow) shoulderGrip(old,tie.motionAge(tie.age-1+time));
         if(tie.move==Sasae) propStep(tie.age-1+time);
-        for(int index:{0,1}) guideTripLeg(index,time);
+        if(!keyed) for(int index:{0,1}) guideTripLeg(index,time);
         if(tie.move==Sasae) sasaeGrip(old,tie.age-1+time);
         else if(plum())
             for(int index:{0,1}) plumArms(index,old[index],tie.age-1+time);
-        else if(tie.owner>=0&&tie.move!=ShoulderThrow)
+        else if(tie.owner>=0&&!keyed&&tie.move!=ShoulderThrow)
             for(int index:{0,1}) holdArms(index,old[index],old[1-index]);
         if(tie.owner>=0) {
-            if(tie.move!=ShoulderThrow&&!plum()) fitGrip(tie.owner,old[tie.owner],time);
+            if(!keyed&&tie.move!=ShoulderThrow&&!plum()) fitGrip(tie.owner,old[tie.owner],time);
         } else for(int index:{0,1}) {
             if(isGrab(player[index].move)&&!player[1-index].doll.active) fitGrip(index,old[index],time);
             if(plumStrike(index)) plumArms(index,old[index],player[index].stateAge+time);
         }
         float retract[2];
         for(int index:{0,1}) retract[index]=shoeObstruction(player[index],player[1-index],rigs[player[index].id],old[index]);
-        alignGaze();
+        if(!keyed) alignGaze();
         for(int index:{0,1}) {
             auto &fighter=player[index];
             fighter.reaction.advance();

@@ -116,6 +116,7 @@ struct ExchangeCodec {
             valid&=f.nextSpray>=0;
         }
         if(format>=5) field(f.infiniteHealth);
+        if(format>=9) field(f.follow);
         valid&=f.winner>=-1&&f.winner<=2&&f.frame>=0&&f.nextDrop>=0;
     }
     bool transfer(Exchange& take,const Rig* rigs) {

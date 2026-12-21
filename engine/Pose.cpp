@@ -1337,7 +1337,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     float jammedFinisher=fighter.punches.route==OneTwoOne?jammedJab:0.f;
     bool tied=tie.owner!=-1, owner=tie.owner==index;
     bool released=!tied&&isGrab(last.move)&&last.attacker==index&&other.doll.active&&fighter.stun;
-    bool turnRecovery=released&&other.doll.thrownBy==Sasae;
+    bool turnRecovery=released&&(other.doll.thrownBy==Sasae||keyedThrow(other.doll.thrownBy));
     const auto* impact=received(index);
     bool hitRecovery=!tied&&action==Idle&&fighter.stun&&fighter.reactionAge<12&&impact&&
         isPunch(impact->move)&&!isKick(fighter.interruptedMove)&&!isGrab(fighter.interruptedMove);

@@ -100,7 +100,7 @@ void Game::command(Menu command,int ticksBack) {
         if(command==Menu::Title||command==Menu::Roster||command==Menu::Training||
            command==Menu::Local||command==Menu::Cpu||command==Menu::Record||
            command==Menu::Dummy||command==Menu::Closer||command==Menu::Farther||
-           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyOsoto)) {
+           command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyBodyDrop)) {
             lesson=Lesson::Off;
             dummy=Manual;
         }
@@ -184,7 +184,7 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Previous) {rewind(ticksBack);return;}
     if(command==Menu::Meter) view.meter=!view.meter;
-    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyOsoto)) {
+    if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyBodyDrop)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
         if(moves[study].grapplerOnly&&lineup[0]) study=Clinch;

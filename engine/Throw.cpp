@@ -1,0 +1,265 @@
+#include "Motion.hpp"
+#include "Deform.hpp"
+#include <span>
+
+namespace fl::keyed {
+struct Key {float time;float value[5];};
+struct Hold {float time;char frame;float value[3];};
+}
+#include "ThrowKeys.inl"
+
+namespace fl {
+namespace keyed {
+struct Track {
+    std::span<const Key> pelvis,turn,chest,head,foot[2],lift[2],air[2],pole[2];
+    std::span<const Hold> hand[2];
+};
+struct Script {
+    Track thrower,thrown;
+    float start,rush,settle,offset;
+    float film(float age) const {return start+age/ticksPerSecond+rush*(1-sq(1-sat(age/settle)));}
+};
+const Script bodyDrop={
+    {bodyDropThrower_pelvis,bodyDropThrower_turn,bodyDropThrower_chest,bodyDropThrower_head,{bodyDropThrower_footL,bodyDropThrower_footR},{},
+     {bodyDropThrower_airL,bodyDropThrower_airR},{bodyDropThrower_poleL,bodyDropThrower_poleR},{bodyDropThrower_handL,bodyDropThrower_handR}},
+    {bodyDropThrown_pelvis,bodyDropThrown_turn,bodyDropThrown_chest,bodyDropThrown_head,{bodyDropThrown_footL,bodyDropThrown_footR},
+     {bodyDropThrown_liftL,bodyDropThrown_liftR},{bodyDropThrown_airL,bodyDropThrown_airR},{bodyDropThrown_poleL,bodyDropThrown_poleR},{bodyDropThrown_handL,bodyDropThrown_handR}},
+    5.62f,.158f,24.f,-.11f};
+
+using Sample=std::array<float,5>;
+Sample sample(std::span<const Key> keys,float time) {
+    Sample out{};
+    if(keys.empty()) return out;
+    int last=int(keys.size())-1;
+    if(time<=keys[0].time||time>=keys[last].time) {
+        std::copy_n(keys[time<=keys[0].time?0:last].value,5,out.begin());
+        return out;
+    }
+    int i=0;
+    while(keys[i+1].time<time) i++;
+    float span=keys[i+1].time-keys[i].time,s=(time-keys[i].time)/span,s2=s*s,s3=s2*s;
+    for(int c=0;c<5;c++) {
+        auto rate=[&](int j) {return (keys[j+1].value[c]-keys[j].value[c])/(keys[j+1].time-keys[j].time);};
+        auto slope=[&](int j) {
+            if(j==0||j==last) return 0.f;
+            float a=rate(j-1),b=rate(j);
+            if(a*b<=0) return 0.f;
+            float before=keys[j].time-keys[j-1].time,after=keys[j+1].time-keys[j].time;
+            float u=2*after+before,v=after+2*before;
+            return (u+v)/(u/a+v/b);
+        };
+        out[c]=(2*s3-3*s2+1)*keys[i].value[c]+(s3-2*s2+s)*span*slope(i)+(3*s2-2*s3)*keys[i+1].value[c]+(s3-s2)*span*slope(i+1);
+    }
+    return out;
+}
+constexpr float degrees=pi/180;
+struct Stage {
+    Vec origin,along,across;
+    Vec operator()(float x,float z) const {return origin+along*x+across*z;}
+    Basis heading(float turn) const {
+        Vec forward=along*std::cos(turn*degrees)-across*std::sin(turn*degrees);
+        return facing(forward);
+    }
+};
+Vec local(Basis frame,const float (&value)[3],float scale) {
+    return (frame.y*value[1]+frame.z*value[2]-frame.x*value[0])*scale;
+}
+Basis tilted(Basis frame,float turn,float bend,float lean) {
+    return frame*yaw(turn*degrees)*pitch(bend*degrees)*roll(lean*degrees);
+}
+Vec sternum(const Pose &pose) {return (pose.at[Shoulder]+pose.at[RShoulder])*.5f;}
+
+Pose trunk(const Track &track,float film,float weight,const Stage &stage,const Fighter &fighter,const Rig &rig) {
+    const Pose &start=fighter.interrupted;
+    Pose pose=fighter.pose;
+    auto hips=sample(track.pelvis,film),turn=sample(track.turn,film),chest=sample(track.chest,film),head=sample(track.head,film);
+    Basis pelvis=tilted(stage.heading(turn[0]),0,turn[1],turn[2]);
+    Basis ribs=tilted(pelvis,chest[0],chest[1],chest[2]);
+    Basis skull=tilted(ribs,head[0],head[1],0);
+    pose.at[Root]=mix(start.at[Root],stage(hips[0],hips[2])+up*(hips[1]/.94f*(rig.bind[Root].y-.012f)),weight);
+    pose.rotation[Root]=blendBasis(start.rotation[Root],pelvis,weight);
+    pose.rotation[Waist]=blendBasis(start.rotation[Waist],tilted(pelvis,.5f*chest[0],.5f*chest[1],.5f*chest[2]),weight);
+    pose.rotation[Chest]=blendBasis(start.rotation[Chest],ribs,weight);
+    pose.rotation[Neck]=blendBasis(start.rotation[Neck],tilted(ribs,.5f*head[0],.5f*head[1],0),weight);
+    pose.rotation[Head]=blendBasis(start.rotation[Head],skull,weight);
+    seatSpine(rig,pose,{});
+    for(int side:{0,sideStride})
+        pose.at[Shoulder+side]=shoulderSocket(pose,rig,side,pose.rotation[Chest]*(rig.bind[Shoulder+side]-rig.bind[Chest]));
+    for(int side:{0,sideStride})
+        pose.at[Hip+side]=pose.at[Root]+pose.rotation[Root]*(rig.bind[Hip+side]-rig.bind[Root]);
+    return pose;
+}
+void legs(Pose &pose,const Track &track,float film,const Stage &stage,const Fighter &fighter,const Rig &rig,const Vec (&soles)[2],bool thrower,Basis (&shoes)[2]) {
+    float scale=fighter.stats().height/1.8f;
+    for(int foot:{0,1}) {
+        int side=foot*sideStride,hip=Hip+side,knee=Knee+side,ankle=Ankle+side;
+        auto step=sample(track.foot[foot],film),air=sample(track.air[foot],film);
+        float lifted=track.lift[foot].empty()?0.f:sample(track.lift[foot],film)[0];
+        Basis startShoe=fighter.interrupted.rotation[ankle];
+        Basis level=facing(unit(flat(startShoe.z),fighter.forward));
+        Vec spot=flat(soles[foot]);
+        float raise=0;
+        if(thrower) {
+            float moved=foot?ramp(5.62f,5.77f,film):ramp(5.76f,5.98f,film);
+            level=blendBasis(level,stage.heading(step[3]),moved);
+            spot=mix(spot,stage(step[0],step[1]),moved);
+            raise=std::max(step[2],.05f*std::sin(pi*moved));
+            if(!foot) spot-=stage.along*(.20f*std::sin(pi*moved));
+        }
+        Basis shoe=level*pitch(step[4]*degrees);
+        Vec pivot=ballPivot(fighter.id);
+        Vec planted=spot+flat(level*pivot-shoe*pivot);
+        planted.y=soleHeight(shoe,rig,foot)+raise;
+        planted.y=mix(std::max(soles[foot].y,planted.y),planted.y,ramp(5.62f,5.72f,film));
+        Vec pole=unit(pose.rotation[Root].z+level.z*1.2f)*(1-lifted)+pose.rotation[Root].z*lifted-pose.rotation[Root].x*(foot?.12f:-.12f);
+        Vec floating=pose.at[Root]+local(pose.rotation[Root],{air[0],air[1],air[2]},scale);
+        Vec target=mix(planted,floating,lifted);
+        target.y=std::max(target.y,soleHeight(shoe,rig,foot));
+        pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
+        pose.at[ankle]=target;
+        Vec shin=unit(pose.at[ankle]-pose.at[knee]);
+        Vec toe=unit(pole-shin*dot(pole,shin));
+        toe=unit(toe+shin*.55f);
+        Vec sole=unit(-shin-toe*dot(-shin,toe));
+        shoes[foot]=blendBasis(shoe,Basis{cross(sole,toe),sole,toe},lifted);
+        pose.forefoot[foot]=0;
+    }
+}
+struct Reach {Vec hand,pole;};
+Reach reach(const Track &track,int hand,float film,const Pose &self,const Pose &thrower,const Pose &thrown,float scale) {
+    auto grip=[&](const Hold &hold) {
+        const Pose &body=hold.frame=='U'||hold.frame=='u'?thrown:thrower;
+        switch(hold.frame) {
+        case 'A': case 'U': return sternum(body)+local(body.rotation[Chest],hold.value,scale);
+        case 'a': case 'u': return body.at[Root]+local(body.rotation[Root],hold.value,scale);
+        case 'S': {
+            Vec sleeve=mix(thrown.at[RElbow],thrown.fist(sideStride),hold.value[0]);
+            return sleeve+unit(sternum(thrower)-sleeve)*(.040f*scale);
+        }
+        default: return mix(thrower.at[RElbow],thrower.fist(sideStride),hold.value[0])+unit(sternum(thrown)-thrower.at[RElbow])*(.045f*scale);
+        }
+    };
+    auto keys=track.hand[hand];
+    int i=0,last=int(keys.size())-1;
+    while(i<last&&keys[i+1].time<=film) i++;
+    Vec at=grip(keys[i]);
+    if(i<last&&film>keys[0].time) at=mix(at,grip(keys[i+1]),ease((film-keys[i].time)/(keys[i+1].time-keys[i].time)));
+    auto pole=sample(track.pole[hand],film);
+    return {at,local(self.rotation[Chest],{pole[0],pole[1],pole[2]},1)};
+}
+Vec arm(Pose &pose,int hand,Reach goal,float weight,const Fighter &fighter,const Rig &rig) {
+    int side=hand*sideStride,shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
+    const Pose &start=fighter.interrupted;
+    Basis carry=pose.rotation[Chest]*start.rotation[Chest].inverse();
+    Vec from=pose.at[shoulder]+carry*(start.fist(side)-start.at[shoulder]);
+    Vec bend=carry*(start.at[elbow]-start.at[shoulder]);
+    float upper=rig.span(shoulder,elbow),fore=rig.span(elbow,wrist),palm=length(rig.handAxis(side));
+    Vec wanted=mix(from,goal.hand,weight);
+    Vec target=elbowRoom(pose.at[shoulder],wanted,upper,fore+palm,pose.rotation[Chest].z);
+    pose.at[elbow]=jointIK(pose.at[shoulder],target,mix(unit(bend),unit(goal.pole),weight),upper,fore+palm);
+    pose.at[wrist]=mix(pose.at[elbow],target,fore/(fore+palm));
+    pose.knuckles[hand]=unit(pose.at[wrist]-pose.at[elbow])*palm;
+    pose.grip[hand]=mix(start.grip[hand],1.f,weight);
+    return wanted-target;
+}
+std::array<Capsule,4> trunkSolids(const Pose &pose,float scale) {
+    const auto &at=pose.at;
+    Vec hips=at[Root]+pose.rotation[Root].y*(.02f*scale),chest=at[Chest]+pose.rotation[Chest].z*(.02f*scale);
+    Vec skull=at[Head]+pose.rotation[Head]*Vec{0,.075f,.015f}*scale;
+    return {{{hips,at[Waist],.135f*scale},{at[Waist],chest,.13f*scale},{chest,mix(chest,at[Neck],.6f),.14f*scale},{at[Neck],skull,.095f*scale}}};
+}
+std::array<Capsule,4> legSolids(const Pose &pose,float scale) {
+    const auto &at=pose.at;
+    return {{{at[Hip],at[Knee],.075f*scale},{at[Knee],at[Ankle],.055f*scale},{at[RHip],at[RKnee],.075f*scale},{at[RKnee],at[RAnkle],.055f*scale}}};
+}
+Vec apart(const Capsule &mine,const Capsule &other,Vec fallback) {
+    auto [s,t]=closestFractions(mine.from,mine.to,other.from,other.to);
+    Vec gap=mix(mine.from,mine.to,s)-mix(other.from,other.to,t);
+    float depth=mine.radius+other.radius-length(gap);
+    return depth>0?unit(gap,fallback)*depth:Vec{};
+}
+float clearance(const Pose &pose,float scale,const Pose &other,float otherScale,Vec away) {
+    auto trunk=trunkSolids(other,otherScale),mine=trunkSolids(pose,scale);
+    auto legs=legSolids(other,otherScale);
+    auto deepest=[&](float shift) {
+        float depth=0;
+        for(auto body:mine) {
+            body.from+=away*shift;body.to+=away*shift;
+            for(auto solid:trunk) {solid.radius+=.045f*scale;depth=std::max(depth,length(apart(body,solid,up)));}
+            for(const auto &solid:legs) depth=std::max(depth,length(apart(body,solid,up)));
+        }
+        return depth;
+    };
+    float shift=0;
+    for(int pass=0;pass<12;pass++) {
+        float depth=deepest(shift);
+        if(depth<.0005f) break;
+        shift+=depth;
+    }
+    return std::min(shift,.30f);
+}
+}
+
+bool keyedThrow(Move move) {return move==BodyDrop;}
+static keyed::Stage throwStage(const Tie &tie,const keyed::Script &script) {
+    return {flat(tie.anchor)+tie.direction*script.offset,tie.direction,cross(tie.direction,up)};
+}
+std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age) {
+    using namespace keyed;
+    const Script &script=bodyDrop;
+    int first=tie.owner,second=1-tie.owner;
+    const Fighter &thrower=fight.player[first],&thrown=fight.player[second];
+    const Rig &own=fight.rigs[thrower.id],&other=fight.rigs[thrown.id];
+    Stage stage=throwStage(tie,script);
+    float film=script.film(age),weight=ramp(0,11,age),hold=ramp(0,8,age);
+    float scale=thrower.stats().height/1.8f,size=thrown.stats().height/1.8f;
+    Pose a=trunk(script.thrower,film,weight,stage,thrower,own),b=trunk(script.thrown,film,weight,stage,thrown,other);
+    Basis shoesA[2],shoesB[2];
+    legs(a,script.thrower,film,stage,thrower,own,tie.soles[first],true,shoesA);
+    Vec shift;
+    constexpr int around=5;
+    for(int i=-around;i<=around;i++) {
+        float when=std::max(0.f,age+i*1.2f),scene=script.film(when),settled=ramp(0,11,when);
+        Pose near=trunk(script.thrower,scene,settled,stage,thrower,own),far=trunk(script.thrown,scene,settled,stage,thrown,other);
+        Basis shoes[2];
+        legs(near,script.thrower,scene,stage,thrower,own,tie.soles[first],true,shoes);
+        float arc=mix(.15f,2.6f,sat((scene-6.02f)/.50f));
+        Vec away=unit(stage.along*std::cos(arc)+up*std::sin(arc)-stage.across*(.45f*std::sin(arc)));
+        shift+=away*(clearance(far,size,near,scale,away)*float(around+1-std::abs(i))/sq(around+1.f));
+    }
+    for(Vec &joint:b.at) joint+=shift;
+    legs(b,script.thrown,film,stage,thrown,other,tie.soles[second],false,shoesB);
+    arm(a,1,reach(script.thrower,1,film,a,a,b,size),hold,thrower,own);
+    arm(b,0,reach(script.thrown,0,film,b,a,b,size),hold,thrown,other);
+    Reach sleeve=reach(script.thrown,1,film,b,a,b,size);
+    arm(b,1,sleeve,hold,thrown,other);
+    arm(a,0,reach(script.thrower,0,film,a,a,b,scale),hold,thrower,own);
+    Vec fist=a.fist(0);
+    sleeve.hand=mix(sleeve.hand,fist+unit(fist-b.at[RShoulder])*(.13f*size),ramp(5.93f,6.12f,film));
+    float reached=other.span(RShoulder,RElbow)+other.span(RElbow,RWrist)+length(other.handAxis(sideStride));
+    sleeve.hand=b.at[RShoulder]+limit(sleeve.hand-b.at[RShoulder],reached*mix(1.f,.965f,ramp(6.12f,6.42f,film)));
+    arm(b,1,sleeve,hold,thrown,other);
+    std::array<Pose,2> out;
+    for(int index:{0,1}) {
+        Pose &pose=index==first?a:b;
+        const auto &shoes=index==first?shoesA:shoesB;
+        rotateLimbs(pose,fight.rigs[fight.player[index].id]);
+        for(int foot:{0,1}) pose.rotation[Ankle+foot*sideStride]=shoes[foot];
+        out[index]=pose;
+    }
+    return out;
+}
+void placeThrow(Fight &fight,float age) {
+    const auto &script=keyed::bodyDrop;
+    const Tie &tie=fight.tie;
+    auto stage=throwStage(tie,script);
+    float film=script.film(age),weight=ramp(0,11,age);
+    for(int index:{0,1}) {
+        const auto &track=index==tie.owner?script.thrower:script.thrown;
+        auto hips=keyed::sample(track.pelvis,film);
+        fight.player[index].pos=flat(mix(tie.origin[index],stage(hips[0],hips[2]),weight));
+    }
+    float turn=keyed::sample(script.thrower.turn,film)[0];
+    fight.player[tie.owner].forward=unit(flat(blendBasis(facing(tie.heading[tie.owner]),stage.heading(turn),weight).z),tie.direction);
+}
+}
