@@ -79,7 +79,8 @@ struct Run {
 
 Run simulate(const Card &card,const std::string &group,int first,float gap,Response defense) {
     bool ground=group=="ground",clinch=group=="clinch";
-    bool choiceSent=false,rolled=false,pinned=false,escaped=false;
+    bool choiceSent=false,pinned=false,escaped=false;
+    int rolled=-1;
     Fight fight;
     fight.reset(rigs,gap,first==1);
     Run run;
@@ -98,7 +99,8 @@ Run simulate(const Card &card,const std::string &group,int first,float gap,Respo
         if(defense.choice==Response::Interrupt&&!t.tick) b=Jab;
         if(defense.choice==Response::Break&&fight.tie.owner==0&&fight.tie.age==0) b=Throw;
         if(defense.choice==Response::Brace&&down.active&&down.ground<0) b=Guard;
-        if(defense.choice==Response::Roll&&down.canRoll()&&!rolled) {b=Near;rolled=true;}
+        if(defense.choice==Response::Roll&&down.canRoll()&&rolled<0) rolled=t.tick;
+        if(rolled>=0&&(t.tick==rolled||t.tick==rolled+2)) b=Right;
         if(defense.choice>=Response::Pin&&!pinned&&fight.canPin(0)) {a=Throw;pinned=true;}
         if(fight.pin.owner==0&&!escaped&&
            (defense.choice==Response::Escape||(defense.choice==Response::Bridge&&fight.pin.age>=Pin::entry))) {

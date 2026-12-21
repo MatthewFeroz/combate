@@ -14,7 +14,7 @@ Repeat `--pack` to combine files. Each scene runs with both fighters in both sta
 - [Defense](defense.json) compares covering and ducking a cross, then tests switching to low guard after a jab.
 - [Grappling](grappling.json) tests an early throw break and two bridges. Bridging away from the post breaks the pin. Bridging into it leaves the attacker in control until release.
 - [Contact](contact.json) checks a low-kick clash and a guarded three-punch sequence.
-- [Exchanges](exchanges.json) checks push clashes, a delayed body kick against a push, a staggered low kick at 70 cm, sasae against guard, wrist turns on two interrupted kicks, jaw and hook damage, clinch entry, kicks against a stationary or rolling opponent, late roll recovery, a one-tick roll request during hitstop and arm rotation during a throw.
+- [Exchanges](exchanges.json) checks push clashes, a delayed body kick against a push, a staggered low kick at 70 cm, sasae against guard, wrist turns on two interrupted kicks, jaw and hook damage, clinch entry, kicks against a stationary or rolling opponent, late roll recovery, a double-tap roll request during hitstop and arm rotation during a throw.
 
 ## Add a scene
 

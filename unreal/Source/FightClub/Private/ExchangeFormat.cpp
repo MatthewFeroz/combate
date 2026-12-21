@@ -60,7 +60,12 @@ struct ExchangeCodec {
                d.rollTime,d.rollSign,d.escape,d.braceFacing,d.start);
         if(format>=3) {
             fields(d.rollLane,d.rollBuffer,d.rising);
-            valid&=(d.rollLane==0||d.rollLane==Near||d.rollLane==Far)&&d.rollBuffer>=0&&d.rollBuffer<=10;
+            bool lengthwise=format>=7&&(d.rollLane==Left||d.rollLane==Right);
+            valid&=(d.rollLane==0||d.rollLane==Near||d.rollLane==Far||lengthwise)&&d.rollBuffer>=0&&d.rollBuffer<=10;
+        }
+        if(format>=7) {
+            fields(d.riseTap,d.tapWindow);
+            valid&=(d.riseTap==0||d.riseTap==Left||d.riseTap==Right)&&d.tapWindow>=0&&d.tapWindow<=10;
         }
         valid&=d.weakSide==0||d.weakSide==sideStride;
     }

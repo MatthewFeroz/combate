@@ -272,6 +272,7 @@ void readout(Canvas &ui,const Game &game) {
     auto grab=[&](int player){return game.pad[player]?"LB / L1":key(player,Throw);};
     auto guard=[&](int player){return game.pad[player]?"RT / R2":key(player,Guard);};
     auto steer=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording)?"UP / DOWN":"W / S");};
+    auto sway=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording)?"LEFT / RIGHT":"A / D");};
     std::vector<std::string> head,tail;
     std::vector<Prompt> rows;
     Color accent=bone;
@@ -314,17 +315,17 @@ void readout(Canvas &ui,const Game &game) {
         clock=1-float(fight.tie.age)/fight.tie.duration();
     } else if(falling) {
         int defender=1-hit.attacker;
-        rows.push_back({defender,{{guard(defender),"BRACE"},{steer(defender),"ROLL ON LANDING"}}});
+        rows.push_back({defender,{{guard(defender),"BRACE"},{sway(defender)+" TWICE","ROLL ON LANDING"}}});
         clock=fight.player[defender].doll.brace;
     } else if(down>=0) {
         if(hit.hits&&hit.attacker!=down) head={siteLabel(hit.site),impactLabel(hit)};
         else if(fight.player[down].doll.brace>.5f) head={"BRACED"};
         int owner=1-down;
         const auto &fighter=fight.player[down];
-        std::string stand=game.pad[down]||(down&&!soloRecording)?"LEFT / RIGHT":"A / D";
+        std::string stand=sway(down);
         std::string delay=game.pad[down]?"LT / L2":key(down,Duck);
         if(fighter.doll.canRoll()) {
-            rows.push_back({down,{{steer(down),"ROLL"},{stand,"RISE"},{delay,"STAY DOWN"}}});
+            rows.push_back({down,{{stand,"RISE"},{stand+" TWICE","ROLL"},{delay,"STAY DOWN"}}});
             clock=1-fighter.doll.ground/Doll::rollLimit;
         }
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);

@@ -142,7 +142,7 @@ static Basis jointStep(Basis before,Basis next,float step) {
     return partialRotation(delta,step/std::acos(std::max(-1.f,cosine)))*before;
 }
 
-static void shoulderTurn(const Rig &rig,Pose &pose,const Pose &prior,int side,Vec collar) {
+static void shoulderTurn(const Rig &rig,Pose &pose,const Pose &prior,int side,Vec collar,Basis carry) {
     int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     Vec socket=pose.at[shoulder],upper=pose.at[elbow]-socket,reach=pose.at[wrist]-socket;
     Vec bind=rig.bind[shoulder]-rig.skeleton[side?38:74];
@@ -156,7 +156,7 @@ static void shoulderTurn(const Rig &rig,Pose &pose,const Pose &prior,int side,Ve
     float w=q.scalar,v=dot(q.spin,rest.x);
     float bend=dot(unit(upper),unit(reach-upper));
     float stop=1.57f+.32f*(1-ramp(.15f,.76f,bend));
-    Vec previous=align(prior.at[wrist]-prior.at[shoulder],axis)*(prior.at[elbow]-prior.at[shoulder]);
+    Vec previous=align(carry*(prior.at[wrist]-prior.at[shoulder]),axis)*(carry*(prior.at[elbow]-prior.at[shoulder]));
     float travel=.113f*length(cross(axis,upper));
     Vec smooth=followHinge({},reach,upper,previous,travel);
     bool excess=sq(v)>sq(w)*sq(std::tan(.5f*stop));
@@ -235,10 +235,11 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
         rotateArm(pose,rig,side);
         pose.rotation[wrist]=align(forearm,target-pose.at[elbow])*pose.rotation[wrist];
     }
-    Vec priorArm=prior.at[elbow]-prior.at[shoulder];
+    Basis carry=body.doll.active?pose.rotation[Chest]*prior.rotation[Chest].inverse():Basis{};
+    Vec priorArm=carry*(prior.at[elbow]-prior.at[shoulder]);
     if(length2(pose.at[elbow]-socket-priorArm)>.0009f) {
         Vec axis=unit(target-socket);
-        Vec previousArm=align(prior.at[wrist]-prior.at[shoulder],axis)*priorArm;
+        Vec previousArm=align(carry*(prior.at[wrist]-prior.at[shoulder]),axis)*priorArm;
         Vec nextArm=pose.at[elbow]-socket;
         float radius=length(cross(axis,nextArm));
         Vec hinge=followHinge(socket,target,pose.at[elbow],socket+previousArm,std::max(.012f,radius*0.36f));
@@ -252,6 +253,7 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
     auto steady=[&](const Pose &source,float cap) {
         Vec next=pose.at[elbow]-socket;
         Vec previous=source.at[elbow]-source.at[shoulder];
+        if(body.doll.active) previous=pose.rotation[Chest]*(source.rotation[Chest].inverse()*previous);
         if(dot(next,previous)>=std::cos(cap)*a*a) return;
         Vec directed=followHinge(socket,target,socket+next,socket+previous,.022f);
         if(length2(directed-socket-previous)<length2(next-previous)) {
@@ -282,7 +284,7 @@ static void armLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
         pose.at[wrist]=target;
         for(int j:{shoulder,elbow,wrist}) pose.rotation[j]=adjust*pose.rotation[j];
     }
-    shoulderTurn(rig,pose,prior,side,collar);
+    shoulderTurn(rig,pose,prior,side,collar,carry);
     target=pose.at[wrist];
     auto wristCone=[&] {
         Vec hand=unit(pose.rotation[wrist]*rig.handAxis(side));
