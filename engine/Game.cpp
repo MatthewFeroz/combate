@@ -401,6 +401,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     int serial=fight.serial;
     int before=fight.frame;
     bool landed[2]={fight.player[0].doll.landingImpulse>0,fight.player[1].doll.landingImpulse>0};
+    const Doll falling[2]={fight.player[0].doll,fight.player[1].doll};
     fight.tick(first,second);
     if(recording&&(recorded==int(tape.size())||fight.winner>=0)) {
         recording=false;dummy=Loop;cursor=0;
@@ -412,8 +413,11 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(fight.frame!=before && fighter.move!=Idle && fighter.stateAge==fighter.start(fighter.move)-4) cue={Swing,.30f,pan};
         if(!landed[index]&&fighter.doll.landingImpulse>0) {
             float amount=sat(fighter.doll.landingImpulse/450.f);
-            cue={Ground,.34f+.61f*amount,pan};
+            cue={Ground,.34f+.61f*amount,pan,None,fighter.doll.landingImpulse,floorHardness(fighter.doll.center)};
             shake=amount*.78f;
+        } else if(falling[index].active&&fighter.doll.landed&~falling[index].landed&(1u<<Chest)) {
+            float amount=sat(falling[index].angularSpeed/8.f);
+            cue={Ground,.22f+.48f*amount,pan,Torso,0,floorHardness(fighter.pose.at[Chest])};
         }
     }
     if(fight.serial!=serial) {

@@ -50,7 +50,7 @@ struct Cue {
     Sound effect=Silence;
     float gain=0,pan=0;
     Region region=None;
-    float impulse=0;
+    float impulse=0,hardness=0;
 };
 struct LabFrame {
     Fight fight;

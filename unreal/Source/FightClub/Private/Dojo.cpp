@@ -188,6 +188,8 @@ constexpr FColor CedarWarm(158, 118, 84, 118);     // Warm hinoki trim & bevels
 constexpr FColor FloorWood(116, 86, 62, 118);      // Oil-rubbed satin hinoki dojo floor planks (no specular blowout on reverse angles)
 constexpr FColor EngawaWood(102, 74, 52, 132);     // Darker lacquered perimeter engawa deck
 constexpr FColor CurbWood(82, 58, 42, 108);        // Crafted circular ring curb
+constexpr FColor RingLacquer(176, 34, 22, 96);
+constexpr FColor OutsideWood(30, 30, 35, 138);
 constexpr FColor BrassGold(218, 174, 96, 64);      // Brushed antique brass inlay & finials
 constexpr FColor IronDark(42, 46, 52, 112);        // Forged iron lantern rods & fittings
 constexpr FColor StonePlinth(94, 98, 104, 224);    // Dark granite column plinths & lanterns
@@ -486,17 +488,13 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     FDojoBuilder B;
 
     // =========================================================================
-    // 1. TATAMI-TO-HARDWOOD FLUSH TRIM (r = 285 cm) & OUTER RING CURB (r = 494 cm)
+    // 1. TATAMI-TO-HARDWOOD FLUSH TRIM (r = 285 cm)
     // =========================================================================
     constexpr double TatamiEdge = fl::tatamiRadius * 100.0;  // 285 cm (matches simulation tatamiRadius!)
     constexpr double RingIn = fl::ringRadius * 100.0 + 39.0; // 494 cm (exact outer combat boundary)
-    constexpr double CurbIn = RingIn + 2.0;                  // 496 cm
-    constexpr double CurbTopIn = RingIn + 10.0;              // 504 cm
-    constexpr double CurbTopOut = RingIn + 30.0;             // 524 cm
-    constexpr double CurbOut = RingIn + 40.0;                // 534 cm
+    constexpr double LineOut = RingIn + 14.0;
     constexpr double FoundationZ = -4.0;
     constexpr double FloorZ = 0.52;                          // Flush with tatami (0.38 cm) so fighters step smoothly onto hardwood!
-    constexpr double CurbH = 8.0;
     constexpr int32 RingSegs = 48;
 
     for (int32 S = 0; S < RingSegs; ++S) {
@@ -517,11 +515,6 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
         RingStrip(B.Sec[SecWood], TatamiEdge + 1.0, 0.36, TatamiEdge + 5.0, 0.88, CurbDark, CurbWood);
         RingStrip(B.Sec[SecMetal], TatamiEdge + 5.0, 0.90, TatamiEdge + 8.5, 0.90, BrassGold, BrassGold);
         RingStrip(B.Sec[SecWood], TatamiEdge + 8.5, 0.88, TatamiEdge + 14.0, FloorZ, CurbWood, CurbDark);
-        // Outer arena perimeter curb marking the ringRadius edge (494 cm)
-        RingStrip(B.Sec[SecWood], CurbIn, FloorZ, CurbTopIn, CurbH, CurbDark, CurbWood);
-        RingStrip(B.Sec[SecWood], CurbTopIn, CurbH, CurbTopOut, CurbH, CurbWood, CurbWood);
-        RingStrip(B.Sec[SecMetal], CurbTopIn + 7.5, CurbH + 0.35, CurbTopIn + 12.0, CurbH + 0.35, BrassGold, BrassGold);
-        RingStrip(B.Sec[SecWood], CurbTopOut, CurbH, CurbOut, FloorZ, CurbWood, CurbDark);
     }
 
     // =========================================================================
@@ -538,7 +531,7 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     constexpr double WallTopZ = 490.0;
 
     // Build radial-to-rectangular seamless hardwood plank floor starting right at TatamiEdge + 12 cm (297 cm)
-    // out to (±FloorX, ±FloorY) so the inner tatami circle stays crisp and the entire outer arena is real planked hardwood!
+    // to the vermilion line, then ink-stained boards turned across it out to (±FloorX, ±FloorY): the dark floor is out of bounds
     auto RectBoundaryAtAngle = [&](double Angle) -> FVector2D {
         const double CX = FMath::Cos(Angle), SY = FMath::Sin(Angle);
         const double TX = (FMath::Abs(CX) > 1e-6) ? (FloorX / FMath::Abs(CX)) : 1e9;
@@ -563,19 +556,22 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     for (int32 I = 0; I < NA; ++I) {
         const double A0 = CleanAngles[I];
         const double A1 = CleanAngles[(I + 1) % NA];
-        const FVector PIn0(FMath::Cos(A0) * (TatamiEdge + 10.0), FMath::Sin(A0) * (TatamiEdge + 10.0), FloorZ);
-        const FVector PIn1(FMath::Cos(A1) * (TatamiEdge + 10.0), FMath::Sin(A1) * (TatamiEdge + 10.0), FloorZ);
-        const FVector2D Out0 = RectBoundaryAtAngle(A0);
-        const FVector2D Out1 = RectBoundaryAtAngle(A1);
-        const FVector POut0(Out0.X, Out0.Y, FloorZ);
-        const FVector POut1(Out1.X, Out1.Y, FloorZ);
-        // World-space plank UVs (1 UV unit = 200 cm across planks, 260 cm along planks -> zero stretching!)
-        auto PlankUV = [](const FVector& P) { return FVector2D(P.X / 200.0, P.Y / 260.0); };
-        const FColor CIn = FloorWood;
-        const FColor COut(uint8(FloorWood.R * 0.78f), uint8(FloorWood.G * 0.78f), uint8(FloorWood.B * 0.80f), 128);
-        B.Sec[SecWood].Quad(PIn0, PIn1, POut1, POut0,
-                            PlankUV(PIn0), PlankUV(PIn1), PlankUV(POut1), PlankUV(POut0),
-                            CIn, CIn, COut, COut);
+        const FVector D0(FMath::Cos(A0), FMath::Sin(A0), 0);
+        const FVector D1(FMath::Cos(A1), FMath::Sin(A1), 0);
+        const FVector2D Rim0 = RectBoundaryAtAngle(A0);
+        const FVector2D Rim1 = RectBoundaryAtAngle(A1);
+        const FVector Rise(0, 0, FloorZ);
+        auto Boards = [&](const FVector& In0, const FVector& In1, const FVector& Out1, const FVector& Out0, bool Turned, FColor Near, FColor Far) {
+            // World-space plank UVs (1 UV unit = 200 cm across planks, 260 cm along planks -> zero stretching!)
+            auto PlankUV = [Turned](const FVector& P) {
+                return Turned ? FVector2D(P.Y / 200.0, P.X / 260.0) : FVector2D(P.X / 200.0, P.Y / 260.0);
+            };
+            B.Sec[SecWood].Quad(In0 + Rise, In1 + Rise, Out1 + Rise, Out0 + Rise,
+                                PlankUV(In0), PlankUV(In1), PlankUV(Out1), PlankUV(Out0), Near, Near, Far, Far);
+        };
+        Boards(D0 * (TatamiEdge + 10.0), D1 * (TatamiEdge + 10.0), D1 * RingIn, D0 * RingIn, false, FloorWood, FloorWood);
+        Boards(D0 * RingIn, D1 * RingIn, D1 * LineOut, D0 * LineOut, false, RingLacquer, RingLacquer);
+        Boards(D0 * LineOut, D1 * LineOut, FVector(Rim1, 0), FVector(Rim0, 0), true, OutsideWood, OutsideWood);
     }
 
     // =========================================================================
