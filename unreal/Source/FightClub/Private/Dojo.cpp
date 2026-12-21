@@ -494,6 +494,7 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     constexpr double CurbTopIn = RingIn + 10.0;              // 504 cm
     constexpr double CurbTopOut = RingIn + 30.0;             // 524 cm
     constexpr double CurbOut = RingIn + 40.0;                // 534 cm
+    constexpr double FoundationZ = -4.0;
     constexpr double FloorZ = 0.52;                          // Flush with tatami (0.38 cm) so fighters step smoothly onto hardwood!
     constexpr double CurbH = 8.0;
     constexpr int32 RingSegs = 48;
@@ -594,8 +595,8 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
         // -Y strip (between -InX and +InX)
         B.Sec[SecWood].Box(FVector(-InX, -OutY, ZLow), FVector(InX, -InY, ZHigh), Col, 180., 240., true, true);
     };
-    AddPerimeterRing(FloorX, FloorY, FloorX + 34.0, FloorY + 34.0, 0.0, 12.8, CedarMid);
-    AddPerimeterRing(FloorX + 34.0, FloorY + 34.0, HallX + 30.0, HallY + 30.0, 0.0, EngawaZ, EngawaWood);
+    AddPerimeterRing(FloorX, FloorY, FloorX + 34.0, FloorY + 34.0, FoundationZ, 12.8, CedarMid);
+    AddPerimeterRing(FloorX + 34.0, FloorY + 34.0, HallX + 30.0, HallY + 30.0, FoundationZ, EngawaZ, EngawaWood);
     // Subtle dark timber nosing accent on top step edge
     AddPerimeterRing(FloorX + 32.0, FloorY + 32.0, FloorX + 42.0, FloorY + 42.0, EngawaZ - 1.5, EngawaZ + 0.8, CedarDark);
 
@@ -987,7 +988,7 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     //     (Fixes Matthew's debug/wide overview shot completely!)
     // =========================================================================
     // Cut-stone foundation plinth (Ishigaki) under the entire dojo pavilion
-    B.Sec[SecArt].BoxUV(FVector(-HallX - 75, -HallY - 75, -90.0), FVector(HallX + 75, HallY + 75, 0.0),
+    B.Sec[SecArt].BoxUV(FVector(-HallX - 75, -HallY - 75, -90.0), FVector(HallX + 75, HallY + 75, FoundationZ),
                         0.76, 0.76, 0.99, 0.99, FColor(102, 106, 112, 232));
     // Exterior plaster & timber lower wall shell (so exterior views look finished & solid!)
     const FColor ExtPlaster(195, 190, 178, 224);
@@ -1087,7 +1088,7 @@ void BuildDojo(UProceduralMeshComponent& Mesh) {
     // 12. ZEN GRAVEL COURTYARD, STONE LANTERNS, BAMBOO GROVES & TORII GATE
     // =========================================================================
     // Raked zen gravel courtyard extending 62m x 62m around the pavilion at Z = -28 cm
-    // Draws continuously beneath the stone foundation plinth (Z=-90..0) so there is ZERO dark gap around the base!
+    // Draws continuously beneath the stone foundation plinth (Z=-90..FoundationZ) so there is ZERO dark gap around the base!
     constexpr double CourtExt = 6200.0;
     constexpr int32 CourtTiles = 14;
     const double CStep = (CourtExt * 2.0) / CourtTiles;
@@ -1339,7 +1340,7 @@ void FTrainingMat::Update(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,
     Surface=Weave;
     for(int I=0;I<Points.Num();++I) {
         if(Load[I]>1.f) {
-            const float Occlusion=1.f-.57f*Load[I]/(Load[I]+79.f);
+            const float Occlusion=1.f-.85f*FMath::Square(Load[I]/(Load[I]+40.f));
             auto& Color=Surface[I];
             Color.R*=Occlusion;
             Color.G*=Occlusion;
