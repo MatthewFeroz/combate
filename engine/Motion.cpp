@@ -424,10 +424,11 @@ void placeClinch(Fight &fight,float age) {
         other.forward=yaw(-sign*(.16f*pivot+2.14f*step.tip()))*tie.heading[1-tie.owner];
     } else {
         ShoulderPivot pivot{age};
-        float drive=followThrough(10,21,age,1.1f);
+        float drive=followThrough(10,21,age,.85f);
+        float sideClear=ramp(5,14,age);
         owner.pos=mix(tie.origin[tie.owner],pivot.center(tie,across),pivot.enter());
-        Vec load=tie.anchor+axis*.35f-across*.04f;
-        other.pos=mix(tie.origin[1-tie.owner],load,engage)-(across*.49f+axis*.62f)*drive;
+        Vec load=tie.anchor+axis*.30f-across*.12f;
+        other.pos=mix(tie.origin[1-tie.owner],load,engage)-across*(.24f*sideClear+.34f*drive)-axis*(.82f*drive);
         float turn=pivot.stepIn*pivot.enter()+(pivot.turn-pivot.stepIn)*drive;
         owner.forward=yaw(sign*turn)*tie.heading[tie.owner];
         other.forward=yaw(sign*pivot.cast*pivot.swivel())*tie.heading[1-tie.owner];
@@ -590,10 +591,10 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             float direction=pivot.turn+(foot==lead?.10f:-.17f);
             pose.rotation[ankle]=yaw(owner.stats().lead*(direction-angle)*step)*pose.rotation[ankle];
         } else {
-            float trail=followThrough(foot==caught?7:10,21,age,.75f);
+            float trail=followThrough(foot==caught?7:10,21,age,.70f);
             float hand=foot?-1.f:1.f;
             Vec direction=yaw(owner.stats().lead*(pi+pivot.cast))*tie.heading[index];
-            Vec finish=other.pos-direction*(.78f);
+            Vec finish=other.pos-direction*(.62f);
             Vec lane=cross(up,tie.heading[index])*hand;
             float ground=fight.rigs[other.id].bind[ankle].y;
             Vec step=tie.anchor+axis*.44f+lane*.13f+up*ground;
@@ -601,9 +602,9 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             Vec opening=lane*std::max(.085f,dot(start-tie.origin[index],lane));
             Vec carried=pose.rotation[Root].x*(hand*.18f);
             feet[foot]=mix(start-opening,finish,trail)+mix(opening,carried,pivot.lift());
-            feet[foot]+=(axis*.24f-side*.06f)*std::sin(pi*trail);
+            feet[foot]+=(axis*.20f-side*.06f)*std::sin(pi*trail);
             float rise=followThrough(10,21,age,.45f);
-            feet[foot].y+=rise*(start.y+(1.215f));
+            feet[foot].y+=rise*(start.y+(.94f));
             feet[foot].y+=.05f*ramp(5,8,age)*(1-ramp(11,15,age));
             pose.rotation[ankle]=yaw(owner.stats().lead*pivot.cast*pivot.swivel())*pose.rotation[ankle]*pitch(.30f*trail);
         }

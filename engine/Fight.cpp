@@ -1311,7 +1311,7 @@ static void handleTie(Fight &fight) {
         }
         else if(owner.pressed&Low) tie.choice=ShortKnee;
         else if(owner.judoka()&&(owner.pressed&Jab)) tie.choice=FootSweep;
-        else if(owner.judoka()&&(owner.pressed&Cross)) tie.choice=ShoulderThrow;
+        else if(owner.judoka()&&((owner.pressed&Cross)||((owner.input&Duck)&&(owner.pressed&Throw))||(tie.age>=Tie::escapeFrames&&(owner.input&Cross)&&tie.choice==Idle))) tie.choice=ShoulderThrow;
         owner.buffer=other.buffer=0;
         if(++tie.age<=Tie::escapeFrames) return;
         if(tie.age>Tie::choiceFrames) {breakHold(fight);return;}
@@ -1379,17 +1379,17 @@ static void handleTie(Fight &fight) {
         other.doll.shoeSpeed[foot]=(other.doll.shoes[foot]-tie.priorShoes[foot])*ticksPerSecond;
         other.doll.handSpeed[foot]=(other.doll.hands[foot]-tie.priorWrists[foot])*ticksPerSecond;
     }
-    other.doll.landingDamage=(sweep?52.f:shoulder?92.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?52.f:shoulder?78.f:tie.move==Sasae?68.f:60.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
-    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:1.36f);
+    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.35f:1.36f);
     for(int foot:{0,1}) {
         int ankle=Ankle+sideStride*foot;
         FootPlant &plant=owner.feet[foot];
         plant={};plant.position=flat(owner.pose.at[ankle]);
         plant.heading=unit(flat(owner.pose.rotation[ankle].z),owner.forward);
     }
-    owner.stun=sweep?11:shoulder?22:tie.move==Sasae?13:Tie::releaseStun;
+    owner.stun=sweep?11:shoulder?13:tie.move==Sasae?13:Tie::releaseStun;
     fight.tie={};
 }
 static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
@@ -1673,12 +1673,13 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 grabber.pose=displayPose(owner);
                 grabber.clinchReach=0;
             }
+            if(tie.move==Clinch&&grabber.judoka()&&(grabber.input&Duck)) tie.choice=ShoulderThrow;
             if(tie.move==Clinch&&grabber.buffer) {
                 Move next=grabber.pending;
                 if(isGrab(next)) tie.choice=next==FootSweep?FootSweep:Trip;
                 else if(next==Chop) tie.choice=ShortKnee;
                 else if(grabber.judoka()&&next==Lead) tie.choice=FootSweep;
-                else if(grabber.judoka()&&next==Drive) tie.choice=ShoulderThrow;
+                else if(grabber.judoka()&&isCross(next)) tie.choice=ShoulderThrow;
             }
             bool tech=isGrab(player[1-owner].move) && player[1-owner].stateAge<6;
             for(int index:{0,1}) {

@@ -586,7 +586,7 @@ void Fight::shoulderGrip(const Pose (&previous)[2],float age) {
     const Pose &base=owner.pose,&receiver=other.pose;
     Basis chest=base.rotation[Chest];
     float engage=ramp(0,4,age),draw=ramp(9,20,age);
-    Vec out=-chest.x*owner.stats().lead;
+    Vec out=chest.x*owner.stats().lead;
     auto place=[&](int index,int side,Vec target,Vec pole,float extra,Vec palm) {
         Fighter &fighter=player[index];
         Pose &pose=fighter.pose;
@@ -614,19 +614,19 @@ void Fight::shoulderGrip(const Pose (&previous)[2],float age) {
         limitWrist(pose,previous[index],rig,side);
         pose.grip[hand]=mix(pose.grip[hand],index==tie.owner?.67f:.32f,engage);
     };
-    Vec wrist=base.at[Chest]+out*.038f+chest.y*(.233f-.30f*draw)+chest.z*(.24f+.13f*draw);
-    Vec elbowPath=mix(receiver.rotation[Chest]*Vec{-.92f,-.29f,.61f},out*.75f+chest.y*.43f+chest.z*.22f,ramp(5,11,age));
+    Vec wrist=base.at[Chest]+out*(.27f+.07f*draw)+chest.y*(.13f-.32f*draw)+chest.z*(.31f+.16f*draw);
+    Vec elbowPath=mix(receiver.rotation[Chest]*Vec{.65f,-.25f,.68f},out*.88f+chest.y*.32f+chest.z*.30f,ramp(5,11,age));
     place(1-tie.owner,caught,wrist,elbowPath,0,-chest.y);
     Vec forearm=receiver.at[Wrist+caught]-receiver.at[Elbow+caught];
     Vec grip=receiver.at[Wrist+caught]-unit(forearm)*.049f;
     Vec lower=unit(base.at[Shoulder+lead]-grip);
-    Vec wrap=unit(lower-unit(forearm)*dot(lower,unit(forearm)),-out);
-    place(tie.owner,lead,grip+wrap*.067f,-chest.y-out*.74f,length(rigs[owner.id].handAxis(lead)),-wrap);
-    Vec upper=mix(receiver.at[Shoulder+caught],receiver.at[Elbow+caught],.81f);
+    Vec wrap=unit(lower-unit(forearm)*dot(lower,unit(forearm)),out);
+    place(tie.owner,lead,grip+wrap*.067f,-chest.y+out*.74f,length(rigs[owner.id].handAxis(lead)),-wrap);
+    Vec upper=mix(receiver.at[Shoulder+caught],receiver.at[Elbow+caught],.78f);
     Vec humerus=unit(receiver.at[Elbow+caught]-receiver.at[Shoulder+caught]);
-    Vec palm=out*.88f+chest.z*.79f-chest.y*.38f;
-    Vec brace=upper+unit(palm-humerus*dot(palm,humerus),out)*.093f;
-    place(tie.owner,rear,brace,out*.65f-chest.y+chest.z*.45f,length(rigs[owner.id].handAxis(rear)),upper-brace);
+    Vec palm=out*.78f+chest.z*.88f-chest.y*.42f;
+    Vec brace=upper+unit(palm-humerus*dot(palm,humerus),out)*.098f;
+    place(tie.owner,rear,brace,-chest.y*1.05f+chest.z*.85f-out*.15f,length(rigs[owner.id].handAxis(rear)),upper-brace);
 }
 static bool outsideTie(const Fighter &fighter,const Fighter &other,int side) {
     bool posted=other.fromClinch&&other.move==ShortKnee;
@@ -1362,11 +1362,11 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             twist+=(owner?-.51f:.34f)*heave;
             dip+=owner?.032f*heave-.081f*load:.11f*heave+.18f*sq(sat((heldAge-9)/12))-.069f*load*(1-ramp(14,19,heldAge));
         } else if(tie.move==ShoulderThrow) {
-            float cast=ramp(10,21,heldAge),carry=ramp(10,16,heldAge);
-            float descent=std::max(0.f,heldAge-17)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
-            tilt+=owner?.16f*load+1.10f*cast:.34f*ramp(3,12,heldAge)+1.11f*cast;
-            dip+=owner?.047f*load+.089f*cast:-.09f*load-.26f*carry+.5f*gravity*sq(descent)/scale;
-            if(owner) twist+=.32f*std::sin(pi*cast);
+            float cast=ramp(10,21,heldAge),carry=ramp(9,16,heldAge);
+            float descent=std::max(0.f,heldAge-16.f)*tie.duration()/(Tie::holdFrames*ticksPerSecond);
+            tilt+=owner?.22f*load+1.18f*cast:.28f*ramp(3,11,heldAge)+1.42f*cast;
+            dip+=owner?.19f*load*(1-.35f*carry)+.11f*cast:-.10f*load-.36f*carry+.5f*gravity*sq(descent)/scale;
+            if(owner) twist-=sign*.34f*std::sin(pi*cast);
         } else if(tie.move==Trip) {
             tilt+=owner?.19f*heave:-.12f*clinch-.70f*heave;
             dip+=owner?-.027f*heave-.090f*load:.11f*heave+.13f*sq(sat((heldAge-9)/12))-.088f*load*(1-ramp(13,19,heldAge));

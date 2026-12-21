@@ -8,11 +8,12 @@ flowchart TD
     Stand -->|"Grab (Y / LB)"| Clinch["Clinch Grip (10F startup, 18F choice window)"]
     Stand -->|"Back + Grab"| Sasae["Sasae-tsurikomi-ashi (14F) -> ~34-42 dmg"]
     Stand -->|"Fwd + Grab"| Sweep["Foot Sweep (11F) -> ~25-30 dmg"]
+    Stand -->|"Down + Grab (Grappler)"| Shoulder["Shoulder Throw (Seoi-nage) -> ~47-55 dmg"]
 
     Clinch -->|"Defender taps Grab early"| Break["Clinch Break -> back to Neutral"]
     Clinch -->|"Low (J / X)"| Knee["Clinch Short Knee (11F)"]
     Clinch -->|"Grab (Y / LB)"| Trip["Inside Trip (11F) -> ~28-34 dmg"]
-    Clinch -->|"Cross (I / Y, Grappler only)"| Shoulder["Shoulder Throw (Seoi-nage) -> ~48-56 dmg"]
+    Clinch -->|"Cross (I / Y, Grappler)"| Shoulder
 
     Sasae --> Down["Opponent Downed on Mat"]
     Sweep --> Down
@@ -41,7 +42,7 @@ flowchart TD
 | **Foot sweep** | `Fwd + Grab` | 11F | **25–30** | Fast ground entry (Stomp / Ground Kick / Pin) |
 | **Inside trip** | `Clinch -> Grab` | 11F | **28–34** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** | `Back + Grab` | 14F | **34–42** | Throws past your hip into immediate ground follow-up |
-| **Shoulder throw** *(Grappler)* | `Clinch -> Cross` | Clinch follow | **48–56** | Highest-impact slam; opens Stomp or Pin |
+| **Shoulder throw** *(Grappler)* | `Down + Grab` (standing) or `Clinch -> Cross` | Fast 37F throw | **47–55** | Explosive over-the-shoulder slam; opens Stomp or Pin |
 | **Grounded Stomp** | `Kick` or `Low` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
 | **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |

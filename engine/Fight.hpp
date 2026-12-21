@@ -346,7 +346,7 @@ struct Tie {
         if(move==Trip) return std::clamp(age*2-escapeFrames,0,escapeFrames);
         return 0;
     }
-    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?51:move==Sasae?sasaeFrames:holdFrames;}
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?37:move==Sasae?sasaeFrames:holdFrames;}
     float motionAge(float time) const {
         if(move==ShoulderThrow) return time*holdFrames/duration();
         if(time<=escapeFrames||move==Clinch||move==Sasae||duration()==holdFrames) return time;
