@@ -41,7 +41,7 @@ struct JointCheck {
     float change(const JointCheck& previous) const {
         float cosine=0;
         for(int i=0;i<4;i++) cosine+=orientation[i]*previous.orientation[i];
-        return (360/pi)*std::acos(std::min(1.f,std::abs(cosine)));
+        return (360/pi)*math::acos(std::min(1.f,std::abs(cosine)));
     }
 };
 struct PatchVertex {int index; Vec position;};

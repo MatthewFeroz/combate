@@ -8,7 +8,7 @@ uint16_t stickCommand(float x,float y,uint16_t previous) {
     int keys=0;
     if(std::abs(x)>.22f*radius) keys|=x<0?Left:Right;
     if(std::abs(y)>.22f*radius) keys|=y<0?Near:Far;
-    float angle=std::atan2(std::abs(y),std::abs(x));
+    float angle=math::atan2(std::abs(y),std::abs(x));
     int sector=std::clamp(int(std::round(angle*12/pi)),1,diagonals);
     int effort=std::clamp(int(std::round((radius-.18f)*6/.82f)),1,6);
     return uint16_t(keys|(((effort-1)*diagonals+sector)<<stickShift));
@@ -32,8 +32,8 @@ Vec movementInput(uint16_t keys,Vec axis) {
     int code=keys>>stickShift;
     if(code&&x&&y) {
         float angle=(1+(code-1)%diagonals)*pi/12;
-        x*=std::cos(angle);
-        y*=std::sin(angle);
+        x*=math::cos(angle);
+        y*=math::sin(angle);
     }
     return limit(axis*x+cross(axis,up)*y,1)*stickPressure(keys);
 }
@@ -85,7 +85,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
         const auto &foot=feet[i];
         if(foot.walking&&!foot.grounded()) {
             float transfer=ramp(.015f,.10f,length(foot.destination-foot.origin));
-            shift=(i?-1.f:1.f)*transfer*std::sin(pi*foot.phase)*std::abs(limp);
+            shift=(i?-1.f:1.f)*transfer*math::sin(pi*foot.phase)*std::abs(limp);
         }
     }
     weightShift+=(shift-weightShift)*(stepTime*15.f);
@@ -160,7 +160,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
             foot.phase=std::min(1.f,foot.phase+stepTime/duration);
             float travel=foot.walking?ramp(.065f,.935f,foot.phase):ease(foot.phase);
             foot.position=mix(foot.origin,foot.destination,travel);
-            float lift=std::max(0.f,std::sin(pi*foot.phase));
+            float lift=std::max(0.f,math::sin(pi*foot.phase));
             foot.position.y=foot.rise*(foot.walking?lift*(.76f+.24f*lift):reactionAge<16?lift:sq(lift));
             foot.heading=unit(mix(foot.startHeading,foot.endHeading,travel),heading[index]);
         }

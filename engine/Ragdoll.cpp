@@ -165,7 +165,7 @@ Build assemble(const Rig &rig,int id) {
         auto tube=[&](int bone,float start,float end,float first,float last) {
             float span=length(bind[bone+1]-bind[bone]);
             for(int part=0;part<10;part++) {
-                Vec ring{std::cos(part*pi/5),0,std::sin(part*pi/5)};
+                Vec ring{math::cos(part*pi/5),0,math::sin(part*pi/5)};
                 cloud[bone].push_back(ring*first-up*(span*start));
                 cloud[bone].push_back(ring*last-up*(span*end));
             }
@@ -221,7 +221,7 @@ const Build &build(const Rig &rig,int id) {
 Vec rotation(Basis change) {
     Vec skew{change.y.z-change.z.y,change.z.x-change.x.z,change.x.y-change.y.x};
     float sine=.5f*length(skew),cosine=.5f*(change.x.x+change.y.y+change.z.z-1);
-    float angle=std::atan2(sine,cosine);
+    float angle=math::atan2(sine,cosine);
     if(sine>1.e-5f) return skew*(.5f*angle/sine);
     if(cosine>0) return skew*.5f;
     return Vec{pi,0,0};
@@ -252,12 +252,12 @@ Basis braced(int bone) {
 }
 Vec limitArm(Vec along,float hand) {
     for(int pass=0;pass<2;pass++) {
-        float back=std::sin(anatomy::armBehindLimit(std::acos(std::clamp(-along.y,-1.f,1.f))));
+        float back=math::sin(anatomy::armBehindLimit(math::acos(std::clamp(-along.y,-1.f,1.f))));
         if(-along.z>back) {
             Vec rest=unit(Vec{along.x,along.y,0},-up)*std::sqrt(1-sq(back));
             along={rest.x,rest.y,-back};
         }
-        float edge=std::sin(anatomy::armAcross);
+        float edge=math::sin(anatomy::armAcross);
         if(-along.x*hand>edge) {
             Vec rest=unit(Vec{0,along.y,along.z},-up)*std::sqrt(1-sq(edge));
             along={-hand*edge,rest.y,rest.z};
@@ -270,9 +270,9 @@ Basis hold(int bone,Basis local) {
     int type=kind(bone);
     auto box=[&](float back,float fore,float inside,float outside,float low,float high) {
         Vec axis=local.y;
-        float bend=std::atan2(axis.z,axis.y),side=std::asin(std::clamp(axis.x,-1.f,1.f))*hand;
+        float bend=math::atan2(axis.z,axis.y),side=math::asin(std::clamp(axis.x,-1.f,1.f))*hand;
         Vec ahead=align(axis,up)*local.z;
-        float twist=std::atan2(ahead.x,ahead.z)*hand;
+        float twist=math::atan2(ahead.x,ahead.z)*hand;
         float b=std::clamp(bend,-back,fore),s=std::clamp(side,-inside,outside),t=std::clamp(twist,low,high);
         if(b==bend&&s==side&&t==twist) return local;
         return anatomy::trunkFrame(b,s*hand,t*hand);
@@ -285,34 +285,34 @@ Basis hold(int bone,Basis local) {
     case Ankle: {
         Basis foot=box(anatomy::ankleDorsiflexion,anatomy::anklePlantarflexion,anatomy::ankleInversion,anatomy::ankleEversion,-anatomy::toeIn,anatomy::toeOut);
         Vec toe=foot*Vec{0,-.4f,1};
-        float turn=std::atan2(toe.x,toe.z)*hand,held=std::clamp(turn,-anatomy::toeIn,anatomy::toeOut);
+        float turn=math::atan2(toe.x,toe.z)*hand,held=std::clamp(turn,-anatomy::toeIn,anatomy::toeOut);
         return held==turn?foot:yaw((held-turn)*hand)*foot;
     }
     case Wrist: {
         Vec fore=local.inverse()*up,ahead=align(local.y,up)*local.z;
-        float flexed=std::atan2(-fore.x*hand,fore.y),side=std::asin(std::clamp(fore.z,-1.f,1.f)),twist=std::atan2(ahead.x,ahead.z);
+        float flexed=math::atan2(-fore.x*hand,fore.y),side=math::asin(std::clamp(fore.z,-1.f,1.f)),twist=math::atan2(ahead.x,ahead.z);
         float f=std::clamp(flexed,-anatomy::wristExtension,anatomy::wristFlexion),s=std::clamp(side,-anatomy::wristSide,anatomy::wristSide);
         float t=std::clamp(twist,-anatomy::forearmTwist,anatomy::forearmTwist);
         if(f==flexed&&s==side&&t==twist) return local;
-        Vec held{-std::cos(s)*std::sin(f)*hand,std::cos(s)*std::cos(f),std::sin(s)};
+        Vec held{-math::cos(s)*math::sin(f)*hand,math::cos(s)*math::cos(f),math::sin(s)};
         return yaw(t-twist)*local*align(held,fore);
     }
     case Knee: case Elbow: {
-        float bend=std::atan2(local.y.z,local.y.y);
+        float bend=math::atan2(local.y.z,local.y.y);
         float full=type==Knee?anatomy::kneeFlexion:-anatomy::elbowFlexion;
         float least=type==Elbow?-restingElbow:0,middle=.5f*(full+least),room=.5f*std::abs(full-least);
         return pitch(middle+std::clamp(std::remainder(bend-middle,2*pi),-room,room));
     }
     case Hip: {
         Vec along=-local.y;
-        float raise=std::acos(std::clamp(-along.y,-1.f,1.f)),around=std::atan2(along.x,along.z);
-        auto reach=[&](float angle) {return anatomy::hipRaiseLimit(std::cos(angle),std::sin(angle)*hand);};
+        float raise=math::acos(std::clamp(-along.y,-1.f,1.f)),around=math::atan2(along.x,along.z);
+        auto reach=[&](float angle) {return anatomy::hipRaiseLimit(math::cos(angle),math::sin(angle)*hand);};
         float limit=reach(around);
         Vec held=along;
         if(raise>limit) {
             float lift=raise;
             for(int pass=0;pass<3;pass++) {
-                float excess=lift-reach(around),width=std::max(.2f,std::sin(lift));
+                float excess=lift-reach(around),width=std::max(.2f,math::sin(lift));
                 if(excess<=0) break;
                 float slope=(reach(around+.01f)-reach(around-.01f))/(.02f*width);
                 float step=excess/(1+sq(slope));
@@ -320,7 +320,7 @@ Basis hold(int bone,Basis local) {
                 around+=step*slope/width;
             }
             lift=std::min(lift,reach(around));
-            held=Vec{std::sin(around),0,std::cos(around)}*std::sin(lift)-up*std::cos(lift);
+            held=Vec{math::sin(around),0,math::cos(around)}*math::sin(lift)-up*math::cos(lift);
         }
         Vec level=right-along*along.x;
         if(length(level)<.25f) return raise>limit?align(along,held)*local:local;
@@ -333,7 +333,7 @@ Basis hold(int bone,Basis local) {
     case Shoulder: {
         Vec along=-local.y,held=limitArm(along,hand);
         Vec ahead=align(local.y,up)*local.z;
-        float twist=std::atan2(ahead.x,ahead.z),turn=-twist*hand;
+        float twist=math::atan2(ahead.x,ahead.z),turn=-twist*hand;
         float turned=along.y>.8f?turn:std::clamp(turn,-anatomy::armOutward,anatomy::armInward);
         if(length2(held-along)<1.e-10f&&turned==turn) return local;
         return align(up,-held)*yaw(-turned*hand);
@@ -431,7 +431,7 @@ struct Solver {
         int type=kind(bone),parent=parents[bone];
         Basis local=frame[parent].inverse()*frame[bone];
         if(type==Knee||type==Elbow) {
-            rotate(bone,toward(bone,pitch(std::atan2(local.y.z,local.y.y))),0);
+            rotate(bone,toward(bone,pitch(math::atan2(local.y.z,local.y.y))),0);
             local=frame[parent].inverse()*frame[bone];
         }
         Vec angle=toward(bone,hold(bone,local));
@@ -539,7 +539,7 @@ struct Solver {
             rotate(bone,toward(bone,relaxed(bone)),1/(tissue[kind(bone)]*(model.mass[Root]/8.f)*sq(interval)));
         for(int bone:{Knee,RKnee}) {
             Basis local=frame[parents[bone]].inverse()*frame[bone];
-            float bend=std::atan2(local.y.z,local.y.y);
+            float bend=math::atan2(local.y.z,local.y.y);
             if(bend>fleshBend) rotate(bone,toward(bone,pitch(fleshBend)),1/(flesh*(model.mass[Root]/8.f)*sq(interval)));
         }
         for(int pass=0;pass<2;pass++) {
