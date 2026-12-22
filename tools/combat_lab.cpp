@@ -98,8 +98,8 @@ LegGaps legGaps(const Fight &fight,const Pose (&shown)[2]) {
     int a=fight.player[0].leadSide(),b=fight.player[1].leadSide();
     int rearA=sideStride-a,rearB=sideStride-b;
     const Tie &held=fight.follow.owner>=0?fight.follow:fight.tie;
-    bool reaping=held.owner>=0&&held.move==ShoulderThrow&&(fight.follow.owner>=0||held.age>4);
-    float press=reaping?1000*throwOverlap(shown[held.owner],fight.player[held.owner].id,shown[1-held.owner],fight.player[1-held.owner].id):0;
+    bool throwing=held.owner>=0&&keyedThrow(held.move)&&(fight.follow.owner>=0||held.age>4);
+    float press=throwing?1000*throwOverlap(shown[held.owner],fight.player[held.owner].id,shown[1-held.owner],fight.player[1-held.owner].id):0;
     return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b)),press};
 }
 

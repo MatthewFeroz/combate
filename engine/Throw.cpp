@@ -542,7 +542,7 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const P
         float touching=ramp(script.touch[0],script.touch[1],scene)*(1-ramp(script.touch[2],script.touch[3],scene));
         float room=settled*(script.reap?parting(far,thrown.id,near,thrower.id,away):seat(far,thrown.id,lifted,near,thrower.id,away,-script.close*touching));
         float share=float(around+1-std::abs(i))/sq(around+1.f);
-        shift+=away*(room*share);
+        shift+=away*(room*float(around+1-std::abs(i))/sq(around+1.f));
         if(!i) {heading=away;needed=room;}
         if(!script.reap&&touching>0) {
             float low=0,high=script.bow;
