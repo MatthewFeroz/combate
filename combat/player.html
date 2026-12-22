@@ -16,7 +16,7 @@ canvas{width:100%;display:block;aspect-ratio:16/9}
 button,select{border-radius:6px;border:1px solid #303c48;background:#19232e;color:inherit;padding:8px 13px;font:inherit;cursor:pointer}
 button:hover,select:hover{background:#334354}
 [aria-pressed=true],#play{background:#fb7849;border-color:#fb7849;color:#1a0d08;font-weight:650}
-#play{min-width:75px}
+#play{min-width:75px}#play:disabled{background:#19232e;border-color:#303c48;color:#9da9b6;cursor:progress}
 input{cursor:pointer;accent-color:#fb7849;width:100%;margin:0}
 .controls{padding:16px;gap:13px}output{margin-left:auto;font:14px ui-monospace,monospace}
 footer{margin:14px 0;gap:16px}b{color:#fb7849}i{color:#25eef7}a{color:#c7d2df}#note{margin-left:auto}
@@ -43,7 +43,7 @@ const {ticks,views,events,fps,previous}=EXCHANGE_DATA
 const get=s=>document.querySelector(s), canvas=get('canvas'), ctx=canvas.getContext('2d')
 const slider=get('input'), play=get('#play'), speed=get('select')
 if(previous){canvas.style.aspectRatio='32/9';get('#note').textContent='Before / After · approximate skin, clothing and face'}
-let view, position=0, running=false, start, offset, frames=[], baseline=[], generation=0, animation=0
+let view, position=0, running=false, start, offset, frames=[], baseline=[], generation=0, animation=0, failed=false
 slider.max=ticks.length-1
 function show(i){
   position=Math.max(0,Math.min(i,ticks.length-1))
@@ -61,7 +61,7 @@ function show(i){
   }
   get('output').textContent='Tick '+ticks[position]+' / '+ticks.at(-1)
 }
-function pause(){cancelAnimationFrame(animation);running=false;play.textContent='Play'}
+function pause(){cancelAnimationFrame(animation);running=false;play.textContent=failed?'Retry':'Play'}
 function seek(i){pause();show(i)}
 function animate(now){
   if(!running)return
@@ -73,25 +73,48 @@ function animate(now){
   animation=requestAnimationFrame(animate)
 }
 function toggle(){
+  if(failed){camera(view);return}
   if(running){pause();return}
   if(position===ticks.length-1)show(0)
   offset=ticks[position];start=performance.now();running=true;play.textContent='Pause';animation=requestAnimationFrame(animate)
 }
 async function camera(name){
-  pause();view=name
+  failed=false;pause();view=name
   const id=++generation
   for(const button of get('nav').children)button.setAttribute('aria-pressed',button.textContent===view)
-  play.disabled=true
-  const load=prefix=>ticks.map(t=>{const img=new Image();img.src=prefix+view+'/'+String(t).padStart(4,'0')+'.png';return img})
+  play.disabled=true;play.textContent='0%'
+  const paths=new Map()
+  const load=prefix=>ticks.map(t=>{const img=new Image();paths.set(img,prefix+view+'/'+String(t).padStart(4,'0')+'.png');return img})
   frames=load('')
   baseline=previous?load(previous):[]
+  const queue=[...new Set([frames[position],baseline[position],...frames,...baseline])].filter(Boolean)
+  const total=queue.length
+  let done=0
+  async function worker(){
+    while(id===generation&&queue.length){
+      const img=queue.shift()
+      for(let attempt=0;;attempt++){
+        try{img.src=paths.get(img);await img.decode();break}
+        catch(error){
+          if(attempt===4)throw error
+          await new Promise(resolve=>setTimeout(resolve,250*2**attempt))
+        }
+      }
+      if(id!==generation)return
+      done++
+      play.textContent=Math.floor(done*100/total)+'%'
+      if(img===frames[position]||img===baseline[position])show(position)
+    }
+  }
   try{
-    await frames[position].decode()
+    await Promise.all(Array.from({length:6},worker))
+    if(id===generation){show(position);play.disabled=false;play.textContent='Play'}
+  }catch{
     if(id!==generation)return
-    show(position)
-    await Promise.all([...frames,...baseline].map(img=>img.decode()))
-    if(id===generation){show(position);play.disabled=false}
-  }catch{if(id===generation)get('output').textContent='Could not load frames'}
+    generation++;failed=true
+    get('output').textContent='Could not load frames'
+    play.disabled=false;play.textContent='Retry'
+  }
 }
 for(const name of Object.keys(views)){
   const button=document.createElement('button');button.textContent=name;button.onclick=()=>camera(name);get('nav').append(button)
