@@ -14,39 +14,42 @@ Remaining: the thrower lets go of the sleeve at release instead of guiding the l
 
 ## Osoto-gari body clearance · December 22, 2026
 
-Matthew saw the throwing arm go through the opponent's chest at tick 50. It did, by up to 171 mm, and the section below was wrong to say no body part passed through. The crossing count it relied on does not measure depth.
+Matthew saw the throwing arm go through the opponent's chest at tick 50. It did, by up to 171 mm, and the section below was wrong to say no body part passed through. The crossing count it relied on does not measure depth. A first fix kept the arms out but left the chests 107–262 mm apart, with the lapel arm straight and the fist at the chin.
 
-**Cause.** The keyed throw kept bodies apart with shapes 30–55 mm thinner than the clothed fighters, aimed the gripping hand at or inside the chest, and never tested an arm against the other body.
+**Cause.** The keyed throw kept bodies apart with shapes 30–55 mm thinner than the clothed fighters, aimed the gripping hand at or inside the chest, and never tested an arm against the other body. The wide spacing in the first fix came from the reaping leg. It swung 26 cm sideways, so its thigh pushed the other fighter away.
 
-**Change.** Osoto-gari now separates bodies using sizes measured from the fitted surface, then bends each arm around the other fighter's trunk, legs and arms. A hand that cannot reach stops short. The entry step crosses before it goes forward. The planted leg can still reach its spot. The falling body meets legs as thick as the clothed ones and passes the thrower's arms. The body drop and hip throw do not use this code and give identical results.
+**Change.** Bodies are separated using sizes measured from the fitted surface. The reaping leg swings nearly straight forward and hooks at the end. The thrown fighter leans until the near sides of the two chests touch, up to 26 degrees, and the lean fades out as the calves meet. The lapel hand holds the collarbone with the elbow bent and down. Each arm bends around the other fighter's trunk, legs and arms, except the thrower's sleeve arm, which follows its keys. A hand that cannot reach stops short. The body drop and hip throw do not use this code and give identical results.
 
-**Measure.** `combat/preview.py` now writes `depths.csv`: how far the skin or cloth of one fighter sits inside the other, by body part and tick. Points placed 20 mm inside the surface read 16–20 mm. Worst depth from tick 30 to release, Striker/Grappler rival:
+**Measure.** `combat/preview.py` writes `depths.csv`: how far the skin or cloth of one fighter sits inside the other, by body part and tick. The first version of this measure decided once, in the guard stance, which cloth faces outward, so it missed the armpits and misread open sleeves. It now decides on every tick. All numbers here use the corrected measure and vary by about 5 mm with point sampling. Worst depth from tick 30 to release, Striker/Grappler rival:
 
-| Parts, thrower / thrown | Before | After |
+| Parts, thrower / thrown | `main` | Now |
 | --- | --- | --- |
-| Forearm / torso | 158/171 mm | under 15 mm |
-| Upper arm / torso | 157/163 mm | under 15 mm |
-| Torso / reaped thigh | 82/210 mm | under 15 mm |
-| Torso / torso | 107/102 mm | none |
-| Reaping thigh / reaped thigh | 97/111 mm | 12/42 mm |
-| Reaping calf / reaped calf | 44/87 mm | 12/83 mm |
+| Forearm / torso | 156/171 mm | 13/8 mm |
+| Upper arm / torso | 157/171 mm | under 5 mm |
+| Torso / held upper arm | 133/165 mm | 14/11 mm |
+| Torso / torso | 107/112 mm | 0/2 mm |
+| Torso / reaped thigh | 84/75 mm | under 5 mm |
+| Reaping thigh / reaped thigh | 95/94 mm | 10/19 mm |
+| Reaping calf / reaped calf | 43/86 mm | under 5/28 mm |
 
-Crossing pairs over the exchange fall from 593/593 to 224/203. `osoto-72` now fails above 110 mm of capsule overlap between arms, trunks and thighs (`max_throw_press_mm`). The old throw reads 241/255 and this one 66/82. The reap gap check now reads whichever pair of legs met. Against the Grappler it had been reading the entry step.
+From tick 44 to 60 the chest surfaces are 4–29 mm apart against the Striker, and between 21 mm apart and 2 mm overlapping against the Grappler. The lapel elbow is bent 65–99 degrees and the fist is 12–13 cm below the base of the neck.
 
-Landing tick 81, advantage +38 and a planted foot that slides 0 mm are unchanged. Calves meet at 128/122 mm. Damage is 61.0/43.8, from 47.8/50.9, because the body now falls clear of the thrower's legs.
+`osoto-72` fails above 110 mm of capsule overlap between arms, trunks and thighs (`max_throw_press_mm`). The old throw reads 241/255 and this one 67/74. The reap gap check reads whichever pair of legs met. Against the Grappler it had been reading the entry step.
+
+Landing tick 81, advantage +38 and a planted foot that slides 0 mm are unchanged in both slots at 0.65, 0.72 and 0.90 m. Calves meet at 128/122 mm between centres. Damage is 45.9/45.9, from 47.8/50.9. The held arm goes 13/7 degrees past its range behind the back, from 16/12.
 
 **Remaining.**
 
-- The chests no longer touch. They are 107–262 mm apart from tick 44 to 66. A real Osoto-gari is chest to chest.
-- The held sleeve arm of the thrown Grappler goes 36 degrees past its range behind the back for 5 ticks around tick 61, from 12. This is worse than the old throw. On the Striker it improves to 2, from 16.
-- Other joints go past their ranges for 1 to 5 ticks: the thrown Grappler's upper arm twists 13 degrees over and one ankle bends 7 over, and the thrower's shoulder shrugs 4 over, from 1.
-- Against the Grappler the reaping leg presses 83 mm into the calf and 67 mm into the thigh around tick 54, for 2 to 4 ticks.
-- As the throw starts, the hands still sit where the shared clinch pose puts them: up to 53 mm into the chest on ticks 30–33, and one forearm 63 mm on tick 30.
-- The sleeve grip closes 54/43 mm into the forearm around tick 39.
-- When the sleeve is let go, the Striker's arm brushes through the thrower's hand, thigh and jacket by 52–71 mm for 1 or 2 ticks each between ticks 94 and 99.
-- The lead elbow moves 190 mm in one tick at tick 38, while the body steps in at about 95 mm per tick.
+- The thrown fighter's joints move faster as the body is pulled in: the free elbow 166/142 mm in one tick around ticks 37–40, from 80/120, and the held wrist 121/170 mm, from 93/152. The thrower's lapel elbow moves 151 mm at tick 36 against the Grappler, from 119. The lead elbow stays at 86/79 mm.
+- The sleeve grip closes 29/51 mm into the forearm, and the held hand passes 61/28 mm into the thrower's forearm around tick 37.
+- The feet and ankles press 38/40 mm into each other during the reap, ticks 56–64.
+- Against the Grappler the reaping shin brushes the caught leg by up to 32 mm at tick 40, before the reap.
+- As the throw starts, the lapel hand still sits where the shared clinch pose puts it, 31 mm into the Striker's chest for 2 ticks. Starting from 0.65 m, the stepping leg brushes the Striker's shin by 40 mm at tick 34.
+- At 0.90 m the thrown Striker's free upper arm twists 3 degrees past its range for 1 tick. On `main` it does not.
+- As the body is released at tick 72, the lapel forearm presses 26 mm into the Striker's chest for 1 tick. After the landing the held hand rests up to 26 mm in the thrower's thigh and hand.
+- The entry and the lean are authored and solved for contact, not driven by forces. The result has not been checked on the fitted Unreal surface.
 
-The same measure on the other takedowns, worst arm or torso depth before landing, Striker/Grappler rival: body drop 171/171 mm, hip throw 152/170, Sasae 76/102, foot sweep 71/73, inside trip 51/70. They are not changed here.
+The same measure on the other takedowns, worst arm depth between ticks 30 and 71, Striker/Grappler rival: body drop 171/170 mm, hip throw 157/170, Sasae 74/63, foot sweep 69/74, inside trip 29/65. They are not changed here.
 
 ## Osoto-gari · December 22, 2026
 

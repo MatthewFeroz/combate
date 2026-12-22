@@ -442,8 +442,7 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age) {
         Vec away=unit(stage.along*math::cos(arc)+up*math::sin(arc)-stage.across*(.45f*math::sin(arc)));
         if(script.reap) away=unit(stage.along*.55f+stage.across*.80f+up*.10f);
         float room=script.reap?settled*parting(far,thrown.id,near,thrower.id,away):clearance(far,lifted,size,near,scale,away);
-        float share=float(around+1-std::abs(i))/sq(around+1.f);
-        shift+=away*(room*share);
+        shift+=away*(room*float(around+1-std::abs(i))/sq(around+1.f));
         if(script.reap) {
             float low=0,high=chestLean,touch=mix(-.012f,.002f,ramp(20.f,20.10f,scene));
             for(int pass=0;pass<7;pass++) {
@@ -451,7 +450,7 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age) {
                 Pose leaning=trunk(script.thrown,scene,settled,stage,thrown,other,angle);
                 (trunkGap(leaning,thrown.id,near,thrower.id,away*room)>touch?low:high)=angle;
             }
-            lean+=low*share*ramp(script.draw[0],19.64f,scene)*(1-ramp(script.hook[0],script.hook[1],scene));
+            lean+=low*float(around+1-std::abs(i))/sq(around+1.f)*ramp(script.draw[0],19.64f,scene)*(1-ramp(script.hook[0],script.hook[1],scene));
         }
     }
     if(script.reap) b=trunk(script.thrown,film,weight,stage,thrown,other,lean);
