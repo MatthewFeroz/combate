@@ -18,7 +18,7 @@ A press in the last ten ticks before landing now counts for every throw. Before,
 
 `packs/recovery.json` covers all of this for both thrown fighters, both slots and mirrors. The previous motion fails 70 of its 96 trials and this one passes all of them. `make test` checks the timing, the remembered press and the facing. Worst values against the previous motion after a hip throw, foot sweep, Osoto-gari and body drop:
 
-- Past joint range: get-up 71° to 21°, forward roll 147° to 25°, back roll 145° to 13°.
+- Past joint range: get-up 71° to 13° (21° after an inside trip), forward roll 147° to 25°, back roll 145° to 13°.
 - Knee travel in one tick: forward roll 867 mm to 215 mm, back roll 597 mm to 159 mm.
 - An Osoto-gari get-up pressed just after landing moves the knee at most 180 mm in one tick.
 
