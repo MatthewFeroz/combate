@@ -556,6 +556,7 @@ void title(Canvas &ui,const Game &game,Hud &hud) {
     hints(game,ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER",game.frontEnd&&game.menuRow!=2?"FIGHTERS":"START"}}},quiet,0);
     hud.widgets.push_back({center+reach-160,top+255,160,44,Menu::Controls});
     hints(game,ui,center+reach,top+284,{-1,{{"H","ALL MOVES"}}},bone,1);
+    ui.label(caps(hud.version),left,ui.height-28,10.5f,ash,Normal,0,1.6f);
 }
 void lessonPrompt(Canvas &ui,const Game &game) {
     const auto &fight=game.fight;

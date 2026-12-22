@@ -43,6 +43,7 @@ Build and maintain
   build       Build native tests, the Unreal module (module) or the full editor project (editor).
   framecheck  Check measured move cards and recorded media.
   build-check Decide whether a Mac gameplay check needs a build. Never launches one.
+  release     Test, package, version and publish the game from main. Add --candidate, --list or --rollback VERSION.
   package     Stage a low-priority Mac build. Leaves the installed game unchanged.
 
 Use 'combate COMMAND --help' for options."""
@@ -175,6 +176,9 @@ def main():
     if action == 'build-check':
         import build_check
         return build_check.main()
+    if action == 'release':
+        import release
+        return release.main()
     if action == 'doctor':
         return __import__(action).main()
     if action == 'verify-move':
