@@ -136,6 +136,10 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
         Vec planted=spot+flat(ground*pivot-shoe*pivot);
         planted.y=soleHeight(shoe,rig,foot)+raise;
         planted.y=mix(std::max(soles[foot].y,planted.y),planted.y,ramp(script.start,script.start+.10f,film));
+        if(script.reap&&!thrower) {
+            float reach=(rig.span(hip,knee)+rig.span(knee,ankle))*.995f,drop=pose.at[hip].y-planted.y;
+            planted=flat(pose.at[hip])+limit(flat(planted-pose.at[hip]),std::sqrt(std::max(0.f,sq(reach)-sq(drop))))+up*planted.y;
+        }
         Vec pole=unit(pose.rotation[Root].z+level.z*1.2f)*(1-lifted)+pose.rotation[Root].z*lifted-pose.rotation[Root].x*(foot?.12f:-.12f);
         Vec floating=pose.at[Root]+local(pose.rotation[Root],{air[0],air[1],air[2]},scale);
         if(reaper&&foot) {
@@ -160,6 +164,12 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
         toe=unit(toe+shin*(thrower?.9f:.55f));
         Vec sole=unit(-shin-toe*dot(-shin,toe));
         shoes[foot]=blendBasis(shoe,Basis{cross(sole,toe),sole,toe},lifted);
+        float floor=soleHeight(shoes[foot],rig,foot);
+        if(script.reap&&target.y<floor) {
+            target.y=floor;
+            pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
+            pose.at[ankle]=target;
+        }
         pose.forefoot[foot]=0;
     }
 }
