@@ -38,6 +38,8 @@ Landing tick 81, advantage +38 and a planted foot that slides 0 mm are unchanged
 **Remaining.**
 
 - The chests no longer touch. They are 107–262 mm apart from tick 44 to 66. A real Osoto-gari is chest to chest.
+- The held sleeve arm of the thrown Grappler goes 36 degrees past its range behind the back for 5 ticks around tick 61, from 12. This is worse than the old throw. On the Striker it improves to 2, from 16.
+- Other joints go past their ranges for 1 to 5 ticks: the thrown Grappler's upper arm twists 13 degrees over and one ankle bends 7 over, and the thrower's shoulder shrugs 4 over, from 1.
 - Against the Grappler the reaping leg presses 83 mm into the calf and 67 mm into the thigh around tick 54, for 2 to 4 ticks.
 - As the throw starts, the hands still sit where the shared clinch pose puts them: up to 53 mm into the chest on ticks 30–33, and one forearm 63 mm on tick 30.
 - The sleeve grip closes 54/43 mm into the forearm around tick 39.
