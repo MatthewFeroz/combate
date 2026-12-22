@@ -424,13 +424,6 @@ void placeClinch(Fight &fight,float age) {
         float cast=followThrough(14,Tie::sasaeFrames,age,.81f);
         other.pos=mix(tie.origin[1-tie.owner],load,ramp(1,19,age))-(axis*.37f+across*.45f)*cast;
         other.forward=yaw(-sign*(.16f*pivot+2.14f*step.tip()))*tie.heading[1-tie.owner];
-    } else {
-        float stepIn=ramp(0,8.5f,age);
-        float reap=followThrough(11.5f,21,age,.56f);
-        owner.pos=mix(tie.origin[tie.owner],tie.anchor-axis*.14f+across*.40f,stepIn)+axis*(.22f*reap);
-        other.pos=mix(tie.origin[1-tie.owner],tie.anchor+axis*.32f-across*.18f,engage)+(axis*.20f-across*.06f)*reap;
-        owner.forward=yaw(sign*(.14f*stepIn-.28f*reap))*tie.heading[tie.owner];
-        other.forward=yaw(sign*(.08f*stepIn-.16f*reap))*tie.heading[1-tie.owner];
     }
     float carry=age*sq(1-sat(age/9.f))/ticksPerSecond;
     for(int index:{0,1}) fight.player[index].pos+=tie.entryVelocity[index]*carry;
@@ -440,7 +433,6 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
     const Fighter &owner=fight.player[tie.owner],&other=fight.player[1-tie.owner];
     int lead=owner.leadSide()/sideStride,caught=other.leadSide()/sideStride;
     Vec axis=tie.direction,side=cross(up,axis)*owner.stats().lead;
-    ShoulderPivot pivot{age};
     auto clearance=[&](Basis foot,Basis shoe,Vec reach,Vec away) {
         auto edge=[](const ContactHull &hull,Vec normal) {
             float span=0;
@@ -570,40 +562,6 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
                 Basis stepIn=stopped?blendBasis(startShoe,shoe,reach):startShoe;
                 pose.rotation[ankle]=yaw(-sign*1.80f*release)*stepIn*pitch(.61f*release);
             }
-        } else if(index==tie.owner) {
-            float ground=fight.rigs[owner.id].bind[ankle].y;
-            if(foot==lead) {
-                float step=ramp(0,8.5f,age);
-                Vec plant=tie.anchor-axis*.06f+side*.48f+up*ground;
-                feet[foot]=mix(start,plant,step)+(up*.07f+side*.16f-axis*.06f)*std::sin(pi*step);
-                pose.rotation[ankle]=blendBasis(pose.rotation[ankle],facing(axis)*yaw(owner.stats().lead*.18f),step);
-            } else {
-                // Beat 1: trail outside with the hip (never crossing opponent's leg); Beat 2: swing cleanly past outer knee; Beat 3: reap back
-                float gather=ramp(0,7.0f,age);
-                float swing=ramp(5.5f,12.5f,age);
-                float reap=followThrough(11.5f,21,age,.52f);
-                Vec ready=tie.anchor-axis*.36f+side*.28f+up*ground;
-                Vec chamber=tie.anchor+axis*.40f+side*.25f+up*(ground+.34f);
-                Vec sweepBack=owner.pos-axis*.56f+side*.22f+up*(ground+.52f);
-                Vec pass=tie.anchor+axis*.22f+side*.16f+up*(ground+.20f);
-                Vec positioned=mix(start,ready,gather)+up*(.04f*std::sin(pi*gather));
-                Vec mid=mix(positioned,chamber,swing)+(up*.05f+side*.06f)*std::sin(pi*swing);
-                feet[foot]=mix(mid,sweepBack,reap)+(pass-mix(chamber,sweepBack,.5f))*std::sin(pi*reap);
-                Basis cocked=facing(axis)*pitch(-.24f);
-                Basis reaped=facing(axis)*pitch(.70f);
-                pose.rotation[ankle]=blendBasis(blendBasis(pose.rotation[ankle],cocked,swing),reaped,reap);
-            }
-        } else {
-            float ground=fight.rigs[other.id].bind[ankle].y;
-            float hand=foot?-1.f:1.f;
-            bool outer=dot(cross(up,tie.heading[index])*hand,side)>0;
-            float load=ramp(0,9.5f,age);
-            float reap=followThrough(outer?11.5f:12.5f,21,age,.52f);
-            Vec braced=tie.anchor+axis*(outer?.31f:.45f)-side*(outer?.10f:.32f)+up*ground;
-            Vec swept=other.pos-axis*(outer?.52f:.38f)-side*(outer?.09f:.30f)+up*(ground+(outer?.72f:.52f));
-            Vec baseFoot=mix(start,braced,load);
-            feet[foot]=mix(baseFoot,swept,reap)+(up*.08f-axis*.08f)*std::sin(pi*reap);
-            pose.rotation[ankle]=blendBasis(pose.rotation[ankle],facing(-axis)*pitch(.64f),reap);
         }
         feet[foot].y=std::max(feet[foot].y,soleHeight(pose.rotation[ankle],fight.rigs[fight.player[index].id],foot,pose.forefoot[foot]));
     }

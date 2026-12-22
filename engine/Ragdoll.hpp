@@ -29,6 +29,7 @@ struct Pose;
 struct RagdollForces {
     float tone=0,friction=.6f,tuck=0;
     const Pose *target=nullptr,*other=nullptr;
+    const Vec *sleeve=nullptr;
     int otherId=0;
 };
 using RagdollLandings=std::array<float,Ragdoll::count>;
@@ -37,7 +38,6 @@ void releaseBody(Ragdoll &body,const Rig &rig,int id,const Pose &pose);
 void strikeBody(Ragdoll &body,int id,int bone,Vec point,Vec impulse);
 constexpr float leaveTime=.2f;
 Pose leaveBody(const Ragdoll &body,const Rig &rig,int id,const Pose &pose);
-void driveBody(Ragdoll &body,const Rig &rig,int id,Vec velocity);
 void shiftBody(Ragdoll &body,Vec offset);
 void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,RagdollLandings &landed);
 Pose bodyPose(const Ragdoll &body,const Rig &rig,int id,const Pose &previous);
