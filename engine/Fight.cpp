@@ -827,7 +827,15 @@ static int hitStun(Move move,Route route,bool counter) {
     int base=route!=Unlinked?boxing[route].hitstun:move==Lead?15:move==Chop||move==Hook?19:24;
     return base+(counter?6:0);
 }
-static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
+static Vec crossStep(const Fight &fight,int index,int slice,float fraction) {
+    const Fighter &fighter=fight.player[index];
+    float time=(slice+fraction)/slices;
+    auto fist=[&](float offset) {
+        return tip(fighter,fight.animate(index,time+offset/slices,fighter.block));
+    };
+    return fist(.5f)-fist(-.5f)+fighter.velocity*stepTime;
+}
+static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int slice) {
     const Fighter &source=fight.player[index],&target=fight.player[1-index];
     const Pose &oldSource=old[index],&oldTarget=old[1-index];
     const Rig *rigs=fight.rigs;
@@ -899,18 +907,24 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         float alignment=length(error-approach*dot(error,approach));
         bool counter=target.phase()==Windup||target.phase()==Live;
         float clean=covered?1.f:1-.55f*ramp(.28f,1.f,alignment/radius);
+        bool liveCross=move==Drive&&part==0&&source.phase()==Live;
         float sweet=1;
         if(isPunch(move)) {
             int arm=leadHand(move)?source.leadSide():sideStride-source.leadSide();
             Vec shoulder=source.pose.at[Shoulder+arm];
             float span=length(source.pose.at[Elbow+arm]-shoulder)+length(now-source.pose.at[Elbow+arm]);
             float reach=length(now-shoulder)/span;
+            if(liveCross) {
+                Vec socket=mix(oldSource.at[Shoulder+arm],shoulder,fraction);
+                reach=length(mix(before,now,fraction)-socket)/span;
+            }
             sweet=move==Hook?.98f-.37f*ramp(.74f,.98f,reach):.66f+.43f*ramp(.46f,.95f,reach);
         }
         Vec receiving=target.doll.active?target.doll.velocity:target.velocity;
         float relative=dot(source.velocity-receiving,source.forward);
         bool fittedJab=move==Lead&&part==0;
-        Vec limb=(fittedJab?surface.fistStep+source.jabDeflection:now-before)/stepTime-source.velocity;
+        Vec strikeStep=liveCross?crossStep(fight,index,slice,fraction):now-before;
+        Vec limb=(fittedJab?surface.fistStep+source.jabDeflection:strikeStep)/stepTime-source.velocity;
         float drive=std::max(dot(limb,source.forward),.66f*length(limb));
         if(move==Hook) {
             Vec toward=unit(center-contact,approach);
@@ -922,7 +936,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2]) {
         float speed=std::clamp(.86f*drive+2.58f,minimumSpeed,move==Lead?8.5f:10.5f);
         float effective=source.stats().kg*action.mass;
         float support=target.stats().kg*(line==0||(move==Push&&part==0)?.27f:.48f);
-        Vec relativeStep=now-before-((zone.from+zone.to)-(previous[part].from+previous[part].to))*.5f;
+        Vec relativeStep=strikeStep-((zone.from+zone.to)-(previous[part].from+previous[part].to))*.5f;
         float incident=std::max(2.5f,speed+relative);
         float load=1;
         if(move==Drive&&part==0&&drive<minimumSpeed) {
@@ -1539,7 +1553,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             jointLimits(body,rigs[body.id],body.pose,old[index],initial[index]);
         }
         if (winner>=0||tie.owner>=0||freeze) continue;
-        Impact impacts[2]={testContact(*this,0,old),testContact(*this,1,old)};
+        Impact impacts[2]={testContact(*this,0,old,slice),testContact(*this,1,old,slice)};
         for(int index:{0,1}) player[index].gripLackedSupport|=impacts[index].unsupported;
         Contact clash=sweepClash(*this,old);
         Contact check[2]={checkPush(*this,old,0),checkPush(*this,old,1)};
@@ -1555,7 +1569,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 continue;
             }
             if(!impacts[other].result) continue;
-            impacts[other]=testContact(*this,other,old);
+            impacts[other]=testContact(*this,other,old,slice);
         } else if(clash.fraction<=1&&
            (player[0].phase()==Windup||clash.fraction<=impacts[0].fraction)&&
            (player[1].phase()==Windup||clash.fraction<=impacts[1].fraction)) {
