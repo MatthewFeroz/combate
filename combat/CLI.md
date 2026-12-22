@@ -239,6 +239,10 @@ In builds with pin sampling, check the pin owner's kit row after entry. A 20 × 
 
 `--fabric` adds `.fabric.csv` for the skinned gear. Each triangle is assigned to one body region by bone influence. The two principal stretch ratios compare its fitted shape with its own reference pose, so bending a panel rigidly does not register as stretching. The means use reference area as weight. `area_above_120_pct` is the percentage of reference area stretched by more than 20% along some direction. `area_below_70_pct` is the percentage compressed by more than 30%. A sheared triangle can count in both. Triangles with a reference altitude of 0.25 mm or less are omitted. Check `peak_ratio` and its location against the surrounding area and neighbouring ticks. These are geometry diagnostics. They cannot establish fabric tension, material failure or collision depth.
 
+## Release the game
+
+`./combate release` tests, packages, versions, publishes and tags the game from an up-to-date `main`. Use `--candidate` to package any other commit for testing. See [the release steps](../unreal/README.md#release-the-mac-app).
+
 ## When to build on the Mac
 
 Use a saved pose to inspect geometry on the installed game. A roll tap lost in live play needs a new executable to verify the input path. Batch fixes that need the same build. Use the exact drill name or a scenario with its `pack-` prefix.

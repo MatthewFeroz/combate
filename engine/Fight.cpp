@@ -289,8 +289,8 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
     if (fighter.guardStun==0) fighter.duck+=std::clamp(low-fighter.duck,-.18f,.22f);
     bool preparingGuard=playable&&fighter.stun>0&&fighter.stun<=3&&(fighter.input&Guard);
     bool trackingKick=fighter.trackingBodyKick(opponent);
-    float guardRate=trackingKick?.50f:fighter.guarding?.66f:.32f;
-    fighter.block+=std::clamp(float(fighter.guarding||preparingGuard)-fighter.block,trackingKick?-.16f:-.25f,guardRate);
+    float guardRate=trackingKick?.20f:fighter.guarding?.66f:.32f;
+    fighter.block+=std::clamp(float(fighter.guarding||preparingGuard)-fighter.block,trackingKick?-.125f:-.25f,guardRate);
     float check=0;
     if(free&&opponent.move==Chop&&fighter.feet[1-fighter.leadSide()/sideStride].grounded()) {
         int live=opponent.start(Chop);
@@ -964,7 +964,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
     Capsule legNow{},legBefore{};
     if(kick) {legNow=strikingLeg(source,source.pose);legBefore=strikingLeg(source,oldSource);}
     bool faces=dot(target.forward,unit(-offset))>.42f;
-    bool cover=target.guarding&&faces&&(!target.trackingBodyKick(source)||target.block>=.30f);
+    bool cover=target.guarding&&faces&&(!target.trackingBodyKick(source)||target.block>=.5f);
     bool lowSweep=source.downKick()&&target.doll.active;
     bool exposedKick=move==Round&&!lowSweep&&!cover&&target.move==Push;
     if(exposedKick) {

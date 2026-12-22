@@ -1,0 +1,262 @@
+"""Test, package and publish one versioned Mac game from main."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import date
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import batch
+import build_check
+import doctor
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / '.build'
+SHARE = ROOT / 'unreal/share-mac.py'
+CURRENT = ROOT / 'dist/Current'
+DRILLS = ('recover', 'guard-reply', 'knee-limp')
+GENERATED = {'unreal/Content/Arena/': ('unreal/materials.py', 'unreal/textures.py'),
+             'unreal/Content/FightGear/': doctor.TAILORING}
+times = []
+
+
+@contextmanager
+def step(name):
+    print(f'{name}...', flush=True)
+    started = time.monotonic()
+    yield
+    times.append((name, time.monotonic() - started))
+    print(f'  {times[-1][1]:.1f}s', flush=True)
+
+
+def run(*command, log=None):
+    command = [str(c) for c in command]
+    if not log:
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if done.returncode:
+            raise ValueError(f"{' '.join(command[:2])} failed. {done.stderr.strip()}")
+        return done.stdout
+    with log.open('w') as stream:
+        if subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode:
+            tail = '\n'.join(log.read_text(errors='replace').splitlines()[-25:])
+            where = f' Full log in {log}' if log.parent == BUILD else ''
+            raise ValueError(f'{Path(command[1]).name} failed on {log.stem}.{where}\n{tail}')
+
+
+def git(*args):
+    return run('git', *args).strip()
+
+
+def info(app):
+    path = app / 'Contents/Info.plist'
+    return plistlib.loads(path.read_bytes()) if path.is_file() else {}
+
+
+def remote():
+    day = date.today().strftime('%Y.%m.%d')
+    refs = dict(reversed(line.split('\t')) for line in
+                git('ls-remote', 'origin', 'refs/heads/main', f'refs/tags/v{day}.*').splitlines())
+    return refs.pop('refs/heads/main', None), day, [name.removeprefix('refs/tags/v') for name in refs]
+
+
+def published(folder):
+    path = folder / 'versions'
+    return [line.split() for line in path.read_text().splitlines()] if path.is_file() else []
+
+
+def next_version(day, tagged, folder):
+    used = {*tagged, *git('tag', '--list', f'v{day}.*').replace('v', '').split(),
+            *(entry[0] for entry in published(folder))}
+    return f"{day}.{1 + max((int(v.rsplit('.', 1)[1]) for v in used if v.startswith(day + '.')), default=0)}"
+
+
+def check():
+    parser = argparse.ArgumentParser()
+    batch.selection_options(parser)
+    args = parser.parse_args(['--suite', 'all', '--pack', str(ROOT / 'combat/packs'), '--mirrors'])
+    source = batch.signature()
+    binary = batch.build(source)
+    _, trials = batch.select_trials(args, batch.catalog(binary))
+    workers = max(1, (os.cpu_count() or 2) // 2)
+    with ThreadPoolExecutor(workers) as pool:
+        groups = pool.map(lambda n: batch.scan_trials(binary, source, trials[n::workers]), range(workers))
+        rows = [row for group in groups for row in group]
+    failed = sorted((row['case'], row['errors']) for row in rows if row['errors'])
+    print(f'  {len(rows)} checks, {len(failed)} failed')
+    for case, problem in failed:
+        print(f'  FAILED {case}  {problem}')
+    return failed
+
+
+def stale_content():
+    commit = info(CURRENT / 'FightClub.app').get('CombateCommit')
+    manifest = CURRENT / 'studio-sources.sha256'
+    if not commit or not manifest.is_file():
+        return []
+    changed = set(git('diff', '--name-only', commit, 'HEAD').splitlines())
+    shipped = dict(reversed(line.split(None, 1)) for line in manifest.read_text().splitlines())
+    stale = []
+    for folder, scripts in GENERATED.items():
+        assets = {name: digest for name, digest in shipped.items() if name.startswith(folder)}
+        if changed & set(scripts) and assets and all(
+                (ROOT / name).is_file() and batch.digest((ROOT / name).read_bytes()) == digest
+                for name, digest in assets.items()):
+            stale.append(folder)
+    return stale
+
+
+def package():
+    sys.path.insert(0, str(ROOT / 'unreal'))
+    import launch
+    launch.prepare_simulation()
+    log = BUILD / 'release-package.log'
+    before = set(BUILD.glob('package.*'))
+    try:
+        run('bash', ROOT / 'unreal/package-local.sh', '--low-power', log=log)
+    except ValueError:
+        for folder in set(BUILD.glob('package.*')) - before:
+            shutil.rmtree(folder)
+        raise
+    folder, = set(BUILD.glob('package.*')) - before
+    return folder / 'Mac/FightClub.app'
+
+
+def stamp(app, version, commit, candidate):
+    path = app / 'Contents/Info.plist'
+    data = plistlib.loads(path.read_bytes())
+    data.update(CFBundleShortVersionString=version, CombateCommit=commit, CombateCandidate=candidate,
+                CombateBuild=f"{version}{' candidate' if candidate else ''}   {commit[:7]}")
+    path.write_bytes(plistlib.dumps(data))
+    run('codesign', '--force', '--sign', '-', '--preserve-metadata=entitlements,identifier,flags', app)
+    run('codesign', '--verify', '--deep', '--strict', app)
+
+
+def smoke(app):
+    cli = [sys.executable, ROOT / 'combat/cli.py']
+    with tempfile.TemporaryDirectory(prefix='smoke-', dir=BUILD) as tmp:
+        tmp = Path(tmp)
+        drills = [part for name in DRILLS for part in ('--drill', name)]
+        run(*cli, '--no-upload', 'test', tmp / 'takes', '--suite', 'none', *drills, log=tmp / 'takes.log')
+        takes = sorted((tmp / 'takes').glob('part-*/*.cmb'))
+        jobs = {'frames': [*cli, 'play', '--app', app, '--drill', DRILLS[0], '--frames', tmp / 'frames',
+                           '--frame-ticks', '0,60,120']}
+        for half in range(2):
+            for mode in ('recorded', 'game'):
+                jobs[f'{mode}-{half}'] = [*cli, 'inspect', *takes[half::2], '--app', app, '--no-daemon', '--rig',
+                                          '--output', tmp / mode / str(half), *(['--resimulate'] * (mode == 'game'))]
+        with ThreadPoolExecutor() as pool:
+            list(pool.map(lambda job: run(*job[1], log=tmp / f'{job[0]}.log'), jobs.items()))
+        reports = [p for p in sorted((tmp / 'recorded').glob('*/*.csv')) if p.name != 'summary.csv']
+        different = [p.name for p in reports
+                     if p.read_bytes() != (tmp / 'game' / p.relative_to(tmp / 'recorded')).read_bytes()]
+        if not takes or len(reports) < 3 * len(takes) or different:
+            raise ValueError('The packaged game and the simulator disagree on ' + (', '.join(different) or 'every drill'))
+        print(f'  {len(takes)} fights match the simulator on every tick, {len(list((tmp / "frames").glob("*.png")))} frames rendered')
+
+
+def share(folder, *args):
+    subprocess.run([sys.executable, str(SHARE), '--folder', str(folder), *map(str, args)], cwd=ROOT, check=True)
+
+
+def switch(app):
+    print('  ' + run(sys.executable, ROOT / 'unreal/install-local.py', app).strip())
+
+
+def prune(folder):
+    kept = {entry[0] for entry in published(folder)}
+    busy = {Path(game['path']).resolve() for game in doctor.running_games() or []}
+    for build in (ROOT / 'dist/builds').iterdir():
+        data = info(build / 'FightClub.app')
+        if ('CombateBuild' in data and data['CFBundleShortVersionString'] not in kept
+                and build.resolve() != CURRENT.resolve() and (build / 'FightClub.app').resolve() not in busy):
+            shutil.rmtree(build)
+
+
+def rollback(folder, version):
+    if version not in {entry[0] for entry in published(folder)}:
+        raise ValueError(f'{version} is not kept. See ./combate release --list')
+    share(folder, '--rollback', version)
+    signature = 'Contents/MacOS/FightClub', 'Contents/_CodeSignature/CodeResources'
+    files = dict(reversed(line.split(None, 2)[::2]) for line in (folder / 'builds' / version).read_text().splitlines())
+    for app in (ROOT / 'dist/builds').glob('*/FightClub.app'):
+        if all((app / name).is_file() and hashlib.sha256((app / name).read_bytes()).hexdigest() == files[name]
+               for name in signature):
+            return switch(app)
+    print('  No local copy of that build here, so this Mac still starts the newer one.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--candidate', action='store_true', help='Package this commit for testing. Never publishes or tags.')
+    mode.add_argument('--list', action='store_true', help='Show the kept versions')
+    mode.add_argument('--rollback', metavar='VERSION', help='Publish a kept version again without rebuilding')
+    parser.add_argument('--folder', type=Path, default=Path.home() / 'Previews/combate', help='Published folder')
+    args = parser.parse_args()
+    if args.list:
+        return share(args.folder, '--list')
+    if args.rollback:
+        return rollback(args.folder, args.rollback)
+
+    commit = git('rev-parse', 'HEAD')
+    if git('status', '--porcelain'):
+        raise ValueError('Commit or remove local changes first')
+    tip, day, tagged = remote()
+    if not args.candidate:
+        if commit != tip:
+            raise ValueError(f"Releases come from main. This checkout is on {commit[:7]} and main is {(tip or 'missing')[:7]}")
+        if not CURRENT.is_symlink():
+            raise ValueError('Release from the checkout the Desktop game starts from. This one has no dist/Current.')
+    busy = build_check.workload()
+    if busy:
+        raise ValueError('Not packaging now. ' + '. '.join(busy))
+    version = next_version(day, tagged, args.folder)
+    print(f"Combate {version}{' candidate' if args.candidate else ''} from {commit[:7]}")
+
+    with step('Quick checks'):
+        failed = check()
+    if failed and not args.candidate:
+        raise ValueError(f'{len(failed)} failed checks. Nothing was packaged.')
+    stale = stale_content()
+    if stale:
+        raise ValueError(f"{', '.join(stale)} is older than its generator. Run ./combate build editor first.")
+    BUILD.mkdir(exist_ok=True)
+    with step('Package'):
+        app = package()
+    with step('Stamp version'):
+        stamp(app, version, commit, args.candidate)
+    with step('Try the packaged game'):
+        smoke(app)
+
+    if args.candidate:
+        keep = BUILD / 'candidate'
+        shutil.rmtree(keep, ignore_errors=True)
+        app.parent.rename(keep)
+        shutil.rmtree(app.parents[1])
+        print(f'Candidate ready. Nothing was published.\n./combate play --app {keep / app.name}')
+    else:
+        if git('rev-parse', 'HEAD') != commit or git('status', '--porcelain'):
+            raise ValueError('The checkout changed during the release. Nothing was published.')
+        with step('Install on this Mac'):
+            switch(app)
+            shutil.rmtree(app.parents[1])
+        with step('Publish'):
+            share(args.folder)
+            prune(args.folder)
+        with step('Tag'):
+            try:
+                git('tag', f'v{version}', commit)
+                git('push', 'origin', f'refs/tags/v{version}')
+            except ValueError as error:
+                raise ValueError(f'{version} is live but its tag did not reach GitHub. '
+                                 f'Run git push origin v{version}\n{error}') from None
+        print(f'Released {version}')
+    print('\n'.join(f'{seconds:7.1f}s  {name}' for name, seconds in [*times, ('Total', sum(t for _, t in times))]))

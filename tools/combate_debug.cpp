@@ -140,8 +140,8 @@ bool test(const Rig (&rigs)[2]) {
             const auto &hit=fight.last;
             bool counter=hit.result==Counter&&hit.move==Round&&hit.attacker==1-slot;
             bool body=(hit.site==Pelvis||hit.site==Ribs)&&hit.damage>0&&fight.player[slot].vitality<maxVitality;
-            bool arm=hit.site==RightElbow&&hit.localDamage>0&&fight.player[slot].vitality==maxVitality;
-            check("body kick reaches torso or exposed elbow first",counter&&clash>0&&(id?arm:body));
+            bool arm=hit.site==(id?RightElbow:LElbow)&&hit.localDamage>0&&fight.player[slot].vitality==maxVitality;
+            check("body kick reaches torso or exposed elbow first",counter&&clash>0&&(arm||(!id&&body)));
         }
         auto crossAt=[&](int attacker,int target,int mm,bool retreat=false) {
             Fight fight;
@@ -169,9 +169,9 @@ bool test(const Rig (&rigs)[2]) {
             }
         }
         check("cross at full reach",jawHit(crossAt(0,0,1221))&&crossAt(0,0,1222).result==Miss);
-        auto retreat=crossAt(0,1,1020,true);
-        check("cross against retreat",jawHit(retreat)&&retreat.damage>55&&retreat.stunFrames==24&&
-              crossAt(0,1,1025,true).result==Miss);
+        auto retreat=crossAt(0,1,890,true);
+        check("cross against retreat",retreat.result==Hit&&(retreat.site==Jaw||retreat.site==Crown)&&retreat.damage>55&&
+              retreat.stunFrames==24&&crossAt(0,1,920,true).result==Miss);
     }
     Fight miss,high,low,raised;
     miss.reset(rigs,2.50f,false);

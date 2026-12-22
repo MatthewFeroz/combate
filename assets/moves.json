@@ -13,6 +13,8 @@
     {"id":10,"slug":"sasae","name":"Sasae","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":13,"spacing":0.72,"keys":1024,"afterClinch":1,"grapplerOnly":true},
     {"id":11,"slug":"clinch","name":"Clinch","height":"Grab","startup":10,"active":4,"recovery":26,"total":40,"step":0.08,"mass":0,"cost":7,"spacing":0.72,"keys":1024,"afterClinch":0,"grapplerOnly":false},
     {"id":12,"slug":"foot-sweep","name":"Foot sweep","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":8,"spacing":0.72,"keys":1024,"afterClinch":8,"grapplerOnly":true},
-    {"id":13,"slug":"osoto-gari","name":"Osoto-gari","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":16,"spacing":0.72,"keys":1024,"afterClinch":2,"grapplerOnly":true}
+    {"id":13,"slug":"osoto-gari","name":"Osoto-gari","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":16,"spacing":0.72,"keys":1024,"afterClinch":2,"grapplerOnly":true},
+    {"id":14,"slug":"body-drop","name":"Body drop","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":10,"spacing":0.72,"keys":1024,"afterClinch":64,"grapplerOnly":true},
+    {"id":15,"slug":"hip-throw","name":"Hip throw","height":"Grab","startup":0,"active":0,"recovery":0,"total":0,"step":0,"mass":0,"cost":16,"spacing":0.72,"keys":1024,"afterClinch":128,"grapplerOnly":true}
   ]
 }

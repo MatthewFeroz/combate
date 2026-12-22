@@ -11,7 +11,8 @@ if len(sys.argv) != 2:
     raise SystemExit('Pass the tested Mac/FightClub.app path.')
 candidate = Path(sys.argv[1]).resolve()
 archive = candidate.parent.parent
-if archive.parent != root / '.build' or not archive.name.startswith('package.') or candidate.parent.name != 'Mac':
+installed = archive == dist / 'builds'
+if not installed and (archive.parent != root / '.build' or not archive.name.startswith('package.') or candidate.parent.name != 'Mac'):
     raise SystemExit('Use the candidate printed by unreal/package-local.sh in this checkout.')
 if candidate.name != 'FightClub.app' or not os.access(candidate / 'Contents/MacOS/FightClub', os.X_OK):
     raise SystemExit('Expected a packaged Mac game.')
@@ -35,15 +36,18 @@ if not launcher.exists():
         start.write_text('#!/bin/zsh\nexec "${0:A:h}/../../../../Play.command" "$@"\n')
         start.chmod(0o755)
         contents.parent.rename(launcher)
-manifest = candidate.parent / 'studio-sources.sha256'
-version = Path(tempfile.mkdtemp(dir=builds, prefix='mac-'))
-try:
-    candidate.rename(version / candidate.name)
-except OSError:
-    version.rmdir()
-    raise
-if manifest.is_file() and not manifest.is_symlink():
-    shutil.copyfile(manifest, version / manifest.name)
+if installed:
+    version = candidate.parent
+else:
+    manifest = candidate.parent / 'studio-sources.sha256'
+    version = Path(tempfile.mkdtemp(dir=builds, prefix='mac-'))
+    try:
+        candidate.rename(version / candidate.name)
+    except OSError:
+        version.rmdir()
+        raise
+    if manifest.is_file() and not manifest.is_symlink():
+        shutil.copyfile(manifest, version / manifest.name)
 with tempfile.TemporaryDirectory(dir=dist) as scratch:
     link = Path(scratch) / 'Current'
     link.symlink_to(version.relative_to(dist), target_is_directory=True)
