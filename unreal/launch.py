@@ -16,6 +16,8 @@ windows = sys.platform == 'win32'
 python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 'bin/python')
 python = python if python.exists() else sys.executable
 fighters = ('Fighter01', 'Fighter02')
+arena_textures = ('Tatami', 'Dojo', 'Overlay')
+arena_materials = (*arena_textures, 'Clay', 'Marks')
 
 
 def needs_update(outputs, inputs):
@@ -41,8 +43,8 @@ def prepare():
         (runtime / f'Fighter{index:02d}.rig').write_bytes(rig)
     if needs_update([generated / 'support_mesh.h'], [support, *meshes]):
         subprocess.run([sys.executable, support, *meshes, generated / 'support_mesh.h'], check=True)
-    inputs = [source / name for name in ('stone.jpg', 'harbor.jpg', 'Poppins-BlackItalic.ttf', 'type.png')]
-    textures = [generated / f'T_{name}.tga' for name in ('Ring', 'Overlay', 'Harbor')]
+    inputs = [source / 'type.png']
+    textures = [generated / f'T_{name}.tga' for name in arena_textures]
     if needs_update(textures, [project / 'textures.py', *inputs]):
         subprocess.run([python, project / 'textures.py'], check=True)
     print('Prepared combat measurements, ground support and arena textures.', flush=True)
@@ -149,19 +151,19 @@ def build_editor(engine):
                     f'-Project={descriptor}', '-WaitMutex'], check=True)
     wardrobe(commandlet)
     look = project / 'Content/Arena'
-    outputs = [look / f'M_{name}.uasset' for name in ('Ring', 'Overlay', 'Harbor', 'Clay', 'Marks')]
-    outputs.extend(look / f'T_{name}.uasset' for name in ('Ring', 'Overlay', 'Harbor'))
-    if not needs_update(outputs, [project / 'materials.py', *(generated / f'T_{name}.tga' for name in ('Ring', 'Overlay', 'Harbor'))]):
+    outputs = [look / f'M_{name}.uasset' for name in arena_materials]
+    outputs.extend(look / f'T_{name}.uasset' for name in arena_textures)
+    if not needs_update(outputs, [project / 'materials.py', *(generated / f'T_{name}.tga' for name in arena_textures)]):
         return editor
     generate(commandlet, 'materials.py')
-    for name in ('Ring', 'Overlay', 'Harbor', 'Clay', 'Marks'):
+    for name in arena_materials:
         if not (project / 'Content/Arena' / f'M_{name}.uasset').is_file():
             raise SystemExit(f'Unreal did not generate M_{name}. Check Saved/Logs/FightClub.log.')
     return editor
 
 
 def launch():
-    parser = argparse.ArgumentParser(description='Prepare, build and launch Fight Club on Windows or macOS.')
+    parser = argparse.ArgumentParser(description='Prepare, build and launch Combate on Windows or macOS.')
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'))
     parser.add_argument('--study', type=int, choices=range(1, 12), help='Open a Move Study in standalone play')
     parser.add_argument('--stop', action='store_true', help='Pause at the first impact in Move Study')

@@ -1,4 +1,4 @@
-# Fight Club · From working port to playable showcase
+# Combate · From working port to playable showcase
 
 December 15, 2026 · Proposed production plan
 
@@ -6,7 +6,7 @@ This proposal describes the earlier roster. The [playable build](README.md) uses
 
 **The first deliverable is one exchange worth playing over and over.** Fighter 01 in black and fighter 02 in ivory meet at kicking distance. One steps in. A body kick lands, glances off a moving guard, misses a sidestep or gets interrupted. Either player can recover, counter, close into a clinch or leave. A successful throw leads to a contested rise. The player should be able to tell who has the advantage by watching how each fighter catches their weight.
 
-Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar from Virtua Fighter Crossroads is fluid, readable interaction while both players retain control. Its concept footage is a visual reference. The systems below are original proposals for Fight Club.
+Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar from Virtua Fighter Crossroads is fluid, readable interaction while both players retain control. Its concept footage is a visual reference. The systems below are original proposals for Combate.
 
 ## First playable milestone
 
@@ -36,7 +36,7 @@ These are historical observations from the [motion log](../MOTION_REVIEW.md). Re
 | 1 · Baseline | Rewind the two kick tapes, swap characters and inspect the first point of disagreement | Collect licensed reference footage, record audio needs and profile the packaged arena |
 | 2 · Support | Feel how moving guard changes recovery, then try to counter with the existing boxing strings | Compare materials on the same frozen poses and tune the camera with the existing replays |
 | 3 · Close range | Contest a clinch, force a release or turn the opponent, then play through the fall and recovery | Train the CPU on the legal choices and test defensive patterns with fixed seeds |
-| 4 · Showcase | Play a full local or CPU match in the harbor with final sound, lighting, camera and character detail | Run independent hardware, replay, readability and performance checks |
+| 4 · Showcase | Play a full local or CPU match in the dojo with final sound, lighting, camera and character detail | Run independent hardware, replay, readability and performance checks |
 
 Each review produces a playable candidate and a short list of regressions. Expand the move set after the fourth review. Estimate calendar time after the first review measures how long it takes to reproduce, fix and verify a failure.
 
@@ -56,7 +56,7 @@ Prototype each decision in the current controls. Add a command only when players
 
 - **Performance and anatomy.** Keep CPU deformation as the reference. Profile the packaged build before moving work to the GPU. Compare elbow, wrist, shoulder, hip, face and knee surfaces against the reference through every affected frame. Give the animator editable paired poses and licensed movement references for successful and failed attempts. Feed gameplay changes back into the shared solver.
 - **Characters.** First fix visible silhouette breaks, grip penetration, collapsing sleeves, hairline, eye focus and the transition between skin and shirt. Then add separate skin, fabric, hair and footwear detail, load-dependent creases and restrained secondary motion. Review close, match and reverse views under the same light.
-- **Stage and camera.** Anchor feet with contact shadows. Keep the harbor and reflections subordinate to silhouettes. Keep both fighters, hands and feet visible through turns, wall pressure, pins and round resets. Review with shake disabled and the HUD hidden.
+- **Stage and camera.** Anchor feet with contact shadows. Keep the stage subordinate to silhouettes. Keep both fighters, hands and feet visible through turns, wall pressure, pins and round resets. Review with shake disabled and the HUD hidden.
 - **Sound and feel.** Build distinct layers for sole friction, fabric, breath, guard, glancing contact, clean contact and floor impact. Drive timing and intensity from the same event used for gameplay. Blind-test what players hear. Test physical pads, disconnects, speakers and button-to-screen latency in the packaged app.
 
 ## How to use up to 128 agents

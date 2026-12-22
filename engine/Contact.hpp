@@ -14,5 +14,6 @@ struct Contact {
     int strikingPart=-1,guardPart=-1;
 };
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);
+    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered,
+    const HandShape *strikerBefore=nullptr,const HandShape *strikerAfter=nullptr);
 }

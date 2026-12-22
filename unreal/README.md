@@ -1,8 +1,8 @@
-# Fight Club in Unreal
+# Combate in Unreal
 
 The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The legacy mesh files supply joint and support measurements. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
 
-On a Mac with the packaged game, run `open dist/Unreal-MetaHuman-Takedowns/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
+On a Mac with the packaged game, run `open dist/Combate-Controls/Mac/FightClub.app` from the project root. This local Development build runs without the editor. A fresh clone requires the build below.
 
 ## First build
 
@@ -38,6 +38,12 @@ The first build can take several minutes. [Fighter Workshop](../workshop/README.
 
 For a custom installation, pass `--engine /path/to/UE_5.9` or set `UE_ROOT` to the folder containing `Engine`. On Mac, check `~/Library/Logs/Unreal Engine/FightClubEditor` for logs. Generated content under `unreal/Content/{CombatData,MetaHumans,FightGear,Arena}` and `unreal/Intermediate/FightClub` stays local.
 
+### Dojo
+
+Run `python3 unreal/launch.py --play` for the padded dojo.
+
+The pads follow the circular movement limit with 39 cm of clearance for the body. The simulation constrains fighter centers and removes outward velocity at the edge. Extended limbs can still cross the pads. The mat estimates pressure from sole clearance, body capsules, fighter mass and incoming fall speed. Its surface compresses and recovers with damped springs. Combat still uses a fixed support plane, so the foam response does not affect balance or damage.
+
 ## Inspect a kick
 
 Run `python3 unreal/launch.py --study 6 --capture` to stop at the body kick's first impact and save a PNG in Unreal's screenshot directory. Use `--stop` to pause without saving. The packaged executable takes `-FightStudy=6 -FightStop -FightCapture`. Study IDs follow the rows of the controls panel from 1 to 11.
@@ -46,19 +52,19 @@ Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. Use `4` 
 
 ## Controls
 
-Start in training. `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound, `I` opens the injury inspector and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `Y` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
+Press `Enter` to fight the CPU with the default **1 Player** layout. Select **2 Players** with `D` or right arrow for local versus and switch back with `A` or left arrow. Choose **Training** with `S` or down arrow to practice with the selected layout. The title screen also accepts clicks. From anywhere, `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `Y` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
 
-| Action | P1 | P2 |
-| --- | --- | --- |
-| Move | WASD | Arrow keys |
-| Guard / duck | Space / Left Shift | L / Right Shift |
-| Jab / cross | F / G | J / K |
-| Low / body kick | V / B | N / M |
-| Throw / escape | R | U |
+| Action | Solo | Shared P1 | Shared P2 |
+| --- | --- | --- | --- |
+| Move | WASD | WASD | Arrow keys |
+| Guard / duck | Space / Left Shift | Space / Left Shift | L / Right Shift or ; |
+| Jab / cross | J / K | F / G | J / K |
+| Low / body kick | U / I | V / B | N / M |
+| Throw / escape | L | R | U |
 
 At close range, press toward the opponent plus Throw to clinch. The Grappler can choose Jab for a sweep or Cross for a shoulder throw. Both fighters can choose Low for a knee or Throw for a trip.
 
-Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
+Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. Back plus Throw selects the turn throw. In **2 Players** training press `7`, then `R` for a trip. P2 can hold `L` to brace or tap a sidestep to roll after landing. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
 ## Rebuild the Mac app
 
@@ -67,7 +73,7 @@ From the repository root after a successful editor build and material import, ru
 ```sh
 bash "/Users/Shared/Epic Games/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   -project="$PWD/unreal/FightClub.uproject" -noP4 -platform=Mac -clientconfig=Development \
-  -build -cook -stage -pak -package -archive -archivedirectory="$PWD/dist/Unreal-MetaHuman-Takedowns" \
+  -build -cook -stage -pak -package -archive -archivedirectory="$PWD/dist/Combate-Controls" \
   -map=/Engine/Maps/Entry -unattended -utf8output -NoCodeSign
 ```
 

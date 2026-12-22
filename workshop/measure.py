@@ -72,7 +72,7 @@ def compare(directory, name, rig, height):
 directory = os.environ["FC_STUDY"]
 if not directory.isidentifier():
     raise ValueError("Invalid study folder")
-report = ["# Fight Club body fit", "", "Reference joint distances in centimetres. Positive values mean a longer or wider Creator skeleton. Height is a saved constraint. These measurements exclude skin, footwear and motion.", ""]
+report = ["# Combate body fit", "", "Reference joint distances in centimetres. Positive values mean a longer or wider Creator skeleton. Height is a saved constraint. These measurements exclude skin, footwear and motion.", ""]
 report += compare(directory, "Study01", "kai.mesh", 177)
 report += compare(directory, "Study02", "rook.mesh", 189)
 output = ROOT / "Saved" / f"{directory}.md"

@@ -5,7 +5,7 @@ import subprocess
 
 
 root = Path(__file__).resolve().parent
-parser = argparse.ArgumentParser(description="Fit and inspect Fight Club body studies with Unreal Editor 5.9")
+parser = argparse.ArgumentParser(description="Fit and inspect Combate body studies with Unreal Editor 5.9")
 parser.add_argument("directory", help="Study folder in the workshop Content Browser")
 parser.add_argument("--measure-only", action="store_true", help="Reopen an existing study")
 args = parser.parse_args()

@@ -566,7 +566,7 @@ static Pose collapsePose(const Fighter &fighter,const Rig &rig) {
     supportHands(pose,rig);
     return pose;
 }
-Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing) {
+Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing,bool rising) {
     const Doll &doll=fighter.doll;
     if(doll.collapse!=Collapse::None) return collapsePose(fighter,rig);
     const Pose &start=doll.start;
@@ -575,7 +575,7 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing) {
     auto &joint=pose.at;
     auto &rotation=pose.rotation;
     float enter=ramp(0,.175f,doll.timer),rest=ramp(1.05f,reclined,doll.angle);
-    float ground=standing?doll.ground:-1;
+    float ground=(standing||rising)?doll.ground:-1;
     float sit=ramp(.27f,.84f,ground),gather=ramp(.59f,1.06f,ground),rise=ramp(.97f,riseTime,ground);
     bool rolling=doll.rollTime>=0&&doll.rollTime<rollDuration;
     float rollPhase=std::sin(pi*ramp(0,rollDuration,doll.rollTime))*doll.rollSign;
@@ -802,7 +802,8 @@ Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing) {
         for(int foot:{0,1}) {
             int ankle=Ankle+foot*sideStride;
             low=std::min(low,joint[ankle].y-soleHeight(rotation[ankle],rig,foot)+.001f);
-            low=std::min(low,handFloor(rig,pose,foot));
+            int wrist=Wrist+foot*sideStride;
+            if(joint[wrist].y-.30f<low) low=std::min(low,handFloor(rig,pose,foot));
         }
         float correction=(.00065f-low)*(1-ramp(.48f,.55f,doll.ground));
         for(Vec &point:joint) point.y+=correction;

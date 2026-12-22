@@ -9,6 +9,8 @@
 #endif
 
 #include "Body.cpp"
+#include "MoveData.cpp"
+#include "InputBuffer.cpp"
 #include "Contact.cpp"
 #include "Deform.cpp"
 #include "Fall.cpp"

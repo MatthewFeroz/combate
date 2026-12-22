@@ -18,9 +18,16 @@ void Game::reset(bool all) {
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
-    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,seed,recording};
-    if(head==int(history.size())) history.push_back(sample);
-    else history[head]=sample;
+    if(head==int(history.size())) history.emplace_back();
+    LabFrame &slot=history[head];
+    slot.fight=fight;
+    slot.dummy=dummy;
+    slot.cursor=cursor;
+    slot.recorded=recorded;
+    slot.think=think;
+    slot.botKeys=botKeys;
+    slot.seed=seed;
+    slot.recording=recording;
     head=(head+1)%int(tape.size());
     available=std::min(available+1,int(tape.size()));
 }
@@ -33,7 +40,10 @@ void Game::rewind(int ticksBack) {
     head=(head+int(tape.size())-ticksBack)%int(tape.size());
     available-=ticksBack;
     const LabFrame &prior=history[head];
-    fight=prior.fight;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
+    uint64_t nextRev=fight.revision+1;
+    fight=prior.fight;
+    fight.revision=nextRev;
+    dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
     think=prior.think;botKeys=prior.botKeys;seed=prior.seed;recording=prior.recording;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
@@ -50,70 +60,38 @@ Site Game::mainInjury(int player) const {
     return worst;
 }
 void Game::command(Menu command,int ticksBack) {
-    auto focusInjury=[&] {
-        if(training()) return;
-        Site site=mainInjury(inspectPlayer);
-        inspectSite=site==SiteCount?Crown:site;
-    };
     if(command==Menu::None) return;
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
     if(command==Menu::PadSide) {padSwap=!padSwap;return;}
-    if(command==Menu::Controls||command==Menu::Body) {
-        Panel overlay=command==Menu::Controls?Help:Inspect;
-        if(panel==overlay) panel=underlay;
-        else {
-            if(panel!=Help&&panel!=Inspect) underlay=panel;
-            if(overlay==Inspect) focusInjury();
-            panel=overlay;
-        }
+    if(command==Menu::Controls) {
+        if(panel==Help) panel=underlay;
+        else {underlay=panel;panel=Help;}
         return;
     }
-    if((panel==Help||panel==Inspect)&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
+    if(panel==Help&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
+    if(panel==Title) {
+        if(command==Menu::OnePlayer||command==Menu::TwoPlayers) twoPlayers=command==Menu::TwoPlayers;
+        if(command==Menu::Up||command==Menu::Down) menuRow=1-menuRow;
+        if(command==Menu::Accept) command=menuRow?Menu::Training:twoPlayers?Menu::Local:Menu::Cpu;
+        if(command!=Menu::Training&&command!=Menu::Local&&command!=Menu::Cpu) return;
+    }
     if(command==Menu::Pause||command==Menu::Cancel) {panel=panel==Play?Pause:Play;menuRow=0;return;}
-    if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu) {
-        mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
+    if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu||command==Menu::Title) {
+        if(command==Menu::Cpu||command==Menu::Local) twoPlayers=command==Menu::Local;
+        mode=command==Menu::Local?Versus:command==Menu::Cpu?Solo:Lab;
         view={};study=Idle;
-        dummy=Manual;slow=volumes=false;hidden=false;reset(true);return;
+        dummy=Manual;slow=volumes=false;hidden=false;reset(true);
+        if(command==Menu::Title) {panel=Title;menuRow=0;}
+        return;
     }
     if(command==Menu::Reset && (training()||complete()||panel==Pause)) {reset(true);return;}
     if(panel==Help) return;
-    if(panel==Inspect) {
-        if(command==Menu::Up) inspectSite=(inspectSite+SiteCount-1)%SiteCount;
-        if(command==Menu::Down) inspectSite=(inspectSite+1)%SiteCount;
-        if(command==Menu::Left||command==Menu::Right) inspectSite=(inspectSite+SiteCount/2)%SiteCount;
-        if(command==Menu::Player) {
-            inspectPlayer=1-inspectPlayer;
-            focusInjury();
-        }
-        if(!training()||fight.winner>=0) return;
-        Fighter &fighter=fight.player[inspectPlayer];
-        if(command==Menu::Surge) {
-            if(fighter.body.adrenaline>.99f) {fighter.body.adrenaline=0;fighter.body.surge=0;}
-            else fighter.body.stress(1);
-        }
-        if(command==Menu::Add||command==Menu::Break) {
-            fighter.body.load(Site(inspectSite),command==Menu::Break?100:25);
-            if(fighter.move!=Idle && !fighter.body.can(fighter.move,fighter.leadSide())) {
-                fighter.interrupt();
-            }
-            if(fight.tie.owner==inspectPlayer&&!fighter.body.can(fight.tie.move,fighter.leadSide())) {
-                for(auto &participant:fight.player) participant.interrupt();
-                fight.tie={};
-            }
-            if(fight.pin.owner==inspectPlayer&&!fighter.body.can(Clinch,fighter.leadSide())) {
-                fight.pin.escaping=true;
-                fight.pin.age=std::min(fight.pin.age,Pin::entry);
-            }
-            fight.checkFinish();
-        }
-        return;
-    }
     if(panel==Pause) {
-        if(command==Menu::Up) menuRow=(menuRow+6)%7;
-        if(command==Menu::Down) menuRow=(menuRow+1)%7;
+        if(command==Menu::Up) menuRow=(menuRow+4)%5;
+        if(command==Menu::Down) menuRow=(menuRow+1)%5;
         if(command==Menu::Accept) {
-            constexpr Menu choices[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap};
+            constexpr Menu choices[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Swap,Menu::Title};
             this->command(choices[menuRow]);return;
         }
     }
@@ -276,6 +254,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     }
     if(fight.winner<0) {
         if(mode==Solo||(training()&&dummy!=Manual)) second=opponent();
+        if(recording&&!twoPlayers) {second|=first;first=0;}
         if(recording && recorded<int(tape.size())) tape[recorded++]=second;
     } else first=second=0;
     int serial=fight.serial;

@@ -15,6 +15,17 @@ struct Renderer : Presentation {
     int samples=1;
     sg_sampler linear,repeat;
     bool reflections=true;
+    bool shadows=true;
+    bool privacyBlur=true;
+    uint64_t cachedRevision=~0ULL;
+    int cachedFreeze=-1;
+    bool cachedClay=false;
+    int cachedIds[2]={-1,-1};
+    bool shadowReady=false;
+    Pose cachedPoses[2]{};
+    float cachedGrounding[10][4]{};
+    double lastDeformMs=0;
+    double lastDrawMs=0;
     void setup(sg_environment environment);
     void draw(const Fight &fight,float time,const sg_pass &display,int width,int height);
 };

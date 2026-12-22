@@ -1,11 +1,12 @@
 #include "Hud.hpp"
 #include "Contact.hpp"
+#include <cctype>
 #include <string>
 
 namespace fl {
 namespace {
-constexpr Color white=rgb(0xf2f1e9),muted=rgb(0xb8c0c4),
-    orange=rgb(0xff824c),ice=rgb(0x9bcbd7),red=rgb(0xff604e),line=rgb(0xe8eff3,50);
+constexpr Color bone=rgb(0xf3ead6),ash=rgb(0x8f897d),red=rgb(0xe0333a),ink=rgb(0x0a0908),hair=rgb(0xf3ead6,66),quiet=rgb(0xf3ead6,158);
+constexpr float reach=474,gap=47,injuryFloor=40;
 constexpr const char *dummies[]={"2P live","High guard","Low guard","Crouch","Guard > Jab","Jab loop","Cross loop","Sparring","Playback"};
 constexpr const char *phases[]={"Ready","Startup","Active","Recovery","Hit stun","Guard","Crouch","Down","Held","Out"};
 constexpr const char *results[]={"","Miss","Contact","Blocked","Guard break","Counter","Escape","Thrown","Stoppage","Grip","Pin","Release"};
@@ -13,16 +14,63 @@ constexpr const char *heights[]={"High","Mid","Low","Grab"};
 template<class... Args> std::string text(const char *format,Args... args) {
     char data[150];std::snprintf(data,sizeof data,format,args...);return data;
 }
+std::string caps(std::string_view source) {
+    std::string result(source);
+    for(char &letter:result) letter=char(std::toupper(static_cast<unsigned char>(letter)));
+    return result;
+}
+std::string siteLabel(Site site) {
+    std::string name=siteNames[site];
+    if(name.size()>2&&name[1]==' ') name=(name[0]=='L'?"Left":"Right")+name.substr(1);
+    return caps(name);
+}
+Color fade(Color color,float amount) {return opacity(color,(color>>24)/255.f*amount);}
+Color injuryColor(float trauma) {return trauma>0?opacity(red,.5f+.5f*sat(trauma/75)):fade(ash,.7f);}
 void gradient(Canvas &ui,float top,float height,Color start,Color end) {
     ui.quad({0,top},{ui.width,top},{ui.width,top+height},{0,top+height},start,end);
 }
-void emblem(Canvas &ui,float left,float top) {
-    ui.quad({left+9,top},{left+29,top},{left+25,top+6},{left+6,top+6},orange,orange);
-    ui.quad({left+5,top+9},{left+24,top+9},{left+19,top+15},{left+2,top+15},orange,orange);
-    ui.quad({left+1,top+18},{left+10,top+18},{left-4,top+29},{left-4,top+29},orange,orange);
-    ui.label("FIGHT CLUB",left+39,top+24,26,white,Slant,0,.4f);
+void frame(Canvas &ui,float left,float top,float wide,float high,Color color) {
+    ui.rect(left,top,wide,1,color);ui.rect(left,top+high-1,wide,1,color);
+    ui.rect(left,top+1,1,high-2,color);ui.rect(left+wide-1,top+1,1,high-2,color);
 }
-constexpr Color startup=rgb(0xffb962),active=rgb(0x97df91),recovery=rgb(0x657ab3),clinch=rgb(0xcb9dea),guard=rgb(0x51818b);
+void series(Canvas &ui,float x,float baseline,float size,Color color,const std::vector<std::string> &items,float anchor=0) {
+    float tracking=size*.3f,space=size*1.1f,total=0;
+    for(auto &item:items) total+=ui.measure(item,size,Normal,tracking)+2*space+2;
+    float pen=x-(total-2*space-2)*anchor;
+    for(size_t index=0;index<items.size();index++) {
+        if(index) {ui.rect(pen+space,baseline-size*.38f,2,2,fade(color,.7f));pen+=2*space+2;}
+        ui.label(items[index],pen,baseline,size,color,Normal,0,tracking);
+        pen+=ui.measure(items[index],size,Normal,tracking);
+    }
+}
+struct Hint {std::string key,word;};
+struct Prompt {int player;std::vector<Hint> hints;};
+float hintRow(Canvas &ui,float left,float baseline,const Prompt &row,Color tint,bool draw) {
+    float pen=left,space=0;
+    auto word=[&](const std::string &value,Color color) {
+        if(draw) ui.label(value,pen,baseline,11,color,Normal,0,2.6f);
+        pen+=ui.measure(value,11,Normal,2.6f);
+    };
+    if(row.player>=0) {word(text("P%d",row.player+1),fade(tint,.6f));pen+=16;}
+    for(const Hint &hint:row.hints) {
+        pen+=space;
+        if(!hint.key.empty()) {
+            float wide=ui.measure(hint.key,10,Normal,1.4f)+14;
+            if(draw) {
+                frame(ui,pen,baseline-14,wide,19,fade(tint,.5f));
+                ui.label(hint.key,pen+wide*.5f,baseline-.5f,10,tint,Normal,.5f,1.4f);
+            }
+            pen+=wide+(hint.word.empty()?0:9);
+        }
+        if(!hint.word.empty()) word(hint.word,tint);
+        space=hint.word.empty()?6:22;
+    }
+    return pen-left;
+}
+void hints(Canvas &ui,float x,float baseline,const Prompt &row,Color tint,float anchor) {
+    hintRow(ui,x-hintRow(ui,0,baseline,row,tint,false)*anchor,baseline,row,tint,true);
+}
+constexpr Color startup=rgb(0xffb962),active=rgb(0x97df91),recovery=rgb(0x657ab3),clinch=rgb(0xcb9dea),guard=rgb(0x51818b),cover=rgb(0x9bcbd7);
 Phase displayPhase(const Fight &fight,int index) {
     if(fight.tie.owner>=0||fight.pin.owner>=0) return Held;
     const Fighter &fighter=fight.player[index];
@@ -31,13 +79,13 @@ Phase displayPhase(const Fight &fight,int index) {
     return fighter.visiblePhase();
 }
 Color tickColor(const Fight &before,const Fight &after,int index) {
-    if(before.freeze) return white;
+    if(before.freeze) return bone;
     const Fighter &prior=before.player[index],&fighter=after.player[index];
     Phase phase=displayPhase(after,index);
     if(phase==Held) return clinch;
     if(prior.stun==1&&!fighter.stun) phase=displayPhase(before,index);
     if(prior.doll.active||fighter.doll.active||phase==Stunned||fighter.vitality<=0) return red;
-    if(prior.guardStun||fighter.guardStun) return ice;
+    if(prior.guardStun||fighter.guardStun) return cover;
     if(prior.move!=Idle&&fighter.move==Idle) return recovery;
     switch(phase) {
         case Windup:return startup;
@@ -58,49 +106,45 @@ std::string inputLabel(uint16_t buttons) {
 }
 void frameMeter(Canvas &ui,const Game &game,Hud &hud) {
     float left=ui.width*.5f-596,top=ui.height-174;
-    ui.rect(0,top-5,ui.width,66,rgb(0x070d11,227));
-    ui.rect(0,top-5,ui.width,1,line);
-    ui.label("INPUT    /    60 TICKS",left,top+11,12,white,Bold,0,1);
+    ui.rect(0,top-5,ui.width,66,opacity(ink,.89f));
+    ui.rect(0,top-5,ui.width,1,hair);
+    ui.label("INPUT   60 TICKS",left,top+11,10.5f,bone,Normal,0,2.2f);
     float legend=left+232;
     auto key=[&](Color color,const char *name) {
         ui.rect(legend,top+2,8,8,color);
-        ui.label(name,legend+15,top+11,12,muted);
+        ui.label(name,legend+15,top+11,12,ash);
         legend+=ui.measure(name,12)+36;
     };
-    key(startup,"Startup");key(active,"Active");key(recovery,"Recovery");key(guard,"Guard");key(ice,"Block stun");
-    key(red,"Stun / down");key(clinch,"Clinch");key(white,"Hitstop");
+    key(startup,"Startup");key(active,"Active");key(recovery,"Recovery");key(guard,"Guard");key(cover,"Block stun");
+    key(red,"Stun / down");key(clinch,"Clinch");key(bone,"Hitstop");
     int selected=0;
     for(int age=0;age<60;age++) {
         float pos=left+232+(59-age)*16;
         bool present=age<game.available;
         if(present&&age>0) {
-            Widget cell{pos,top+15,16,41,Menu::Previous,-1,age};
+            Widget cell{pos,top+15,16,41,Menu::Previous,age};
             hud.widgets.push_back(cell);
             if(cell.contains(hud.mouse)) selected=age;
         }
         const Fight &after=game.past(present?age:0),&before=game.past(present?age+1:0);
         for(int index:{0,1}) {
             float row=top+19+index*20;
-            ui.rect(pos,row,age%10==0?12:14,14,present?tickColor(before,after,index):line);
+            ui.rect(pos,row,age%10==0?12:14,14,present?tickColor(before,after,index):fade(hair,.6f));
             if(present&&(after.player[index].input&~before.player[index].input&attacks)) {
-                ui.rect(pos,row,7,7,rgb(0x11191f));
-                ui.rect(pos+1,row+1,5,5,white);
+                ui.rect(pos,row,7,7,ink);
+                ui.rect(pos+1,row+1,5,5,bone);
             }
         }
-        if(present&&age==selected) ui.rect(pos-1,top+16,age%10==0?14:16,2,age?white:orange);
+        if(present&&age==selected) ui.rect(pos-1,top+16,age%10==0?14:16,2,bone);
     }
     const Fight &sample=game.past(selected);
     for(int index:{0,1}) {
         float row=top+31+index*20;
-        ui.label(index?"P2":"P1",left,row,14,index?orange:ice,Bold);
+        ui.label(index?"P2":"P1",left,row,12,ash,Normal,0,1.5f);
         std::string label=inputLabel(sample.player[index].input);
-        ui.label(label,left+32,row,13*std::min(1.f,188/ui.measure(label,13)),white);
+        ui.label(label,left+32,row,13*std::min(1.f,188/ui.measure(label,13)),bone);
     }
-    ui.label(selected?text("-%d ticks    /    F %05d    /    Click to rewind",selected,sample.frame):"Click an earlier tick to rewind",left+1192,top+11,12,selected?white:muted,Normal,1);
-}
-constexpr Color amber=rgb(0xffc66c),healthy=rgb(0x94a4ac);
-Color injuryColor(float trauma) {
-    return trauma>=75?red:trauma>=40?orange:trauma>0?amber:healthy;
+    ui.label(selected?text("-%d ticks     F %05d     Click to rewind",selected,sample.frame):"Click an earlier tick to rewind",left+1192,top+11,12,selected?bone:ash,Normal,1);
 }
 const char *effect(const Fighter &fighter,Site site) {
     const Body &body=fighter.body;
@@ -116,219 +160,242 @@ const char *effect(const Fighter &fighter,Site site) {
     if(out) return lead?"No jab, hook or grabs":"No cross or grabs";
     return lead?"Weaker jab and hook":"Weaker cross";
 }
-void bodyMap(Canvas &ui,const Body &body,float x,float y) {
-    auto color=[&](Site a,Site b){return injuryColor(body.peak(a,b)*100);};
-    auto segment=[&](float x1,float x2,float h,float a,float b,float k,Color tint) {
-        ui.quad({x+x1,y+h},{x+x2,y+h},{x+b,y+k},{x+a,y+k},tint,tint);
-    };
-    Color head=injuryColor(100*std::max(body.peak(Crown,Jaw),body.peak(LeftEye,RightEye)));
-    segment(-3,3,0,-4.6f,4.6f,3,head);
-    segment(-4.6f,4.6f,3,-3.6f,3.6f,8,head);
-    segment(-3.6f,3.6f,8,-1.9f,1.9f,10,head);
-    ui.rect(x-2.4f,y+10.8f,4.8f,2.3f,injuryColor(body.trauma[Cervical]));
-    segment(-8,8,14,-6,6,24,color(Ribs,Spine));
-    segment(-6,6,25,-5.5f,5.5f,30,color(Ribs,Spine));
-    segment(-6,6,31,-7,7,36,injuryColor(body.trauma[Pelvis]));
-    for(int side:{0,1}) {
-        float s=side?-1.f:1.f;
-        auto part=[&](float x1,float y1,float x2,float y2,float width,Site from,Site to) {
-            ui.line({x+s*x1,y+y1},{x+s*x2,y+y2},width,color(sideSite(from,side),sideSite(to,side)));
-        };
-        part(10.3f,14.6f,12,24,4.8f,LShoulder,LUpper);
-        part(12,25.3f,14.4f,33,4,LElbow,LForearm);
-        part(14.5f,34,15,38.5f,3.5f,LWrist,LHand);
-        part(3.7f,37.3f,5,47,6,LThigh,LThigh);
-        part(5,48,5,51,4.5f,LKnee,LKnee);
-        part(5,52,6,60,4.3f,LShin,LShin);
-        part(4.3f,62,10,62,3,LAnkle,LFoot);
-    }
-}
-Vec injuryPosition(const Pose &pose,const Rig &rig,Site site) {
-    const auto &joint=pose.at;
-    if(eyeSite(site)) return joint[Head]+pose.rotation[Head]*rig.eye(site==RightEye);
-    if(site==Crown) return joint[Head]+pose.rotation[Head].y*.13f;
-    if(site==Jaw) return pose.chin();
-    if(site==Cervical) return joint[Neck];
-    if(site==Pelvis) return joint[Root];
-    if(site==Ribs||site==Spine) return mix(joint[Waist],joint[Chest],.65f);
-    int side=site>=RightShoulder?sideStride:0;
-    int offset=site-sideSite(LShoulder,side);
-    constexpr int first[]={Shoulder,Shoulder,Elbow,Elbow,Wrist,Wrist,Hip,Knee,Knee,Ankle,Ankle};
-    constexpr int last[]={Shoulder,Elbow,Elbow,Wrist,Wrist,Wrist,Knee,Knee,Ankle,Ankle,Ankle};
-    if(offset==LHand-LShoulder) return pose.fist(side);
-    return mix(joint[first[offset]+side],joint[last[offset]+side],.5f);
-}
-void injuryMarker(Presentation &renderer,const Game &game,const Impact &hit) {
+float wake(const Game &game) {
     const Fight &fight=game.fight;
-    int age=fight.frame-hit.frame;
-    if(hit.site==SiteCount||age<0||age>43||game.volumes||game.view.focus||fight.freeze) return;
-    int index=1-hit.attacker;
-    const Fighter &fighter=fight.player[index];
-    float load=fighter.body.trauma[hit.site];
-    if(load<=0) return;
-    Canvas &ui=renderer.ui;
-    Vec target=injuryPosition(fight.displayPose(index),fight.rigs[fighter.id],hit.site);
-    Point p=renderer.lens.project(target,ui);
-    if(p.y<102||p.y>ui.height-(game.view.meter?175:108)) return;
-    float alpha=ramp(0,4,age)*(1-ramp(26,43,age));
-    float direction=index?1.f:-1.f;
-    float w=ui.measure(siteNames[hit.site],14,Bold)+19;
-    float y=std::max(113.f,p.y-32);
-    float edge=p.x+direction*64;
-    if(edge<w+14||edge>ui.width-w-14) return;
-    float left=edge-(index?0:w);
-    Color key=opacity(injuryColor(load),alpha),ink=opacity(rgb(0x050b0f),.86f*alpha);
-    ui.line(p,{edge,y},3,ink);
-    ui.line(p,{edge,y},1.3f,key);
-    ui.circle(p,4,8,ink,16);
-    ui.circle(p,4,2,key,16);
-    ui.rect(left,y-12,w,24,ink);
-    ui.rect(edge-(index?0:2),y-12,2,24,key);
-    ui.label(siteNames[hit.site],left+.5f*w,y+5,14,opacity(white,alpha),Bold,.5f);
+    if(game.training()||game.countdown||game.timer<=600||fight.winner>=0||fight.tie.owner>=0||fight.pin.owner>=0) return 1;
+    for(const Fighter &fighter:fight.player) if(fighter.doll.active) return 1;
+    if(fight.lastContact.result==Quiet) return .6f;
+    return 1-.4f*ramp(70,130,fight.frame-fight.lastContact.frame);
 }
-void telemetry(Canvas &ui,const Game &game,int index,const Hud &hud) {
-    const auto &fighter=game.fight.player[index];
-    const auto &body=fighter.body;
-    const char *name=hud.names[fighter.id]?hud.names[fighter.id]:fighter.stats().name;
-    float panel=std::min(386.f,ui.width*.292f),width=panel-48;
-    float left=index?ui.width-40-panel:88,top=ui.height-107;
-    Color tint=index?orange:ice;
-    bodyMap(ui,body,index?left+width+29:left-29,top);
-    ui.label(text("P%d",index+1),left,top+14,15,tint,Bold);
-    ui.label(name,left+33,top+14,17,white,Bold);
-    bool bot=index&&(game.mode==Solo||(game.training()&&game.dummy!=Manual));
-    std::string state=game.fight.tie.owner>=0?"Clinch":fighter.guardStun?"Block stun":phases[displayPhase(game.fight,index)];
-    const auto &pin=game.fight.pin;
-    if(pin.owner>=0) {
-        if(pin.escaping) state=game.fight.last.result==Broken?"Escape":"Release";
-        else if(pin.owner==index) state=pin.age<Pin::entry?"Pin entry":pin.pressure>.5f?"Pressure":"Top";
-        else state=pin.lane?"Bridge":pin.age<Pin::entry?"Down":"Pinned";
-    } else if(fighter.move!=Idle&&game.training()) state=text("%s   %s  %02d",moves[fighter.move].name,state.c_str(),fighter.stateAge);
-    else if(fighter.phase()==Free&&body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
-    else if(bot&&fighter.phase()==Free) state="CPU";
-    else if(game.pad[index]&&fighter.phase()==Free) state="Gamepad";
-    float space=width-48-ui.measure(name,17,Bold);
-    ui.label(state,left+width,top+14,14*std::min(1.f,space/std::max(1.f,ui.measure(state,14))),muted,Normal,1);
-    ui.label("HEALTH",left,top+29,11,muted,Bold,0,.55f);
-    ui.rect(left+66,top+22,width-66,5,rgb(0xffffff,54));
-    ui.rect(left+66,top+22,(width-66)*fighter.vitality*.01f,5,fighter.vitality<=30?red:white);
-    ui.label("STAMINA",left,top+43,11,muted,Bold,0,.55f);
-    ui.rect(left+66,top+36,width-66,4,line);
-    ui.rect(left+66,top+36,(width-66)*fighter.balance*.01f,4,fighter.balance<35?amber:tint);
-    Site site=game.mainInjury(index);
-    if(site!=SiteCount) {
-        ui.label(siteNames[site],left,top+62,14,injuryColor(body.trauma[site]),Bold);
-        ui.label(effect(fighter,site),left+width,top+62,14,white,Normal,1);
-    } else if(game.training()) {
-        ui.label(text("%.0f KG   /   %.0f CM",fighter.stats().kg,fighter.stats().height*100),left,top+62,12,muted);
+void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
+    const Fight &fight=game.fight;
+    float center=ui.width*.5f,span=reach-gap;
+    for(int index:{0,1}) {
+        const Fighter &fighter=fight.player[index];
+        const Body &body=fighter.body;
+        float way=index?1.f:-1.f,inner=center+way*gap,outer=center+way*reach;
+        auto bar=[&](float from,float to,float top,float high,Color color) {
+            float first=inner+way*span*from,last=inner+way*span*to;
+            ui.rect(std::min(first,last),top,std::abs(last-first),high,color);
+        };
+        float health=sat(fighter.vitality*.01f);
+        bar(0,1,39,2,opacity(bone,.26f*level));
+        for(const Impact *hit:{&fight.lastContact,&fight.trade}) {
+            int age=fight.frame-hit->frame;
+            if(hit->result==Quiet||hit->attacker==index||age<0||age>=54) continue;
+            bar(health,std::min(1.f,health+hit->damage*.01f*(1-ramp(18,54,age))),39,2,red);
+        }
+        bar(0,health,39,2,opacity(bone,level));
+        bar(0,sat(fighter.balance*.01f),45,1,opacity(ash,level));
+        const char *name=hud.names[fighter.id]?hud.names[fighter.id]:fighter.stats().name;
+        ui.label(caps(name),outer,64,12.5f,opacity(bone,level),Normal,index?1.f:0.f,4.2f);
+        Site site=game.mainInjury(index);
+        bool hurt=site!=SiteCount&&(game.training()||body.trauma[site]>=injuryFloor);
+        if(hurt) ui.label(siteLabel(site),inner,64,12.5f,fade(injuryColor(body.trauma[site]),std::max(level,.85f)),Normal,index?0.f:1.f,4.2f);
+        if(!game.training()) for(int dot=0;dot<2;dot++) {
+            ui.rect(inner+way*(2+7.f*dot)-.75f,23,1.5f,8,dot<game.wins[index]?opacity(bone,level):opacity(bone,.24f*level));
+        }
+        if(!game.training()) continue;
+        bool bot=index&&game.dummy!=Manual;
+        std::string state=fight.tie.owner>=0?"Clinch":fighter.guardStun?"Block stun":phases[displayPhase(fight,index)];
+        const auto &pin=fight.pin;
+        if(pin.owner>=0) {
+            if(pin.escaping) state=fight.last.result==Broken?"Escape":"Release";
+            else if(pin.owner==index) state=pin.age<Pin::entry?"Pin entry":pin.pressure>.5f?"Pressure":"Top";
+            else state=pin.lane?"Bridge":pin.age<Pin::entry?"Down":"Pinned";
+        } else if(fighter.move!=Idle) state=text("%s   %s  %02d",moves[fighter.move].name,state.c_str(),fighter.stateAge);
+        else if(fighter.phase()==Free&&body.surge&&body.pain-body.felt()>.06f) state="Pain dulled";
+        else if(bot&&fighter.phase()==Free) state="CPU";
+        else if(game.pad[index]&&fighter.phase()==Free) state="Gamepad";
+        ui.label(caps(state),outer,82,10.5f,quiet,Normal,index?1.f:0.f,1.6f);
+        std::string note=site!=SiteCount?effect(fighter,site):text("%.0f KG   %.0f CM",fighter.stats().kg,fighter.stats().height*100);
+        ui.label(caps(note),inner,82,10.5f,quiet,Normal,index?0.f:1.f,1.6f);
     }
+    if(game.training()) ui.label(text("%.2f M",fight.separation()),center,47,16,bone,Light,.5f,1);
+    else ui.label(text("%d",(game.timer+59)/60),center,49,25.5f,opacity(bone,level),Light,.5f,1);
 }
-void contact(Canvas &ui,const Game &game) {
-    float center=ui.width*.5f,base=ui.height-86;
+void readout(Canvas &ui,const Game &game) {
+    float center=ui.width*.5f,base=ui.height-(game.training()?105:80);
     const Fight &fight=game.fight;
     const auto &hit=fight.last;
     bool disabled=(game.dummy==GuardJab||game.dummy==RepeatJab||game.dummy==RepeatCross)&&!fight.player[1].body.can(game.dummy==RepeatCross?Drive:Lead,fight.player[1].leadSide());
     int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
     bool falling=hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0;
-    bool grappling=fight.tie.owner>=0||fight.pin.owner>=0||falling||down>=0;
-    auto grab=[&](int player){return game.pad[player]?"LB / L1":player?"U":"R";};
-    auto guard=[&](int player){return game.pad[player]?"RT / R2":player?"L":"Space";};
-    auto clock=[&](float fraction){
-        ui.rect(center-134,base+34,268,2,line);
-        ui.rect(center-134,base+34,268*sat(fraction),2,orange);
-    };
+    bool soloRecording=!game.twoPlayers&&game.recording;
+    auto key=[&](int player,Command button){return caps(keyName(soloRecording?Single:game.layout(player),button));};
+    auto grab=[&](int player){return game.pad[player]?"LB / L1":key(player,Throw);};
+    auto guard=[&](int player){return game.pad[player]?"RT / R2":key(player,Guard);};
+    auto steer=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording)?"UP / DOWN":"W / S");};
+    std::vector<std::string> head,tail;
+    std::vector<Prompt> rows;
+    Color accent=bone;
+    float clock=-1;
     if(fight.winner>=0) {
-        std::string winner=fight.winner==2?"DRAW":text("P%d  /  %s",fight.winner+1,fight.visionStop()?"VISION STOPPAGE":game.complete()?"MATCH WON":game.timer==0?"ROUND WON":"STOPPAGE");
-        ui.label(winner,center,base,23,white,Bold,.5f);
-        if(!game.training()&&game.timer==0) {
-            ui.label(game.complete()?"Time expired    /    ENTER   Rematch":"Time expired    /    Next round",center,base+27,14,orange,Normal,.5f);
-        } else if(!game.training()&&hit.site!=SiteCount&&(hit.result==Knockout||fight.visionStop())) {
-            ui.label(text("%s   /   %s      %s",moves[hit.move].name,siteNames[hit.site],game.complete()?"ENTER   Rematch":"Next round"),
-                     center,base+27,14,orange,Normal,.5f);
-        } else if((hit.result==Knockout||fight.visionStop())&&hit.hits>1) {
-            ui.label(text("%s    /    %d HITS    /    %.0f DMG%s",boxing[hit.route].label,hit.hits,hit.totalDamage,game.training()?"      T   Reset":game.complete()?"      ENTER   Rematch":""),center,base+27,14,orange,Bold,.5f);
-        } else if(game.training()&&hit.result==Knockout) {
-            ui.label(text("%s   /   %s   /   %.0f DMG     T   Reset",moves[hit.move].name,hit.site==SiteCount?"Contact":siteNames[hit.site],hit.damage),center,base+27,14,orange,Normal,.5f);
-        } else ui.label(game.training()?"T   Reset position":game.complete()?"ENTER   Rematch":"Next round",center,base+27,15,orange,Normal,.5f);
+        bool stopped=hit.result==Knockout||fight.visionStop();
+        head={fight.winner==2?"DRAW":text("P%d",fight.winner+1),fight.visionStop()?"VISION STOPPAGE":"STOPPAGE"};
+        if(stopped&&hit.hits>1) tail={caps(boxing[hit.route].label),text("%d HITS",hit.hits),text("%.0f DMG",hit.totalDamage)};
+        else if(stopped) tail={caps(moves[hit.move].name),hit.site==SiteCount?"CONTACT":siteLabel(hit.site),text("%.0f DMG",hit.damage)};
+        rows.push_back({-1,{{"T","RESET"}}});
     } else if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         int owner=pin.owner,defender=1-owner;
-        if(pin.escaping) {
-            ui.label(fight.player[defender].doll.rollTime>=0?"ESCAPED":"RELEASE",center,base,18,white,Bold,.5f);
-        } else if(pin.lane) {
-            const char *lane=pin.lane==Far?(game.pad[owner]||owner?"Up":"W"):(game.pad[owner]||owner?"Down":"S");
-            ui.label(text("P%d   /   BRIDGE",defender+1),center,base,18,white,Bold,.5f);
-            ui.label(pin.posted||fight.player[owner].balance<Pin::postCost?"Breaking free":text("P%d   %s + %s to hold",owner+1,guard(owner),lane),center,base+23,15,orange,Bold,.5f);
-            clock(1-float(pin.bridgeAge)/Pin::bridgeFrames);
+        if(pin.escaping) head={fight.player[defender].doll.rollTime>=0?"ESCAPED":"RELEASE"};
+        else if(pin.lane) {
+            std::string lane=pin.lane==Far?(game.pad[owner]||(owner&&!soloRecording)?"UP":"W"):(game.pad[owner]||(owner&&!soloRecording)?"DOWN":"S");
+            rows.push_back({defender,{{"","BRIDGE"}}});
+            if(pin.posted||fight.player[owner].balance<Pin::postCost) rows.push_back({-1,{{"","BREAKING FREE"}}});
+            else rows.push_back({owner,{{guard(owner),""},{lane,"HOLD"}}});
+            clock=1-float(pin.bridgeAge)/Pin::bridgeFrames;
         } else {
-            const char *direction=game.pad[defender]||defender?"Up / Down":"W / S";
-            ui.label(text("P%d   Hold %s to pin    %s to release",owner+1,guard(owner),grab(owner)),center,base,15,white,Bold,.5f);
-            ui.label(pin.age<Pin::entry?text("P%d    Tap %s to escape",defender+1,grab(defender)):
-                     text("P%d   %s + %s to turn out",defender+1,direction,grab(defender)),center,base+23,15,orange,Bold,.5f);
+            rows.push_back({owner,{{guard(owner),"HOLD TO PIN"},{grab(owner),"RELEASE"}}});
+            if(pin.age<Pin::entry) rows.push_back({defender,{{grab(defender),"TAP TO ESCAPE"}}});
+            else rows.push_back({defender,{{steer(defender),""},{grab(defender),"TURN OUT"}}});
             int limit=(fight.player[owner].input&Guard)&&fight.player[owner].balance>0?Pin::limit:Pin::loose;
-            clock(1-float(pin.age)/limit);
+            clock=1-float(pin.age)/limit;
         }
     } else if(fight.tie.owner>=0) {
         int owner=fight.tie.owner,defender=1-owner;
         bool choosing=fight.tie.move==Clinch;
-        const char *light=game.pad[owner]?"A / Cross":owner?"N":"V";
-        bool judo=choosing&&fight.player[owner].judoka();
-        if(judo) {
-            const char *jab=game.pad[owner]?"X":owner?"J":"F",*cross=game.pad[owner]?"Y":owner?"K":"G";
-            ui.label(text("%s  Sweep    %s  Shoulder    %s  Knee    %s  Trip",jab,cross,light,grab(owner)),center,base,15,white,Bold,.5f);
-        } else ui.label(choosing?text("P%d    %s  Knee     %s  Trip",owner+1,light,grab(owner)):moves[fight.tie.move].name,center,base,17,white,Bold,.5f);
-        if(fight.tie.age<Tie::escapeFrames) ui.label(text("P%d    Tap %s to break",defender+1,grab(defender)),center,base+23,15,orange,Bold,.5f);
-        else if(choosing) ui.label(text("P%d    Guard knee   /   %s breaks throws",defender+1,grab(defender)),center,base+23,14,muted,Normal,.5f);
-        else ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base+23,15,orange,Bold,.5f);
-        clock(1-float(fight.tie.age)/fight.tie.duration());
+        std::string light=game.pad[owner]?"A / CROSS":key(owner,Low);
+        if(choosing&&fight.player[owner].judoka()) {
+            std::string jab=game.pad[owner]?"X":key(owner,Jab),cross=game.pad[owner]?"Y":key(owner,Cross);
+            rows.push_back({owner,{{jab,"SWEEP"},{cross,"SHOULDER"},{light,"KNEE"},{grab(owner),"TRIP"}}});
+        } else if(choosing) rows.push_back({owner,{{light,"KNEE"},{grab(owner),"TRIP"}}});
+        else head={caps(moves[fight.tie.move].name)};
+        if(fight.tie.age<Tie::escapeFrames) rows.push_back({defender,{{grab(defender),"TAP TO BREAK"}}});
+        else if(choosing) rows.push_back({defender,{{"","GUARD KNEE"},{grab(defender),"BREAKS THROWS"}}});
+        else rows.push_back({defender,{{guard(defender),"HOLD TO BRACE"}}});
+        clock=1-float(fight.tie.age)/fight.tie.duration();
     } else if(falling) {
         int defender=1-hit.attacker;
-        ui.label(text("P%d    Hold %s to brace",defender+1,guard(defender)),center,base,17,white,Bold,.5f);
-        clock(fight.player[defender].doll.brace);
+        rows.push_back({defender,{{guard(defender),"HOLD TO BRACE"}}});
+        clock=fight.player[defender].doll.brace;
     } else if(down>=0) {
-        const char *brace=fight.player[down].doll.brace>.5f?"Braced   /   ":"";
-        ui.label(text("%sP%d    %s to roll",brace,down+1,game.pad[down]?"Up / Down":down?"Up / Down":"W / S"),center,base,16,white,Bold,.5f);
-        if(fight.canPin(1-down)) ui.label(text("P%d    %s  Pin",2-down,grab(1-down)),center,base+23,15,orange,Bold,.5f);
-        clock(1-fight.player[down].doll.ground/.48f);
-    } else if(game.training()&&disabled) {
-        ui.label("Dummy arm injured",center,base,18,red,Bold,.5f);
-        ui.label("T   Restore     /     Y   Change action",center,base+26,14,muted,Normal,.5f);
-    } else if(game.training()) {
-        if(game.recording) ui.label(text("REC   P2      %03d / 600",game.recorded),center,base,20,red,Bold,.5f);
-        else if(fight.trade.result!=Quiet) {
-            ui.label(text("TRADE   /   %s + %s",moves[hit.move].name,moves[fight.trade.move].name),center,base,18,white,Bold,.5f);
-        } else if(hit.route>FirstJab) {
-            std::string status=hit.hits>1?text("%d HITS",hit.hits):hit.trap?"FRAME TRAP":results[hit.result];
-            ui.label(text("P%d    %s    /    %s",hit.attacker+1,boxing[hit.route].label,status.c_str()),center,base,18,hit.trap?orange:white,Bold,.5f);
-        } else if(hit.result!=Quiet) {
-            ui.label(text("P%d    %s    /    %s",hit.attacker+1,moves[hit.move].name,results[hit.result]),center,base,18,white,Bold,.5f);
-        } else ui.label(text("%.2f m",fight.separation()),center,base,23,white,Bold,.5f);
-        if(fight.trade.result!=Quiet) {
-            ui.label(text("P%d   %.0f DMG   %+d F     /     P%d   %.0f DMG   %+d F",hit.attacker+1,hit.damage,hit.advantage,fight.trade.attacker+1,fight.trade.damage,fight.trade.advantage),center,base+26,14,muted,Normal,.5f);
-        } else if(hit.route>FirstJab&&hit.result!=Miss) {
-            std::string link=hit.hits>1?text("%.0f TOTAL",hit.totalDamage):hit.gap<0?"CONTACT":hit.gap==0?"NO GAP":text("%d F WINDOW",hit.gap);
-            ui.label(text("%.0f DMG    /    %s    /    %+d F    /    %.2f m",hit.damage,link.c_str(),hit.advantage,fight.separation()),center,base+26,14,muted,Normal,.5f);
-        } else if(hit.result!=Quiet) {
-            std::string info=hit.site==SiteCount?heights[moves[hit.move].height]:siteNames[hit.site];
-            ui.label(text("%s    /    %.0f DMG    /    %+d F    /    %.2f m",info.c_str(),hit.damage,hit.advantage,fight.separation()),center,base+26,14,muted,Normal,.5f);
-        } else ui.label(game.recording?"C    Stop and loop":"DISTANCE",center,base+25,12,muted,Normal,.5f,1.8f);
-    } else {
-        ui.label(text("%02d",(game.timer+59)/60),center,base+7,34,white,Bold,.5f);
-        ui.label(text("ROUND  %02d",game.round),center,base+29,13,muted,Normal,.5f,1);
-        if(game.reaction()<37&&(hit.hits>1||hit.trap)) {
-            std::string status=hit.trap?"FRAME TRAP":text("%d HITS",hit.hits);
-            ui.label(status,center+(hit.attacker?1:-1)*151,base+2,16,hit.attacker?orange:ice,Bold,.5f);
-        }
+        if(fight.player[down].doll.brace>.5f) head={"BRACED"};
+        rows.push_back({down,{{steer(down),"ROLL"}}});
+        if(fight.canPin(1-down)) rows.push_back({1-down,{{grab(1-down),"PIN"}}});
+        clock=1-fight.player[down].doll.ground/.48f;
+    } else if(!game.training()) {
+        return;
+    } else if(disabled) {
+        head={"DUMMY ARM INJURED"};accent=red;
+        rows.push_back({-1,{{"T","RESTORE"},{"Y","CHANGE ACTION"}}});
+    } else if(game.recording) {
+        head={"REC",game.twoPlayers?"P2":"P2 WITH SOLO KEYS",text("%03d / 600",game.recorded)};
+        rows.push_back({-1,{{"C","STOP AND LOOP"}}});
+    } else if(fight.trade.result!=Quiet) {
+        head={"TRADE",caps(moves[hit.move].name),caps(moves[fight.trade.move].name)};
+        tail={text("P%d   %.0f DMG   %+d F",hit.attacker+1,hit.damage,hit.advantage),text("P%d   %.0f DMG   %+d F",fight.trade.attacker+1,fight.trade.damage,fight.trade.advantage)};
+    } else if(hit.route>FirstJab) {
+        head={text("P%d",hit.attacker+1),caps(boxing[hit.route].label),hit.hits>1?text("%d HITS",hit.hits):hit.trap?"FRAME TRAP":caps(results[hit.result])};
+        if(hit.result!=Miss) tail={text("%.0f DMG",hit.damage),hit.hits>1?text("%.0f TOTAL",hit.totalDamage):hit.gap<0?"CONTACT":hit.gap==0?"NO GAP":text("%d F WINDOW",hit.gap),text("%+d F",hit.advantage)};
+    } else if(hit.result!=Quiet) {
+        head={text("P%d",hit.attacker+1),caps(moves[hit.move].name),caps(results[hit.result])};
+        tail={hit.site==SiteCount?caps(heights[moves[hit.move].height]):siteLabel(hit.site),text("%.0f DMG",hit.damage),text("%+d F",hit.advantage)};
     }
-    if(!game.training()&&fight.winner<0) {
-        float y=grappling?base-38:base-4;
-        if(grappling) {
-            ui.rect(center-99,y-17,198,34,rgb(0x06090b,210));
-            ui.label(text("R%d    /    %02d s",game.round,(game.timer+59)/60),center,y+6,17,game.timer<=600?orange:white,Bold,.5f);
-        }
-        for(int index:{0,1}) for(int dot=0;dot<2;dot++)
-            ui.circle({center+(index?1:-1)*(62.f+17*dot),y},4,dot<game.wins[index]?7:1.5f,dot<game.wins[index]?orange:muted);
+    if(!game.twoPlayers) {
+        int inactive=soloRecording?0:1;
+        std::erase_if(rows,[&](const Prompt &row){return row.player==inactive;});
+        if(rows.empty()&&head.empty()) return;
     }
+    if(!game.training()) gradient(ui,ui.height-190,190,opacity(ink,0),opacity(ink,.8f));
+    float baseline=base;
+    if(!head.empty()) {series(ui,center,baseline,12.5f,accent,head,.5f);baseline+=24;}
+    if(!tail.empty()) {series(ui,center,baseline-2,10.5f,quiet,tail,.5f);baseline+=24;}
+    for(size_t index=0;index<rows.size();index++,baseline+=27) hints(ui,center,baseline,rows[index],index?fade(bone,.62f):bone,.5f);
+    if(clock>=0) {
+        ui.rect(center-90,baseline-9,180,1,hair);
+        ui.rect(center-90*sat(clock),baseline-9.5f,180*sat(clock),2,bone);
+    }
+}
+void verdict(Canvas &ui,const Game &game,const Hud &hud) {
+    const Fight &fight=game.fight;
+    const auto &hit=fight.last;
+    bool draw=fight.winner==2,stopped=hit.result==Knockout||fight.visionStop();
+    float center=ui.width*.5f,left=center-reach,right=center+reach,rule=ui.height-229;
+    float show=ramp(10,34,fight.finishAge);
+    ui.rect(0,0,ui.width,ui.height,opacity(ink,(game.complete()?.38f:.22f)*show));
+    gradient(ui,ui.height*.32f,ui.height*.68f,opacity(ink,0),opacity(ink,.92f*show));
+    auto name=[&](int index){
+        const Fighter &fighter=fight.player[index];
+        return caps(hud.names[fighter.id]?hud.names[fighter.id]:fighter.stats().name);
+    };
+    float size=game.complete()?62:40;
+    ui.label(draw?"DRAW":name(fight.winner),left-size*.04f,rule-24,size,opacity(bone,show),Light,0,size*.09f);
+    ui.rect(left,rule,(right-left)*ramp(10,46,fight.finishAge),1,opacity(bone,.9f*show));
+    constexpr const char *numbers[]={"ONE","TWO","THREE","FOUR","FIVE"};
+    std::vector<std::string> facts={fight.visionStop()?"VISION STOPPAGE":game.timer==0?"TIME EXPIRED":draw?"BOTH DOWN":"STOPPAGE"};
+    if(stopped&&hit.move!=Idle) facts.push_back(caps(moves[hit.move].name));
+    facts.push_back(game.round<=5?text("ROUND %s",numbers[game.round-1]):text("ROUND %d",game.round));
+    facts.push_back(draw?text("%d-%d",game.wins[0],game.wins[1]):text("%d-%d",game.wins[fight.winner],game.wins[1-fight.winner]));
+    series(ui,left,rule+29,12.5f,fade(quiet,show),facts);
+    if(!draw) {
+        int loser=1-fight.winner;
+        ui.label(name(loser),right,rule-24,12.5f,fade(quiet,show),Normal,1,4.2f);
+        Site site=stopped&&hit.site!=SiteCount?hit.site:game.mainInjury(loser);
+        if(site!=SiteCount) ui.label(siteLabel(site),right,rule+29,12.5f,opacity(red,show),Normal,1,4.2f);
+    }
+    if(game.complete()) hints(ui,right,ui.height-44,{-1,{{"ENTER","REMATCH"}}},opacity(bone,show),1);
+    else ui.label("NEXT ROUND",right,ui.height-44,11,fade(quiet,show),Normal,1,2.6f);
+}
+void title(Canvas &ui,const Game &game,Hud &hud) {
+    float center=ui.width*.5f,left=center-reach,top=ui.height*.5f-90;
+    ui.rect(0,0,ui.width,ui.height,opacity(ink,.72f));
+    gradient(ui,ui.height*.35f,ui.height*.65f,opacity(ink,0),opacity(ink,.94f));
+    ui.label("COMBATE",left,top-89,42,bone,Light,0,17);
+    ui.rect(left,top-52,2*reach,1,hair);
+    for(int slot:{0,1}) {
+        float x=left+slot*162;
+        Widget item{x,top,162,44,slot?Menu::TwoPlayers:Menu::OnePlayer};
+        hud.widgets.push_back(item);
+        bool selected=slot==game.twoPlayers;
+        if(selected) ui.rect(x,top,162,44,bone);
+        else frame(ui,x,top,162,44,item.contains(hud.mouse)?bone:quiet);
+        ui.label(slot?"2 PLAYERS":"1 PLAYER",x+81,top+27,13,selected?ink:bone,Normal,.5f,3);
+    }
+    for(int row:{0,1}) {
+        float y=top+111+row*52;
+        Widget item{left,y-32,324,48,row?Menu::Training:game.twoPlayers?Menu::Local:Menu::Cpu};
+        hud.widgets.push_back(item);
+        bool selected=game.menuRow==row;
+        if(selected) ui.rect(left,y-7,38,1,bone);
+        ui.label(row?"TRAINING":game.twoPlayers?"LOCAL VERSUS":"FIGHT CPU",left+58,y,18,
+                 selected||item.contains(hud.mouse)?bone:quiet,Normal,0,5);
+    }
+    float keys=center+8;
+    hud.widgets.push_back({keys,top-10,reach-8,230,Menu::Controls});
+    ui.label("KEYBOARD",keys,top+17,12,quiet,Normal,0,3);
+    const char *actions[]={"Move / sidestep","Jab / cross","Low / body kick","Throw","Guard / crouch"};
+    for(int row=0;row<5;row++) {
+        float y=top+57+row*34;
+        ui.rect(keys,y-24,reach-8,1,hair);
+        ui.label(actions[row],keys,y,16,quiet);
+    }
+    for(int slot=0;slot<game.keyboardPlayers();slot++) {
+        float x=center+reach-(game.twoPlayers&&!slot?163:0);
+        auto key=[&](Command button){return keyName(game.layout(slot),button);};
+        ui.label(slot?"P2":"P1",x,top+17,12,bone,Normal,1,3);
+        std::string values[]={slot?"Arrows":"WASD",text("%s  /  %s",key(Jab),key(Cross)),
+            text("%s  /  %s",key(Low),key(Kick)),key(Throw),text("%s  /  %s",key(Guard),key(Duck))};
+        for(int row=0;row<5;row++) ui.label(values[row],x,top+57+row*34,16,bone,Normal,1,1);
+    }
+    ui.rect(left,top+239,2*reach,1,hair);
+    hints(ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER","START"}}},quiet,0);
+    hud.widgets.push_back({center+reach-160,top+255,160,44,Menu::Controls});
+    hints(ui,center+reach,top+284,{-1,{{"H","ALL MOVES"}}},bone,1);
+}
+void roundCall(Canvas &ui,const Game &game) {
+    float center=ui.width*.5f,mid=ui.height*.5f;
+    int age=95-game.countdown;
+    bool ready=game.countdown<=32;
+    float veil=(.88f-.3f*ramp(16,50,age))*ramp(0,14,game.countdown);
+    if(veil>0) ui.rect(0,0,ui.width,ui.height,opacity(ink,veil));
+    float show=ready?ramp(0,6,32-game.countdown)*ramp(0,8,game.countdown):ramp(0,10,age)*ramp(32,40,game.countdown);
+    constexpr const char *numbers[]={"ONE","TWO","THREE","FOUR","FIVE"};
+    std::string title=ready?"READY":game.round<=5?text("ROUND %s",numbers[game.round-1]):text("ROUND %d",game.round);
+    ui.label(title,center,mid+2,20,opacity(bone,show),Light,.5f,12.4f);
+    float wide=ready?200:200*ramp(0,26,age);
+    ui.rect(center-wide*.5f,mid+24,wide,1,opacity(bone,.8f*show));
 }
 static float degreesBetween(Vec first,Vec second) {
     return std::acos(std::clamp(dot(unit(first),unit(second)),-1.f,1.f))*180/pi;
@@ -373,24 +440,23 @@ static void studyPanel(Canvas &ui,const Game &game) {
     const Fighter &source=fight.player[0],&other=fight.player[1];
     const Joints &joint=source.pose.at;
     bool grab=game.study>=Trip,kick=isKick(game.study);
-    float left=45,top=133;
-    ui.rect(left-12,top-20,216,196,rgb(0x090f14,185));
-    ui.rect(left-12,top-20,3,32,orange);
-    ui.label(text("%02d    /    MOVE STUDY",game.study),left,top,12,ice,Bold,0,1);
-    ui.label(moves[game.study].name,left,top+33,23,white,Bold);
-    ui.label(studyPhase(game),left,top+56,13,orange,Bold,0,1);
+    float left=45,top=162;
+    ui.rect(left-12,top-22,216,276,opacity(ink,.74f));
+    ui.label(text("%02d   MOVE STUDY",game.study),left,top,10.5f,ash,Normal,0,2.2f);
+    ui.label(caps(moves[game.study].name),left,top+31,18,bone,Light,0,3);
+    ui.label(studyPhase(game),left,top+54,10.5f,bone,Normal,0,2.6f);
     float active=source.start(game.study);
     bool grapple=grab&&fight.last.result!=Miss;
     int hold=game.study==Clinch?Tie::choiceFrames:Tie::holdFrames;
     float duration=grapple?active+1+hold+Tie::releaseStun:source.duration(game.study);
     float span=186.f/duration;
-    ui.rect(left,top+70,186,3,line);
-    ui.rect(left,top+70,span*active,3,ice);
-    ui.rect(left+span*active,top+70,span*(grapple?hold+1:moves[game.study].active),3,orange);
-    ui.rect(left+std::min(duration,float(fight.frame))*span-1,top+66,2,11,white);
+    ui.rect(left,top+71,186,1,hair);
+    ui.rect(left,top+70,span*active,3,ash);
+    ui.rect(left+span*active,top+70,span*(grapple?hold+1:moves[game.study].active),3,bone);
+    ui.rect(left+std::min(duration,float(fight.frame))*span-.5f,top+65,1,13,bone);
     auto stat=[&](int row,const char *label,std::string value){
-        ui.label(label,left,top+98+22*row,13,muted);
-        ui.label(value,left+186,top+98+22*row,13,white,Bold,1);
+        ui.label(label,left,top+98+22*row,13,ash);
+        ui.label(value,left+186,top+98+22*row,13,bone,Normal,1);
     };
     if(grab) {
         stat(0,"P2 trunk tilt",text("%.0f deg",degreesBetween(other.pose.at[Neck]-other.pose.at[Root],up)));
@@ -439,39 +505,39 @@ void guides(Presentation &renderer,const Game &game) {
                 for(int index=1;index<count;index++) ui.line(chain[index-1],chain[index],1.6f,tint);
             }
         };
-        auto capsule=[&](Vec start,Vec end,float radius,Color color) {
+        auto capsule=[&](Vec start,Vec end,float radius,Color color,int segments=16) {
             Point first=project(start),last=project(end);
             float size=std::abs(project(start+renderer.lens.axis*radius).x-first.x);
             ui.line(first,last,size*2,opacity(color,.16f));
-            for(Point point:{first,last}) ui.circle(point,size,1.6f,color);
+            for(Point point:{first,last}) ui.circle(point,size,1.6f,color,segments);
         };
         auto zones=targets(fighter,pose);
         for(int part:{1,2,3,4,5,6,8}) {
             auto &zone=zones[part];
             if(part>5&&!fighter.guarding) continue;
-            capsule(zone.from,zone.to,zone.radius,opacity(ice,.81f));
+            capsule(zone.from,zone.to,zone.radius,opacity(bone,.7f));
         }
         if(game.fight.player[1-slot].move>=Trip||game.fight.tie.owner==1-slot) {
             auto holds=gripTargets(fighter,pose);
-            for(int part:{1,2,3}) capsule(holds[part].from,holds[part].to,holds[part].radius,ice);
+            for(int part:{1,2,3}) capsule(holds[part].from,holds[part].to,holds[part].radius,bone);
         }
-        silhouette(rig.face,Head,ice);
+        silhouette(rig.face,Head,bone);
         for(int hand:{0,1}) {
             Vec center=pose.at[Head]+pose.rotation[Head]*rig.eye(hand);
             auto offset=[&](float angle) {return project(center+pose.rotation[Head]*Vec{.020f*std::cos(angle),.007f*std::sin(angle),0}*rig.faceScale());};
-            for(int part=0;part<16;part++) ui.line(offset(part*pi/8),offset((part+1)*pi/8),1.3f,orange);
+            for(int part=0;part<16;part++) ui.line(offset(part*pi/8),offset((part+1)*pi/8),1.3f,bone);
             bool striking=isPunch(fighter.move)&&(leadHand(fighter.move)==(hand*sideStride==fighter.leadSide()));
             bool reaching=fighter.move>=Trip||game.fight.tie.owner==slot;
-            Color tint=reaching?orange:striking?fighter.visiblePhase()==Live?red:white:fighter.guarding?ice:opacity(ice,.5f);
+            Color tint=reaching?bone:striking?fighter.visiblePhase()==Live?red:bone:fighter.guarding?bone:opacity(bone,.5f);
             auto shape=handShape(rig,pose,hand);
             for(int i=0;i<int(shape.size());i++) {
                 const auto &part=shape[i];
-                capsule(part.from,part.to,part.radius,reaching&&i%4>=2?opacity(tint,.34f):tint);
+                capsule(part.from,part.to,part.radius,reaching&&i%4>=2?opacity(tint,.34f):tint,10);
             }
         }
         if(isKick(fighter.move)) {
             Capsule leg=strikingLeg(fighter,pose);
-            Color tint=fighter.visiblePhase()==Live?red:white;
+            Color tint=fighter.visiblePhase()==Live?red:bone;
             if(fighter.move!=Push) capsule(leg.from,leg.to,leg.radius,tint);
             int rear=sideStride-fighter.leadSide();
             if(fighter.move!=ShortKnee) silhouette(rig.shoes[rear?1:0],Ankle+rear,tint);
@@ -482,105 +548,64 @@ void guides(Presentation &renderer,const Game &game) {
         const auto &joint=game.fight.player[grab?1:0].pose.at;
         int hinge=studyHinge(game);
         Point first=project(joint[grab?Root:hinge-1]),middle=project(joint[grab?Waist:hinge]),last=project(joint[grab?Neck:hinge+1]);
-        ui.line(first,middle,2,orange);ui.line(middle,last,2,orange);
-        for(Point point:{first,middle,last}) ui.circle(point,4,2,white);
+        ui.line(first,middle,2,bone);ui.line(middle,last,2,bone);
+        for(Point point:{first,middle,last}) ui.circle(point,4,2,bone);
     }
     if(game.fight.freeze||(game.fight.last.result==Grabbed&&game.fight.frame==game.fight.last.frame+1)) for(const auto *hit:{&game.fight.last,&game.fight.trade}) {
         if(hit->result==Quiet) continue;
         Point point=project(hit->point);
-        ui.circle(point,8,2,orange);ui.circle(point,2,3,white);
+        ui.circle(point,8,1.5f,red);ui.circle(point,2,3,bone);
     }
 }
 void manual(Canvas &ui,const Game &game,const Hud &hud) {
     float left=ui.width*.5f-506,top=ui.height*.5f-301;
-    ui.label("Controls",left,top+39,36,white,Bold);
-    ui.label("1  Jab       2  Cross           1-1-2   /   1-2-1",left+506,top+36,17,white,Bold,.5f);
-    ui.label("60 HZ    /    LOCAL PLAY",left+1012,top+36,14,ice,Normal,1,1);
+    ui.label("CONTROLS",left,top+39,28,bone,Light,0,8);
+    auto jab=keyName(game.layout(0),Jab),cross=keyName(game.layout(0),Cross);
+    ui.label(text("Jab, jab, cross       %s   %s   %s",jab,jab,cross),left+506,top+36,16,bone,Normal,.5f);
+    ui.label(game.twoPlayers?"2 PLAYERS":"1 PLAYER",left+1012,top+36,10.5f,ash,Normal,1,2.6f);
     const float offsets[]={0,192,306,424,625,722,830,927};
     const char *headers[]={"ACTION","P1","P2","PAD","LEVEL","START","ACTIVE","RECOVERY"};
-    for(int column=0;column<8;column++) ui.label(headers[column],left+offsets[column],top+92,13,orange,Bold,0,.5f);
-    const char *rows[][4]={
-        {"Jab","F","J","X  /  Square"},{"Cross","G","K","Y  /  Triangle"},{"Body cross","L Shift + G","; + K","LT + Y  /  L2 + Triangle"},
-        {"Lead hook","Back + F","Back + J","Back + X / Square"},{"Low kick","V","N","A  /  Cross"},{"Body kick","B","M","B  /  Circle"},
-        {"Push kick","Fwd + B","Fwd + M","Fwd + B / Circle"},{"Short knee","Back + V","Back + N","Back + A / Cross"},
-        {"Inside trip","R","U","LB  /  L1"},{"Turn throw","Back + R","Back + U","Back + LB / L1"},{"Clinch","Fwd + R","Fwd + U","Fwd + LB / L1"},
-        {"Move / sidestep","WASD","Arrows","Stick / D-pad"},{"Guard","Space","L","RT / RB"},{"Crouch","L Shift",";","LT  /  L2"}};
+    for(int column=0;column<8;column++) if(column!=2||game.twoPlayers) ui.label(headers[column],left+offsets[column],top+92,10.5f,ash,Normal,0,2.2f);
+    struct Row {const char *name;Command button;const char *prefix,*pad;};
+    const Row rows[]={
+        {"Jab",Jab,"","X  /  Square"},{"Cross",Cross,"","Y  /  Triangle"},{"Body cross",Cross,"","LT + Y  /  L2 + Triangle"},
+        {"Lead hook",Jab,"Back + ","Back + X / Square"},{"Low kick",Low,"","A  /  Cross"},{"Body kick",Kick,"","B  /  Circle"},
+        {"Push kick",Kick,"Fwd + ","Fwd + B / Circle"},{"Short knee",Low,"Back + ","Back + A / Cross"},
+        {"Inside trip",Throw,"","LB  /  L1"},{"Turn throw",Throw,"Back + ","Back + LB / L1"},{"Clinch",Throw,"Fwd + ","Fwd + LB / L1"},
+        {"Move / sidestep",Left,"","Stick / D-pad"},{"Guard",Guard,"","RT / RB"},{"Crouch",Duck,"","LT  /  L2"}};
     for(int row=0;row<int(std::size(rows));row++) {
         float baseline=top+120+23*row;
-        ui.rect(left,baseline-18,row<Clinch?1012:570,1,line);
-        for(int column=0;column<4;column++) ui.label(rows[row][column],left+offsets[column],baseline,16,column?muted:white);
+        ui.rect(left,baseline-18,row<Clinch?1012:570,1,fade(hair,.6f));
+        auto &line=rows[row];
+        ui.label(line.name,left,baseline,15,bone);
+        ui.label(line.pad,left+offsets[3],baseline,15,ash);
+        for(int slot=0;slot<game.keyboardPlayers();slot++) {
+            std::string label=std::string(line.prefix)+keyName(game.layout(slot),line.button);
+            if(row==BodyCross-1) label=std::string(keyName(game.layout(slot),Duck))+" + "+keyName(game.layout(slot),Cross);
+            if(line.button==Left) label=slot?"Arrows":"WASD";
+            if(line.button==Duck&&slot) label="R Shift or ;";
+            ui.label(label,left+offsets[slot+1],baseline,15,bone);
+        }
         if(row>=Clinch) continue;
         const Action &action=moves[row+1];
-        ui.label(heights[action.height],left+offsets[4],baseline,16,muted);
-        ui.label(text("%d / %d",action.startup+game.fight.player[0].stats().delay,action.startup+game.fight.player[1].stats().delay),left+offsets[5],baseline,16,white);
-        ui.label(text("%d",action.active),left+offsets[6],baseline,16,white);
-        ui.label(text("%d",action.recovery),left+offsets[7],baseline,16,white);
+        ui.label(heights[action.height],left+offsets[4],baseline,15,ash);
+        ui.label(text("%d / %d",action.startup+game.fight.player[0].stats().delay,action.startup+game.fight.player[1].stats().delay),left+offsets[5],baseline,15,bone);
+        ui.label(text("%d",action.active),left+offsets[6],baseline,15,bone);
+        ui.label(text("%d",action.recovery),left+offsets[7],baseline,15,bone);
     }
-    ui.label("Startup P1 / P2. Fwd means toward your rival.",left+625,top+365,14,ice);
-    ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+385,14,muted);
-    ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Lex"),left+625,top+405,14,muted);
-    ui.label("Guard to brace. Sidestep to roll. Grab to pin or escape.",left+625,top+425,13,muted);
-    ui.rect(left,top+432,1012,1,line);
-    ui.label("TRAINING",left,top+470,13,orange,Bold,0,1);
-    ui.label("T   Reset      Q   Swap fighters      [  ]   Distance      Y   Dummy      C   Record / loop P2",left+134,top+470,16,white);
-    ui.label("I   Injuries     E   Volumes     X   Slow     , / .   Back / step     Esc   Resume     7   Study     8   Frame meter",left+134,top+504,16,white);
-    ui.label("CAMERA",left,top+538,13,orange,Bold,0,1);
-    ui.label("4   Orbit: pair / P1 / P2      Drag   Rotate      Wheel   Zoom      5   Clay      6   Stop on impact",left+134,top+538,16,white);
-    ui.label("SYSTEM",left,top+572,13,orange,Bold,0,1);
-    ui.label("1 / 2 / 3   Mode      P   Swap pads      Z   Hide HUD      O   Sound      Esc / Start   Pause",left+134,top+572,16,white);
-    ui.label("Pad:  A   Confirm     B   Cancel     Select   Reset     Start   Pause         /         H   Return",left+506,top+604,14,orange,Normal,.5f);
-}
-const char *detail(const Fighter &fighter,Site site) {
-    if(eyeSite(site)) return "The eye starts closing above 32. At 100 the fight stops.";
-    if(site==Jaw) return "Pain reduces power and speed. A jaw injury alone cannot stop the fight.";
-    if(site==Ribs) return "Rib damage weakens strikes and slows stamina recovery.";
-    if(site==Spine||site==Pelvis) return "Damage slows stamina recovery. At 100 the fight stops.";
-    if(site<LShoulder) return "Pain reduces power and speed. At 100 the fight stops.";
-    bool right=site>=RightShoulder;
-    if(site>=sideSite(LThigh,right)) return "Damage slows your steps. At 100 you lose kicks, knees and grabs.";
-    return right==(fighter.leadSide()!=0)?"Damage weakens the lead arm. At 100 you lose the jab, hook and grabs.":
-                                            "Damage weakens the rear arm. At 100 you lose both crosses and grabs.";
-}
-void inspector(Canvas &ui,const Game &game,std::vector<Widget> &widgets) {
-    const auto &fighter=game.fight.player[game.inspectPlayer];
-    const Body &body=fighter.body;
-    float left=ui.width*.5f-465,top=ui.height*.5f-317;
-    ui.label(text("P%d   /   Injuries",game.inspectPlayer+1),left,top+39,32,white,Bold);
-    ui.label(text("Pain  %.0f      Adrenaline  %.0f      Pain felt  %.0f",100*body.pain,100*body.adrenaline,100*body.felt()),
-             left+930,top+24,17,ice,Normal,1);
-    ui.label("Adrenaline temporarily dulls pain. Injuries remain.",left+930,top+48,14,muted,Normal,1);
-    ui.label("DAMAGE BY REGION",left,top+85,13,muted,Bold,0,1);
-    auto power=[&](Move move) {
-        int lead=fighter.leadSide();
-        return body.can(move,lead)?text("%.0f%%",100*body.power(move,lead)):std::string("OFF");
-    };
-    ui.label(text("Power at full stamina      Jab  %s      Cross  %s      Kick  %s",power(Lead).c_str(),power(Drive).c_str(),power(Round).c_str()),
-             left+930,top+85,15,white,Normal,1);
-    for(int site=0;site<SiteCount;site++) {
-        float pos=left+(site/(SiteCount/2))*490,baseline=top+116+(site%(SiteCount/2))*26;
-        bool active=game.inspectSite==site;
-        float damage=body.trauma[site];
-        Color color=injuryColor(damage);
-        widgets.push_back({pos-6,baseline-20,448,25,Menu::None,site});
-        if(active) {
-            ui.rect(pos-6,baseline-20,448,25,rgb(0xffffff,27));
-            ui.rect(pos-6,baseline-20,3,25,orange);
-        }
-        ui.label(siteNames[site],pos+7,baseline,15,active?white:muted,active?Bold:Normal);
-        ui.rect(pos+160,baseline-9,205,4,line);
-        ui.rect(pos+160,baseline-9,2.05f*damage,4,color);
-        ui.label(text("%d",damage>=100?100:std::min(99,int(damage+.5f))),pos+431,baseline,15,color,Normal,1);
-    }
-    ui.rect(left,top+506,930,1,line);
-    Site selected=Site(game.inspectSite);
-    ui.label(siteNames[selected],left,top+542,18,injuryColor(body.trauma[selected]),Bold);
-    ui.label(detail(fighter,selected),left+160,top+542,16,white);
-    ui.label("Low stamina weakens attacks and guard. Take a break from attacking to recover. Guarding slows recovery.",left,top+573,15,muted);
-    bool edit=game.training()&&game.fight.winner<0;
-    ui.label(edit?"Arrows   Select      Tab   Player      F   +25      G   Max      R   Adrenaline      T   Reset      I   Close":
-                  game.training()?"Round over       Arrows   Select       Tab   Player       T   Reset       I   Close":
-                                  "Match paused       Arrows   Select       Tab   Player       I   Close       Edit injuries in Training",
-             left,top+618,16,orange);
+    ui.label("Startup P1 / P2. Fwd means toward your rival.",left+625,top+368,14,bone);
+    ui.label("Clinch   /   Low for knee, throw for trip.",left+625,top+387,14,ash);
+    ui.label(text("%s   /   Jab sweeps, cross throws.",hud.names[0]?hud.names[0]:"Lex"),left+625,top+406,14,ash);
+    ui.label("Guard to brace. Sidestep to roll. Grab to pin or escape.",left+625,top+424,13,ash);
+    ui.rect(left,top+432,1012,1,hair);
+    ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);
+    ui.label("T   Reset      Q   Swap fighters      [  ]   Distance      Y   Dummy      C   Record / loop P2",left+134,top+470,15,bone);
+    ui.label("E   Volumes     X   Slow     , / .   Back / step     Esc   Resume     7   Study     8   Frame meter",left+134,top+504,15,bone);
+    ui.label("CAMERA",left,top+538,10.5f,ash,Normal,0,2.2f);
+    ui.label("4   Orbit: pair / P1 / P2      Drag   Rotate      Wheel   Zoom      5   Clay      6   Stop on impact",left+134,top+538,15,bone);
+    ui.label("SYSTEM",left,top+572,10.5f,ash,Normal,0,2.2f);
+    ui.label("1 / 2 / 3   Training / Versus / CPU      P   Swap pads      Z   Hide HUD      O   Sound      Esc / Start   Pause",left+134,top+572,15,bone);
+    ui.label("Pad:  A   Confirm     B   Cancel     Select   Reset     Start   Pause         /         H   Return",left+506,top+604,13,ash,Normal,.5f);
 }
 }
 Widget Hud::pick(Point point) const {
@@ -590,92 +615,96 @@ Widget Hud::pick(Point point) const {
 void Hud::layout(Presentation &renderer,const Game &game) {
     Canvas &ui=renderer.ui;
     widgets.clear();
+    if(game.panel==Title) {title(ui,game,*this);return;}
     float center=ui.width*.5f,mid=ui.height*.5f;
-    auto button=[&](float left,float baseline,float width,std::string label,Menu action,bool selected=false) {
-        Widget item{left,baseline-25,width,36,action};widgets.push_back(item);
-        ui.label(label,left+width*.5f,baseline,14,selected?white:item.contains(mouse)?orange:muted,selected?Bold:Normal,.5f,.4f);
-        if(selected) ui.rect(left+width*.19f,baseline+10,width*.62f,2,orange);
+    const Fight &fight=game.fight;
+    auto button=[&](float left,float baseline,float width,std::string label,Menu action,bool selected=false,Color rest=quiet) {
+        Widget item{left,baseline-22,width,32,action};widgets.push_back(item);
+        label=caps(label);
+        if(size_t space=label.find("   ");space!=std::string::npos) label.erase(space,1);
+        ui.label(label,left+width*.5f,baseline,10.5f,selected||item.contains(mouse)?bone:rest,Normal,.5f,1.6f);
+        float wide=ui.measure(label,10.5f,Normal,1.6f);
+        if(selected) ui.rect(left+(width-wide)*.5f,baseline+7,wide,1,bone);
     };
     if(game.training()&&game.volumes) guides(renderer,game);
-    if(!game.hidden||(!game.training()&&game.fight.winner>=0)) {
-        gradient(ui,0,109,rgb(0x04090b,230),rgb(0x04090b,0));
-        gradient(ui,ui.height-156,124,rgb(0x06090b,0),rgb(0x06090b,241));
-        ui.rect(0,ui.height-37,ui.width,37,rgb(0x06090b,244));
-        emblem(ui,45,29);
-        button(center-196,47,140,"TRAINING",Menu::Training,game.mode==Lab);
-        button(center-56,47,116,"VERSUS",Menu::Local,game.mode==Versus);
-        button(center+60,47,126,"VS CPU",Menu::Cpu,game.mode==Solo);
-        button(ui.width-284,47,144,"H   Controls",Menu::Controls);
-        button(ui.width-151,47,130,"Esc   Pause",Menu::Pause);
-        injuryMarker(renderer,game,game.fight.lastContact);
-        injuryMarker(renderer,game,game.fight.trade);
-        for(int index:{0,1}) telemetry(ui,game,index,*this);
-        contact(ui,game);
-        ui.rect(0,ui.height-37,ui.width,1,line);
-        float baseline=ui.height-13;
+    bool over=fight.winner>=0;
+    if(!game.hidden||(!game.training()&&over)) {
+        float shade=game.training()?112:73;
+        gradient(ui,0,shade,opacity(ink,.84f),opacity(ink,game.training()?.7f:.56f));
+        gradient(ui,shade,100,opacity(ink,game.training()?.7f:.56f),opacity(ink,0));
+        if(game.training()) gradient(ui,ui.height-140,140,opacity(ink,0),opacity(ink,.86f));
+        if(over&&!game.training()) verdict(ui,game,*this);
+        else readout(ui,game);
+        vitals(ui,game,*this,wake(game));
+        float baseline=ui.height-16;
         if(game.training()) {
+            auto dummy=game.dummy==Manual&&!game.twoPlayers?"Idle":dummies[game.dummy];
             constexpr const char *views[]={"4   Orbit","4   Pair","4   P1","4   P2"};
-            button(32,86,91,views[game.view.focus],Menu::Orbit,game.view.focus!=0);
-            button(122,86,77,"5   Clay",Menu::Clay,game.view.clay);
-            button(200,86,143,"6   Impact stop",Menu::Catch,game.view.catchHit);
-            button(346,86,126,"7   Move study",Menu::Study,game.study!=Idle);
-            button(ui.width-182,86,151,"8   Frame meter",Menu::Meter,game.view.meter);
+            float row=112,status=.5f*(624+ui.width-284);
+            button(32,row,91,views[game.view.focus],Menu::Orbit,game.view.focus!=0);
+            button(123,row,84,"5   Clay",Menu::Clay,game.view.clay);
+            button(207,row,138,"6   Impact stop",Menu::Catch,game.view.catchHit);
+            button(345,row,130,"7   Move study",Menu::Study,game.study!=Idle);
+            button(475,row,142,"8   Frame meter",Menu::Meter,game.view.meter);
+            button(ui.width-284,row,133,"H   Controls",Menu::Controls);
+            button(ui.width-151,row,119,"Esc   Menu",Menu::Pause);
             if(game.view.meter) frameMeter(ui,game,*this);
-            if(game.view.focus) ui.label("Drag   Rotate      Right drag   Pan      Scroll   Zoom",ui.width-197,86,12,muted,Normal,1);
+            if(game.view.focus) ui.label("DRAG   ROTATE      RIGHT DRAG   PAN      SCROLL   ZOOM",ui.width-40,row+24,10.5f,fade(ash,.8f),Normal,1,1.6f);
+            if(game.panel==Stepping||game.slow||game.volumes||game.study!=Idle||game.view.meter) {
+                std::vector<std::string> details={text("F %05d",fight.frame),game.panel==Stepping?"ESC  RESUME":game.slow?"0.25X":"LIVE"};
+                if(fight.freeze) details.push_back(text("STOP %d",fight.freeze));
+                series(ui,status,row,10.5f,bone,details,.5f);
+            }
             if(game.study!=Idle) {
                 studyPanel(ui,game);
-                constexpr const char *labels[]={"F Jab","G Cross","Shift+G Body","A+F Hook","V Low","B Kick","D+B Push","A+V Knee","R Trip","A+R Turn","D+R Tie"};
-                constexpr int edge[]={-615,-562,-494,-391,-307,-252,-195,-112,-30,23,102,172};
+                auto key=[&](Command button){return keyName(game.layout(0),button);};
+                const std::string labels[]={text("%s Jab",key(Jab)),text("%s Cross",key(Cross)),text("Shift+%s Body",key(Cross)),
+                    text("A+%s Hook",key(Jab)),text("%s Low",key(Low)),text("%s Kick",key(Kick)),text("D+%s Push",key(Kick)),
+                    text("A+%s Knee",key(Low)),text("%s Trip",key(Throw)),text("A+%s Turn",key(Throw)),text("D+%s Tie",key(Throw))};
+                constexpr int edge[]={-615,-556,-478,-364,-281,-224,-164,-80,2,62,143,214};
                 static_assert(std::size(labels)==Clinch&&std::size(edge)==std::size(studyCommands));
                 for(int index=0;index<Clinch;index++) button(center+edge[index],baseline,edge[index+1]-edge[index],labels[index],studyCommands[index+1],game.study==index+1);
-                button(center+174,baseline,144,text("Y   %s",dummies[game.dummy]),Menu::Dummy);
-                button(33,335,96,"T   Reset",Menu::Reset);
-                button(130,335,110,"Q   Swap",Menu::Swap);
-                button(33,372,120,"E   Volumes",Menu::Volumes,game.volumes);
-                button(153,372,93,"7   Exit",Menu::Study);
+                button(center+214,baseline,134,text("Y   %s",dummy),Menu::Dummy);
+                button(33,362,96,"T   Reset",Menu::Reset);
+                button(130,362,110,"Q   Swap",Menu::Swap);
+                button(33,396,120,"E   Volumes",Menu::Volumes,game.volumes);
+                button(153,396,93,"7   Exit",Menu::Study);
             } else {
-                button(center-610,baseline,99,"T   Reset",Menu::Reset);
-                button(center-508,baseline,107,"Q   Swap",Menu::Swap);
-                button(center-398,baseline,150,text("Y   %s",dummies[game.dummy]),Menu::Dummy);
-                button(center-245,baseline,130,"I   Injuries",Menu::Body);
-                button(center-112,baseline,126,"E   Volumes",Menu::Volumes,game.volumes);
-                button(center+17,baseline,175,game.recording?"C   End loop":"C   Record P2",Menu::Record,game.recording);
+                button(center-610,baseline,100,"T   Reset",Menu::Reset);
+                button(center-510,baseline,110,"Q   Swap",Menu::Swap);
+                button(center-400,baseline,170,text("Y   %s",dummy),Menu::Dummy);
+                button(center-230,baseline,140,"E   Volumes",Menu::Volumes,game.volumes);
+                button(center-90,baseline,190,game.recording?"C   End loop":"C   Record P2",Menu::Record,game.recording);
             }
-            button(center+(game.study==Idle?195:319),baseline,120,game.slow?"X   0.25x":"X   Speed",Menu::Slow,game.slow);
-            float start=game.study==Idle?318:440;
+            button(center+(game.study==Idle?100:348),baseline,game.study==Idle?150:96,game.slow?"X   0.25x":"X   Speed",Menu::Slow,game.slow);
+            float start=game.study==Idle?250:444;
             button(center+start,baseline,(609-start)*.5f,game.study==Idle?",   Rewind":",   Back",Menu::Previous);
             button(center+(609+start)*.5f,baseline,(609-start)*.5f,game.study==Idle?".   Frame step":".   Step",Menu::Step);
-        } else {
-            button(ui.width-189,baseline,155,"I   Injuries",Menu::Body);
-            ui.label(game.mode==Versus?"LOCAL VERSUS     /     FIRST TO TWO":"VS CPU     /     FIRST TO TWO",center,baseline,13,muted,Normal,.5f,1.1f);
+        } else if(!over) {
+            button(32,ui.height-28,124,"H   Controls",Menu::Controls,false,fade(ash,.62f));
+            button(ui.width-144,ui.height-28,112,"Esc   Pause",Menu::Pause,false,fade(ash,.62f));
         }
-        if(game.training() && (game.panel==Stepping||game.slow||game.volumes||game.study!=Idle||game.view.meter)) {
-            std::string details=text("F %05d    /    %s",game.fight.frame,game.panel==Stepping?"ESC  RESUME":game.slow?"0.25x":"LIVE");
-            if(game.fight.freeze) details+=text("    /    STOP %d",game.fight.freeze);
-            ui.label(details,center,87,14,orange,Bold,.5f);
-        }
-        if(game.muted) ui.label("MUTED",ui.width-44,game.training()?111:84,12,orange,Normal,1,1);
+        if(game.muted) ui.label("MUTED",ui.width-40,44,10.5f,ash,Normal,1,2.2f);
     }
-    if(game.countdown>0) {
-        std::string title=game.countdown>32?text("ROUND  %02d",game.round):"READY";
-        ui.label(title,center,mid+12,40,white,Bold,.5f,2);
-    }
+    if(game.countdown>0) roundCall(ui,game);
     if(game.panel==Play||game.panel==Stepping) return;
     widgets.clear();
-    ui.rect(0,0,ui.width,ui.height,rgb(0x060b0e,game.panel==Pause?191:241));
+    ui.rect(0,0,ui.width,ui.height,opacity(ink,game.panel==Pause?.82f:.95f));
     if(game.panel==Help) manual(ui,game,*this);
-    if(game.panel==Inspect) inspector(ui,game,widgets);
     if(game.panel==Pause) {
-        ui.label("PAUSED",center,mid-164,15,orange,Bold,.5f,3);
-        constexpr const char *names[]={"Resume","Restart","Controls","Training","Local versus","Vs CPU","Swap fighters"};
-        constexpr Menu actions[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap};
-        for(int row=0;row<7;row++) {
-            float baseline=mid-99+row*41;
-            Widget item{center-167,baseline-28,334,40,actions[row]};widgets.push_back(item);
-            ui.label(names[row],center,baseline,24,item.contains(mouse)?orange:game.menuRow==row?white:muted,game.menuRow==row?Bold:Normal,.5f);
-            if(game.menuRow==row) ui.rect(center-128,baseline-15,6,6,orange);
+        float left=center-reach;
+        ui.label("COMBATE",left,mid-236,15,bone,Bold,0,10.5f);
+        ui.label(game.twoPlayers?"PAUSED   /   2 PLAYERS":"PAUSED   /   1 PLAYER",left,mid-150,10.5f,ash,Normal,0,3.6f);
+        constexpr const char *names[]={"Resume","Restart","Controls","Swap fighters","Main menu"};
+        constexpr Menu actions[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Swap,Menu::Title};
+        for(int row=0;row<5;row++) {
+            float baseline=mid-99+row*40;
+            Widget item{left-12,baseline-27,420,40,actions[row]};widgets.push_back(item);
+            bool selected=game.menuRow==row;
+            if(selected) ui.rect(left,baseline-6,43,1,bone);
+            ui.label(caps(names[row]),left+62,baseline,17,selected?bone:opacity(bone,item.contains(mouse)?.72f:.4f),Normal,0,5.8f);
         }
-        ui.label("Arrows   /   Enter",center,mid+215,15,muted,Normal,.5f);
-    } else button(ui.width-134,43,111,"Esc   Close",Menu::Cancel);
+        hints(ui,left,ui.height-56,{-1,{{"ARROWS","SELECT"},{"ENTER","CONFIRM"}}},fade(ash,.9f),0);
+    } else button(ui.width-151,47,119,"Esc   Close",Menu::Cancel);
 }
 }

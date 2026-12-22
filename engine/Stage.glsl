@@ -60,6 +60,14 @@ void main() {
     float scale=inversesqrt(dot(spin,spin));
     spin*=scale;dual*=scale;
     vec3 offset=2.*(spin.w*dual.xyz-dual.w*spin.xyz+cross(spin.xyz,dual.xyz));
+    float passMode=camera[0].w;
+    if(passMode>1.5) {
+        world=rotateBy(spin,position)+offset;
+        surface=normal;rest=position;bind_normal=normal;coordinates=tex;pigment=color;eye=camera[0].xyz;
+        mode=vec4(passMode,camera[3].w,camera[4].w,tension.z);from_center=vec3(0.);
+        gl_Position=vec4((world.xz+vec2(.53,.72)*world.y)/6.5,.5-world.y*.1,1.);
+        return;
+    }
     float load=position.x>0.?tension.x:tension.y;
     float ribs=smoothstep(1.03,1.31,position.y)*(1.-smoothstep(1.4,1.54,position.y))*(1.-smoothstep(.13,.24,abs(position.x)));
     vec2 drivers=position.x>0.?articulation.xy:articulation.zw;
@@ -202,7 +210,7 @@ void main() {
     float knit=1.-step(.45,abs(kind-4.));
     float cloth=fabric+knit;
     float sheen=0.,crease=0.;
-    if(cloth>.5) {
+    if(cloth>.5&&mode.x<.5) {
         float restArea=length(cross(bindDx,bindDy));
         float compression=1.-smoothstep(.69,.99,length(cross(dx,dy))/max(restArea,1.e-10));
         float resolved=1.-smoothstep(.004,.016,footprint);
@@ -233,11 +241,18 @@ void main() {
     color*=1.-crease;
     vec2 shadeUV=bufferUV((world.xz+vec2(.53,.72)*world.y)/6.5);
     float visibility=1.;
-    for(int sample_id=0;sample_id<5;sample_id++) {
-        float angle=float(sample_id)*2.4;
-        vec2 tap=vec2(cos(angle),sin(angle))*.00051*sqrt(float(sample_id));
-        float blocker=textureLod(sampler2D(key_shadow,cloth_sampler),shadeUV+tap,0.).g*3.;
-        visibility-=.168*smoothstep(.021,.067,blocker-world.y);
+    if(mode.x<.5) {
+        const vec2 taps[5]=vec2[5](
+            vec2(0.,0.),
+            vec2(-0.00037607, 0.00034449),
+            vec2( 0.00006309,-0.00071848),
+            vec2( 0.00053751, 0.00070091),
+            vec2(-0.00100733,-0.00016025)
+        );
+        for(int sample_id=0;sample_id<5;sample_id++) {
+            float blocker=textureLod(sampler2D(key_shadow,cloth_sampler),shadeUV+taps[sample_id],0.).g*3.;
+            visibility-=.168*smoothstep(.021,.067,blocker-world.y);
+        }
     }
     float ambient=.24+.19*normal.y;
     float fresnel=pow(1.-max(0.,dot(normal,view)),3.0);
@@ -253,7 +268,7 @@ void main() {
     irradiance+=cyan*max(dot(normal,left),0.)*.71+orange*max(dot(normal,right),0.)*.93;
     irradiance+=skin*vec3(.26,.066,.035)*smoothstep(-.4,.6,dot(normal,key))*(1.-gain);
     float stain=0.,wet=0.;
-    if(stains[0].w>0.) {
+    if(mode.x<.5&&stains[0].w>0.) {
         for(int index=0;index<12;index++) {
             if(stains[index].w<=0.) break;
             vec3 offset=rest-stains[index].xyz;
@@ -391,9 +406,6 @@ void main(){
         result=vec4(film(vec3(.87,.94,1.)*shade*(1.-.16*dot(screen,screen))),1.);
         return;
     }
-    vec2 uv=point*.227;
-    vec3 grain=texture(sampler2D(concrete,tile),uv).rgb;
-    float wear=texture(sampler2D(wet,tile),uv).r;
     if(ray.y>-.01||max(abs(point.x),abs(point.y))>7.96) {
         if(ray.y>-.017) {
             light=city(ray,1.85);
@@ -403,6 +415,9 @@ void main(){
             light=city(normalize(vec3(ray.x+ripple,abs(ray.y+.025)*.8+ripple,ray.z)),3.6)*.29+vec3(.007,.012,.014);
         }
     } else {
+        vec2 uv=point*.227;
+        vec3 grain=texture(sampler2D(concrete,tile),uv).rgb;
+        float wear=texture(sampler2D(wet,tile),uv).r;
         vec2 bumps=grain.rg-.5;
         float moisture=smoothstep(.31,.75,1.-wear+.21*sin(point.y*2.1+sin(point.x))+.12);
         vec2 grid=abs(fract(point/2.+.5)-.5)*2.;
@@ -424,11 +439,14 @@ void main(){
             float lobe=max(0.,dot(normalize(delta),reflectedRay));
             lamps+=(side==0?blue:red)*(.14*pow(lobe,8.)+.84*pow(lobe,95.));
         }
-        vec2 reflectUV=bufferUV(screen)+bumps*vec2(.064,.17);
-        vec4 mirror=texture(sampler2D(reflected,smooth_tex),reflectUV);
-        mirror+=texture(sampler2D(reflected,smooth_tex),reflectUV+vec2(.003,-.012));
-        mirror+=texture(sampler2D(reflected,smooth_tex),reflectUV+vec2(-.003,.012));
-        mirror/=3.;
+        vec4 mirror=vec4(0.);
+        if(view[4].w<.5) {
+            vec2 reflectUV=bufferUV(screen)+bumps*vec2(.064,.17);
+            mirror=texture(sampler2D(reflected,smooth_tex),reflectUV);
+            mirror+=texture(sampler2D(reflected,smooth_tex),reflectUV+vec2(.003,-.012));
+            mirror+=texture(sampler2D(reflected,smooth_tex),reflectUV+vec2(-.003,.012));
+            mirror/=3.;
+        }
         vec2 shadeUV=bufferUV(point/6.5);
         float shadow=0.;
         for(int sample_id=0;sample_id<9;sample_id++) {

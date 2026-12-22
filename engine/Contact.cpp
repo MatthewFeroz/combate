@@ -93,29 +93,51 @@ bool secureGrip(const Fight &fight,int index,Vec &point) {
     return true;
 }
 namespace {
-struct SurfaceSweep {
-    ContactHull origin,travel;
-    int count=64;
+struct CapsuleSweep {
+    static constexpr bool isCapsule = true;
+    Vec origin0,origin1,travel0,travel1;
     float radius=0,flare=0;
-    SurfaceSweep(Capsule start,Capsule end,float widening=0):count(2),radius(start.radius),flare(widening) {
-        origin[0]=start.from;origin[1]=start.to;
-        travel[0]=end.from-start.from;travel[1]=end.to-start.to;
+    float segLen=0,maxTravel=0;
+    CapsuleSweep()=default;
+    CapsuleSweep(Capsule start,Capsule end,float widening=0)
+        : origin0(start.from),origin1(start.to),
+          travel0(end.from-start.from),travel1(end.to-start.to),
+          radius(start.radius),flare(widening),
+          segLen(length(start.to-start.from)),
+          maxTravel(std::max(length(travel0),length(travel1))) {}
+    Vec support(Vec axis,float time) const {
+        Vec first=origin0+travel0*time,second=origin1+travel1*time+axis*flare;
+        return (dot(second,axis)>dot(first,axis)?second:first)+axis*radius;
     }
-    SurfaceSweep(const Pose &from,const Pose &to,int joint,const ContactHull *hull) {
-        if(!hull) {count=2;radius=.043f;}
+};
+
+struct HullSweep {
+    static constexpr bool isCapsule = false;
+    ContactHull origin,travel;
+    static constexpr int count=64;
+    float radius=0;
+    Vec boundCenter;
+    float boundRadius=0;
+    HullSweep(const Pose &from,const Pose &to,int joint,const ContactHull &hull) {
+        Vec sum{};
+        const Vec fromAt=from.at[joint],toAt=to.at[joint];
+        const Basis &fromRot=from.rotation[joint],&toRot=to.rotation[joint];
         for(int index=0;index<count;index++) {
-            auto position=[&](const Pose &pose) {
-                return hull?pose.at[joint]+pose.rotation[joint]*(*hull)[index]:pose.at[joint+index];
-            };
-            origin[index]=position(from);
-            travel[index]=position(to)-origin[index];
+            Vec a=fromAt+fromRot*hull[index];
+            Vec b=toAt+toRot*hull[index];
+            origin[index]=a;
+            travel[index]=b-a;
+            sum+=a+b;
         }
+        boundCenter=sum*(1.f/(2*count));
+        float maxR2=0;
+        for(int index=0;index<count;index++) {
+            Vec a=origin[index],b=a+travel[index];
+            maxR2=std::max(maxR2,std::max(length2(a-boundCenter),length2(b-boundCenter)));
+        }
+        boundRadius=std::sqrt(maxR2);
     }
     Vec support(Vec axis,float time) const {
-        if(count==2) {
-            Vec first=origin[0]+travel[0]*time,second=origin[1]+travel[1]*time+axis*flare;
-            return (dot(second,axis)>dot(first,axis)?second:first)+axis*radius;
-        }
         float best=-1.e9f;
         Vec point;
         for(int index=0;index<count;index++) {
@@ -169,7 +191,8 @@ struct Simplex {
     }
 };
 
-bool overlaps(const SurfaceSweep &first,const SurfaceSweep &second,float until,Vec axis,Vec &contact) {
+template<class A,class B>
+bool overlaps(const A &first,const B &second,float until,Vec axis,Vec &contact) {
     Simplex simplex;
     for(int iteration=0;iteration<24;iteration++) {
         if(length2(axis)<1.e-18f) return true;
@@ -183,7 +206,8 @@ bool overlaps(const SurfaceSweep &first,const SurfaceSweep &second,float until,V
     }
     return false;
 }
-Vec nearestSurface(const SurfaceSweep &source,const SurfaceSweep &target,float time,Vec axis) {
+template<class A,class B>
+Vec nearestSurface(const A &source,const B &target,float time,Vec axis) {
     Simplex simplex;
     Vec contact,nearest;
     float distance=1.e9f;
@@ -229,64 +253,148 @@ Vec nearestSurface(const SurfaceSweep &source,const SurfaceSweep &target,float t
     }
     return contact;
 }
-Contact earliest(const SurfaceSweep &source,const SurfaceSweep &target,Vec axis) {
-    if(source.count==2&&target.count==2) {
-        Vec gap=source.origin[0]-target.origin[0];
-        float bound=source.radius+source.flare+target.radius+target.flare+.0015f+length(source.origin[1]-source.origin[0])+length(target.origin[1]-target.origin[0]);
-        bound+=std::max(length(source.travel[0]),length(source.travel[1]))+std::max(length(target.travel[0]),length(target.travel[1]));
-        if(length2(gap)>sq(bound)) return {};
+template<class A,class B>
+bool separated(const A &source,const B &target) {
+    if constexpr (A::isCapsule && B::isCapsule) {
+        Vec gap=source.origin0-target.origin0;
+        float bound=source.radius+source.flare+target.radius+target.flare+.0015f+source.segLen+target.segLen+source.maxTravel+target.maxTravel;
+        return length2(gap)>sq(bound);
+    } else if constexpr (A::isCapsule && !B::isCapsule) {
+        Vec gap=source.origin0-target.boundCenter;
+        float bound=source.radius+source.flare+target.radius+target.boundRadius+.002f+source.segLen+source.maxTravel;
+        return length2(gap)>sq(bound);
+    } else if constexpr (!A::isCapsule && B::isCapsule) {
+        Vec gap=source.boundCenter-target.origin0;
+        float bound=source.radius+source.boundRadius+target.radius+target.flare+.002f+target.segLen+target.maxTravel;
+        return length2(gap)>sq(bound);
+    } else {
+        Vec gap=source.boundCenter-target.boundCenter;
+        float bound=source.radius+source.boundRadius+target.radius+target.boundRadius+.002f;
+        return length2(gap)>sq(bound);
     }
-    Vec contact=target.support(-axis,0);
+}
+template<class A,class B>
+Contact earliest(const A &source,const B &target,Vec axis) {
+    if(separated(source,target)) return {};
+    Vec contact{};
     if(!overlaps(source,target,1,axis,contact)) return {};
     float low=0,high=1;
+    bool missed=false;
     for(int pass=0;pass<7;pass++) {
         float middle=(low+high)*.5f;
         if(overlaps(source,target,middle,axis,contact)) high=middle;
-        else low=middle;
+        else {low=middle;missed=true;}
     }
-    if(source.count==2) contact=nearestSurface(source,target,high,axis);
+    if constexpr (A::isCapsule) contact=nearestSurface(source,target,high,axis);
+    else if(!missed) contact=target.support(-axis,0);
     return {contact,high};
+}
+struct HandBounds {
+    Vec center;
+    float radius=0;
+};
+HandBounds boundSweeps(const std::array<CapsuleSweep,20> &sweeps) {
+    Vec sum{};
+    for(const auto &s:sweeps) sum+=s.origin0+s.origin1+s.travel0*.5f+s.travel1*.5f;
+    Vec center=sum*(1.f/40.f);
+    float maxR=0;
+    for(const auto &s:sweeps) {
+        Vec e0=s.origin0+s.travel0,e1=s.origin1+s.travel1;
+        float d=std::sqrt(std::max({length2(s.origin0-center),length2(s.origin1-center),length2(e0-center),length2(e1-center)}));
+        maxR=std::max(maxR,d+s.radius+s.flare);
+    }
+    return {center,maxR};
 }
 }
 
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
-    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered) {
+    const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered,
+    const HandShape *strikerBefore,const HandShape *strikerAfter) {
     const Pose &after=fighter.pose;
     int limb=leadHand(fighter.move)?fighter.leadSide():sideStride-fighter.leadSide();
     Vec axis=unit((final.from+final.to)*.5f-tip(fighter,after),fighter.forward);
     bool guardHand=zone==7||zone==9;
-    HandShape start,end;
+    std::array<CapsuleSweep,20> guardSweeps;
+    HandBounds guardBound{};
     if(guardHand) {
-        start=handShape(opponent,from,zone==9);
-        end=handShape(opponent,to,zone==9);
+        HandShape start=handShape(opponent,from,zone==9);
+        HandShape end=handShape(opponent,to,zone==9);
+        for(int finger=0;finger<20;finger++) guardSweeps[finger]=CapsuleSweep(start[finger],end[finger]);
+        guardBound=boundSweeps(guardSweeps);
     }
-    SurfaceSweep target=zone==0?SurfaceSweep(from,to,Head,&opponent.face):SurfaceSweep(initial,final);
     Contact hit;
-    auto strike=[&](const SurfaceSweep &source,int part,bool shoe=false) {
-        auto test=[&](const SurfaceSweep &receiver,int guard) {
-            Contact next=earliest(source,receiver,axis);
-            if(next.fraction>=hit.fraction) return;
-            if(shoe&&fighter.move==Chop&&covered) next.point=nearestSurface(source,receiver,next.fraction,axis);
-            hit={next.point,next.fraction,shoe,part,guard};
-        };
-        if(guardHand) {
-            for(int finger=0;finger<int(start.size());finger++) test({start[finger],end[finger]},finger);
-        } else test(target,-1);
+    auto testAgainst=[&](const auto &source,const auto &receiver,int part,int guard,bool shoe) {
+        Contact next=earliest(source,receiver,axis);
+        if(next.fraction>=hit.fraction) return;
+        if(shoe&&fighter.move==Chop&&covered) next.point=nearestSurface(source,receiver,next.fraction,axis);
+        hit={next.point,next.fraction,shoe,part,guard};
     };
-    if(isPunch(fighter.move)) {
-        auto first=handShape(rig,before,limb!=0),last=handShape(rig,after,limb!=0);
-        for(int part=0;part<int(first.size());part++) strike({first[part],last[part]},part);
-    } else {
-        if(fighter.move==ShortKnee&&zone>=6) {
-            float scale=fighter.stats().height/1.8f;
-            auto thigh=[&](const Pose &pose) {
-                Vec knee=pose.at[Knee+limb];
-                return Capsule{knee,mix(knee,pose.at[Hip+limb],.36f),.119f*scale};
-            };
-            strike({thigh(before),thigh(after),.018f*scale},-1);
+    if(guardHand) {
+        auto strike=[&](const auto &source,int part,bool shoe=false) {
+            for(int finger=0;finger<20;finger++) testAgainst(source,guardSweeps[finger],part,finger,shoe);
+        };
+        if(isPunch(fighter.move)) {
+            HandShape localFirst,localLast;
+            const HandShape &first=strikerBefore?*strikerBefore:(localFirst=handShape(rig,before,limb!=0));
+            const HandShape &last=strikerAfter?*strikerAfter:(localLast=handShape(rig,after,limb!=0));
+            std::array<CapsuleSweep,20> punchSweeps;
+            for(int part=0;part<20;part++) punchSweeps[part]=CapsuleSweep(first[part],last[part]);
+            HandBounds punchBound=boundSweeps(punchSweeps);
+            if(length2(punchBound.center-guardBound.center)>sq(punchBound.radius+guardBound.radius+.002f)) return hit;
+            for(int part=0;part<20;part++) {
+                const auto &s=punchSweeps[part];
+                float b=s.radius+s.flare+guardBound.radius+.002f+s.segLen+s.maxTravel;
+                if(length2(s.origin0-guardBound.center)>sq(b)) continue;
+                strike(s,part);
+            }
+        } else {
+            if(fighter.move==ShortKnee&&zone>=6) {
+                float scale=fighter.stats().height/1.8f;
+                auto thigh=[&](const Pose &pose) {
+                    Vec knee=pose.at[Knee+limb];
+                    return Capsule{knee,mix(knee,pose.at[Hip+limb],.36f),.119f*scale};
+                };
+                strike(CapsuleSweep(thigh(before),thigh(after),.018f*scale),-1);
+            }
+            if(fighter.move!=Push) strike(CapsuleSweep(strikingLeg(fighter,before),strikingLeg(fighter,after)),-1);
+            if(fighter.move!=ShortKnee) {
+                HullSweep shoeSweep(before,after,Ankle+limb,rig.shoes[limb?1:0]);
+                if(length2(shoeSweep.boundCenter-guardBound.center)<=sq(shoeSweep.boundRadius+guardBound.radius+.002f))
+                    strike(shoeSweep,-1,true);
+            }
         }
-        if(fighter.move!=Push) strike({strikingLeg(fighter,before),strikingLeg(fighter,after)},-1);
-        if(fighter.move!=ShortKnee) strike({before,after,Ankle+limb,&rig.shoes[limb?1:0]},-1,true);
+    } else if(zone==0) {
+        HullSweep target(from,to,Head,opponent.face);
+        auto strike=[&](const auto &source,int part,bool shoe=false) { testAgainst(source,target,part,-1,shoe); };
+        if(isPunch(fighter.move)) {
+            HandShape localFirst,localLast;
+            const HandShape &first=strikerBefore?*strikerBefore:(localFirst=handShape(rig,before,limb!=0));
+            const HandShape &last=strikerAfter?*strikerAfter:(localLast=handShape(rig,after,limb!=0));
+            for(int part=0;part<20;part++) strike(CapsuleSweep(first[part],last[part]),part);
+        } else {
+            if(fighter.move!=Push) strike(CapsuleSweep(strikingLeg(fighter,before),strikingLeg(fighter,after)),-1);
+            if(fighter.move!=ShortKnee) strike(HullSweep(before,after,Ankle+limb,rig.shoes[limb?1:0]),-1,true);
+        }
+    } else {
+        CapsuleSweep target(initial,final);
+        auto strike=[&](const auto &source,int part,bool shoe=false) { testAgainst(source,target,part,-1,shoe); };
+        if(isPunch(fighter.move)) {
+            HandShape localFirst,localLast;
+            const HandShape &first=strikerBefore?*strikerBefore:(localFirst=handShape(rig,before,limb!=0));
+            const HandShape &last=strikerAfter?*strikerAfter:(localLast=handShape(rig,after,limb!=0));
+            for(int part=0;part<20;part++) strike(CapsuleSweep(first[part],last[part]),part);
+        } else {
+            if(fighter.move==ShortKnee&&zone>=6) {
+                float scale=fighter.stats().height/1.8f;
+                auto thigh=[&](const Pose &pose) {
+                    Vec knee=pose.at[Knee+limb];
+                    return Capsule{knee,mix(knee,pose.at[Hip+limb],.36f),.119f*scale};
+                };
+                strike(CapsuleSweep(thigh(before),thigh(after),.018f*scale),-1);
+            }
+            if(fighter.move!=Push) strike(CapsuleSweep(strikingLeg(fighter,before),strikingLeg(fighter,after)),-1);
+            if(fighter.move!=ShortKnee) strike(HullSweep(before,after,Ankle+limb,rig.shoes[limb?1:0]),-1,true);
+        }
     }
     return hit;
 }

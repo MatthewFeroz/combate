@@ -18,5 +18,5 @@ void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side);
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
 void placeClinch(Fight &fight,float age);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
-Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing=nullptr);
+Pose fallenPose(const Fighter &fighter,const Rig &rig,const Pose *standing=nullptr,bool rising=false);
 }

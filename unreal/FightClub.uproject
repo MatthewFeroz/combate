@@ -2,7 +2,7 @@
     "FileVersion": 3,
     "EngineAssociation": "5.9",
     "Category": "Games",
-    "Description": "Fight Club combat lab",
+    "Description": "Combate combat lab",
     "Modules": [
         { "Name": "FightClub", "Type": "Runtime", "LoadingPhase": "Default" }
     ],

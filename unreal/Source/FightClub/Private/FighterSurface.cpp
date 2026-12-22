@@ -4,6 +4,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "GroomComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
     Actor.SetActorEnableCollision(false);
@@ -17,14 +18,26 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
         if(Name==TEXT("Fighter01")&&Groom->GetFName()==TEXT("Hair")) {
             Groom->SetGroomAsset(nullptr,nullptr);
             Groom->SetComponentTickEnabled(false);
-        } else Groom->SetUseCards(true);
+        } else {
+            Groom->SetLightingChannels(false,true,false);
+            Groom->SetUseCards(Groom->GetFName()!=TEXT("Eyelashes"));
+            for(int32 Slot=0;Slot<Groom->GetNumMaterials();++Slot) {
+                if(Groom->GetMaterialGeometryType(Slot)!=EHairGeometryType::Cards) continue;
+                if(auto* Hair=Groom->CreateDynamicMaterialInstance(Slot)) {
+                    Hair->SetScalarParameterValue(TEXT("HairRoughness"),.68f);
+                    Hair->SetScalarParameterValue(TEXT("MelaninVariationFine"),.22f);
+                    Hair->SetScalarParameterValue(TEXT("MelaninVariationRough"),.12f);
+                }
+            }
+            Groom->AddTickPrerequisiteActor(Actor.GetAttachParentActor());
+        }
     }
     TInlineComponentArray<USkeletalMeshComponent*> Parts(&Actor);
     for(auto* Part:Parts) {
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCanEverAffectNavigation(false);
         if(!Part->GetSkeletalMeshAsset()) continue;
-        UE_LOG(LogTemp,Display,TEXT("Fight Club part %s mesh %s anim %s post %s leader %s"),
+        UE_LOG(LogTemp,Display,TEXT("Combate part %s mesh %s anim %s post %s leader %s"),
             *Part->GetName(),*GetNameSafe(Part->GetSkeletalMeshAsset()),*GetNameSafe(Part->GetAnimInstance()),
             *GetNameSafe(Part->GetPostProcessInstance()),*GetNameSafe(Part->LeaderPoseComponent.Get()));
         if(Part->GetFName()==TEXT("Body")) Body=Part;
@@ -43,7 +56,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name) {
         Part->SetSkeletalMeshAsset(Gear);
         Part->EmptyOverrideMaterials();
         Part->SetForcedLOD(1);
-        UE_LOG(LogTemp,Display,TEXT("Fight Club outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
+        UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
         Dressed=true;
     }

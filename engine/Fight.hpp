@@ -1,5 +1,6 @@
 #pragma once
 #include "Math.hpp"
+#include "InputBuffer.hpp"
 #include <array>
 #include <cstdio>
 
@@ -12,7 +13,6 @@ enum Command : uint16_t {
     Jab=64, Cross=128, Low=256, Kick=512, Throw=1024
 };
 constexpr int attacks=Jab|Cross|Low|Kick|Throw;
-enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Turn, Clinch, FootSweep, ShoulderThrow, MoveCount };
 constexpr bool pivotThrow(Move action) {return action==Turn||action==ShoulderThrow;}
 constexpr bool isCross(Move action) {return action==Drive||action==BodyCross;}
 constexpr bool leadHand(Move action) {return action==Lead||action==Hook;}
@@ -20,23 +20,11 @@ constexpr bool isPunch(Move action) {return leadHand(action)||isCross(action);}
 constexpr bool linearKick(Move action) {return action==Push||action==ShortKnee;}
 constexpr bool isKick(Move action) {return action==Chop||action==Round||linearKick(action);}
 Move readMove(uint16_t press,uint16_t input,bool facesRight);
-enum Height { High, Mid, LowLine, Grab };
-struct Action {
-    const char *name;
-    Height height;
-    int startup, active, recovery;
-    float step, mass, cost;
-    int total() const { return startup+active+recovery; }
+using Action = MoveDef;
+struct MoveTableProxy {
+    const MoveDef &operator[](int index) const { return moveDef(Move(index)); }
 };
-constexpr Action moves[MoveCount] = {
-    {"Neutral",High,0,0,0,0,0,0}, {"Jab",High,9,3,12,.115f,.054f,4},
-    {"Cross",High,16,4,21,.235f,.128f,12}, {"Body cross",Mid,16,4,21,.204f,.108f,11},
-    {"Lead hook",High,12,4,16,0,.074f,8}, {"Low kick",LowLine,14,5,20,.10f,.094f,10},
-    {"Body kick",Mid,21,5,25,.15f,.14f,15}, {"Push kick",Mid,17,5,21,.195f,.092f,11},
-    {"Short knee",Mid,11,4,17,.082f,.115f,9}, {"Inside trip",Grab,11,3,23,.115f,0,10},
-    {"Turn throw",Grab,14,3,26,.08f,0,13}, {"Clinch",Grab,10,4,19,.17f,0,7},
-    {"Foot sweep",Grab,0,0,0,0,0,8}, {"Shoulder throw",Grab,0,0,0,0,0,16}
-};
+inline constexpr MoveTableProxy moves{};
 enum Route { Unlinked, FirstJab, DoubleJab, OneTwo, OneOneTwo, OneTwoOne };
 struct PunchStep {
     const char *label;
@@ -46,7 +34,7 @@ struct PunchStep {
     Route jab=Unlinked,cross=Unlinked;
 };
 constexpr PunchStep boxing[]={
-    {"",Idle,0,0,1}, {"1",Lead,moves[Lead].startup,15,.62f,DoubleJab,OneTwo},
+    {"",Idle,0,0,1}, {"1",Lead,9,15,.62f,DoubleJab,OneTwo},
     {"1-1",Lead,8,12,.65f,Unlinked,OneOneTwo}, {"1-2",Drive,10,10,.29f,OneTwoOne},
     {"1-1-2",Drive,11,21,.34f}, {"1-2-1",Lead,8,14,.49f}
 };
@@ -138,6 +126,14 @@ struct Doll {
     Pose start;
 };
 enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Held, Finished };
+enum class FighterState : uint8_t {
+    Neutral, Walk, Crouch, Guard,
+    DashForward, DashBack, Sidestep,
+    Startup, Active, Recovery,
+    Blockstun, Hitstun, CounterStagger, GuardCrush,
+    Clinch, Throw, Knockdown, Wakeup, Pin, KO
+};
+const char *fighterStateName(FighterState state);
 struct FootPlant {
     Vec position,heading,origin,destination,startHeading,endHeading;
     float phase=1,duration=0,rise=0;
@@ -180,7 +176,11 @@ struct Fighter {
     int stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
     Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
-    bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false;
+    InputBuffer inputBuf;
+    FighterState state=FighterState::Neutral;
+    int fsmAge=0, dashTimer=0, dashDir=0, stepTimer=0, stepDir=0, counterStaggerTimer=0;
+    HitReaction lastReaction=HitReaction::None;
+    bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false,recoverPushPivot=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
@@ -189,9 +189,31 @@ struct Fighter {
     const Athlete &stats() const { return athletes[id]; }
     bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
+    bool isDashing() const { return dashTimer>0; }
+    bool isSidestepping() const { return stepTimer>0; }
+    bool isHoming() const {
+        if(move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_Homing)&&d.trackingWindow.contains(stateAge);
+    }
+    bool isCrushingHigh() const {
+        if(move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_HighCrush)&&d.evadeWindow.contains(stateAge);
+    }
+    bool isCrushingLow() const {
+        if(move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_LowCrush)&&d.evadeWindow.contains(stateAge);
+    }
+    bool inCancelWindow() const {
+        if(move==Idle||!connected||contactAge<0) return false;
+        return moveDef(move).cancelWindow.contains(stateAge-int(contactAge));
+    }
     int start(Move action) const {
         const auto &step=boxing[punches.route];
-        return (step.move==action?step.startup:moves[action].startup)+stats().delay;
+        int base=(punches.route>FirstJab&&step.move==action)?step.startup:moveDef(action).startup;
+        return base+stats().delay;
     }
     int duration(Move action) const { return start(action)+moves[action].active+moves[action].recovery; }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
@@ -216,6 +238,8 @@ struct Impact {
     Vec travel{};
     int strikingPart=-1,guardPart=-1;
     bool shoe=false;
+    HitReaction reaction=HitReaction::None;
+    bool counterStagger=false;
 };
 struct Drop {
     Vec position,velocity;
@@ -248,7 +272,8 @@ struct Fight {
     Fighter player[2];
     std::array<Drop,96> drops{};
     int nextDrop=0;
-    bool flowing=false;
+    bool flowing=false,cosmetic=true;
+    uint64_t revision=0;
     void react(const Impact &hit);
     void advanceDrops(const std::array<Pose,2> &before);
     const Rig *rigs=nullptr;

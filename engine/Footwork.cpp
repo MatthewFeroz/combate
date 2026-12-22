@@ -18,7 +18,9 @@ void Fighter::plant(float gap,bool reset,bool holdLead) {
         float depth=(index==lead?.239f:-.246f)*(1-.245f*stride);
         desired[index]=pos+(across*(hand*(id?.157f:.141f))+forward*depth)*scale;
         if(index==lead) desired[index]-=across*(.076f*lane);
-        heading[index]=yaw(hand*(index==lead?.095f:.61f))*forward;
+        static const Basis yawLeadPos=yaw(.095f),yawLeadNeg=yaw(-.095f);
+        static const Basis yawRearPos=yaw(.61f),yawRearNeg=yaw(-.61f);
+        heading[index]=(index==lead?(hand>0?yawLeadPos:yawLeadNeg):(hand>0?yawRearPos:yawRearNeg))*forward;
         if(reset||(kick&&index!=lead&&stateAge>=start(move)-2&&stateAge<=start(move)+moves[move].active)) {
             foot={};foot.position=desired[index];foot.heading=heading[index];
             continue;

@@ -1,6 +1,8 @@
 # Simulation first
 
-Treat Fight Club as a combat simulation, not an arcade game. Physical credibility takes priority over making a move land, matching another game's frame data or producing a dramatic pose. The goal is to surpass UFC and other fighting games on movement, contact and balance.
+> **Active Combate checkout:** The latest consolidated 240 Hz Unreal build, `./combate` CLI and **Fight Studio** live in `/Users/mattferoz/Developer/Combate-Local` (branch `fight-club/combined`). Do not implement new Combate features in this older `/Users/mattferoz/Developer/fight-club` checkout unless explicitly asked — run `./combate doctor` in `Combate-Local` and branch an isolated worktree via `./combate workspace start --snapshot` instead.
+
+Treat Combate as a combat simulation, not an arcade game. Physical credibility takes priority over making a move land, matching another game's frame data or producing a dramatic pose. The goal is to surpass UFC and other fighting games on movement, contact and balance.
 
 ## Parallel by default
 

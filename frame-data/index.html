@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fight Club frame data</title>
+<title>Combate frame data</title>
 <style>
 :root {
     --page: #070d11;
@@ -182,16 +182,20 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 }
 @media (max-height: 480px) { .top { position: static; } }
 </style>
+<link rel="stylesheet" href="lab.css">
 </head>
 <body>
 <header class="top">
     <div class="bar">
-        <h1><span>Fight Club</span> frame data</h1>
+        <h1><span>Combate</span> frame data</h1>
         <nav class="fighters" aria-label="Fighter"></nav>
+        <a class="lab-link"></a>
         <nav class="sections" aria-label="Sections"></nav>
     </div>
 </header>
 <main id="app"></main>
+<main id="lab" hidden></main>
+<script src="lab.js"></script>
 <script src="data.js"></script>
 <script>
 (function () {
@@ -231,10 +235,10 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             if (index) line.appendChild(el('span', 'join', ','));
             chord.forEach(function (token, part) {
                 if (part) line.appendChild(el('span', 'join', '+'));
-                line.appendChild(el('kbd', '', keys[token].p1));
+                line.appendChild(el('kbd', '', keys[token].solo));
             });
         });
-        line.appendChild(el('span', 'other', 'P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
+        line.appendChild(el('span', 'other', 'Shared keyboard · P1 ' + keyLine(input, 'p1') + ' · P2 ' + keyLine(input, 'p2') + ' · Pad ' + keyLine(input, 'pad')));
         return line;
     }
     function rows(list, className) {
@@ -252,6 +256,10 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         var node = el('article', 'card');
         node.id = fighter.slug + '-move-' + move.slug;
         var head = el('header', 'head');
+        var explore = el('a', 'explore', 'Explore ↗');
+        explore.href = '#' + fighter.slug + '-lab/' + move.slug;
+        explore.setAttribute('aria-label', 'Explore ' + move.name + ' exchanges');
+        head.appendChild(explore);
         head.appendChild(el('h4', '', move.name));
         if (move.context) head.appendChild(el('p', 'context', move.context));
         node.appendChild(head);
@@ -275,16 +283,16 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         section.id = fighter.slug + '-controls';
         section.appendChild(el('h3', '', 'Controls'));
         var table = el('table', 'keys'), header = el('tr');
-        ['Action', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
+        ['Action', 'Solo', 'P1', 'P2', 'Pad'].forEach(function (title) { header.appendChild(el('th', '', title)); });
         table.appendChild(header);
         data.controls.forEach(function (control) {
             if (control.token === 'Back' || control.token === 'Forward' || control.token === 'Sidestep') return;
             var line = el('tr');
-            [control.token, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
+            [control.token, control.solo, control.p1, control.p2, control.pad].forEach(function (value) { line.appendChild(el('td', '', value)); });
             table.appendChild(line);
         });
         section.appendChild(table);
-        section.appendChild(el('p', 'legend', 'Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
+        section.appendChild(el('p', 'legend', 'Solo uses the 1 Player layout. P1 and P2 share a keyboard in 2 Players. Forward moves toward the opponent. Back moves away. Use Far or Near to sidestep. Pad labels follow Xbox buttons.'));
         return section;
     }
     var pages = {};
@@ -295,7 +303,7 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         page.appendChild(el('h2', '', fighter.name));
         page.appendChild(el('p', 'stats', fighter.kg + ' kg · ' + fighter.height.toFixed(2) + ' m · ' + fighter.lead + ' lead' + (fighter.delay ? ' · ' + fighter.delay + ' F slower startup, included below' : '')));
         page.appendChild(el('p', 'legend', data.ticksPerSecond + ' fps · Input is F1. Active frames follow startup. Positive advantage means you act first.'));
-        page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Commas separate taps.'));
+        page.appendChild(el('p', 'legend', 'Bold values use the sample distance. Ranges use fresh fighters at 1 cm intervals from ' + data.sweep.from.toFixed(2) + ' to ' + data.sweep.to.toFixed(2) + ' m. Keycaps show solo controls. Commas separate taps.'));
         fighter.groups.forEach(function (group) {
             if (!group.moves.length) return;
             var section = el('section');
@@ -310,6 +318,8 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         app.appendChild(page);
         pages[fighter.slug] = fighter;
     });
+    var lab = interactionLab(data, document.getElementById('lab'));
+    var labLink = document.querySelector('.lab-link');
     var current = '';
     function show() {
         var hash = location.hash.slice(1);
@@ -317,6 +327,13 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
         if (!Object.prototype.hasOwnProperty.call(pages, slug)) slug = current || data.fighters[0].slug;
         var rest = hash.indexOf(slug + '-') === 0 ? hash.slice(slug.length) : '';
         var fighter = pages[slug];
+        var studying = rest.split('/')[0] === '-lab';
+        app.hidden = studying;
+        sectionNav.hidden = studying;
+        labLink.href = '#' + slug + (studying ? '' : '-lab/body-kick/140/guard');
+        labLink.textContent = studying ? '← Frame guide' : 'Interaction lab ↗';
+        if (studying) lab.show(fighter, hash.split('/'));
+        else lab.close();
         if (slug !== current) {
             current = slug;
             data.fighters.forEach(function (other) { document.getElementById(other.slug).hidden = other.slug !== slug; });
@@ -327,17 +344,18 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
                 link.href = '#' + slug + '-' + group.id;
                 sectionNav.appendChild(link);
             });
-            document.title = fighter.name + ' frame data · Fight Club';
         }
+        if (!studying) document.title = fighter.name + ' frame data · Combate';
         var kept = rest === '-controls' || fighter.groups.some(function (group) { return rest === '-' + group.id; }) ? rest : '';
         fighterNav.textContent = '';
         data.fighters.forEach(function (other) {
             var link = el('a', '', other.name);
-            link.href = '#' + other.slug + kept;
+            link.href = studying ? lab.switchFighter(other) : '#' + other.slug + kept;
             if (other.slug === slug) link.setAttribute('aria-current', 'page');
             fighterNav.appendChild(link);
         });
         measureHeader();
+        if (studying) return;
         var target = hash && document.getElementById(hash);
         if (target && target !== document.getElementById(slug)) target.scrollIntoView();
         else if (hash) window.scrollTo(0, 0);

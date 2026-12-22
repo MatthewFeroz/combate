@@ -103,6 +103,7 @@ void Fight::react(const Impact &hit) {
     float inertia=.175f*target.stats().kg/80.f;
     target.reaction.spin=limit(target.reaction.spin+cross(lever,hit.travel)*(hit.impulse/inertia),22.f);
     target.reaction.release=.78f*sat(.21f+hit.impulse*1.08f/target.stats().kg);
+    if(!cosmetic) return;
     Basis head=pose.rotation[Head];
     Vec local=head.inverse()*(hit.point-pose.at[Head]);
     Vec normal=unit(local-Vec{0,.067f,.018f}*rig.faceScale(),front);
@@ -151,12 +152,10 @@ void Fight::react(const Impact &hit) {
 
 void Fight::advanceDrops(const std::array<Pose,2> &before) {
     flowing=false;
-    Surfaces start[2],end[2];
     for(int index:{0,1}) {
         Fighter &fighter=player[index];
         const Pose &pose=fighter.pose;
         const Rig &rig=rigs[fighter.id];
-        start[index]=surfaces(fighter,before[index]);end[index]=surfaces(fighter,pose);
         Basis head=pose.rotation[Head];
         for(size_t slot=0;slot<fighter.cuts.size();slot++) {
             auto &cut=fighter.cuts[slot];
@@ -186,10 +185,35 @@ void Fight::advanceDrops(const std::array<Pose,2> &before) {
             if(cut.supply==0&&cut.bead>0) {spot.volume+=cut.bead;cut.bead=0;}
         }
     }
+    bool builtSurfaces=false;
+    Surfaces start[2],end[2];
+    Vec bMin[2],bMax[2];
+    auto ensureSurfaces=[&]() {
+        if(builtSurfaces) return;
+        builtSurfaces=true;
+        for(int index:{0,1}) {
+            start[index]=surfaces(player[index],before[index]);
+            end[index]=surfaces(player[index],player[index].pose);
+            Vec mn{1e9f,1e9f,1e9f},mx{-1e9f,-1e9f,-1e9f};
+            auto expand=[&](const Capsule &c) {
+                float r=c.radius;
+                mn.x=std::min({mn.x,c.from.x-r,c.to.x-r});
+                mn.y=std::min({mn.y,c.from.y-r,c.to.y-r});
+                mn.z=std::min({mn.z,c.from.z-r,c.to.z-r});
+                mx.x=std::max({mx.x,c.from.x+r,c.to.x+r});
+                mx.y=std::max({mx.y,c.from.y+r,c.to.y+r});
+                mx.z=std::max({mx.z,c.from.z+r,c.to.z+r});
+            };
+            for(const auto &c:start[index]) expand(c);
+            for(const auto &c:end[index]) expand(c);
+            bMin[index]=mn;bMax[index]=mx;
+        }
+    };
     for(auto &drop:drops) {
         if(drop.radius<=0||drop.position.y<=0) continue;
         flowing=true;
         if(drop.frame==frame) continue;
+        ensureSurfaces();
         Vec from=drop.position;
         float drag=.00020f*length(drop.velocity)/drop.radius;
         Vec accel=-up*gravity-drop.velocity*drag;
@@ -197,9 +221,17 @@ void Fight::advanceDrops(const std::array<Pose,2> &before) {
         drop.velocity+=accel*dt;
         float time=to.y<=drop.radius?sat((from.y-drop.radius)/(from.y-to.y)):1.f;
         int owner=-1,zone=-1;
-        for(int index:{0,1}) for(int part=0;part<int(std::size(anchor));part++) {
-            float touch=firstContact(from,to,start[index][part],end[index][part],drop.radius);
-            if(touch<time) {time=touch;owner=index;zone=part;}
+        float dMinX=std::min(from.x,to.x)-drop.radius,dMaxX=std::max(from.x,to.x)+drop.radius;
+        float dMinY=std::min(from.y,to.y)-drop.radius,dMaxY=std::max(from.y,to.y)+drop.radius;
+        float dMinZ=std::min(from.z,to.z)-drop.radius,dMaxZ=std::max(from.z,to.z)+drop.radius;
+        for(int index:{0,1}) {
+            if(dMaxX<bMin[index].x||dMinX>bMax[index].x||
+               dMaxY<bMin[index].y||dMinY>bMax[index].y||
+               dMaxZ<bMin[index].z||dMinZ>bMax[index].z) continue;
+            for(int part=0;part<int(std::size(anchor));part++) {
+                float touch=firstContact(from,to,start[index][part],end[index][part],drop.radius);
+                if(touch<time) {time=touch;owner=index;zone=part;}
+            }
         }
         drop.position=mix(from,to,time);
         if(owner>=0) {

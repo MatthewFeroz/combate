@@ -1,4 +1,4 @@
-# Working on Fight Club
+# Working on Combate
 
 Use the private repository with Git LFS enabled. The playable Unreal baseline is on `fight-club/metahuman-playable` until it reaches `main`. Fetch both branches and check the intended base and local changes before editing. Follow [AGENTS.md](AGENTS.md) and [the motion log](MOTION_REVIEW.md).
 

@@ -28,7 +28,12 @@ inline Vec cross(Vec first, Vec second) { return {first.y*second.z-first.z*secon
 inline float length2(Vec axis) { return dot(axis,axis); }
 inline float length(Vec axis) { return std::sqrt(length2(axis)); }
 inline Vec unit(Vec axis, Vec fallback = right) { float size = length(axis); return size > .00001f ? axis/size : fallback; }
-inline Vec limit(Vec axis, float size) { return length2(axis) > size*size ? unit(axis)*size : axis; }
+inline Vec limit(Vec axis, float size) {
+    float l2 = length2(axis);
+    if (l2 <= size * size) return axis;
+    float len = std::sqrt(l2);
+    return (len > .00001f ? axis / len : right) * size;
+}
 inline Vec flat(Vec axis) { return {axis.x,0,axis.z}; }
 inline Vec closest(Vec point, Vec start, Vec end) {
     Vec line = end-start;
@@ -75,8 +80,10 @@ inline Basis align(Vec from, Vec to) {
     return {rotate(right),rotate(up),rotate(front)};
 }
 inline Vec jointIK(Vec root, Vec &target, Vec pole, float nearLen, float farLen) {
-    Vec axis=unit(target-root,-up);
-    float reach=std::clamp(length(target-root),std::abs(nearLen-farLen)+.001f,nearLen+farLen-.0003f);
+    Vec diff=target-root;
+    float dist=length(diff);
+    Vec axis=dist>.00001f?diff/dist:-up;
+    float reach=std::clamp(dist,std::abs(nearLen-farLen)+.001f,nearLen+farLen-.0003f);
     target=root+axis*reach;
     float projection=(sq(nearLen)-sq(farLen)+sq(reach))/(2*reach);
     Vec normal=pole-axis*dot(pole,axis);

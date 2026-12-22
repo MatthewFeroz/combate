@@ -1,11 +1,14 @@
 #include "Game.hpp"
 #include "Motion.hpp"
+#include <atomic>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -15,7 +18,8 @@ namespace {
 using Keys=uint16_t;
 
 Rig rigs[2];
-int problems=0;
+std::atomic<int> problems{0};
+std::mutex problemMutex;
 
 std::string text(const char *format,...) {
     char data[320];
@@ -26,6 +30,7 @@ std::string text(const char *format,...) {
     return data;
 }
 void problem(const std::string &message) {
+    std::lock_guard<std::mutex> lock(problemMutex);
     std::fprintf(stderr,"frame_data: %s\n",message.c_str());
     problems++;
 }
@@ -54,10 +59,6 @@ struct Group {
 constexpr const char *fighterNames[]={"Grappler","Striker"};
 constexpr const char *levels[]={"High","Mid","Low","Grab"};
 constexpr const char *tokens[]={"Back","Forward","Far","Near","Guard","Crouch","Jab","Cross","Low","Kick","Throw"};
-constexpr const char *keyboard[2][11]={
-    {"A","D","W","S","Space","L Shift","F","G","V","B","R"},
-    {"Left","Right","Up","Down","L","R Shift or ;","J","K","N","M","U"}
-};
 constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X","Y","A","B","LB"};
 
 std::string slugOf(std::string name) {
@@ -103,7 +104,7 @@ struct Bout {
     Fight fight;
     int tick=0;
     std::vector<Report> reports;
-    Bout(int id,float gap) {fight.reset(rigs,gap,id==1);}
+    Bout(int id,float gap) {fight.cosmetic=false;fight.reset(rigs,gap,id==1);}
     size_t step(Keys first,Keys second) {
         size_t seen=reports.size();
         int serial=fight.serial;
@@ -194,6 +195,7 @@ struct Range {
 struct Lab {
     Game game;
     int nearest=0,farthest=0;
+    float gaps[MoveCount]{};
     void measure() {
         game.boot(rigs);
         for(Menu direction:{Menu::Closer,Menu::Farther}) {
@@ -204,11 +206,12 @@ struct Lab {
             }
             (direction==Menu::Closer?nearest:farthest)=centimeters(game.spacing);
         }
+        for(int move=Lead;move<=Clinch;move++) {
+            game.command(studyCommands[move]);
+            gaps[move]=game.studySpacing;
+        }
     }
-    float studyGap(Move move) {
-        game.command(studyCommands[move]);
-        return game.studySpacing;
-    }
+    float studyGap(Move move) const { return gaps[move]; }
 } lab;
 
 struct StrikePlan {
@@ -257,10 +260,10 @@ int advantage(const Outcome &outcome,const char *label,const Card &card,int id) 
         problem(text("%s %s for %s: engine %+d, played out %+d",card.name.c_str(),label,fighterNames[id],outcome.impact.advantage,outcome.measured));
     return outcome.settled?outcome.measured:outcome.impact.advantage;
 }
-void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patience,const Sweep *ranges,const char *sampleNote) {
+void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patience,const Sweep *ranges,const char *sampleNote,Keys precomputedGuard=0,bool hasGuard=false) {
     const Action &action=moves[plan.move];
     Outcome hit=exchange(plan.id,plan.gap,attack,0,plan.move,plan.route,patience,true);
-    Keys guard=properGuard(plan,attack,patience);
+    Keys guard=hasGuard?precomputedGuard:properGuard(plan,attack,patience);
     Outcome block=guard?exchange(plan.id,plan.gap,attack,guard,plan.move,plan.route,patience,true):Outcome{};
     Sweep measured=ranges?*ranges:Sweep{};
     timingRows(card,timing(plan.id,plan.move,plan.route));
@@ -316,8 +319,9 @@ void strikeRows(Card &card,const StrikePlan &plan,const Script &attack,int patie
 Card strikeCard(int id,Move move) {
     StrikePlan plan{id,move,move==Lead?FirstJab:Unlinked,{command(move)},lab.studyGap(move)};
     Card card{slugOf(moves[move].name),moves[move].name,"",plan.sequence};
-    Sweep ranges=sweep(plan,properGuard(plan,taps(plan.sequence),2));
-    strikeRows(card,plan,taps(plan.sequence),2,&ranges,nullptr);
+    Keys guard=properGuard(plan,taps(plan.sequence),2);
+    Sweep ranges=sweep(plan,guard);
+    strikeRows(card,plan,taps(plan.sequence),2,&ranges,nullptr,guard,true);
     return card;
 }
 Card stringCard(int id,Route route) {
@@ -327,8 +331,9 @@ Card stringCard(int id,Route route) {
     Card card{"",step.label,text("%s finish",moves[step.move].name),plan.sequence};
     for(Keys key:plan.sequence) card.slug+=text("%s%s",card.slug.empty()?"":"-",key==Jab?"jab":"cross");
     int patience=2*int(plan.sequence.size());
-    Sweep ranges=sweep(plan,properGuard(plan,taps(plan.sequence),patience));
-    strikeRows(card,plan,taps(plan.sequence),patience,&ranges,nullptr);
+    Keys guard=properGuard(plan,taps(plan.sequence),patience);
+    Sweep ranges=sweep(plan,guard);
+    strikeRows(card,plan,taps(plan.sequence),patience,&ranges,nullptr,guard,true);
     card.details.insert(card.details.end()-1,Row{"Link",text("%d to %d F",StringInput::earliest,StringInput::latest),"","after the previous punch connects"});
     return card;
 }
@@ -600,6 +605,9 @@ void groundCards(int id,Group &group) {
     }
 }
 
+struct Writer;
+namespace exchanges { void write(Writer &,const Card &,int,const std::string &); }
+
 struct Writer {
     std::string out;
     void string(const std::string &value) {
@@ -638,7 +646,7 @@ struct Writer {
         }
         out+=']';
     }
-    void card(const Card &card,int id,bool last) {
+    void card(const Card &card,int id,const std::string &group,bool last) {
         out+="        {";
         field("slug",card.slug);
         field("name",card.name);
@@ -652,6 +660,7 @@ struct Writer {
         out+="],\n";
         rows("timings",card.timings);
         rows("details",card.details);
+        exchanges::write(*this,card,id,group);
         out+="         \"notes\":[";
         for(size_t index=0;index<card.notes.size();index++) {
             if(index) out+=',';
@@ -660,6 +669,8 @@ struct Writer {
         out+=last?"]}\n":"]},\n";
     }
 };
+
+#include "frame_exchanges.inl"
 }
 
 int main() {
@@ -669,18 +680,47 @@ int main() {
     }
     lab.measure();
     std::vector<Group> roster[2];
-    for(int id:{0,1}) {
-        Group strikes{"strikes","Strikes"},strings{"strings","Linked punches"},grabs{"grabs","Grabs"};
-        Group clinch{"clinch","Clinch finishes"},ground{"ground","Breaks and ground"};
-        for(int move=Lead;move<=Clinch;move++) {
-            if(moves[move].height==Grab) grabs.cards.push_back(grabCard(id,Move(move)));
-            else strikes.cards.push_back(strikeCard(id,Move(move)));
-        }
-        for(size_t route=FirstJab+1;route<std::size(boxing);route++) strings.cards.push_back(stringCard(id,Route(route)));
-        finishCards(id,clinch);
-        groundCards(id,ground);
-        roster[id]={strikes,strings,grabs,clinch,ground};
+    Group strikes[2]={{"strikes","Strikes"},{"strikes","Strikes"}};
+    Group strings[2]={{"strings","Linked punches"},{"strings","Linked punches"}};
+    Group grabs[2]={{"grabs","Grabs"},{"grabs","Grabs"}};
+    Group clinch[2]={{"clinch","Clinch finishes"},{"clinch","Clinch finishes"}};
+    Group ground[2]={{"ground","Breaks and ground"},{"ground","Breaks and ground"}};
+    std::vector<Move> strikeMoves,grabMoves;
+    for(int move=Lead;move<=Clinch;move++) {
+        if(moves[move].height==Grab) grabMoves.push_back(Move(move));
+        else strikeMoves.push_back(Move(move));
     }
+    std::vector<Route> stringRoutes;
+    for(size_t route=FirstJab+1;route<std::size(boxing);route++) stringRoutes.push_back(Route(route));
+    std::vector<std::function<void()>> jobs;
+    for(int id:{0,1}) {
+        strikes[id].cards.resize(strikeMoves.size());
+        grabs[id].cards.resize(grabMoves.size());
+        strings[id].cards.resize(stringRoutes.size());
+        for(size_t i=0;i<strikeMoves.size();i++)
+            jobs.push_back([&,id,i](){strikes[id].cards[i]=strikeCard(id,strikeMoves[i]);});
+        for(size_t i=0;i<grabMoves.size();i++)
+            jobs.push_back([&,id,i](){grabs[id].cards[i]=grabCard(id,grabMoves[i]);});
+        for(size_t i=0;i<stringRoutes.size();i++)
+            jobs.push_back([&,id,i](){strings[id].cards[i]=stringCard(id,stringRoutes[i]);});
+        jobs.push_back([&,id](){finishCards(id,clinch[id]);});
+        jobs.push_back([&,id](){groundCards(id,ground[id]);});
+    }
+    std::atomic<size_t> nextJob{0};
+    unsigned workers=std::max(1u,std::min<unsigned>(std::thread::hardware_concurrency(),unsigned(jobs.size())));
+    std::vector<std::thread> threads;
+    threads.reserve(workers-1);
+    auto runJobs=[&]() {
+        while(true) {
+            size_t idx=nextJob.fetch_add(1,std::memory_order_relaxed);
+            if(idx>=jobs.size()) break;
+            jobs[idx]();
+        }
+    };
+    for(unsigned t=1;t<workers;t++) threads.emplace_back(runJobs);
+    runJobs();
+    for(auto &t:threads) t.join();
+    for(int id:{0,1}) roster[id]={strikes[id],strings[id],grabs[id],clinch[id],ground[id]};
     for(int id:{0,1}) for(Group &group:roster[id]) for(Card &card:group.cards) {
         bool shared=false;
         for(const Group &other:roster[1-id]) for(const Card &match:other.cards) shared|=match.slug==card.slug;
@@ -695,23 +735,26 @@ int main() {
     for(int bit=0;bit<2;bit++) {
         writer.out+="  {";
         writer.field("token",bit?"Right":"Left");
-        writer.field("p1",keyboard[0][bit]);
-        writer.field("p2",keyboard[1][bit]);
+        writer.field("solo",keyboardNames[Single][bit]);
+        writer.field("p1",keyboardNames[SharedLeft][bit]);
+        writer.field("p2",keyboardNames[SharedRight][bit]);
         writer.field("pad",gamepad[bit],true);
         writer.out+="},\n";
     }
     for(int bit=0;bit<11;bit++) {
         writer.out+="  {";
         writer.field("token",tokens[bit]);
-        writer.field("p1",bit<2?tokens[bit]:keyboard[0][bit]);
-        writer.field("p2",bit<2?tokens[bit]:keyboard[1][bit]);
+        writer.field("solo",bit<2?tokens[bit]:keyboardNames[Single][bit]);
+        writer.field("p1",bit<2?tokens[bit]:keyboardNames[SharedLeft][bit]);
+        writer.field("p2",bit<2?tokens[bit]:bit==5?"R Shift or ;":keyboardNames[SharedRight][bit]);
         writer.field("pad",bit<2?tokens[bit]:gamepad[bit],true);
         writer.out+="},\n";
     }
     writer.out+="  {";
     writer.field("token","Sidestep");
-    writer.field("p1",text("%s or %s",keyboard[0][2],keyboard[0][3]));
-    writer.field("p2",text("%s or %s",keyboard[1][2],keyboard[1][3]));
+    writer.field("solo",text("%s or %s",keyboardNames[Single][2],keyboardNames[Single][3]));
+    writer.field("p1",text("%s or %s",keyboardNames[SharedLeft][2],keyboardNames[SharedLeft][3]));
+    writer.field("p2",text("%s or %s",keyboardNames[SharedRight][2],keyboardNames[SharedRight][3]));
     writer.field("pad",text("%s or %s",gamepad[2],gamepad[3]),true);
     writer.out+="}\n ],\n \"fighters\":[\n";
     for(int id:{0,1}) {
@@ -728,7 +771,7 @@ int main() {
             writer.field("id",group.id);
             writer.field("title",group.title);
             writer.out+="\"moves\":[\n";
-            for(size_t item=0;item<group.cards.size();item++) writer.card(group.cards[item],id,item+1==group.cards.size());
+            for(size_t item=0;item<group.cards.size();item++) writer.card(group.cards[item],id,group.id,item+1==group.cards.size());
             writer.out+=index+1==roster[id].size()?"    ]}\n":"    ]},\n";
         }
         writer.out+=id?"   ]}\n":"   ]},\n";

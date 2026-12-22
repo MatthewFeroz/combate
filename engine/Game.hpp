@@ -1,15 +1,15 @@
 #pragma once
-#include "Fight.hpp"
+#include "Keyboard.hpp"
 #include <vector>
 
 namespace fl {
 enum Mode { Lab, Versus, Solo };
-enum Panel { Play, Pause, Help, Inspect, Stepping };
+enum Panel { Play, Pause, Help, Stepping, Title };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
 enum class Menu {
-    None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record, Body,
-    Step, Slow, Volumes, Closer, Farther, Hud, Mute, Player, Up, Down, Left, Right,
-    Add, Break, Surge, Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
+    None, Training, Local, Cpu, Title, Pause, Controls, Reset, Swap, Dummy, Record,
+    Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, OnePlayer, TwoPlayers,
+    Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch};
@@ -43,8 +43,9 @@ struct Game {
     Dummy dummy=Manual;
     Move study=Idle;
     bool swapped=false,volumes=false,hidden=false,slow=false,muted=false,recording=false;
+    bool twoPlayers=false;
     bool pad[2]{},padSwap=false,scored=false;
-    int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0,inspectPlayer=0,inspectSite=LHand;
+    int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
     int cursor=0,recorded=0,think=0,botKeys=0;
     uint32_t seed=3721,resets=0;
     std::array<uint16_t,600> tape{};
@@ -63,6 +64,8 @@ struct Game {
     bool complete() const {return wins[0]>=2||wins[1]>=2;}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
+    int keyboardPlayers() const {return twoPlayers?2:1;}
+    KeyboardLayout layout(int player) const {return player?SharedRight:twoPlayers?SharedLeft:Single;}
     bool followUp(int keys) const {
         if(fight.pin.owner>=0) return true;
         int choices=Low|Throw|(fight.player[0].judoka()?Jab|Cross:0);

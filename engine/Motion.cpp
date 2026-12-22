@@ -3,32 +3,39 @@
 namespace fl {
 namespace {
 struct Sample {float phase,value;};
-template<size_t Count> float curve(const Sample (&keys)[Count],float phase) {
-    if(phase<=keys[0].phase) return keys[0].value;
-    auto slope=[&](size_t index) {
-        return (keys[index+1].value-keys[index].value)/(keys[index+1].phase-keys[index].phase);
-    };
-    auto tangent=[&](size_t index) {
-        if(index==0||index==Count-1) return 0.f;
-        float left=slope(index-1),rightSlope=slope(index);
-        return left*rightSlope<=0?0.f:2*left*rightSlope/(left+rightSlope);
-    };
-    for(size_t index=1;index<Count;index++) if(phase<=keys[index].phase) {
-        float span=keys[index].phase-keys[index-1].phase;
-        float ratio=(phase-keys[index-1].phase)/span;
-        float bias=mix(tangent(index-1),-tangent(index),ratio);
-        return mix(keys[index-1].value,keys[index].value,ease(ratio))+span*ratio*(1-ratio)*bias;
+template<size_t Count> struct CurveTable {
+    Sample keys[Count];
+    float tan[Count]{};
+    constexpr CurveTable(const Sample (&in)[Count]) {
+        for(size_t i=0;i<Count;i++) keys[i]=in[i];
+        auto slope=[&](size_t index) {
+            return (keys[index+1].value-keys[index].value)/(keys[index+1].phase-keys[index].phase);
+        };
+        for(size_t i=1;i+1<Count;i++) {
+            float left=slope(i-1),rightSlope=slope(i);
+            tan[i]=left*rightSlope<=0?0.f:2*left*rightSlope/(left+rightSlope);
+        }
     }
-    return keys[Count-1].value;
-}
-constexpr Sample leadReach[]={{0,0},{.33f,.04f},{.58f,.20f},{.79f,.54f},{1,1}};
-constexpr Sample rearReach[]={{0,0},{.37f,.01f},{.64f,.14f},{.81f,.47f},{1,1}};
-constexpr Sample kneeFlexion[]={{0,15},{.18f,28},{.36f,60},{.52f,85},{.65f,94},{.79f,83},{.92f,47},{1,23},{1.12f,18}};
-constexpr Sample roundFlexion[]={{0,39},{.25f,56},{.46f,85},{.59f,93},{.72f,73},{.84f,42},{.94f,21},{1.06f,16}};
-constexpr Sample hipDrive[]={{0,0},{.26f,.13f},{.48f,.33f},{.68f,.66f},{.88f,.95f},{1.07f,1}};
-constexpr Sample sweep[]={{0,2.5f},{.27f,2.02f},{.55f,1.30f},{.75f,.86f},{.91f,.35f},{1,0},{1.18f,-.41f}};
-constexpr Sample elevation[]={{0,-1.18f},{.24f,-1.09f},{.54f,-.69f},{.76f,-.16f},{.92f,.28f},{1,.38f},{1.18f,.39f}};
-constexpr Sample lowElevation[]={{0,-1.18f},{.25f,-1.06f},{.6f,-.71f},{.88f,-.46f},{1,-.41f},{1.18f,-.45f}};
+    float eval(float phase) const {
+        if(phase<=keys[0].phase) return keys[0].value;
+        for(size_t index=1;index<Count;index++) if(phase<=keys[index].phase) {
+            float span=keys[index].phase-keys[index-1].phase;
+            float ratio=(phase-keys[index-1].phase)/span;
+            float bias=mix(tan[index-1],-tan[index],ratio);
+            return mix(keys[index-1].value,keys[index].value,ease(ratio))+span*ratio*(1-ratio)*bias;
+        }
+        return keys[Count-1].value;
+    }
+};
+template<size_t Count> float curve(const CurveTable<Count> &table,float phase) { return table.eval(phase); }
+constexpr CurveTable leadReach({{0,0},{.33f,.04f},{.58f,.20f},{.79f,.54f},{1,1}});
+constexpr CurveTable rearReach({{0,0},{.37f,.01f},{.64f,.14f},{.81f,.47f},{1,1}});
+constexpr CurveTable kneeFlexion({{0,15},{.18f,28},{.36f,60},{.52f,85},{.65f,94},{.79f,83},{.92f,47},{1,23},{1.12f,18}});
+constexpr CurveTable roundFlexion({{0,39},{.25f,56},{.46f,85},{.59f,93},{.72f,73},{.84f,42},{.94f,21},{1.06f,16}});
+constexpr CurveTable hipDrive({{0,0},{.26f,.13f},{.48f,.33f},{.68f,.66f},{.88f,.95f},{1.07f,1}});
+constexpr CurveTable sweep({{0,2.5f},{.27f,2.02f},{.55f,1.30f},{.75f,.86f},{.91f,.35f},{1,0},{1.18f,-.41f}});
+constexpr CurveTable elevation({{0,-1.18f},{.24f,-1.09f},{.54f,-.69f},{.76f,-.16f},{.92f,.28f},{1,.38f},{1.18f,.39f}});
+constexpr CurveTable lowElevation({{0,-1.18f},{.25f,-1.06f},{.6f,-.71f},{.88f,-.46f},{1,-.41f},{1.18f,-.45f}});
 }
 StrikeMotion strikeMotion(const Fighter &fighter,float age) {
     StrikeMotion motion;
@@ -112,7 +119,7 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
         float height=std::clamp((fighter.aim.y-hip.y-.16f)/(upper+lower),.21f,.50f);
         auto direction=[&](float angle){return line*std::sin(angle)-up*std::cos(angle);};
         Vec drivePole=unit(line+up*motion.lift-across*.09f);
-        pole=knee?mix(drivePole,pole,1-ramp(0,.65f,motion.lift)):drivePole;
+        pole=mix(drivePole,pole,1-ramp(0,.65f,motion.lift));
         Vec travel;
         if(knee) {
             float thigh=mix(.98f,2.05f,motion.reach),shin=mix(-1.12f,-.71f,motion.reach);

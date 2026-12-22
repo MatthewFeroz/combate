@@ -6,6 +6,7 @@
 #define STBI_ONLY_PNG
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+#include <chrono>
 #include <cstring>
 #include <cstdlib>
 
@@ -134,13 +135,14 @@ static void release(Surface &surface) {
     }
     surface={};
 }
-constexpr size_t vertexBudget=98304;
+constexpr size_t vertexBudget=131072;
 struct DropVertex {Vec projected,detail;};
 using SprayMesh=std::array<DropVertex,6*std::tuple_size_v<decltype(Fight::drops)>>;
 void Renderer::setup(sg_environment environment) {
     sg_desc config{};
     config.environment=environment;config.logger.func=slog_func;
     sg_setup(config);
+    sg_enable_stats();
     samples=environment.defaults.sample_count;
     body[0]=athlete("assets/kai.mesh",rigs[0]); body[1]=athlete("assets/rook.mesh",rigs[1]);
     fabric[0][0]=texture("assets/kai.jpg");fabric[0][1]=texture("assets/kai_detail.jpg");
@@ -231,106 +233,144 @@ static int streamDrops(const Fight &fight,const Camera &lens,sg_buffer buffer) {
     }
     return count;
 }
-static void renderModel(Model model,const skeleton_t &matrix,const sg_view *fabric,sg_sampler filtering,sg_view shade,const contact_marks_t &marks={}) {
+static void renderModel(Model model,const skeleton_t &matrix,const sg_view *fabric,sg_sampler filtering,sg_view shade,const contact_marks_t *marks=nullptr) {
+    static const contact_marks_t emptyMarks{};
     sg_bindings scene{};
     scene.vertex_buffers[0]=model.verts;scene.index_buffer=model.indices;
     scene.views[VIEW_albedo]=fabric[0];scene.views[VIEW_relief]=fabric[1];scene.samplers[SMP_cloth_sampler]=filtering;
     scene.views[VIEW_key_shadow]=shade;
     sg_apply_bindings(scene);
     sg_apply_uniforms(UB_skeleton,SG_RANGE(matrix));
-    sg_apply_uniforms(UB_contact_marks,SG_RANGE(marks));
+    const contact_marks_t &m=marks?*marks:emptyMarks;
+    sg_apply_uniforms(UB_contact_marks,SG_RANGE(m));
     sg_draw(0,model.count,1);
 }
 void Renderer::draw(const Fight &fight,float time,const sg_pass &display,int width,int height) {
+    using Clock=std::chrono::steady_clock;
+    auto drawStart=Clock::now();
     if(width!=scene.width||height!=scene.height) {
         release(scene);
         scene=target(width,height,samples);
     }
     scenery_t stage{};
     store(stage.view[0],lens.eye,time); store(stage.view[1],lens.axis,lens.zoomX);
-    store(stage.view[2],lens.vertical,lens.zoomY); store(stage.view[3],lens.ray,clay?1:0);store(stage.view[4],lens.center,0);
-    skeleton_t palette[2]{};
-    contact_marks_t marks[2]{};
+    store(stage.view[2],lens.vertical,lens.zoomY); store(stage.view[3],lens.ray,clay?1:0);
+    store(stage.view[4],lens.center,(reflections&&!clay)?0.f:1.f);
+
+    static skeleton_t palette[2]{};
+    static contact_marks_t marks[2]{};
     redaction_t masks{};
+
+    bool poseChanged=(fight.revision!=cachedRevision)||(fight.freeze!=cachedFreeze)||(clay!=cachedClay)||
+        (fight.player[0].id!=cachedIds[0])||(fight.player[1].id!=cachedIds[1]);
+    auto deformStart=Clock::now();
+    if(poseChanged) {
+        for (int index:{0,1}) {
+            const Fighter &fighter=fight.player[index];
+            cachedPoses[index]=fight.displayPose(index);
+            const Pose &pose=cachedPoses[index];
+            static_assert(std::size(contact_marks_t{}.stains)==std::tuple_size_v<decltype(fighter.stains)>);
+            marks[index]={};
+            float blink=1-ramp(0,4,std::abs(float(fight.frame%(211+fighter.id*28))-(fighter.id?74:153)));
+            float flinch=sat(fighter.recoil+fighter.reaction.release)*ramp(0,2,fighter.reactionAge)*(1-ramp(3,15,fighter.reactionAge));
+            float sideBias=std::clamp(fighter.twist*3.f,-1.f,1.f)*flinch;
+            float shut=fighter.vitality<=0?ramp(0,7,fight.finishAge):std::max(blink,flinch);
+            marks[index].expression[0]=std::max(sat(shut+.24f*sideBias),ramp(32,100,fighter.body.trauma[LeftEye]));
+            marks[index].expression[1]=std::max(sat(shut-.24f*sideBias),ramp(32,100,fighter.body.trauma[RightEye]));
+            marks[index].expression[2]=sat(flinch+.32f*fighter.body.felt());
+            marks[index].expression[3]=sideBias;
+            int spot=0;
+            if(!clay) for(const auto &mark:fighter.stains) {
+                if(mark.volume<=0) continue;
+                float radius=std::min(.021f,.0014f+.0017f*std::sqrt(mark.volume));
+                store(marks[index].stains[spot],mark.origin,radius);
+                store(marks[index].smears[spot],mark.trail,float(fight.frame-mark.frame)/ticksPerSecond);
+                store(marks[index].directions[spot],mark.normal,sat(mark.volume/6.f));
+                ++spot;
+            }
+            auto &skin=palette[index];
+            skin={};
+            const Rig &rig=rigs[fighter.id];
+            store(skin.face_anchor,rig.bind[Head],rig.faceScale());
+            memcpy(skin.reaction,marks[index].expression,sizeof skin.reaction);
+            skin.tension[2]=fighter.body.adrenaline;
+            skin.tension[3]=pose.expansion;
+            float scale=fighter.stats().height/1.8f;
+            store(skin.occluders[0],pose.chin(),.103f*scale);
+            store(skin.occluders[1],mix(pose.at[Chest],pose.at[Waist],.38f),.156f*scale);
+            store(skin.occluders[2],pose.at[Root],.146f*scale);
+            for (int side=0;side<2;side++) {
+                int elbow=Elbow+side*sideStride;
+                int knee=Knee+side*sideStride;
+                store(skin.occluders[3+side*3],mix(pose.at[elbow-1],pose.at[elbow],.55f),.071f*scale);
+                store(skin.occluders[4+side*3],mix(pose.at[elbow],pose.at[elbow+1],.56f),.065f*scale);
+                store(skin.occluders[5+side*3],mix(pose.at[knee-1],pose.at[knee],.52f),.113f*scale);
+                ArmShape arm=armShape(fighter,pose,side);
+                skin.tension[side]=arm.bend;
+                skin.muscle[side]=arm.tension;
+                skin.articulation[side*2]=arm.reach;
+                skin.articulation[side*2+1]=arm.grip;
+                Vec ankle=pose.at[Ankle+side*sideStride];
+                Vec thigh=unit(pose.at[knee]-pose.at[knee-1]);
+                float bent=ramp(.02f,1.25f,1-dot(thigh,unit(ankle-pose.at[knee])));
+                skin.muscle[side+2]=fighter.doll.active?0:bent*(1-ramp(.12f,.32f,ankle.y))*(1-fighter.body.leg(side*sideStride));
+                store(cachedGrounding[2*index+side],{ankle.x,ankle.z,sat(1.25f-ankle.y*3)},19.f);
+            }
+            for(int spot=0;spot<3;spot++) {
+                Vec point=pose.at[spot==0?Root:spot==1?Chest:Head];
+                float strength=1-ramp(.14f,.52f,point.y);
+                store(cachedGrounding[4+index*3+spot],{point.x,point.z,strength},spot==2?34.f:12.f);
+            }
+            Palette joints=deform(rig,pose);
+            for (int bone=0;bone<skinCount;bone++) {
+                SkinTransform transform=dualQuaternion(joints[bone]);
+                store(skin.transforms[2*bone],transform.spin,transform.scalar);
+                store(skin.transforms[2*bone+1],transform.dual,transform.offset);
+            }
+            cachedIds[index]=fighter.id;
+        }
+        cachedRevision=fight.revision;
+        cachedFreeze=fight.freeze;
+        cachedClay=clay;
+        shadowReady=false;
+    }
+    lastDeformMs=std::chrono::duration<double,std::milli>(Clock::now()-deformStart).count();
+
+    memcpy(stage.grounding,cachedGrounding,sizeof stage.grounding);
     for (int index:{0,1}) {
         const Fighter &fighter=fight.player[index];
-        auto pose=fight.displayPose(index);
+        const Pose &pose=cachedPoses[index];
         Vec face=pose.at[Head]+pose.rotation[Head]*Vec{0,.073f,.065f};
         Point center=lens.project(face,ui);
-        float radius=.143f*fighter.stats().height/1.8f/std::max(.3f,dot(face-lens.eye,lens.ray));
-        store(masks.heads[index],{center.x*2/ui.width-1,1-center.y*2/ui.height,radius*lens.zoomX},radius*lens.zoomY*1.12f);
-        static_assert(std::size(contact_marks_t{}.stains)==std::tuple_size_v<decltype(fighter.stains)>);
-        float blink=1-ramp(0,4,std::abs(float(fight.frame%(211+fighter.id*28))-(fighter.id?74:153)));
-        float flinch=sat(fighter.recoil+fighter.reaction.release)*ramp(0,2,fighter.reactionAge)*(1-ramp(3,15,fighter.reactionAge));
-        float sideBias=std::clamp(fighter.twist*3.f,-1.f,1.f)*flinch;
-        float shut=fighter.vitality<=0?ramp(0,7,fight.finishAge):std::max(blink,flinch);
-        marks[index].expression[0]=std::max(sat(shut+.24f*sideBias),ramp(32,100,fighter.body.trauma[LeftEye]));
-        marks[index].expression[1]=std::max(sat(shut-.24f*sideBias),ramp(32,100,fighter.body.trauma[RightEye]));
-        marks[index].expression[2]=sat(flinch+.32f*fighter.body.felt());
-        marks[index].expression[3]=sideBias;
-        int spot=0;
-        if(!clay) for(const auto &mark:fighter.stains) {
-            if(mark.volume<=0) continue;
-            float radius=std::min(.021f,.0014f+.0017f*std::sqrt(mark.volume));
-            store(marks[index].stains[spot],mark.origin,radius);
-            store(marks[index].smears[spot],mark.trail,float(fight.frame-mark.frame)/ticksPerSecond);
-            store(marks[index].directions[spot],mark.normal,sat(mark.volume/6.f));
-            ++spot;
-        }
+        float radius=privacyBlur?.143f*fighter.stats().height/1.8f/std::max(.3f,dot(face-lens.eye,lens.ray)):0.f;
+        store(masks.heads[index],{center.x*2/ui.width-1,1-center.y*2/ui.height,std::max(.0001f,radius*lens.zoomX)},std::max(.0001f,radius*lens.zoomY*1.12f));
         auto &skin=palette[index];
-        const Rig &rig=rigs[fighter.id];
-        store(skin.face_anchor,rig.bind[Head],rig.faceScale());
-        memcpy(skin.reaction,marks[index].expression,sizeof skin.reaction);
         memcpy(skin.camera,stage.view,sizeof stage.view);
         skin.camera[3][3]=float(fighter.id)+(clay?2.f:0.f);
         skin.camera[4][3]=fight.freeze&&fight.last.attacker!=index?fight.freeze*.085f:0;
-        skin.tension[2]=fighter.body.adrenaline;
-        skin.tension[3]=pose.expansion;
-        float scale=fighter.stats().height/1.8f;
-        store(skin.occluders[0],pose.chin(),.103f*scale);
-        store(skin.occluders[1],mix(pose.at[Chest],pose.at[Waist],.38f),.156f*scale);
-        store(skin.occluders[2],pose.at[Root],.146f*scale);
-        for (int side=0;side<2;side++) {
-            int elbow=Elbow+side*sideStride;
-            int knee=Knee+side*sideStride;
-            store(skin.occluders[3+side*3],mix(pose.at[elbow-1],pose.at[elbow],.55f),.071f*scale);
-            store(skin.occluders[4+side*3],mix(pose.at[elbow],pose.at[elbow+1],.56f),.065f*scale);
-            store(skin.occluders[5+side*3],mix(pose.at[knee-1],pose.at[knee],.52f),.113f*scale);
-            ArmShape arm=armShape(fighter,pose,side);
-            skin.tension[side]=arm.bend;
-            skin.muscle[side]=arm.tension;
-            skin.articulation[side*2]=arm.reach;
-            skin.articulation[side*2+1]=arm.grip;
-            Vec ankle=pose.at[Ankle+side*sideStride];
-            Vec thigh=unit(pose.at[knee]-pose.at[knee-1]);
-            float bent=ramp(.02f,1.25f,1-dot(thigh,unit(ankle-pose.at[knee])));
-            skin.muscle[side+2]=fighter.doll.active?0:bent*(1-ramp(.12f,.32f,ankle.y))*(1-fighter.body.leg(side*sideStride));
-            store(stage.grounding[2*index+side],{ankle.x,ankle.z,sat(1.25f-ankle.y*3)},19.f);
-        }
-        for(int spot=0;spot<3;spot++) {
-            Vec point=pose.at[spot==0?Root:spot==1?Chest:Head];
-            float strength=1-ramp(.14f,.52f,point.y);
-            store(stage.grounding[4+index*3+spot],{point.x,point.z,strength},spot==2?34.f:12.f);
-        }
-        Palette joints=deform(rig,pose);
-        for (int bone=0;bone<skinCount;bone++) {
-            SkinTransform transform=dualQuaternion(joints[bone]);
-            store(skin.transforms[2*bone],transform.spin,transform.scalar);
-            store(skin.transforms[2*bone+1],transform.dual,transform.offset);
-        }
     }
+
     auto fighters=[&](int pass){
         sg_apply_pipeline(pass==0?actor:secondary);
         for(int index:{0,1}) {
             palette[index].camera[0][3]=float(pass);
-            renderModel(body[fight.player[index].id],palette[index],fabric[fight.player[index].id],linear,pass==2?fabric[0][0]:shadow.texture,marks[index]);
+            renderModel(body[fight.player[index].id],palette[index],fabric[fight.player[index].id],linear,
+                pass==2?fabric[0][0]:shadow.texture,pass==2?nullptr:&marks[index]);
         }
     };
-    for (int index:{2,1}) {
-        sg_pass pass{};pass.attachments=index==2?shadow.attachments:mirror.attachments;
+    if(!shadowReady) {
+        sg_pass pass{};pass.attachments=shadow.attachments;
         pass.action.colors[0].load_action=SG_LOADACTION_CLEAR;pass.action.colors[0].clear_value={0,0,0,0};
         sg_begin_pass(pass);
-        if((reflections&&!clay)||index==2) fighters(index);
+        if(shadows) fighters(2);
+        sg_end_pass();
+        shadowReady=true;
+    }
+    if(reflections&&!clay) {
+        sg_pass pass{};pass.attachments=mirror.attachments;
+        pass.action.colors[0].load_action=SG_LOADACTION_CLEAR;pass.action.colors[0].clear_value={0,0,0,0};
+        sg_begin_pass(pass);
+        fighters(1);
         sg_end_pass();
     }
     int particles=fight.nextDrop&&!clay?streamDrops(fight,lens,droplets.vertex_buffers[0]):0;
@@ -341,11 +381,13 @@ void Renderer::draw(const Fight &fight,float time,const sg_pass &display,int wid
         sg_write_buffer_transient(buffer);
     }
     sg_pass offscreen{};offscreen.attachments=scene.attachments;
+    offscreen.action.colors[0].load_action=SG_LOADACTION_DONTCARE;
     sg_begin_pass(offscreen);
     sg_apply_pipeline(plane);sg_apply_bindings(harbor);sg_apply_uniforms(UB_scenery,SG_RANGE(stage));sg_draw(0,3,1);
     skeleton_t fixed{};memcpy(fixed.camera,stage.view,sizeof stage.view);fixed.camera[0][3]=0;
     fixed.transforms[0][3]=1;
-    if(!clay) {sg_apply_pipeline(actor);renderModel(deck,fixed,fabric[0],linear,shadow.texture);}
+    static const contact_marks_t emptyMarks{};
+    if(!clay) {sg_apply_pipeline(actor);renderModel(deck,fixed,fabric[0],linear,shadow.texture,&emptyMarks);}
     fighters(0);
     if(particles) {sg_apply_pipeline(spray);sg_apply_bindings(droplets);sg_draw(0,particles,1);}
     sg_end_pass();
@@ -354,5 +396,6 @@ void Renderer::draw(const Fight &fight,float time,const sg_pass &display,int wid
     sg_apply_pipeline(privacy);sg_apply_bindings(screen);sg_apply_uniforms(UB_redaction,SG_RANGE(masks));sg_draw(0,3,1);
     if(count) {sg_apply_pipeline(overlay);sg_apply_bindings(ink);sg_draw(0,int(count),1);}
     sg_end_pass();sg_commit();
+    lastDrawMs=std::chrono::duration<double,std::milli>(Clock::now()-drawStart).count();
 }
 }

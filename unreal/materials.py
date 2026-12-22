@@ -20,11 +20,12 @@ def import_texture(name):
     texture = editor.load_asset(f'{destination}/T_{name}')
     if not texture:
         raise RuntimeError(f'Missing texture for {name}')
-    if name == 'Overlay':
+    if name in ('Overlay', 'Dojo', 'Tatami'):
         texture.set_editor_property('never_stream', True)
+    if name == 'Overlay':
         texture.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-        if not editor.save_loaded_asset(texture, only_if_is_dirty=False):
-            raise RuntimeError('Cannot keep the HUD font resident')
+    if not editor.save_loaded_asset(texture, only_if_is_dirty=True):
+        raise RuntimeError(f'Cannot save {name} texture')
     return texture
 
 
@@ -75,13 +76,6 @@ def material(name):
         result = tools.create_asset(f'M_{name}', destination, unreal.Material, unreal.MaterialFactoryNew())
     if name == 'Overlay':
         overlay(result, texture)
-    elif name == 'Harbor':
-        result.set_editor_property('two_sided', True)
-        result.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
-        sky = graph.create_material_expression(result, unreal.MaterialExpressionTextureSample, -360, 0)
-        sky.set_editor_property('texture', texture)
-        if not graph.connect_material_property(sky, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-            raise RuntimeError('Cannot wire the harbor')
     elif name == 'Marks':
         result.set_editor_property('two_sided', True)
         color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -300, 0)
@@ -102,5 +96,5 @@ def material(name):
         raise RuntimeError(f'Cannot save M_{name}')
 
 
-for asset in ('Ring', 'Overlay', 'Harbor', 'Clay', 'Marks'):
+for asset in ('Tatami', 'Dojo', 'Overlay', 'Clay', 'Marks'):
     material(asset)

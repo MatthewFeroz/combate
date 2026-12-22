@@ -66,7 +66,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> Overlay;
     UPROPERTY() TObjectPtr<UMaterialInterface> Clay;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Harbor;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Backdrop;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mat;
     UPROPERTY() TObjectPtr<AActor> Fighters[2];
@@ -79,4 +79,6 @@ class ARingsideHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+private:
+    TArray<FCanvasUVTri> Triangles;
 };

@@ -1,38 +1,34 @@
 #include "Ringside.h"
 #include "RingsideState.h"
 
-void BuildHarbor(UProceduralMeshComponent& Mesh) {
-    TArray<FVector> Positions;
-    TArray<int32> Triangles;
-    TArray<FVector2D> UV;
-    constexpr int Sections=128;
-    for(int Index=0;Index<=Sections;++Index) {
-        double Fraction=double(Index)/Sections;
-        double Angle=(Fraction-.5)*2*UE_DOUBLE_PI;
-        FVector Base(18000*FMath::Cos(Angle),18000*FMath::Sin(Angle),0);
-        double Longitude=1.-FMath::Abs(2.*FMath::Frac(Fraction*2.+.27)-1.);
-        for(auto Pair:{FVector2D(80000,.002),FVector2D(8050,.002),FVector2D(-4500,.998),FVector2D(-80000,.998)}) {
-            Positions.Add(Base+FVector(0,0,Pair.X));
-            UV.Emplace(Longitude,Pair.Y);
-        }
-        if(Index) for(int Row=0;Row<3;++Row) {
-            int Start=(Index-1)*4+Row;
-            Triangles.Append({Start,Start+4,Start+1,Start+1,Start+4,Start+5});
-        }
-    }
-    Mesh.CreateMeshSection(0,Positions,Triangles,{},UV,{},{},false);
-}
-
-void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl::Camera& Lens,bool Clay) {
+void UpdateMarks(UProceduralMeshComponent& Mesh,FMarkCache& Cache,const fl::Fight& Fight,const fl::Camera& Lens,const FTrainingMat& Floor,bool Clay) {
     using namespace fl;
     if(Clay||!Fight.nextDrop) {
         if(Mesh.GetNumSections()) Mesh.ClearAllMeshSections();
+        Cache.LastFrame=Fight.frame;
+        Cache.LastDropCount=Fight.nextDrop;
+        Cache.LastClay=Clay;
         return;
     }
-    TArray<FVector> Positions,Normals;
-    TArray<int32> Triangles;
-    TArray<FColor> Colors;
+    if(!Fight.flowing&&Cache.LastDropCount==Fight.nextDrop&&Cache.LastFrame==Fight.frame&&Cache.LastClay==Clay&&Mesh.GetNumSections())
+        return;
+    Cache.LastFrame=Fight.frame;
+    Cache.LastDropCount=Fight.nextDrop;
+    Cache.LastClay=Clay;
     constexpr int Sides=10;
+    static const float CosTable[Sides]={
+        FMath::Cos(2*pi*0/Sides),FMath::Cos(2*pi*1/Sides),FMath::Cos(2*pi*2/Sides),FMath::Cos(2*pi*3/Sides),FMath::Cos(2*pi*4/Sides),
+        FMath::Cos(2*pi*5/Sides),FMath::Cos(2*pi*6/Sides),FMath::Cos(2*pi*7/Sides),FMath::Cos(2*pi*8/Sides),FMath::Cos(2*pi*9/Sides)
+    };
+    static const float SinTable[Sides]={
+        FMath::Sin(2*pi*0/Sides),FMath::Sin(2*pi*1/Sides),FMath::Sin(2*pi*2/Sides),FMath::Sin(2*pi*3/Sides),FMath::Sin(2*pi*4/Sides),
+        FMath::Sin(2*pi*5/Sides),FMath::Sin(2*pi*6/Sides),FMath::Sin(2*pi*7/Sides),FMath::Sin(2*pi*8/Sides),FMath::Sin(2*pi*9/Sides)
+    };
+    auto& Positions=Cache.Positions;
+    auto& Normals=Cache.Normals;
+    auto& Triangles=Cache.Triangles;
+    auto& Colors=Cache.Colors;
+    Positions.Reset();Normals.Reset();Triangles.Reset();Colors.Reset();
     for(const auto& Drop:Fight.drops) {
         if(!Drop.radius) continue;
         bool Landed=Drop.position.y<=0;
@@ -45,12 +41,14 @@ void UpdateMarks(UProceduralMeshComponent& Mesh,const fl::Fight& Fight,const fl:
         Vec Center=Drop.position+(Landed?up*.001f:-Direction*Extension);
         Vec Across=cross(Normal,Direction)*Radius,Along=Direction*(Radius+Extension);
         int Start=Positions.Num();
+        FVector UnNormal=Vector(toUnreal(Normal));
+        FColor Tint(Landed?32:70,1,1,Landed?104:64);
         for(int Index=0;Index<Sides;++Index) {
-            float Angle=2*pi*Index/Sides;
-            Vec Point=Center+Across*FMath::Cos(Angle)+Along*FMath::Sin(Angle);
-            Positions.Add(Vector(toUnreal(Point))*100);
-            Normals.Add(Vector(toUnreal(Normal)));
-            Colors.Emplace(Landed?32:70,1,1,Landed?104:64);
+            Vec Point=Center+Across*CosTable[Index]+Along*SinTable[Index];
+            auto& Vertex=Positions.Add_GetRef(Vector(toUnreal(Point))*100);
+            if(Landed) Vertex.Z+=Floor.HeightAt(Vertex);
+            Normals.Add(UnNormal);
+            Colors.Add(Tint);
             if(Index>=2) Triangles.Append({Start,Start+Index-1,Start+Index});
         }
     }

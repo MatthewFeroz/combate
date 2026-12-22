@@ -13,17 +13,15 @@ FRingsideState* FindFight(UWorld* World) {
 }
 
 Menu Shortcut(FKey Key,fl::Panel Panel) {
-    if(Panel==fl::Inspect) {
-        if(Key==EKeys::Tab) return Menu::Player;
-        if(Key==EKeys::F) return Menu::Add;
-        if(Key==EKeys::G) return Menu::Break;
-        if(Key==EKeys::R) return Menu::Surge;
-        if(Key==EKeys::Left) return Menu::Left;
-        if(Key==EKeys::Right) return Menu::Right;
+    if(Panel==fl::Title) {
+        if(Key==EKeys::Left||Key==EKeys::A) return Menu::OnePlayer;
+        if(Key==EKeys::Right||Key==EKeys::D) return Menu::TwoPlayers;
+        if(Key==EKeys::W) return Menu::Up;
+        if(Key==EKeys::S) return Menu::Down;
     }
     if(Panel!=fl::Play&&Panel!=fl::Stepping) {
-        if(Key==EKeys::Up) return Menu::Up;
-        if(Key==EKeys::Down) return Menu::Down;
+        if(Key==EKeys::Up||Key==EKeys::Left) return Menu::Up;
+        if(Key==EKeys::Down||Key==EKeys::Right) return Menu::Down;
     }
     static const TPair<FKey,Menu> Commands[]={
         {EKeys::One,Menu::Training},{EKeys::Two,Menu::Local},{EKeys::Three,Menu::Cpu},
@@ -31,7 +29,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         {EKeys::Seven,Menu::Study},{EKeys::Eight,Menu::Meter},{EKeys::Equals,Menu::ZoomIn},
         {EKeys::Hyphen,Menu::ZoomOut},{EKeys::H,Menu::Controls},{EKeys::Slash,Menu::Controls},
         {EKeys::Escape,Menu::Pause},{EKeys::Enter,Menu::Accept},{EKeys::T,Menu::Reset},
-        {EKeys::Q,Menu::Swap},{EKeys::Y,Menu::Dummy},{EKeys::I,Menu::Body},
+        {EKeys::Q,Menu::Swap},{EKeys::Y,Menu::Dummy},
         {EKeys::C,Menu::Record},{EKeys::X,Menu::Slow},{EKeys::Period,Menu::Step},
         {EKeys::Comma,Menu::Previous},{EKeys::E,Menu::Volumes},{EKeys::P,Menu::PadSide},
         {EKeys::Z,Menu::Hud},{EKeys::O,Menu::Mute},{EKeys::LeftBracket,Menu::Closer},
@@ -82,7 +80,13 @@ uint16 FRingsideState::Keys(int32 Slot) const {
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
     if(Action==Menu::None) return;
     int32 Available=Session.game.available;
+    bool Shared=Session.game.twoPlayers;
     Session.command(Action,Back);
+    if(Shared!=Session.game.twoPlayers||Session.game.panel==fl::Title) {
+        Keyboard[0]=Keyboard[1]=0;
+        Session.sample(Keys(0),Keys(1));
+        Session.clear();
+    }
     if(Action==Menu::PadSide) {
         Buttons[0]&=~fl::attacks;
         Buttons[1]&=~fl::attacks;
@@ -121,7 +125,6 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         bool Orbit=Game.view.focus&&(!InMenu||Game.panel==fl::Pause)&&Item.action==Menu::None;
         (Left?Dragging:Panning)=Down&&Orbit;
         if(Left&&Down) {
-            if(Item.site>=0) Game.inspectSite=Item.site;
             Dispatch(Item.action,Item.ticksBack);
         }
         return true;
@@ -132,17 +135,16 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     }
     if(Args.Event==IE_Repeat&&Key!=EKeys::Period&&Key!=EKeys::Comma) return false;
     if(!Args.IsGamepad()) {
-        static const FKey Mapping[2][11]={
-            {EKeys::A,EKeys::D,EKeys::W,EKeys::S,EKeys::SpaceBar,EKeys::LeftShift,EKeys::F,EKeys::G,EKeys::V,EKeys::B,EKeys::R},
-            {EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::L,EKeys::RightShift,EKeys::J,EKeys::K,EKeys::N,EKeys::M,EKeys::U}
-        };
+        static const auto Mapping=fl::keyboardMap(EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,
+            EKeys::SpaceBar,EKeys::LeftShift,EKeys::RightShift,[](const char *Name){return FKey(FName(ANSI_TO_TCHAR(Name)));});
         if(Key==EKeys::Semicolon) Key=EKeys::RightShift;
         auto Action=Shortcut(Key,Game.panel);
         if(Down&&Action!=Menu::None) {
             Dispatch(Action);
             return true;
         }
-        for(int Slot=0;Slot<2;++Slot) for(int Bit=0;Bit<11;++Bit) if(Key==Mapping[Slot][Bit]) {
+        for(int Slot=0;Slot<Game.keyboardPlayers();++Slot) for(int Bit=0;Bit<11;++Bit) if(Key==Mapping[Game.layout(Slot)][Bit]) {
+            if(Down&&InMenu) return true;
             if(Down) Keyboard[Slot]|=1<<Bit;
             else Keyboard[Slot]&=~(1<<Bit);
             Session.sample(Keys(0),Keys(1));
@@ -183,8 +185,10 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     uint16 Edge=(Buttons[Slot]|Stick[Slot])&~Before;
     if((InMenu||Game.complete())&&(Edge&fl::Low)) Action=Menu::Accept;
     else if(InMenu&&(Edge&fl::Kick)) Action=Menu::Cancel;
-    else if(InMenu&&(Edge&fl::Far)) Action=Menu::Up;
-    else if(InMenu&&(Edge&fl::Near)) Action=Menu::Down;
+    else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
+    else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;
+    else if(InMenu&&(Edge&(fl::Far|fl::Left))) Action=Menu::Up;
+    else if(InMenu&&(Edge&(fl::Near|fl::Right))) Action=Menu::Down;
     Session.sample(Keys(0),Keys(1));
     if(Down) Dispatch(Action);
     return true;

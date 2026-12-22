@@ -1,6 +1,8 @@
 #include "Ringside.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
@@ -33,32 +35,54 @@ ARingsideArena::ARingsideArena() {
         Mesh->SetCanEverAffectNavigation(false);
         return Mesh;
     };
-    Harbor=Surface(TEXT("Harbor"));
+    Backdrop=Surface(TEXT("Backdrop"));
     Marks=Surface(TEXT("ContactMarks"));
-    Harbor->SetCastShadow(false);
+    Backdrop->SetCastShadow(false);
     Marks->SetCastShadow(false);
     Mat=Surface(TEXT("TrainingMat"));
-    auto Light=[this](const TCHAR* Name,FRotator Rotation,FLinearColor Color,float Intensity,bool Shadows) {
-        auto* Lamp=CreateDefaultSubobject<UDirectionalLightComponent>(FName(Name));
+    auto* Key=CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Key"));
+    Key->SetupAttachment(RootComponent);
+    Key->SetMobility(EComponentMobility::Movable);
+    Key->SetRelativeRotation(FRotator(-49,0,0));
+    Key->SetLightColor(FLinearColor(1,.94f,.86f));
+    Key->SetIntensity(3.65f);
+    Key->SetLightSourceAngle(3.f);
+    Key->SetCastDeepShadow(true);
+    Key->SetLightingChannels(true,true,false);
+    Key->ContactShadowLengthInWS=true;
+    Key->ContactShadowLength=3.f;
+    auto* Sky=CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
+    Sky->SetupAttachment(RootComponent);
+    Sky->SetMobility(EComponentMobility::Movable);
+    Sky->SetRelativeLocation(FVector(0,0,200));
+    Sky->SkyDistanceThreshold=350.f;
+    Sky->SetIntensity(.35f);
+    auto Panel=[this](const TCHAR* Name,FVector Position,FLinearColor Color,float Lux) {
+        auto* Lamp=CreateDefaultSubobject<URectLightComponent>(FName(Name));
         Lamp->SetupAttachment(RootComponent);
         Lamp->SetMobility(EComponentMobility::Movable);
-        Lamp->SetRelativeRotation(Rotation);
+        const FVector Aim=FVector(0,0,145)-Position;
+        Lamp->SetRelativeLocationAndRotation(Position,Aim.Rotation());
+        Lamp->SetSourceWidth(480);
+        Lamp->SetSourceHeight(230);
+        Lamp->SetAttenuationRadius(1800);
         Lamp->SetLightColor(Color);
-        Lamp->SetIntensity(Intensity);
-        Lamp->SetCastShadows(Shadows);
+        Lamp->SetIntensityUnits(ELightUnits::Candelas);
+        Lamp->SetIntensity(Lux*Aim.SizeSquared()*.0001);
+        Lamp->SetSpecularScale(.18f);
+        Lamp->SetCastShadows(false);
     };
-    Light(TEXT("Key"),FRotator(-52,31,0),FLinearColor(1,.94f,.85f),3.65f,true);
-    Light(TEXT("Fill"),FRotator(-18,-72,0),FLinearColor(.57f,.78f,1),2.52f,false);
-    Light(TEXT("Bounce"),FRotator(22,-174,0),FLinearColor(.96f,.89f,.84f),.84f,false);
-    Light(TEXT("Front"),FRotator(-9,2,0),FLinearColor(.89f,.94f,1),.93f,false);
-    Light(TEXT("Rim"),FRotator(-22,149,0),FLinearColor(1,.65f,.43f),3.05f,false);
+    Panel(TEXT("WindowLeft"),FVector(-320,-540,215),FLinearColor(.78f,.89f,1),2.35f);
+    Panel(TEXT("WindowRight"),FVector(-320,540,215),FLinearColor(.78f,.89f,1),2.35f);
+    Panel(TEXT("Rim"),FVector(420,0,350),FLinearColor(1,.82f,.64f),2.25f);
+    Panel(TEXT("MatBounce"),FVector(-240,0,-190),FLinearColor(1,.86f,.73f),.8f);
 }
 
 void ARingsideArena::BeginPlay() {
     Super::BeginPlay();
     auto State=MakeShared<FRingsideState>();
     auto& Session=State->Session;
-    auto* CanvasMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Ring.M_Ring"));
+    auto* CanvasMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Tatami.M_Tatami"));
     if(!CanvasMat) return;
     Mat->SetMaterial(0,CanvasMat);
     State->Hud.names[0]="Grappler";
@@ -97,23 +121,20 @@ void ARingsideArena::BeginPlay() {
             return;
         }
     }
-    const FColor White(255,255,255,202);
-    Mat->CreateMeshSection(0,{{-600,-600,0},{-600,600,0},{600,600,0},{600,-600,0}},{0,1,2,0,2,3},
-        {FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector},{{0,1},{1,1},{1,0},{0,0}},
-        {White,White,White,White},{},false);
-    auto* Skyline=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Harbor.M_Harbor"));
+    auto* Background=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Dojo.M_Dojo"));
     auto* Pigment=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Marks.M_Marks"));
-    if(!Skyline||!Pigment) return;
-    Harbor->SetMaterial(0,Skyline);
+    if(!Background||!Pigment) return;
+    Backdrop->SetMaterial(0,Background);
     Marks->SetMaterial(0,Pigment);
-    BuildHarbor(*Harbor);
+    State->Floor.Build(*Mat);
+    BuildDojo(*Backdrop);
     Session.game.boot(Session.rigs);
     Overlay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Overlay.M_Overlay"));
     Clay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Clay.M_Clay"));
     TArray<uint8> Metrics;
     auto& Glyphs=State->Display.ui.glyphs;
     if(!Overlay||!Clay||!FFileHelper::LoadFileToArray(Metrics,*FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/type.bin")))||Metrics.Num()!=sizeof(Glyphs)) {
-        UE_LOG(LogTemp,Error,TEXT("Fight Club training materials or font metrics unavailable"));
+        UE_LOG(LogTemp,Error,TEXT("Combate training materials or font metrics unavailable"));
         return;
     }
     FMemory::Memcpy(Glyphs,Metrics.GetData(),sizeof(Glyphs));
@@ -136,6 +157,7 @@ void ARingsideArena::BeginPlay() {
         Session.command(fl::Menu::Catch);
         State->Capture=FParse::Param(FCommandLine::Get(),TEXT("FightCapture"));
     }
+    if(Session.game.study==fl::Idle) Session.command(fl::Menu::Title);
     Match=State;
     IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(this,&ARingsideArena::ConnectionChanged);
     Audio->Start();
@@ -181,17 +203,24 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     auto& State=*Match;
     const auto& Game=State.Session.game;
     const auto& Fight=Game.fight;
-    if(Refresh) {
+    const bool PoseChanged=Fight.revision!=State.PresentedRevision||
+        Fight.player[0].id!=State.PresentedIds[0]||Fight.player[1].id!=State.PresentedIds[1];
+    if(Refresh&&PoseChanged) {
         for(int32 Slot=0;Slot<2;++Slot) {
             int32 Index=Fight.player[Slot].id;
             State.Skeleton[Index].Present(Fight,Slot);
         }
+        State.PresentedRevision=Fight.revision;
+        State.PresentedIds[0]=Fight.player[0].id;
+        State.PresentedIds[1]=Fight.player[1].id;
     }
     if(Game.resets!=State.Resets) {
         State.Display.distance=0;
         State.Resets=Game.resets;
+        State.Floor.Frame=-1;
     }
-    Harbor->SetVisibility(!Game.view.clay);
+    if(Refresh&&PoseChanged) State.Floor.Update(*Mat,Fight);
+    Backdrop->SetVisibility(!Game.view.clay);
     if(State.Display.clay!=Game.view.clay)
         for(auto& Skeleton:State.Skeleton) Skeleton.SetClay(Game.view.clay?Clay.Get():nullptr);
     FVector2D Size(1280,720);
@@ -201,7 +230,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh) {
     State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Game.view);
     State.Hud.layout(State.Display,Game);
     const auto& Lens=State.Display.lens;
-    UpdateMarks(*Marks,Fight,Lens,Game.view.clay);
+    UpdateMarks(*Marks,State.MarkCache,Fight,Lens,State.Floor,Game.view.clay);
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(1.f/Lens.zoomX)));
     Camera->SetRelativeLocationAndRotation(Vector(fl::toUnreal(Lens.eye))*100,Vector(fl::toUnreal(Lens.ray)).Rotation());
 }
@@ -211,12 +240,12 @@ void ARingsideHUD::DrawHUD() {
     if(!Canvas||!PlayerOwner) return;
     auto* Arena=Cast<ARingsideArena>(PlayerOwner->GetPawn());
     if(!Arena||!Arena->GetMatch()) {
-        DrawText(TEXT("Fight Club assets unavailable. Run unreal/launch.py."),FLinearColor::White,34,40);
+        DrawText(TEXT("Combate assets unavailable. Run unreal/launch.py."),FLinearColor::White,34,40);
         return;
     }
     const auto& Vertices=Arena->GetMatch()->Display.ui.vertices;
     if(Vertices.empty()) return;
-    TArray<FCanvasUVTri> Triangles;
+    Triangles.Reset();
     Triangles.Reserve(Vertices.size()/3);
     auto Copy=[this](const fl::Stroke& Vertex,FVector2D& Position,FVector2D& UV,FLinearColor& Color) {
         Position={(1.+Vertex.point.x)*Canvas->SizeX*.5,(1.-Vertex.point.y)*Canvas->SizeY*.5};
@@ -230,5 +259,5 @@ void ARingsideHUD::DrawHUD() {
         Copy(Vertices[Index+1],Tri.V1_Pos,Tri.V1_UV,Tri.V1_Color);
         Copy(Vertices[Index+2],Tri.V2_Pos,Tri.V2_UV,Tri.V2_Color);
     }
-    Canvas->K2_DrawMaterialTriangle(Arena->GetOverlay(),MoveTemp(Triangles));
+    Canvas->K2_DrawMaterialTriangle(Arena->GetOverlay(),Triangles);
 }
