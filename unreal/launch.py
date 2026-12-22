@@ -21,6 +21,14 @@ python = python if python.exists() else sys.executable
 fighters = ('Fighter01', 'Fighter02')
 
 
+def local_options():
+    if sys.platform != 'darwin':
+        return []
+    user = project.parent / '.build' / 'UnrealUser'
+    user.mkdir(parents=True, exist_ok=True)
+    return ['-ansimalloc', '-notraceserver', '-NoAnalytics', '-NoSendUnattendedBugReports', f'-UserDir={user}/']
+
+
 def needs_update(outputs, inputs):
     return any(not path.is_file() for path in outputs) or (
         min(path.stat().st_mtime_ns for path in outputs) < max(path.stat().st_mtime_ns for path in inputs)
@@ -76,7 +84,7 @@ def generate(commandlet, file, render=True):
         command = subprocess.list2cmdline(command) + f' -script="{script}"'
     else:
         command.append(f'-script="{script}"' if ' ' in script else f'-script={script}')
-    subprocess.run(command, check=True)
+    subprocess.run(command if windows else [*command, *local_options()], check=True)
 
 
 def wardrobe(commandlet):
@@ -118,7 +126,7 @@ def stage_roster(editor):
             command = subprocess.list2cmdline(command) + f' -ExecutePythonScript="{script}"'
         else:
             command.append(f'-ExecutePythonScript="{script}"' if ' ' in script else f'-ExecutePythonScript={script}')
-        subprocess.run(command, check=True, cwd=workshop)
+        subprocess.run(command if windows else [*command, *local_options()], check=True, cwd=workshop)
     for name in fighters:
         folder = staged / name
         source_folder = assembled / name if name in missing else folder
@@ -169,7 +177,7 @@ def measure(editor):
                '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False',
                '-stdout', '-FullStdOutLogOutput']
     with tempfile.TemporaryFile(mode='w+', encoding='utf-8', errors='replace') as trace:
-        result = subprocess.run(command, cwd=project, stdout=trace, stderr=subprocess.STDOUT)
+        result = subprocess.run([*command, *local_options()], cwd=project, stdout=trace, stderr=subprocess.STDOUT)
         trace.seek(0)
         log = trace.read()
     samples = [line.split('FightContact ', 1)[1] for line in log.splitlines() if 'FightContact ' in line]
@@ -198,7 +206,8 @@ def launch():
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'))
     study = parser.add_mutually_exclusive_group()
     study.add_argument('--study', type=int, choices=range(1, 12), help='Open a Move Study in standalone play')
-    study.add_argument('--drill', help='Play a named exchange from combat/queue.json')
+    study.add_argument('--drill', help='Play a movement drill or a named exchange from combat/queue.json')
+    parser.add_argument('--loop', action='store_true', help='Repeat the drill until a player takes over')
     parser.add_argument('--fighter', choices=('grappler', 'striker'), help='Attacker in the drill or study')
     parser.add_argument('--slot', type=int, choices=(1, 2), help='Attacker slot for a drill')
     parser.add_argument('--orbit', type=int, choices=range(-180, 181), metavar='DEGREES', help='Initial camera angle')
@@ -212,11 +221,15 @@ def launch():
     args = parser.parse_args()
     if args.drill is not None:
         queue = json.loads((project.parent / 'combat/queue.json').read_text())
-        names = sorted({name for item in queue for name in item['drills']})
+        names = sorted({name for item in queue for name in item['drills']} |
+                       {'knee-limp', 'recover', 'guard-reply', 'leg-reply', 'jab-reply', 'footwork', 'footwork-turn', 'footwork-entry', 'footwork-pad',
+                        'get-up', 'ground-low', 'ground-roll', 'ground-prone', 'ground-escape'})
         if args.drill not in names:
             parser.error('Unknown drill. Choose from ' + ', '.join(names))
     if args.slot and not args.drill:
         parser.error('--slot requires --drill')
+    if args.loop and not args.drill:
+        parser.error('--loop requires --drill')
     rehearsal = args.study or args.drill
     if (args.stop or args.capture or args.fighter or args.orbit is not None) and not rehearsal:
         parser.error('Playback options require --study or --drill')
@@ -236,6 +249,8 @@ def launch():
         options.append(f'-FightStudy={args.study}')
     if args.drill:
         options.append(f'-FightDrill={args.drill}')
+        if args.loop:
+            options.append('-FightLoop')
     if args.fighter == 'striker':
         options.append('-FightSwap')
     if args.slot == 2:
@@ -246,7 +261,7 @@ def launch():
         options.append('-FightStop')
     if args.capture:
         options.append('-FightCapture')
-    subprocess.Popen([editor, descriptor, *options], cwd=project, start_new_session=True)
+    subprocess.Popen([editor, descriptor, *options, *local_options()], cwd=project, start_new_session=True)
 
 
 if __name__ == '__main__':

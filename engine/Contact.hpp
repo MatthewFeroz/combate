@@ -13,6 +13,8 @@ struct Contact {
     bool shoe=false;
     int strikingPart=-1,guardPart=-1;
 };
+Contact sweepLow(const Fighter &source,const Rig &rig,const Pose &before,
+    const Fighter &target,const Rig &opponent,const Pose &from,int zone);
 Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
     const Rig &opponent,const Pose &from,const Pose &to,int zone,Capsule initial,Capsule final,bool covered);
 }

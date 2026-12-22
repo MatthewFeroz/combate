@@ -43,7 +43,7 @@ Site Game::mainInjury(int player) const {
     Site worst=SiteCount;
     float score=0;
     for(int i=0;i<SiteCount;i++) {
-        float value=body.trauma[i];
+        float value=body.injury(Site(i));
         if(value>=100&&i!=Jaw&&i!=Ribs) value+=100;
         if(value>score) {score=value;worst=Site(i);}
     }
@@ -94,17 +94,6 @@ void Game::command(Menu command,int ticksBack) {
         }
         if(command==Menu::Add||command==Menu::Break) {
             fighter.body.load(Site(inspectSite),command==Menu::Break?100:25);
-            if(fighter.move!=Idle && !fighter.body.can(fighter.move,fighter.leadSide())) {
-                fighter.interrupt();
-            }
-            if(fight.tie.owner==inspectPlayer&&!fighter.body.can(fight.tie.move,fighter.leadSide())) {
-                for(auto &participant:fight.player) participant.interrupt();
-                fight.tie={};
-            }
-            if(fight.pin.owner==inspectPlayer&&!fighter.body.can(Clinch,fighter.leadSide())) {
-                fight.pin.escaping=true;
-                fight.pin.age=std::min(fight.pin.age,Pin::entry);
-            }
             fight.checkFinish();
         }
         return;
@@ -221,39 +210,31 @@ uint16_t Game::opponent() {
     float retreat=std::max(0.f,dot(other.velocity,self.forward));
     if(fight.last.move==Lead&&fight.last.attacker==0&&reaction()<36&&gap<1.34f&&other.move!=Idle&&choice<89)
         return botKeys=choice<62?Guard:Duck;
-    if(retreat>.45f&&gap<1.46f&&choice<55&&self.body.can(Push,self.leadSide())) return botKeys=forward|Kick;
+    if(retreat>.45f&&gap<1.46f&&choice<55) return botKeys=forward|Kick;
     if(gap>1.49f-.18f*retreat) return botKeys=forward;
     bool missed=fight.last.attacker==1&&fight.last.result==Miss;
     if(missed&&gap>.8f&&other.duck>.5f) return botKeys=forward;
-    if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&self.body.can(Lead,self.leadSide())&&choice<66) return botKeys=Jab;
+    if(expectLow&&other.phase()==Return&&other.remaining()>=self.start(Lead)&&gap<1.19f&&choice<66) return botKeys=Jab;
     if(expectLow&&other.phase()!=Return&&choice>=73) return botKeys=Duck|Guard;
     if(other.duck>.5f) {
-        bool kick=self.body.can(Round,self.leadSide());
-        if(kick&&gap<.76f) return botKeys=back|Low;
-        if(gap>(kick?1.35f:1.1f)-.21f*retreat) return botKeys=forward;
+        if(gap<.76f) return botKeys=back|Low;
+        if(gap>1.35f-.21f*retreat) return botKeys=forward;
         if(choice<12) return botKeys=Guard|Duck;
-        if(kick&&choice<59) return botKeys=Kick;
-        if(self.body.can(BodyCross,self.leadSide())) return botKeys=Duck|Cross;
-        return botKeys=kick?Kick:gap<1.f?back:choice%2?Far:Near;
+        return botKeys=choice<59?Kick:Duck|Cross;
     }
     if(choice<15) return botKeys=Guard;
     if(choice<23) return botKeys=gap<1.32f?back:forward;
     if(choice<33) return botKeys=choice%2?Far:Near;
-    if(gap<.76f&&choice<47&&self.body.can(ShortKnee,self.leadSide())) return botKeys=back|Low;
-    if(gap<.77f&&retreat<.48f&&choice<75&&self.body.can(Trip,self.leadSide())) {
+    if(gap<.76f&&choice<47) return botKeys=back|Low;
+    if(gap<.77f&&retreat<.48f&&choice<75) {
         if(self.judoka()&&choice<66) return botKeys=Throw|forward;
         return botKeys=Throw|(choice%3==0?back:choice%3==1?forward:0);
     }
-    if(gap>1.12f&&choice>=82&&self.body.can(Push,self.leadSide())) return botKeys=forward|Kick;
-    if(retreat>.48f&&gap<1.13f&&self.body.can(Drive,self.leadSide())) return botKeys=Cross;
+    if(gap>1.12f&&choice>=82) return botKeys=forward|Kick;
+    if(retreat>.48f&&gap<1.13f) return botKeys=Cross;
     if(gap>1.32f&&choice<74) return botKeys=forward;
-    constexpr Move options[]={Lead,Drive,Chop,Round};
     constexpr int buttons[]={Jab,Cross,Low,Kick};
-    for(int offset=0;offset<4;offset++) {
-        int index=(choice+offset)%4;
-        if(self.body.can(options[index],self.leadSide())) return botKeys=buttons[index];
-    }
-    return botKeys=Guard;
+    return botKeys=buttons[choice%4];
 }
 void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
@@ -280,8 +261,7 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
     } else first=second=0;
     int serial=fight.serial;
     int before=fight.frame;
-    bool landed[2]={bool(fight.player[0].doll.landed),bool(fight.player[1].doll.landed)};
-    Site previous[2]={fight.player[0].body.recent,fight.player[1].body.recent};
+    bool landed[2]={fight.player[0].doll.landingImpulse>0,fight.player[1].doll.landingImpulse>0};
     fight.tick(first,second);
     if(recording&&(recorded==int(tape.size())||fight.winner>=0)) {
         recording=false;dummy=Loop;cursor=0;
@@ -291,7 +271,11 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         const Fighter &fighter=fight.player[index];
         float pan=index?.4f:-.4f;
         if(fight.frame!=before && fighter.move!=Idle && fighter.stateAge==fighter.start(fighter.move)-4) cue={Swing,.30f,pan};
-        if(!landed[index]&&fighter.doll.landed) cue={Ground,.57f,pan};
+        if(!landed[index]&&fighter.doll.landingImpulse>0) {
+            float amount=sat(fighter.doll.landingImpulse/450.f);
+            cue={Ground,.34f+.61f*amount,pan};
+            shake=amount*.78f;
+        }
     }
     if(fight.serial!=serial) {
         auto &hit=fight.last;
@@ -299,10 +283,11 @@ void Game::tick(uint16_t first,uint16_t second,bool step) {
         if(hit.result!=Miss) {
             if(training()&&view.catchHit&&hit.result!=Grabbed) panel=Stepping;
             bool guard=hit.result==Blocked||hit.result==Broken||hit.result==Grabbed||hit.result==Pinned||hit.result==Released;
-            bool snap=previous[0]!=fight.player[0].body.recent||previous[1]!=fight.player[1].body.recent;
-            bool landing=hit.move>=Trip&&(hit.result==Thrown||hit.result==Knockout);
-            cue={snap?Fracture:landing?Ground:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
-            shake=amount*(guard?.23f:.78f);
+            bool snap=hit.result==Knockout&&fight.player[1-hit.attacker].body.critical();
+            if(hit.result!=Thrown) {
+                cue={snap?Fracture:guard?Cover:Strike,.34f+.61f*amount,hit.attacker?-.22f:.22f};
+                shake=amount*(guard?.23f:.78f);
+            }
         }
     }
     if(!training()&&fight.winner>=0) {

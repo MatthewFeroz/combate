@@ -2,6 +2,7 @@
 #include "CombatSession.h"
 #include "Motion.hpp"
 #include <cstdio>
+#include <span>
 
 using namespace fl;
 
@@ -92,6 +93,7 @@ int main(int argc,char** argv) {
     if(argc>2||(argc==2&&!findDrill(argv[1]))) {
         std::fprintf(stderr,"Choose a drill or omit the name to run all.\n");
         for(const auto& drill:drills) std::fprintf(stderr,"  %s\n",drill.name);
+        for(const auto& drill:movementDrills) std::fprintf(stderr,"  %s\n",drill.name);
         return 1;
     }
     Rig rigs[2];
@@ -104,8 +106,8 @@ int main(int argc,char** argv) {
               "pelvis_mm,head_mm,shoulder_mm,elbow_mm,wrist_mm,flex_deg,rear_elbow_mm,knee_mm,ankle_mm,"
               "pivot_deg,plant,ball_mm,lead_clearance_mm,rear_clearance_mm,"
               "event,action,site,damage,impulse,contact_x_m,contact_y_m,contact_z_m");
-    for(const auto& drill:drills) {
-        if(argc==2&&findDrill(argv[1])!=&drill) continue;
+    auto trials=argc==2?std::span(findDrill(argv[1]),1):std::span(drills,std::size(drills));
+    for(const auto& drill:trials) {
         for(int id:{0,1}) for(int slot:{0,1}) if(!run(drill,id,slot,rigs)) {
             std::fprintf(stderr,"Incomplete trace in %s for Fighter %d in P%d\n",drill.name,id+1,slot+1);
             return 2;

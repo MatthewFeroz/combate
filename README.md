@@ -54,7 +54,7 @@ The button labels change as you move. Push toward your opponent for **Push** and
 | Turn throw | Back + R | Back + U | Back + LB / L1 |
 | Clinch | Forward + R | Forward + U | Forward + LB / L1 |
 
-Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. A broken limb can disable a move.
+Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. An injured limb can still strike, block and grab.
 
 Use two standard-layout pads where possible; a shared keyboard can drop simultaneous keys. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
 
@@ -83,7 +83,15 @@ Use `W` / `S` for P1 sidesteps and `↑` / `↓` for P2. P1 uses `Space` and `R`
 
 ## Reading damage
 
-Health determines a knockout and scoring at timeout. Low stamina weakens attacks, slows movement and makes guard easier to break. Each body map highlights local injuries. Press `I` to inspect all 30 regions and their effects. Pain reduces power, speed and stamina recovery. Adrenaline temporarily masks some pain while the injuries remain. A damaged limb can still limit available moves.
+Fighters start with 160 health. Head and body strikes and hard landings take health immediately. The gray part of the bar shows how much you can get back, up to 30% of the loss and 24 points total. After two seconds without contact, stay on your feet at least 1.70 m apart to recover six points per second. Attacking, stun and grappling interrupt recovery. Even a block restarts the two-second wait. Only solid health counts for surviving the next hit or scoring at timeout.
+
+Injuries last for the round. A hurt knee changes your gait. Low kicks damage the leg and cost stamina without draining health. At timeout each leg costs up to 20 points based on its worst injury. Severe arm and hand injuries weaken punches. You can still punch, kick, guard, clinch and escape at maximum limb damage. Injury adds at most two startup ticks to a punch and four to a kick. Low stamina also limits power and makes your guard easier to break. The fight can still end at zero health or from a critical skull, neck, spine, pelvis or eye injury.
+
+Press `I` in the movement build to inspect the 30 regions. Select a hand for the five finger readings. Adrenaline temporarily reduces pain while injuries remain.
+
+Run `python3 unreal/launch.py --drill recover --loop` for a jab followed by a retreat. Try `guard-reply` for three guarded body kicks followed by a clinch, or `knee-limp` for four low kicks followed by a retreat, re-entry, sidestep and guard. Add `--fighter striker --slot 2` to injure the Grappler instead. The more damaged leg swings lower and spends less time supporting the fighter alone. The pelvis and shoulders follow the shift toward the stronger leg. Similar damage on both sides reduces speed without singling out a leg to favor.
+
+Try `python3 unreal/launch.py --drill leg-reply --loop` and `python3 unreal/launch.py --drill jab-reply --loop`. Both start at 1.05 m. The defender steps in and throws a low kick on the same input tick in each exchange. Use `--fighter striker --slot 2` to reverse the matchup. Any combat input takes over.
 
 ## Demo and lab
 
@@ -102,7 +110,7 @@ The simulation takes 60 input ticks per second and four physics slices per advan
 
 Unreal maps the simulation pose to the assembled MetaHuman skeletons and runs their corrective animation. See the [rig review](workshop/RIG_REVIEW.md) for measured differences. Finger contacts use articulated capsules and the face uses a convex hull. `engine/Impact.cpp` tracks droplets and transfer against simplified body surfaces. A leg stoppage buckles the supporting leg. A short-knee stoppage folds the torso forward.
 
-The poses are generated in-game, not stitched clips. `engine/Motion.cpp` defines normalized curves and paired throw paths. `engine/Pose.cpp` maps them to the two rigs. `engine/Footwork.cpp` plans steps and `engine/Fall.cpp` handles impact, settling and recovery. `engine/Contact.cpp` sweeps limb shapes between poses. The simulation uses a mix of constrained motion, joint targets, hulls, capsules and game rules, not a full musculoskeletal model. Damage, adrenaline, fracture thresholds and KO outcomes are gameplay abstractions, not medical predictions.
+The poses are generated in-game, not stitched clips. `engine/Motion.cpp` defines normalized curves and paired throw paths. `engine/Pose.cpp` maps them to the two rigs. `engine/Footwork.cpp` plans steps and `engine/Fall.cpp` handles impact, settling and recovery. `engine/Contact.cpp` sweeps limb shapes between poses. The simulation uses a mix of constrained motion, joint targets, hulls, capsules and game rules, not a full musculoskeletal model. Damage, adrenaline, injury thresholds and KO outcomes are gameplay abstractions, not medical predictions.
 
 - Figures 3 and 5 in [Gavagan & Sayers, PLOS ONE (2017)](https://doi.org/10.1371/journal.pone.0182645) show the kick phases and changing knee angle. The study used a head-height pad. The game adapts the phase ordering to two lower trajectories and replants the kicking foot. Its frame timings are not measurements from the paper.
 - [Wan & Liu, BMC Sports Science, Medicine and Rehabilitation (2026)](https://doi.org/10.1186/s13102-026-01738-1) compare lead and rear straights. The game separates reach, shoulder travel and torso turn for each attack. The displayed torso angle is relative to current facing, not the paper's full excursion measurement.

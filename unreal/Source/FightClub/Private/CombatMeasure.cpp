@@ -39,7 +39,14 @@ FMarkerSample NearestSurface(const FFighterSkeleton& Skeleton,FVector Marker) {
 }
 }
 
+#include "/Users/mattferoz/.t3/worktrees/fight-club/fight-club-stance-footw-98e9932888556676/.build/gait/fitted.inl"
+#include "/Users/mattferoz/.t3/worktrees/fight-club/fight-club-stance-footw-98e9932888556676/.build/gait/pad.inl"
+#include "/Users/mattferoz/.t3/worktrees/fight-club/fight-club-stance-footw-98e9932888556676/.build/gait/body.inl"
 void FRingsideState::MeasureContacts(const FTransform& Stage) {
+    FString GaitPath;
+    if(FParse::Value(FCommandLine::Get(),TEXT("BodySample="),GaitPath)) return SurfacePoses(*this,Stage,GaitPath);
+    if(FParse::Value(FCommandLine::Get(),TEXT("PadCsv="),GaitPath)) return CheckPad(*this,GaitPath);
+    if(FParse::Value(FCommandLine::Get(),TEXT("GaitCsv="),GaitPath)) return InspectGait(*this,Stage,GaitPath);
     fl::CombatSession Trial;
     Trial.game.boot(Session.rigs);
     const auto& Fight=Trial.game.fight;

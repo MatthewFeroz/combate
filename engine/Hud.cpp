@@ -105,15 +105,14 @@ Color injuryColor(float trauma) {
 const char *effect(const Fighter &fighter,Site site) {
     const Body &body=fighter.body;
     if(site==SiteCount) return "";
-    bool out=body.trauma[site]>=100;
-    if(eyeSite(site)) return out?"Vision stoppage":body.trauma[site]>32?"Eye closing":"Eye hurt";
+    bool out=body.injury(site)>=100;
+    if(eyeSite(site)) return out?"Vision stoppage":body.injury(site)>32?"Eye closing":"Eye hurt";
     if(out&&body.stopped()) return "Stoppage";
     if(site==Ribs||site==Spine||site==Pelvis) return "Slower stamina recovery";
     if(site<LShoulder) return "Pain reduces power";
     bool right=site>=RightShoulder;
-    if(site>=sideSite(LThigh,right)) return out?"No kicks or grabs":"Slower steps";
+    if(site>=sideSite(LThigh,right)) return out?"Weaker kicks":"Slower steps";
     bool lead=right==(fighter.leadSide()!=0);
-    if(out) return lead?"No jab, hook or grabs":"No cross or grabs";
     return lead?"Weaker jab and hook":"Weaker cross";
 }
 void bodyMap(Canvas &ui,const Body &body,float x,float y) {
@@ -136,7 +135,8 @@ void bodyMap(Canvas &ui,const Body &body,float x,float y) {
         };
         part(10.3f,14.6f,12,24,4.8f,LShoulder,LUpper);
         part(12,25.3f,14.4f,33,4,LElbow,LForearm);
-        part(14.5f,34,15,38.5f,3.5f,LWrist,LHand);
+        float grip=std::max(body.trauma[sideSite(LWrist,side)],body.injury(sideSite(LHand,side)));
+        ui.line({x+s*14.5f,y+34},{x+s*15,y+38.5f},3.5f,injuryColor(grip));
         part(3.7f,37.3f,5,47,6,LThigh,LThigh);
         part(5,48,5,51,4.5f,LKnee,LKnee);
         part(5,52,6,60,4.3f,LShin,LShin);
@@ -164,7 +164,7 @@ void injuryMarker(Presentation &renderer,const Game &game,const Impact &hit) {
     if(hit.site==SiteCount||age<0||age>43||game.volumes||game.view.focus||fight.freeze) return;
     int index=1-hit.attacker;
     const Fighter &fighter=fight.player[index];
-    float load=fighter.body.trauma[hit.site];
+    float load=fighter.body.injury(hit.site);
     if(load<=0) return;
     Canvas &ui=renderer.ui;
     Vec target=injuryPosition(fight.displayPose(index),fight.rigs[fighter.id],hit.site);
@@ -211,13 +211,14 @@ void telemetry(Canvas &ui,const Game &game,int index,const Hud &hud) {
     ui.label(state,left+width,top+14,14*std::min(1.f,space/std::max(1.f,ui.measure(state,14))),muted,Normal,1);
     ui.label("HEALTH",left,top+29,11,muted,Bold,0,.55f);
     ui.rect(left+66,top+22,width-66,5,rgb(0xffffff,54));
-    ui.rect(left+66,top+22,(width-66)*fighter.vitality*.01f,5,fighter.vitality<=30?red:white);
+    if(fighter.recoverable>0) ui.rect(left+66,top+22,(width-66)*(fighter.vitality+fighter.recoverable)/maxVitality,5,rgb(0x9099a1));
+    ui.rect(left+66,top+22,(width-66)*fighter.vitality/maxVitality,5,fighter.vitality<=.3f*maxVitality?red:white);
     ui.label("STAMINA",left,top+43,11,muted,Bold,0,.55f);
     ui.rect(left+66,top+36,width-66,4,line);
     ui.rect(left+66,top+36,(width-66)*fighter.balance*.01f,4,fighter.balance<35?amber:tint);
     Site site=game.mainInjury(index);
     if(site!=SiteCount) {
-        ui.label(siteNames[site],left,top+62,14,injuryColor(body.trauma[site]),Bold);
+        ui.label(siteNames[site],left,top+62,14,injuryColor(body.injury(site)),Bold);
         ui.label(effect(fighter,site),left+width,top+62,14,white,Normal,1);
     } else if(game.training()) {
         ui.label(text("%.0f KG   /   %.0f CM",fighter.stats().kg,fighter.stats().height*100),left,top+62,12,muted);
@@ -227,7 +228,6 @@ void contact(Canvas &ui,const Game &game) {
     float center=ui.width*.5f,base=ui.height-86;
     const Fight &fight=game.fight;
     const auto &hit=fight.last;
-    bool disabled=(game.dummy==GuardJab||game.dummy==RepeatJab||game.dummy==RepeatCross)&&!fight.player[1].body.can(game.dummy==RepeatCross?Drive:Lead,fight.player[1].leadSide());
     int down=fight.player[0].doll.canRoll()?0:fight.player[1].doll.canRoll()?1:-1;
     bool falling=hit.result==Grabbed&&fight.player[1-hit.attacker].doll.active&&fight.player[1-hit.attacker].doll.ground<0;
     bool grappling=fight.tie.owner>=0||fight.pin.owner>=0||falling||down>=0;
@@ -290,9 +290,6 @@ void contact(Canvas &ui,const Game &game) {
         ui.label(text("%sP%d    %s to roll",brace,down+1,game.pad[down]?"Up / Down":down?"Up / Down":"W / S"),center,base,16,white,Bold,.5f);
         if(fight.canPin(1-down)) ui.label(text("P%d    %s  Pin",2-down,grab(1-down)),center,base+23,15,orange,Bold,.5f);
         clock(1-fight.player[down].doll.ground/.48f);
-    } else if(game.training()&&disabled) {
-        ui.label("Dummy arm injured",center,base,18,red,Bold,.5f);
-        ui.label("T   Restore     /     Y   Change action",center,base+26,14,muted,Normal,.5f);
     } else if(game.training()) {
         if(game.recording) ui.label(text("REC   P2      %03d / 600",game.recorded),center,base,20,red,Bold,.5f);
         else if(fight.trade.result!=Quiet) {
@@ -310,7 +307,9 @@ void contact(Canvas &ui,const Game &game) {
             ui.label(text("%.0f DMG    /    %s    /    %+d F    /    %.2f m",hit.damage,link.c_str(),hit.advantage,fight.separation()),center,base+26,14,muted,Normal,.5f);
         } else if(hit.result!=Quiet) {
             std::string info=hit.site==SiteCount?heights[moves[hit.move].height]:siteNames[hit.site];
-            ui.label(text("%s    /    %.0f DMG    /    %+d F    /    %.2f m",info.c_str(),hit.damage,hit.advantage,fight.separation()),center,base+26,14,muted,Normal,.5f);
+            bool limb=hit.region==Base||hit.site==LHand||hit.site==RightHand;
+            ui.label(text("%s    /    %.0f %s    /    %+d F    /    %.2f m",info.c_str(),limb?hit.localDamage:hit.damage,
+                          limb?"INJURY":"DMG",hit.advantage,fight.separation()),center,base+26,14,muted,Normal,.5f);
         } else ui.label(game.recording?"C    Stop and loop":"DISTANCE",center,base+25,12,muted,Normal,.5f,1.8f);
     } else {
         ui.label(text("%02d",(game.timer+59)/60),center,base+7,34,white,Bold,.5f);
@@ -537,9 +536,9 @@ const char *detail(const Fighter &fighter,Site site) {
     if(site==Spine||site==Pelvis) return "Damage slows stamina recovery. At 100 the fight stops.";
     if(site<LShoulder) return "Pain reduces power and speed. At 100 the fight stops.";
     bool right=site>=RightShoulder;
-    if(site>=sideSite(LThigh,right)) return "Damage slows your steps. At 100 you lose kicks, knees and grabs.";
-    return right==(fighter.leadSide()!=0)?"Damage weakens the lead arm. At 100 you lose the jab, hook and grabs.":
-                                            "Damage weakens the rear arm. At 100 you lose both crosses and grabs.";
+    if(site>=sideSite(LThigh,right)) return "Injuries slow steps and weaken kicks. You can still grab, check and kick.";
+    return right==(fighter.leadSide()!=0)?"Damage weakens the jab and hook. You can still guard and grab.":
+                                            "Damage weakens both crosses. You can still guard and grab.";
 }
 void inspector(Canvas &ui,const Game &game,std::vector<Widget> &widgets) {
     const auto &fighter=game.fight.player[game.inspectPlayer];
@@ -552,14 +551,14 @@ void inspector(Canvas &ui,const Game &game,std::vector<Widget> &widgets) {
     ui.label("DAMAGE BY REGION",left,top+85,13,muted,Bold,0,1);
     auto power=[&](Move move) {
         int lead=fighter.leadSide();
-        return body.can(move,lead)?text("%.0f%%",100*body.power(move,lead)):std::string("OFF");
+        return !body.stopped()?text("%.0f%%",100*body.power(move,lead)):std::string("OFF");
     };
     ui.label(text("Power at full stamina      Jab  %s      Cross  %s      Kick  %s",power(Lead).c_str(),power(Drive).c_str(),power(Round).c_str()),
              left+930,top+85,15,white,Normal,1);
     for(int site=0;site<SiteCount;site++) {
         float pos=left+(site/(SiteCount/2))*490,baseline=top+116+(site%(SiteCount/2))*26;
         bool active=game.inspectSite==site;
-        float damage=body.trauma[site];
+        float damage=body.injury(Site(site));
         Color color=injuryColor(damage);
         widgets.push_back({pos-6,baseline-20,448,25,Menu::None,site});
         if(active) {
@@ -573,9 +572,14 @@ void inspector(Canvas &ui,const Game &game,std::vector<Widget> &widgets) {
     }
     ui.rect(left,top+506,930,1,line);
     Site selected=Site(game.inspectSite);
-    ui.label(siteNames[selected],left,top+542,18,injuryColor(body.trauma[selected]),Bold);
+    ui.label(siteNames[selected],left,top+542,18,injuryColor(body.injury(selected)),Bold);
     ui.label(detail(fighter,selected),left+160,top+542,16,white);
-    ui.label("Low stamina weakens attacks and guard. Take a break from attacking to recover. Guarding slows recovery.",left,top+573,15,muted);
+    if(selected==LHand||selected==RightHand) {
+        const auto &digits=body.fingers[selected==RightHand];
+        ui.label(text("Finger damage     Thumb %.0f     Index %.0f     Middle %.0f     Ring %.0f     Pinky %.0f",
+            digits[4],digits[3],digits[2],digits[1],digits[0]),left,top+573,15,muted);
+    } else ui.label(text("Health %.0f / %.0f      Leg injuries affect balance and scoring. They cannot drain health.",
+                         fighter.vitality,maxVitality),left,top+573,15,muted);
     bool edit=game.training()&&game.fight.winner<0;
     ui.label(edit?"Arrows   Select      Tab   Player      F   +25      G   Max      R   Adrenaline      T   Reset      I   Close":
                   game.training()?"Round over       Arrows   Select       Tab   Player       T   Reset       I   Close":

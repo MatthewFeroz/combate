@@ -13,7 +13,7 @@ struct CombatSession {
     Rig rigs[2]{};
     Game game;
     std::vector<Cue> sounds;
-    void rehearse(const CombatDrill& sequence,int fighter,int slot);
+    void rehearse(const CombatDrill& sequence,int fighter,int slot,bool loop=false);
     bool rehearsing() const {return drill!=nullptr;}
     void command(Menu action,int ticksBack=1);
     void sample(uint16_t first,uint16_t second);
@@ -21,9 +21,10 @@ struct CombatSession {
     int advance(double seconds,uint16_t first,uint16_t second);
 private:
     const CombatDrill* drill=nullptr;
+    bool repeat=false;
     int attacker=0;
     double ticks=0;
-    uint16_t pending[2]{},held[2]{},consumed[2]{};
+    uint16_t pending[2]{},held[2]{},consumed[2]{},tap[2]{};
     void tick(bool step);
 };
 }

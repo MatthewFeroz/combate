@@ -186,25 +186,45 @@ void FFighterSkeleton::Present(const fl::Fight& Fight,int32 Slot) {
             const FVector First=(BindPoint(Chain[1])-BindPoint(Chain[0])).GetSafeNormal();
             const FVector Curl=(First^(Digit?Palm:-Across)).GetSafeNormal();
             const double Angles[]={Digit?1.03:.43,Digit?1.34:.67,Digit?.84:.62};
+            FQuat Parent=FQuat::Identity;
             for(int32 K=0;K<3;++K) {
                 const int32 I=Chain[K];
                 const FVector Axis=Rest[I].InverseTransformVectorNoScale(Curl);
-                Local[I].SetRotation(BindPose[I].GetRotation()*FQuat(Axis,Angles[K]*Pose.grip[Side]));
+                FQuat Bend(Axis,Angles[K]*Pose.curl(Side,4-Digit));
+                if(Pose.post[Side]>0) {
+                    FVector Segment=BindPoint(Chain[FMath::Min(K+1,2)])-BindPoint(Chain[FMath::Min(K,1)]);
+                    FVector Open=Along+Across*(Digit?(2.4-Digit)*.13:1.2)+Palm*(Digit?.17:.06);
+                    FQuat Flat=FQuat::FindBetweenVectors(Segment,Open);
+                    FQuat Bone=Rest[I].GetRotation();
+                    Bend=FQuat::Slerp(Bend,Bone.Inverse()*Parent.Inverse()*Flat*Bone,Pose.post[Side]);
+                    Parent=Flat;
+                }
+                Local[I].SetRotation(BindPose[I].GetRotation()*Bend);
             }
         }
         const FVector Toe=BindPoint(L.Toe)-BindPoint(L.Ankle);
-        FQuat Foot=Rotation(H+2)*FQuat::FindBetweenVectors(FVector(Toe.X,Toe.Y,0),FVector::RightVector);
+        FQuat Align=FQuat::FindBetweenVectors(FVector(Toe.X,Toe.Y,0),FVector::RightVector);
+        FQuat Foot=Rotation(H+2)*Align;
+        FQuat Hinge(Align.UnrotateVector(FVector::ForwardVector),Pose.forefoot[Side]);
         FVector Ankle=Joint(H+2);
-        const double Clearance=FMath::Max(0.,double(Pose.at[H+2].y-fl::soleHeight(Pose.rotation[H+2],Rig,Side))*100.);
+        const double Clearance=FMath::Max(0.,double(Pose.at[H+2].y-fl::soleHeight(Pose.rotation[H+2],Rig,Side,Pose.forefoot[Side]))*100.);
         if(Clearance<8) {
             const FVector3f Down(Foot.UnrotateVector(-FVector::UpVector));
             float Support=-FLT_MAX;
-            for(const FVector3f& Vertex:Soles[Side]) Support=FMath::Max(Support,Vertex|Down);
-            const double Ground=Support+.03+Clearance-Player.pos.y*100.;
+            for(FVector3f Vertex:Soles[Side]) {
+                if(Pose.forefoot[Side]>0) {
+                    FVector Offset=FVector(Vertex)-Toe;
+                    double Weight=FMath::SmoothStep(-2.7,2.,Align.RotateVector(Offset).Y);
+                    Vertex+=FVector3f((Hinge.RotateVector(Offset)-Offset)*Weight);
+                }
+                Support=FMath::Max(Support,Vertex|Down);
+            }
+            const double Ground=Support+fl::forefootCompression(Player.id,Pose.forefoot[Side])*100+.03+Clearance-Player.pos.y*100.;
             Ankle.Z=FMath::Lerp(Ground,Ankle.Z,FMath::SmoothStep(0.,8.,Clearance));
         }
         Limb(L.Hip,L.Knee,L.Ankle,H,Ankle,false);
         Turn(L.Ankle,Foot);
+        Turn(L.Toe,Foot*Hinge);
     }
     Body->GetOwner()->SetActorRelativeLocation(World(Player.pos)*100,false,nullptr,ETeleportType::TeleportPhysics);
     Drive(*Body.Get(),Local);

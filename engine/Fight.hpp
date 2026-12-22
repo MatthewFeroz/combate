@@ -6,12 +6,21 @@
 namespace fl {
 constexpr int ticksPerSecond = 60, slices = 4;
 constexpr float stepTime = 1.f / (ticksPerSecond*slices), ringRadius = 4.55f;
-constexpr float gravity=9.81f;
+constexpr float gravity=9.81f, maxVitality=160.f;
+constexpr float injuryScale=100.f/maxVitality;
 enum Command : uint16_t {
     Left=1, Right=2, Far=4, Near=8, Guard=16, Duck=32,
     Jab=64, Cross=128, Low=256, Kick=512, Throw=1024
 };
 constexpr int attacks=Jab|Cross|Low|Kick|Throw;
+constexpr int directions=Left|Right|Far|Near;
+uint16_t stickCommand(float x,float y,uint16_t previous);
+Vec movementInput(uint16_t keys,Vec axis);
+struct Footwork {
+    int direction=0,held=0,window=0,burst=0;
+    bool firm=false;
+    void read(uint16_t keys,float balance);
+};
 enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Turn, Clinch, FootSweep, ShoulderThrow, MoveCount };
 constexpr bool pivotThrow(Move action) {return action==Turn||action==ShoulderThrow;}
 constexpr bool isCross(Move action) {return action==Drive||action==BodyCross;}
@@ -88,6 +97,9 @@ struct Pose {
     std::array<Basis,BoneCount> rotation;
     float expansion=0;
     float grip[2]={.91f,.91f};
+    float fingerLoss[2][5]{};
+    float curl(int hand,int digit) const {return grip[hand]*(1-fingerLoss[hand][digit]);}
+    float forefoot[2]{},post[2]{};
     Vec knuckles[2];
     Vec chin() const { return at[Head]+rotation[Head]*Vec{0,.05f,.044f}; }
     Vec fist(int side) const { return at[Wrist+side]+knuckles[side?1:0]; }
@@ -105,6 +117,10 @@ constexpr Site sideSite(Site left,int side) { return Site(left+(side?RightShould
 extern const char *const siteNames[SiteCount];
 struct Body {
     std::array<float,SiteCount> trauma{};
+    std::array<float,5> fingers[2]{};
+    void loadFinger(int side,int part,float amount);
+    float hand(int side) const;
+    float injury(Site site) const {return site==LHand||site==RightHand?100*hand(site==RightHand):trauma[site];}
     float adrenaline=0, pain=0;
     int surge=0;
     Site recent=SiteCount;
@@ -113,12 +129,14 @@ struct Body {
     void tick();
     float felt() const { return pain*(1-.76f*adrenaline); }
     float peak(Site first,Site last) const;
-    float arm(int side) const { return peak(sideSite(LShoulder,side),sideSite(LHand,side)); }
+    float arm(int side) const { return std::max(peak(sideSite(LShoulder,side),sideSite(LWrist,side)),.85f*hand(side)); }
     float leg(int side) const { return peak(sideSite(LThigh,side),sideSite(LFoot,side)); }
     float legs() const { return std::max(leg(0),leg(sideStride)); }
     bool visionLost() const {return trauma[LeftEye]>=100||trauma[RightEye]>=100;}
-    bool stopped() const;
-    bool can(Move action,int lead) const;
+    bool legsFailed() const {return leg(0)>=1 && leg(sideStride)>=1;}
+    bool critical() const;
+    bool stopped() const {return critical()||visionLost();}
+    int delay(Move action,int lead) const;
     float power(Move action,int lead) const;
 };
 enum class Collapse { None, Leg, Fold };
@@ -126,9 +144,10 @@ struct Doll {
     Collapse collapse=Collapse::None;
     int weakSide=0;
     Move thrownBy=Idle;
-    float landingDamage=0,brace=0;
+    float landingDamage=0,landingImpulse=0,brace=0,riseHeight=0;
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
+    Vec deflection[2],deflectionSpeed[2];
     unsigned landed=0;
     bool active=false,pinUsed=false;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
@@ -141,6 +160,7 @@ enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Hel
 struct FootPlant {
     Vec position,heading,origin,destination,startHeading,endHeading;
     float phase=1,duration=0,rise=0;
+    bool walking=false;
     bool grounded() const {return phase>=1;}
 };
 struct Stain {
@@ -169,29 +189,34 @@ struct Fighter {
     Basis contactShoe;
     Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];
-    float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100;
+    Footwork footwork;
+    float limp=0,weightShift=0;
+    float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100,lowAngle=0;
     float kneeRelease=0,clinchReach=0,tripTurn=0;
     static constexpr int tripFoldFrames=9;
     int tripFoldTicks=0;
     float tripFoldDepth=0,tripFoldAcross=0;
-    float stepPhase=0, walking=0, duck=0, block=0, legCheck=0, vitality=100, balance=100;
+    float duck=0, block=0, legCheck=0, vitality=maxVitality, balance=100;
+    float recoverable=0;
+    void takeDamage(float damage);
     float twist=0, recoil=0, stumble=0, lean=0, movePower=1;
     float breathPhase=0,neckSnap=0,swayBack=0;
-    int stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
+    int injuryDelay=0,stateAge=0, stun=0, stunTotal=0, guardStun=0, regen=0, buffer=0;
     Move move=Idle, pending=Idle, interruptedMove=Idle;
     uint16_t input=0,pressed=0;
     bool connected=false, guarding=false, wasCounter=false,fromClinch=false,shoeObstructed=false,earlyKneePlant=false;
     Doll doll;
     Pose pose,interrupted;
     void face(Vec offset,float maxTurn);
-    void plant(float gap,bool reset=false,bool holdLead=false);
+    void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0);
     void interrupt();
     const Athlete &stats() const { return athletes[id]; }
     bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
     int start(Move action) const {
         const auto &step=boxing[punches.route];
-        return (step.move==action?step.startup:moves[action].startup)+stats().delay;
+        int penalty=action==move?injuryDelay:body.delay(action,leadSide());
+        return (step.move==action?step.startup:moves[action].startup)+stats().delay+penalty;
     }
     int duration(Move action) const { return start(action)+moves[action].active+moves[action].recovery; }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
@@ -216,6 +241,7 @@ struct Impact {
     Vec travel{};
     int strikingPart=-1,guardPart=-1;
     bool shoe=false;
+    float localDamage=0;
 };
 struct Drop {
     Vec position,velocity;
