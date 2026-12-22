@@ -66,6 +66,7 @@ struct ExchangeCodec {
             field(d.riseBuffer);
             valid&=d.riseBuffer<=11;
         }
+        if(format>=11) fields(d.impactAge,d.pain,d.painSide);
         if(format>=7) {
             fields(d.riseTap,d.tapWindow);
             valid&=(d.riseTap==0||d.riseTap==Left||d.riseTap==Right)&&d.tapWindow>=0&&d.tapWindow<=10;

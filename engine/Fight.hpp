@@ -209,6 +209,7 @@ struct Doll {
     Vec deflection[2],deflectionSpeed[2];
     unsigned landed=0;
     bool active=false,pinUsed=false;
+    float impactAge=-1,pain=0,painSide=1;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
     float rollTime=-1,rollSign=0;
     int rollLane=0,rollBuffer=0;

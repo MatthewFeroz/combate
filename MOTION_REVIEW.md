@@ -68,6 +68,28 @@ Remaining: the entry is authored, not solved; the thrown sleeve arm runs 16 degr
 
 On the fitted Unreal surface, against both rivals, clothing and skin of the two fighters cross on 95/98 ticks, from 62/69. Most of it is chest to chest and thigh to thigh, which never met before; the held forearm also crosses the supporting trouser leg for about 20 ticks after the landing. The check reports the length of the crossing, not its depth. Twelve ticks seen from both sides against the Striker show no body part passing through. Feet go at most 2.2 mm into the mat, from 0.5.
 
+## Landing from a throw · December 22, 2026
+
+A conscious fighter now takes the mat instead of springing off it. Muscle drive drops within 0.04 s of the first contact, so the body lands loose. The back arches from 0.09 to 0.48 s, then the fighter curls onto the struck side with the knees up and the forearms over the ribs, and eases out between 1.6 and 4.5 s. A harder drop gives a stronger reaction. Holding Guard cuts it by 60%. Knocked-out fighters fall as before.
+
+**Measured** against `337aa82`, Grappler throwing, both opponents, with and without Guard:
+
+| Highest rise after first contact, mm | Before | After |
+| --- | --- | --- |
+| Head, hip throw | 241–455 | 71–121 |
+| Head, body drop | 132–272 | 64–109 |
+| Head, Sasae | 163–209 | 66–120 |
+| Chest, hip throw | 66–179 | 23–38 |
+
+- Landing tick and landing damage are the same in all 24 cases. No landing event moves in the 876 mirrored suite and pack trials, and all pass.
+- 50 of those trials change after the landing, mostly follow-up kicks that meet a knee or hand in place of the ribs or shin, up to 8 ticks earlier or 3 later.
+- An unbraced Osoto-gari rolls the fighter onto the side, so the head ends higher: 221 mm on the Striker, from 170. The rise in the first 16 ticks falls from 149 to 86 mm.
+- Joints during the fall stay within 3.8° of their range, unchanged. Ankles run 1.8° over for 2 ticks.
+- The new resting pose pushed the late hip throw stand-up 0.4° past its ankle limit. The knee now tracks slightly further outward in the plain stand-up, which brings that case from 16.4° to 14.9°, below the 15.3° it had before.
+- Saved exchanges move to version 11 to keep the reaction. Older files still load.
+
+**Estimates, not validated against people:** the timing and strength of the arch and curl. The published throw studies report head acceleration and contact order, not rebound or what the thrown person does next. Not yet checked on the fitted surface in Unreal or in a packaged game.
+
 ## Falls as a simulated body · December 21, 2026
 
 Every fall, knockout and takedown landing now runs on a jointed rigid body in `engine/Ragdoll.cpp`. The scripted stiff tip, fold, collapse and limp poses are deleted. Seventeen parts carry segment masses, inertia and the velocity they had at the blow or the release. Joints stop at the ranges in `engine/Anatomy.hpp`, and the clothed outline rests on the mat with friction. Parts of the body push each other apart. The other fighter is an obstacle that does not give way. A conscious fighter braces and tucks the chin; a knocked-out fighter has only passive joint stiffness. Hits on a downed fighter push the body. The body stays simulated until the fighter gets up, rolls or is pinned, then blends into that motion over 0.2 s.
