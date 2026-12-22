@@ -54,7 +54,7 @@ def encode(scene, slot):
     expect = scene.get('expect', {})
     keys(expect, (), ('events', 'actions', 'sites', 'min_damage', 'no_damage', 'max_elbow_deg', 'max_knee_step_mm',
                       'max_elbow_turn_deg', 'max_wrist_turn_deg', 'max_knee_turn_deg', 'max_ankle_turn_deg',
-                      'defender_roll', 'min_rear_leg_gap_mm', 'min_rear_to_lead_mm'))
+                      'defender_roll', 'min_rear_leg_gap_mm', 'min_rear_to_lead_mm', 'reap_gap_mm'))
     for k, v in expect.items():
         if k == 'events':
             if not isinstance(v, list) or any(event not in EVENTS for event in v):
@@ -65,6 +65,9 @@ def encode(scene, slot):
         elif k in ('no_damage', 'defender_roll'):
             if type(v) != bool:
                 raise ValueError(f'{k} must be a boolean')
+        elif k == 'reap_gap_mm':
+            if not isinstance(v, list) or len(v) != 2 or any(type(n) not in (int, float) for n in v) or not 0 <= v[0] < v[1] < math.inf:
+                raise ValueError(f'{name} needs a low and high {k}')
         elif type(v) not in (int, float) or not math.isfinite(v) or v < 0:
             raise ValueError(f'Invalid threshold for {k}')
     sides = [None, None]
@@ -112,8 +115,15 @@ def evaluate(scene, contacts, peaks):
         errors.append(f"damage {damage:g} below {expect['min_damage']:g}")
     if expect.get('no_damage') and damage:
         errors.append('health lost')
+    reaped = 'reap_gap_mm' in expect and any(contact[:2] == ['land', 'Osoto-gari'] for contact in map(list, contacts))
+    if reaped:
+        low, high = expect['reap_gap_mm']
+        if not low <= peaks['rear_to_lead_mm'] <= high:
+            errors.append(f"rear_to_lead_mm {peaks['rear_to_lead_mm']} outside {low}–{high} during the reap")
     for name in ('rear_leg_gap_mm', 'rear_to_lead_mm'):
         key = 'min_' + name
+        if reaped and name == 'rear_to_lead_mm':
+            continue
         if key in expect and peaks[name] < expect[key]:
             errors.append(f'{name} {peaks[name]} below {expect[key]}')
     if 'defender_roll' in expect and bool(peaks['defender_roll_tick']) != expect['defender_roll']:

@@ -59,8 +59,9 @@ static Move throwGuess(int press,int lean,bool facesRight) {
     return press&(Low|Kick)?ShortKnee:throwToward(lean,facesRight);
 }
 static bool stopsThrow(Move guess,Move move) {
-    if(guess==HipThrow) return keyedThrow(move);
-    return guess==ShortKnee?!keyedThrow(move):guess==move;
+    bool punchable=move==BodyDrop||move==HipThrow;
+    if(guess==HipThrow) return punchable;
+    return guess==ShortKnee?!punchable:guess==move;
 }
 static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,const Tie &tie,int index) {
     const int edge=input&~fighter.input,lean=freshLean(input,fighter.input);
@@ -1368,7 +1369,7 @@ static void followThrow(Fight &fight) {
     if(fight.tie.owner>=0||!owner.stun||owner.doll.active) {fight.follow={};return;}
     owner.pose=throwPose(fight,fight.follow,fight.follow.age+owner.reactionAge)[fight.follow.owner];
     plantFeet(owner);
-    if(owner.reactionAge<Tie::followFrames) return;
+    if(owner.reactionAge<fight.follow.finish()) return;
     owner.interrupted=owner.pose;
     owner.reactionAge=0;
     fight.follow={};
@@ -1432,7 +1433,7 @@ static void handleTie(Fight &fight) {
         tie.age++;
         return;
     }
-    bool sweep=tie.move==FootSweep,shoulder=tie.move==ShoulderThrow;
+    bool sweep=tie.move==FootSweep;
     if(fight.gripAge>0) {
         Pose pose=fight.displayPose(0);
         fight.player[1].pose=fight.displayPose(1);
@@ -1440,17 +1441,16 @@ static void handleTie(Fight &fight) {
         fight.gripAge=0;
     }
     Vec velocity=(other.pose.at[Root]-tie.priorRoot)*ticksPerSecond;
-    if(shoulder) velocity=flat(velocity)*.32f+up*std::min(-3.4f,velocity.y);
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    other.doll.landingDamage=(sweep?47.f:shoulder?73.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:tie.move==ShoulderThrow?170.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
-    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:shoulder?.16f:1.36f);
+    owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:1.36f);
     plantFeet(owner);
     if(keyedThrow(tie.move)) {fight.follow=tie;owner.velocity={};}
-    owner.stun=keyedThrow(tie.move)?Tie::followFrames+Tie::releaseStun:sweep?11:shoulder?11:tie.move==Sasae?13:Tie::releaseStun;
+    owner.stun=keyedThrow(tie.move)?tie.finish()+Tie::releaseStun:sweep?11:tie.move==Sasae?13:Tie::releaseStun;
     fight.tie={};
 }
 static bool clearOfShoes(Vec point,const Fighter &other,float radius) {
@@ -1643,16 +1643,15 @@ void Fight::tick(uint16_t first,uint16_t second) {
             for(int index:{0,1}) player[index].pose=poses[index];
         }
         if(follow.owner>=0) followThrow(*this);
-        if(tie.move==ShoulderThrow) shoulderGrip(old,tie.motionAge(tie.age-1+time));
         if(tie.move==Sasae) propStep(tie.age-1+time);
         if(!keyed) for(int index:{0,1}) guideTripLeg(index,time);
         if(tie.move==Sasae) sasaeGrip(old,tie.age-1+time);
         else if(plum())
             for(int index:{0,1}) plumArms(index,old[index],tie.age-1+time);
-        else if(tie.owner>=0&&!keyed&&tie.move!=ShoulderThrow)
+        else if(tie.owner>=0&&!keyed)
             for(int index:{0,1}) holdArms(index,old[index],old[1-index]);
         if(tie.owner>=0) {
-            if(!keyed&&tie.move!=ShoulderThrow&&!plum()) fitGrip(tie.owner,old[tie.owner],time);
+            if(!keyed&&!plum()) fitGrip(tie.owner,old[tie.owner],time);
         } else for(int index:{0,1}) {
             if(isGrab(player[index].move)&&!player[1-index].doll.active) fitGrip(index,old[index],time);
             if(plumStrike(index)) plumArms(index,old[index],player[index].stateAge+time);
