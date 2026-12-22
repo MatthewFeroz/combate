@@ -10,15 +10,15 @@ Run from the project root. Scan for quick feedback, then record the interesting 
 Repeat `--pack` to combine files. Each scene runs with both fighters in both starting slots. `--mirrors` adds same-fighter matches for eight trials per scene. Check `summary.csv` for failures, then inspect the corresponding trial CSV or `.cmb` replay.
 
 - [Movement](movement.json) compares stopping in jab range with reversing out. The lateral shuffle flags rear-knee travel over 75 mm in one tick for review.
-- [Throw recovery](throw_recovery.json) checks the release foot during a broken sasae entry and knee clearance when a second clinch interrupts a knee. It covers gaps from 65 to 90 cm, moving entries, blocks, counters, retreats, early escapes and completed trips, sasae and sweeps. Cross in the clinch selects a shoulder throw for the Grappler. The Striker releases the hold. Run with `--mirrors` to include same-fighter matches.
+- [Throw recovery](throw_recovery.json) checks the Striker's knee from the grip against an idle, guarding, sidestepping, retreating or grabbing opponent, and the Grappler's sasae, sweep, trip, Osoto-gari and hip throw. A tap of Throw breaks a grip in its first 18 frames: `last-escape-72` taps on the last one and `late-escape-80` one frame too late. In `low-sasae-stop-72` a kick held as the throw starts stops it. The `shoulder-toss` scenes press Cross, which is now the hip throw. Gaps run from 65 to 90 cm.
 - [Defense](defense.json) compares covering and ducking a cross, then tests switching to low guard after a jab.
-- [Grappling](grappling.json) tests an early throw break and two bridges. Bridging away from the post breaks the pin. Bridging into it leaves the attacker in control until release.
+- [Grappling](grappling.json) tests an early grip break and two bridges. Bridging away from the post breaks the pin. Bridging into it leaves the attacker in control until release.
 - [Contact](contact.json) checks a low-kick clash and a guarded three-punch sequence.
 - [Exchanges](exchanges.json) checks push clashes, a delayed body kick against a push, a staggered low kick at 70 cm, sasae against guard, wrist turns on two interrupted kicks, jaw and hook damage, clinch entry, kicks against a stationary or rolling opponent, late roll recovery, a double-tap roll request during hitstop and arm rotation during a throw.
 
 ## Add a scene
 
-1. Copy a scene into a version 1 pack's `scenarios` array. Give it a unique `name` of up to 45 lowercase letters, digits or hyphens, starting with a letter. Set `gap_m` (0.61–3.02) and `ticks` (1–600 at 60 Hz). Allow time to recover.
+1. Copy a scene into a version 1 pack's `scenarios` array. Give it a unique `name` of up to 45 lowercase letters, digits or hyphens, starting with a letter. Set `gap_m` (0.61–3.02) and `ticks` (1–600 at 60 Hz). Allow time to recover. Set `fighter` to `grappler` or `striker` when only that fighter has the move.
 2. Add presses to `attacker` or `defender`. For example, `{"tick": 17, "until": 46, "press": ["guard"]}` holds guard on ticks 17 through 46 inclusive. Omit `until` for a tap. Overlapping presses combine.
 3. Write directions relative to each starting slot. The attacker's `near` and defender's `far` point to the same side. See [the parser](../scenarios.py) for button and event names.
 4. Set `expect.events` to the exact event order across both roles, or `[]` for no events. Set `expect.no_damage` to `true` to forbid health loss. A checked low kick can injure the leg without reducing health.

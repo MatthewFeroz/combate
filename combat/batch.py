@@ -103,8 +103,8 @@ def check_definition(trial, roster):
     name = trial['name']
     if name.startswith('pack-'):
         scenarios.encode(trial['scenario'], trial['slot'])
-        if trial['scenario'].get('fighter') and trial['player'] != 0:
-            raise ValueError(f'{name} requires the Grappler')
+        if trial['player'] not in scenarios.players(trial['scenario']):
+            raise ValueError(f"{name} requires the {trial['scenario']['fighter'].title()}")
         return
     expected = (capacity, None) if name == 'bots' else cases.get(name)
     if not expected or (trial['ticks'], trial.get('drill')) != expected:
@@ -157,8 +157,8 @@ def select_trials(args, roster):
     requested += [('bots', args.seed + i, capacity) for i in range(args.bots)]
     trials = []
     for name, seed, duration in requested:
-        grappler = catalogued[name][1]['family'].endswith('-grappler') if name in catalogued else custom.get(name, {}).get('fighter')
-        players = (0,) if grappler else (0, 1)
+        grappler = name in catalogued and catalogued[name][1]['family'].endswith('-grappler')
+        players = (0,) if grappler else scenarios.players(custom.get(name, {}))
         for player, slot in itertools.product(players, (0, 1)):
             for other in ([1-player, player] if args.mirrors or cases else [1-player]):
                 key = trial_key(name, seed, player, other, slot)

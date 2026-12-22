@@ -63,7 +63,8 @@ def evidence(folder, fix):
         if result['summary']['errors']:
             raise ValueError(f"Failed expectation for {trial['key']}")
         if trial['name'] == fix:
-            if trial.get('drill', {}).get('family', '').endswith('-grappler') or trial.get('scenario', {}).get('fighter'):
+            players = scenarios.players(trial.get('scenario', {}))
+            if trial.get('drill', {}).get('family', '').endswith('-grappler'):
                 players = (0,)
             if 'scenario' in trial and not trial['scenario'].get('expect'):
                 raise ValueError(f'{fix} has no expected outcome. Add one before using it to justify a build.')

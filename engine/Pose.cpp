@@ -1688,8 +1688,8 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         if(tie.move==ShoulderThrow) {
             Vec track=forward+lateral*(hand*.20f);
             if(owner&&!lead) {
-                float reap=ramp(10.f,20.f,heldAge);
-                track=mix(forward+up*.35f,-up+forward*.25f,reap);
+                Vec leg=unit(foot-joint[hip]);
+                track=mix(forward+up*.35f,up*dot(leg,forward)-forward*leg.y,ramp(8,13,heldAge));
             } else if(!owner) {
                 track=mix(forward+lateral*(hand*.22f),forward+up*.65f,ramp(9.5f,20.f,heldAge));
             }

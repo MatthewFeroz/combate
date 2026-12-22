@@ -6,6 +6,7 @@ import re
 
 BUTTONS = {'back': 1, 'forward': 2, 'far': 4, 'near': 8, 'guard': 16, 'duck': 32,
            'jab': 64, 'cross': 128, 'low': 256, 'kick': 512, 'throw': 1024}
+FIGHTERS = 'grappler', 'striker'
 EVENTS = 'miss hit block crush counter break land ko grab pin release clash'.split()
 
 
@@ -37,10 +38,14 @@ def sequence(beats, ticks, slot, attacking=False):
     return inputs
 
 
+def players(scene):
+    return (FIGHTERS.index(scene['fighter']),) if 'fighter' in scene else (0, 1)
+
+
 def encode(scene, slot):
     keys(scene, ('name', 'gap_m', 'ticks'), ('attacker', 'defender', 'expect', 'fighter'))
-    if scene.get('fighter', 'grappler') != 'grappler':
-        raise ValueError('Only Grappler scenarios can name a fighter')
+    if scene.get('fighter', 'grappler') not in FIGHTERS:
+        raise ValueError(f'Choose a fighter from {FIGHTERS}')
     name, gap, ticks = scene['name'], scene['gap_m'], scene['ticks']
     if not isinstance(name, str) or not re.fullmatch('[a-z][a-z0-9-]{0,44}', name):
         raise ValueError('Use a short lowercase scenario name with letters, numbers and hyphens')

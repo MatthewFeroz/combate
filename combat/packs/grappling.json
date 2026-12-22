@@ -7,7 +7,7 @@
       "gap_m": 0.70,
       "ticks": 87,
       "attacker": [{"tick": 8, "press": ["back", "throw"]}],
-      "defender": [{"tick": 42, "press": ["throw"]}],
+      "defender": [{"tick": 23, "press": ["throw"]}],
       "expect": {"events": ["grab", "break"], "no_damage": true}
     },
     {

@@ -12,6 +12,12 @@ Measured in the open drill on both rivals, both slots: lands on the back 1.03 s 
 
 Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
 
+## Osoto-gari reaping knee · December 22, 2026
+
+The reaping knee was steered straight down while the foot passed under the hip, so its plane was undefined: the knee drifted 17 cm sideways, then snapped back. It now stays perpendicular to the leg about the hip's side-to-side axis from the start of the reap. Peak knee turn fell from 42.0 to 33.6 degrees per tick (limit 42), hip raise no longer runs 9.8 degrees over and the ankle roll overrun fell from 30 to 18. Landing tick, damage and leg clearance (177 mm at 0.72 m) are unchanged across both rivals and slots at 0.65–0.90 m.
+
+Remaining: the sleeve arm still turns up to 77 degrees past its range, as before. Checked in CPU previews, not on the fitted Unreal surface.
+
 ## Falls as a simulated body · December 21, 2026
 
 Every fall, knockout and takedown landing now runs on a jointed rigid body in `engine/Ragdoll.cpp`. The scripted stiff tip, fold, collapse and limp poses are deleted. Seventeen parts carry segment masses, inertia and the velocity they had at the blow or the release. Joints stop at the ranges in `engine/Anatomy.hpp`, and the clothed outline rests on the mat with friction. Parts of the body push each other apart. The other fighter is an obstacle that does not give way. A conscious fighter braces and tucks the chin; a knocked-out fighter has only passive joint stiffness. Hits on a downed fighter push the body. The body stays simulated until the fighter gets up, rolls or is pinned, then blends into that motion over 0.2 s.
