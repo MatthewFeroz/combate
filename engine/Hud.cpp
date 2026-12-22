@@ -592,7 +592,7 @@ void lessonPrompt(Canvas &ui,const Game &game) {
             if(fight.pin.owner>=0) cue="Follow the pin controls below.";
             else if(fight.canPin(0)) cue=text("Tap %s now to pin.",grab);
             else if(fight.tie.owner==0&&fight.tie.move==Clinch&&!fight.player[0].judoka()) cue=text("You have the grip. Tap %s for a hook or %s for a knee.",jab,low);
-            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("You have the grip. Press %s to sweep, or any direction to throw.",down);
+            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("You have the grip. Tap %s for a Sasae.",low);
             else if(fight.player[1].doll.active&&(fight.player[1].doll.rollTime>=0||fight.player[1].doll.ground>=Doll::rollLimit))
                 cue="The pin window closed. Retry or continue to free training.";
             else if(fight.player[1].doll.active||fight.tie.owner==0) cue=text("Tap %s when PIN appears.",grab);

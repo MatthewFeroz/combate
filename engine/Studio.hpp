@@ -24,7 +24,6 @@ struct StudioReplay : Exchange {
         {"Body kick","kick-hit"},{"Counter","jab-interrupt"},{"Throw and rise","get-up"},
         {"Kick clash","kick-clash"},{"Jab clash","jab-clash"},{"Close jab string","jab-string"},{"Cover body kick","kick-guard"},
         {"Roll under pressure","ground-roll"},{"Hook guard","hook-guard"},
-        {"Neutral clinch","clinch-trip"},{"Forward sweep","sweep"},{"Kick on the mat","down-kick"},
         {"Roll on landing","roll-early"},{"Quick rise","quick-rise"},{"Stay down","stay-down"},
         {"Push kick clash","push-meet"},{"Push against duck","push-duck"},{"Push to head","push-head"},
         {"Short hook","hook-close"},{"Push interrupted","push-interrupt"},

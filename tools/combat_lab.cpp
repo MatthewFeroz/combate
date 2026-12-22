@@ -24,7 +24,7 @@ bool load(const char* path,Rig& rig) {
 bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
     std::puts("seed,slot,attacker,defender,move,catch_tick,break_tick,land_tick,pin_tick,outcome");
     for(int i=0;i<samples;++i) for(int slot:{0,1}) for(int a:{0,1}) for(int b:{0,1}) {
-        for(Move move:{Clinch,FootSweep,Sasae}) {
+        for(Move move:{Clinch,Sasae}) {
             if(moves[move].grapplerOnly&&a) continue;
             Game cpu;
             cpu.dummy=Spar;
@@ -35,7 +35,7 @@ bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
             const char* outcome="interrupted";
             for(int t=1;t<=140;++t) {
                 int actor=t==1?facingKeys(moves[move].keys|moves[move].afterClinch,!slot):0;
-                if(move==Clinch&&fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=a?Low:Far;
+                if(move==Clinch&&fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=a?Low:Cross;
                 if(fight.canPin(slot)&&!(fight.player[slot].input&Throw)) actor=Throw;
                 if(fight.pin.owner==slot) actor=Guard;
                 bool held=fight.tie.owner==slot;

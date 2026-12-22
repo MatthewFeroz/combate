@@ -73,14 +73,6 @@
       "expect": {"events": ["grab"], "actions": ["Clinch"], "no_damage": true}
     },
     {
-      "name": "sweep-to-ground-kick",
-      "fighter": "grappler",
-      "gap_m": 0.80,
-      "ticks": 196,
-      "attacker": [{"tick": 1, "press": ["near", "throw"]}, {"tick": 75, "press": ["kick"]}],
-      "expect": {"events": ["grab", "land", "hit"], "actions": ["Clinch", "Foot sweep", "Body kick"]}
-    },
-    {
       "name": "turn-to-ground-kick",
       "fighter": "grappler",
       "gap_m": 0.80,

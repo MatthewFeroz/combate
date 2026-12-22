@@ -88,7 +88,7 @@ Run simulate(const Card &card,const std::string &group,int first,float gap,Respo
     while(t.tick<500) {
         Keys a=0,b=defense.hold;
         if(ground||clinch) {
-            if(!t.tick) a=command(ground?FootSweep:Clinch);
+            if(!t.tick) a=command(ground?Sasae:Clinch);
             if(clinch&&fight.tie.move==Clinch&&!choiceSent) {
                 a=card.input.front();
                 choiceSent=true;
@@ -189,7 +189,7 @@ void writeRun(Writer &w,const Run &run,Response defense) {
 void write(Writer &w,const Card &card,int id,const std::string &group) {
     bool ground=group=="ground",clinch=group=="clinch",grab=group=="grabs";
     int first=ground&&card.slug!="pin"?1-id:id;
-    Move entry=ground?FootSweep:clinch?Clinch:readMove(card.input.front(),card.input.front(),true);
+    Move entry=ground?Sasae:clinch?Clinch:readMove(card.input.front(),card.input.front(),true);
     float study=lab.studyGap(entry);
     int sample=centimeters(study);
     std::vector<int> gaps{sample};

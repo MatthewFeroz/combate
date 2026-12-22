@@ -52,8 +52,6 @@ MOVE_ALIASES = {
     'body_kick': 'body-kick',
     'push_kick': 'push-kick',
     'short_knee': 'short-knee',
-    'inside_trip': 'inside-trip',
-    'foot_sweep': 'foot-sweep',
     'shoulder_throw': 'shoulder-throw',
 }
 RELATED_PREFIXES = {
@@ -61,7 +59,6 @@ RELATED_PREFIXES = {
     'jab': ('jab-',),
     'push-kick': ('push-',),
     'clinch': ('clinch-',),
-    'foot-sweep': ('sweep',),
 }
 
 

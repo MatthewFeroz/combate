@@ -19,8 +19,8 @@ Move findMoveByName(std::string query) {
         if(query==slugOf(m.name)||query==std::to_string(m.id)) return m.id;
     constexpr std::pair<const char*, Move> aliases[]={
         {"lead",Lead},{"drive",Drive},{"body",BodyCross},{"hook",Hook},{"low",Chop},{"chop",Chop},
-        {"kick",Round},{"round",Round},{"push",Push},{"knee",ShortKnee},{"trip",Trip},
-        {"turn",Sasae},{"sweep",FootSweep},{"shoulder",ShoulderThrow}
+        {"kick",Round},{"round",Round},{"push",Push},{"knee",ShortKnee},
+        {"turn",Sasae},{"shoulder",ShoulderThrow}
     };
     for(auto [name,id]:aliases) if(query==name) return id;
     return MoveCount;
@@ -39,6 +39,7 @@ std::string catalogue() {
     std::ostringstream out;
     out<<"{\n  \"schemaVersion\": 2,\n  \"moves\": [\n";
     for(int i=1;i<MoveCount;i++) {
+        if(retired(Move(i))) continue;
         out<<"    ";
         writeMove(out,moves[i]);
         out<<(i+1<MoveCount?",\n":"\n");
@@ -248,7 +249,7 @@ bool test(const Rig (&rigs)[2]) {
     }
     {
         bool even=true,remembered=true,facing=true;
-        for(int id:{0,1}) for(int slot:{0,1}) for(uint16_t key:{uint16_t(Jab),uint16_t(Cross),uint16_t(Low),uint16_t(Kick),uint16_t(Near),uint16_t(Far)}) {
+        for(int id:{0,1}) for(int slot:{0,1}) for(uint16_t key:{uint16_t(Jab),uint16_t(Cross),uint16_t(Low),uint16_t(Kick)}) {
             auto stand=[&](int land,int press) {
                 Fight fight;
                 fight.reset(rigs,.72f,slot?std::array{id,0}:std::array{0,id});

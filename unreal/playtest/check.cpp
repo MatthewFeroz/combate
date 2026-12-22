@@ -207,11 +207,11 @@ static void sparring(int a,int b) {
     session.command(Menu::Reset);
     game.seed=3;
     for(int t=1;t<=80;t++) {
-        bool trip=fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==12;
-        session.advance(1./60,t==1?Throw:trip?Far:0,0);
+        bool chosen=fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==12;
+        session.advance(1./60,t==1?Throw:chosen?Low:0,0);
         assert(fight.last.result!=Broken);
     }
-    assert(fight.last.result==Thrown&&fight.last.move==Trip);
+    assert(fight.last.result==Thrown&&fight.last.move==Sasae);
 }
 
 static void camera(CombatSession& session) {
@@ -292,7 +292,7 @@ static void breathing(int first,int second,int delay) {
     }
     Fight pin;
     pin.reset(session.rigs,.80f,std::array<int,2>{first,second});
-    for(int i=1;i<=124;i++) pin.tick(i==1?Near|Throw:i==70?Throw:i>70?Guard:0,0);
+    for(int i=1;i<=135;i++) pin.tick(i==1?Left|Throw:i==81?Throw:i>81?Guard:0,0);
     assert(pin.pin.owner==0&&pin.pin.pressure>.99f);
     assert(pin.ribTravel(0,pin.player[0].interrupted)==0);
     float phases[]={pin.player[0].breathPhase,pin.player[1].breathPhase};
@@ -330,7 +330,7 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     auto& game=session.game;
     assert(game.panel==Play&&game.lesson==lesson&&game.training());
     assert(game.dummy==(!game.twoPlayers&&game.guardLesson()?HighGuard:Manual));
-    const int button=lesson==Lesson::Sweep?Near|Throw:Kick;
+    const int button=lesson==Lesson::Sweep?Left|Throw:Kick;
     for(int frame=0;frame<hz*2;frame++) {
         int defense=game.twoPlayers&&game.guardLesson()?Guard:0;
         if(defense&&lesson==Lesson::MovingGuard&&frame>=hz/6&&frame<hz/3) defense|=Far;
@@ -338,7 +338,7 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     }
     assert(game.available==120);
     const auto& event=game.fight.last;
-    assert(event.move==(lesson==Lesson::Sweep?FootSweep:Round));
+    assert(event.move==(lesson==Lesson::Sweep?Sasae:Round));
     assert(event.result==(lesson==Lesson::BodyKick?Hit:game.guardLesson()?Blocked:lesson==Lesson::Range?Miss:Thrown));
     assert(!game.guardLesson()||game.fight.player[1].vitality==maxVitality);
     auto take=game.exchange();
@@ -712,9 +712,9 @@ int main(int argc,char** argv) {
             assert(game.panel==Play&&game.lesson==page);
             if(page==Lesson::Sweep) {
                 session.command(Menu::Reset);
-                for(int tick=1;tick<=114;tick++) {
-                    if(tick==70) assert(game.fight.canPin(0));
-                    session.advance(1./60,tick==1?Near|Throw:tick==70?Throw:tick>70?Guard:0,0);
+                for(int tick=1;tick<=125;tick++) {
+                    if(tick==81) assert(game.fight.canPin(0));
+                    session.advance(1./60,tick==1?Left|Throw:tick==81?Throw:tick>81?Guard:0,0);
                 }
                 assert(game.fight.pin.owner==0&&game.fight.last.result==Pinned);
             }
