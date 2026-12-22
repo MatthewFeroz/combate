@@ -189,7 +189,7 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
         fighter.injuryDelay=body.delay(fighter.move,fighter.leadSide());
         fighter.enterTurn=0;
         if(isGrab(fighter.move)) {
-            float angle=std::acos(std::clamp(dot(fighter.forward,unit(opponent.pos-fighter.pos)),-1.f,1.f));
+            float angle=math::acos(std::clamp(dot(fighter.forward,unit(opponent.pos-fighter.pos)),-1.f,1.f));
             fighter.enterTurn=int(std::ceil(std::max(0.f,angle-.40f)/.087f));
             fighter.injuryDelay+=fighter.enterTurn;
         }
@@ -304,7 +304,7 @@ static void beginFrame(Fighter &fighter,const Fighter &opponent,const Rig &oppon
     else if (free) fighter.balance=std::min(100.f,fighter.balance+(fighter.guarding?.23f:.49f)*(1-.51f*body.felt())*(1-.35f*body.peak(Ribs,Pelvis))*tuning.scale(Tuning::Regen));
 }
 void Fighter::face(Vec offset,float maxTurn) {
-    float angle=std::atan2(dot(offset,cross(up,forward)),dot(offset,forward));
+    float angle=math::atan2(dot(offset,cross(up,forward)),dot(offset,forward));
     forward=unit(yaw(std::clamp(angle,-maxTurn,maxTurn))*forward);
 }
 static void advance(Fighter &fighter,Vec axis,Vec toTarget,int slice,bool playable,const Tuning &tuning,bool struck) {
@@ -507,7 +507,7 @@ static void clearRaisedShoe(Fighter &fighter,const Rig &rig,const Pose &before,f
     if(!fighter.shoeObstructed) return;
     Vec goal=prior+limit(shoe-fighter.forward*retract-prior,footStep);
     float thigh=rig.span(hip,knee),shin=rig.span(knee,ankle);
-    float minimum=std::sqrt(sq(thigh)+sq(shin)+2*thigh*shin*std::cos(143.f*pi/180));
+    float minimum=std::sqrt(sq(thigh)+sq(shin)+2*thigh*shin*math::cos(143.f*pi/180));
     float rise=minimum-length(goal-root);
     goal-=up*(.5f*(rise+std::sqrt(sq(rise)+sq(.017f))));
     Vec desired=jointIK(root,goal,bend-root,thigh,shin);
@@ -642,12 +642,12 @@ static void recoverLeg(Fighter &fighter,const Rig &rig,const Pose &prior,float l
             rotateChain(pose,hip,foot,partialRotation(align(leg,target),ramp(.10f,.18f,old[foot].y)));
             continue;
         }
-        float angle=std::acos(std::clamp(dot(unit(before),unit(leg)),-1.f,1.f));
+        float angle=math::acos(std::clamp(dot(unit(before),unit(leg)),-1.f,1.f));
         float cap=joint==hip?.078f:.112f;
         if(angle>cap) rotateChain(pose,joint,foot,partialRotation(align(leg,before),1-cap/angle));
     }
     Vec thigh=unit(p[knee]-p[hip]),shin=unit(p[foot]-p[knee]);
-    float flex=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
+    float flex=math::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
     if(flex>2.50f) rotateChain(pose,knee,foot,turnAround(unit(cross(shin,thigh)),flex-2.50f));
     Vec axis=unit(p[foot]-p[knee]),toe=unit(pose.rotation[foot]*ballPivot(fighter.id));
     float cosine=dot(axis,toe),bounded=std::clamp(cosine,-.18f,.97f);
@@ -1514,7 +1514,7 @@ static void clearGuard(Fighter &fighter,const Rig &rig,const Fighter &other,cons
         float tuck=std::min(.37f,gap/.081f)*fighter.block*(1-fighter.duck);
         auto &neck=pose.rotation[Neck];
         Vec axis=cross(up,fighter.forward);
-        float priorBend=std::atan2(dot(axis,cross(prior.rotation[Neck].y,neck.y)),dot(prior.rotation[Neck].y,neck.y));
+        float priorBend=math::atan2(dot(axis,cross(prior.rotation[Neck].y,neck.y)),dot(prior.rotation[Neck].y,neck.y));
         float bend=std::clamp(tuck,std::max(0.f,priorBend-.035f),std::max(0.f,priorBend+.042f));
         if(bend>0) neck=turnAround(axis,-bend)*neck;
     }

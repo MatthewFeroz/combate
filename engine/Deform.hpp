@@ -38,7 +38,7 @@ SkinTransform dualQuaternion(const SkinJoint &joint);
 inline Basis partialRotation(Basis offset,float amount) {
     auto turn=dualQuaternion({offset,{}});
     if(turn.scalar<0) turn.spin=-turn.spin;
-    float angle=2*std::atan2(length(turn.spin),std::abs(turn.scalar));
+    float angle=2*math::atan2(length(turn.spin),std::abs(turn.scalar));
     return turnAround(unit(turn.spin),angle*amount);
 }
 inline Basis partway(const Pose &pose,int from,int to,float share) {

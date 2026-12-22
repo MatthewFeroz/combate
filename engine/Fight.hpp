@@ -283,7 +283,7 @@ struct Fighter {
     void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0,const FootPlant *opposingLead=nullptr);
     void interrupt();
     float breath() const {
-        return (std::sin(breathPhase)+.16f*std::sin(2*breathPhase))*(1+.48f*body.adrenaline);
+        return (math::sin(breathPhase)+.16f*math::sin(2*breathPhase))*(1+.48f*body.adrenaline);
     }
     float landedBreath() const {return breath()*ramp(0,.18f,doll.ground);}
     float ribTravel(const Pose &sample) const {

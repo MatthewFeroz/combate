@@ -65,7 +65,7 @@ struct Stage {
     Vec origin,along,across;
     Vec operator()(float x,float z) const {return origin+along*x+across*z;}
     Basis heading(float turn) const {
-        Vec forward=along*std::cos(turn*degrees)-across*std::sin(turn*degrees);
+        Vec forward=along*math::cos(turn*degrees)-across*math::sin(turn*degrees);
         return facing(forward);
     }
 };
@@ -112,8 +112,8 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
             float moved=ramp(script.step[foot][0],script.step[foot][1],film);
             level=blendBasis(level,stage.heading(step[3]),moved);
             spot=mix(spot,stage(step[0],step[1]),moved);
-            raise=std::max(step[2],.05f*std::sin(pi*moved));
-            if(!foot) spot-=stage.along*(script.swing*std::sin(pi*moved));
+            raise=std::max(step[2],.05f*math::sin(pi*moved));
+            if(!foot) spot-=stage.along*(script.swing*math::sin(pi*moved));
         }
         Basis shoe=level*pitch(step[4]*degrees);
         Vec pivot=ballPivot(fighter.id);
@@ -242,7 +242,7 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age) {
         for(int foot:{0,1}) lifted[foot]=sample(script.thrown.lift[foot],scene)[0];
         legs(far,script,false,scene,stage,thrown,other,tie.soles[second],shoes);
         float arc=mix(.15f,2.6f,sat((scene-script.lift)/.50f));
-        Vec away=unit(stage.along*std::cos(arc)+up*std::sin(arc)-stage.across*(.45f*std::sin(arc)));
+        Vec away=unit(stage.along*math::cos(arc)+up*math::sin(arc)-stage.across*(.45f*math::sin(arc)));
         shift+=away*(clearance(far,lifted,size,near,scale,away)*float(around+1-std::abs(i))/sq(around+1.f));
     }
     for(Vec &joint:b.at) joint+=shift;

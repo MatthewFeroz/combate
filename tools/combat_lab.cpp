@@ -71,13 +71,13 @@ bool freshJab(const Fight& fight,int index) {
 }
 
 float degrees(Vec a,Vec b) {
-    return std::atan2(length(cross(a,b)),dot(a,b))*180/pi;
+    return math::atan2(length(cross(a,b)),dot(a,b))*180/pi;
 }
 
 float turn(Basis previous,Basis now) {
     Basis d=previous.inverse()*now;
     Vec skew{d.y.z-d.z.y,d.z.x-d.x.z,d.x.y-d.y.x};
-    return std::atan2(length(skew),d.x.x+d.y.y+d.z.z-1)*180/pi;
+    return math::atan2(length(skew),d.x.x+d.y.y+d.z.z-1)*180/pi;
 }
 
 float legGap(const Pose (&shown)[2],int a,int b) {
