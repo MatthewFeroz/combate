@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "stomp-after-osoto",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 215,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}, {"tick": 135, "press": ["kick"]}],
+      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 70, "defender_roll": false}
+    },
+    {
+      "name": "stomp-past-raised-guard",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 215,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}, {"tick": 135, "press": ["kick"]}],
+      "defender": [{"tick": 85, "until": 200, "press": ["guard"]}],
+      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 70, "defender_roll": false}
+    },
+    {
+      "name": "stomp-after-hip-throw",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 230,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}, {"tick": 151, "press": ["kick"]}],
+      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 70, "defender_roll": false}
+    },
+    {
+      "name": "stomp-after-body-drop",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 210,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["jab"]}, {"tick": 120, "press": ["kick"]}],
+      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 60, "defender_roll": false}
+    },
+    {
+      "name": "stomp-after-sasae",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 200,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}, {"tick": 120, "press": ["kick"]}],
+      "expect": {"events": ["grab", "land", "hit"], "min_damage": 42, "defender_roll": false}
+    },
+    {
+      "name": "stomp-escaped-by-rolling",
+      "fighter": "grappler",
+      "gap_m": 0.72,
+      "ticks": 210,
+      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["jab"]}, {"tick": 131, "press": ["kick"]}],
+      "defender": [{"tick": 96, "press": ["forward"]}, {"tick": 100, "press": ["forward"]}],
+      "expect": {"events": ["grab", "land", "miss"], "defender_roll": true}
+    }
+  ]
+}

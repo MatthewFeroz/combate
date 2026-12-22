@@ -1378,7 +1378,8 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     float extensionRoom=action==Push?ramp(.81f,1.18f,fighter.moveRange):0;
     if(throwing) tilt+=.045f*ramp(.25f,.9f,dot(other.forward,forward))*extend;
     if(action==Push) tilt-=mix(.38f,.58f,extensionRoom)*motion.lift;
-    if(downward) dip+=.063f*fighter.groundBias()*motion.turn;
+    if(fighter.stomp()) dip+=.075f*sq(motion.reach)*(1-motion.fold)-.04f*motion.swing*(1-motion.reach);
+    else if(downward) dip+=.063f*fighter.groundBias()*motion.turn;
     tilt+=(tied?.46f:.545f)*bow;
     float drawn=!tied&&other.move==ShortKnee?ramp(1,9,other.stateAge+fraction):0;
     shift-=(.13f-.10f*drawn)*bow;
@@ -1676,7 +1677,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
                 shoe=fighter.connected?blendBasis(fighter.contactShoe,frameBase*pitch(.43f),motion.fold):
                     frameBase*pitch(.43f-1.79f*motion.reach-1.05f*tuck);
             } else if(action==ShortKnee) shoe=frameBase*pitch(1.03f);
-            else if(fighter.stomp()) shoe=frameBase*pitch(.05f);
+            else if(fighter.stomp()) shoe=frameBase*pitch(.12f-.42f*sat(motion.reach*2)*(1-motion.fold));
             rotation[ankle]=blendBasis(rotation[ankle],shoe,motion.lift);
             if(action==Push) {
                 Vec shin=unit(foot-joint[knee]);
