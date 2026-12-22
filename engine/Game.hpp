@@ -39,7 +39,7 @@ struct LabView {
     }
     void zoom(float amount) {
         if(!focus) focus=1;
-        range=std::clamp(range*std::exp(-amount),.32f,2.6f);
+        range=std::clamp(range*math::exp(-amount),.32f,2.6f);
     }
 };
 enum Sound { Silence, Swing, Strike, Cover, Ground, Bell, Fracture };

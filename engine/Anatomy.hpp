@@ -41,7 +41,7 @@ constexpr float ankleDorsiflexion=38*degrees,anklePlantarflexion=50*degrees,ankl
 inline float turnAbout(Vec axis,Vec from,Vec to) {
     from=from-axis*dot(from,axis);to=to-axis*dot(to,axis);
     if(length2(from)<1.e-8f||length2(to)<1.e-8f) return 0;
-    return std::atan2(dot(axis,cross(from,to)),dot(from,to));
+    return math::atan2(dot(axis,cross(from,to)),dot(from,to));
 }
 inline float armBehindLimit(float raised) {return mix(armBehindLow,armBehindRaised,ramp(35*degrees,58*degrees,raised));}
 inline float hipTurn(Basis pelvis,float hand,Vec thigh,Vec shin,float &defined) {
@@ -58,10 +58,10 @@ inline float hipRaiseLimit(float forward,float outward) {
 inline void trunk(Basis lower,Basis upper,float &bend,float &side,float &twist) {
     Basis local=lower.inverse()*upper;
     Vec axis=local.y;
-    bend=std::atan2(axis.z,axis.y);
-    side=std::asin(std::clamp(axis.x,-1.f,1.f));
+    bend=math::atan2(axis.z,axis.y);
+    side=math::asin(std::clamp(axis.x,-1.f,1.f));
     Vec ahead=align(axis,up)*local.z;
-    twist=std::atan2(ahead.x,ahead.z);
+    twist=math::atan2(ahead.x,ahead.z);
 }
 inline Vec restGirdle(const Fighter &fighter,const Rig &rig,int side) {
     Pose rest;
@@ -93,27 +93,27 @@ inline Angles measure(const Fighter &fighter,const Rig &rig,const Pose &pose) {
         auto at=[&](int angle){return sided(angle,s);};
         Vec collar=collarPivot(fighter,rig,pose,s);
         Vec girdle=unit(chest.inverse()*(pose.at[Shoulder+s]-collar)),rest=restGirdle(fighter,rig,s);
-        set(at(Shrug),std::asin(std::clamp(girdle.y,-1.f,1.f))-std::asin(std::clamp(rest.y,-1.f,1.f)),-shrugDown,shrugUp);
-        set(at(Protract),std::asin(std::clamp(girdle.z,-1.f,1.f))-std::asin(std::clamp(rest.z,-1.f,1.f)),-retraction,protraction);
+        set(at(Shrug),math::asin(std::clamp(girdle.y,-1.f,1.f))-math::asin(std::clamp(rest.y,-1.f,1.f)),-shrugDown,shrugUp);
+        set(at(Protract),math::asin(std::clamp(girdle.z,-1.f,1.f))-math::asin(std::clamp(rest.z,-1.f,1.f)),-retraction,protraction);
         Vec upper=unit(pose.at[Elbow+s]-pose.at[Shoulder+s]),fore=unit(pose.at[Wrist+s]-pose.at[Elbow+s]);
         Vec local=chest.inverse()*upper;
-        float raised=std::acos(std::clamp(-local.y,-1.f,1.f));
-        set(at(ArmBehind),std::asin(std::clamp(-local.z,-1.f,1.f)),-pi,armBehindLimit(raised));
-        set(at(ArmAcross),std::asin(std::clamp(-local.x*hand,-1.f,1.f)),-pi,armAcross);
-        float flex=std::acos(std::clamp(dot(upper,fore),-1.f,1.f));
+        float raised=math::acos(std::clamp(-local.y,-1.f,1.f));
+        set(at(ArmBehind),math::asin(std::clamp(-local.z,-1.f,1.f)),-pi,armBehindLimit(raised));
+        set(at(ArmAcross),math::asin(std::clamp(-local.x*hand,-1.f,1.f)),-pi,armAcross);
+        float flex=math::acos(std::clamp(dot(upper,fore),-1.f,1.f));
         set(at(ElbowBend),flex,0,elbowFlexion);
         if(flex>turnDefined) set(at(ArmTurn),turnAbout(upper,align(-chest.y,upper)*chest.z,fore)*hand,-armOutward,armInward);
         Basis grip=pose.rotation[Wrist+s]*jointFrame(rig.handAxis(s),rig.palm[index]);
         Vec hinge=cross(fore,upper);
         if(flex>8*degrees) set(at(ForearmTwist),turnAbout(fore,unit(hinge)*-hand,(align(grip.x,fore)*grip).y)*hand,-forearmTwist,forearmTwist);
         Vec reach=grip.inverse()*fore;
-        set(at(WristBend),std::atan2(reach.y,reach.x),-wristFlexion,mix(wristExtension,wristLoaded,loadedHand(fighter,pose,s)));
-        set(at(WristSide),std::asin(std::clamp(reach.z,-1.f,1.f)),-wristSide,wristSide);
+        set(at(WristBend),math::atan2(reach.y,reach.x),-wristFlexion,mix(wristExtension,wristLoaded,loadedHand(fighter,pose,s)));
+        set(at(WristSide),math::asin(std::clamp(reach.z,-1.f,1.f)),-wristSide,wristSide);
 
         Vec thigh=unit(pose.at[Knee+s]-pose.at[Hip+s]),shin=unit(pose.at[Ankle+s]-pose.at[Knee+s]);
         Vec leg=pelvis.inverse()*thigh;
-        set(at(HipRaise),std::acos(std::clamp(-leg.y,-1.f,1.f)),0,hipRaiseLimit(leg.z,leg.x*hand));
-        float knee=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
+        set(at(HipRaise),math::acos(std::clamp(-leg.y,-1.f,1.f)),0,hipRaiseLimit(leg.z,leg.x*hand));
+        float knee=math::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
         set(at(KneeBend),knee,0,kneeFlexion);
         if(knee>turnDefined) {
             float defined,turn=hipTurn(pelvis,hand,thigh,shin,defined);
@@ -122,8 +122,8 @@ inline Angles measure(const Fighter &fighter,const Rig &rig,const Pose &pose) {
             set(at(ToeTurn),turnAbout(shin,thigh,toe)*hand,-toeIn,toeOut);
         }
         Vec stand=unit(rig.bind[Knee+s]-rig.bind[Ankle+s]),tilt=pose.rotation[Ankle+s].inverse()*-shin;
-        set(at(AnkleBend),std::atan2(tilt.z,tilt.y)-std::atan2(stand.z,stand.y),-anklePlantarflexion,ankleDorsiflexion);
-        set(at(AnkleRoll),(std::asin(std::clamp(tilt.x,-1.f,1.f))-std::asin(std::clamp(stand.x,-1.f,1.f)))*hand,-ankleEversion,ankleInversion);
+        set(at(AnkleBend),math::atan2(tilt.z,tilt.y)-math::atan2(stand.z,stand.y),-anklePlantarflexion,ankleDorsiflexion);
+        set(at(AnkleRoll),(math::asin(std::clamp(tilt.x,-1.f,1.f))-math::asin(std::clamp(stand.x,-1.f,1.f)))*hand,-ankleEversion,ankleInversion);
     }
     return out;
 }
@@ -131,7 +131,7 @@ inline Angles measure(const Fighter &fighter,const Rig &rig,const Pose &pose) {
 constexpr float margin=2*degrees,solved=.5f*degrees;
 
 inline Basis trunkFrame(float bend,float side,float twist) {
-    Vec axis{std::sin(side),std::cos(side)*std::cos(bend),std::cos(side)*std::sin(bend)};
+    Vec axis{math::sin(side),math::cos(side)*math::cos(bend),math::cos(side)*math::sin(bend)};
     return align(up,axis)*yaw(twist);
 }
 inline bool holdTrunk(Basis lower,Basis &upper,float back,float fore,float lean,float turn) {
@@ -144,10 +144,10 @@ inline bool holdTrunk(Basis lower,Basis &upper,float back,float fore,float lean,
 }
 inline float shoulderExcess(Basis chest,float hand,Vec upper,Vec fore) {
     Vec local=chest.inverse()*upper;
-    float raised=std::acos(std::clamp(-local.y,-1.f,1.f));
-    float behind=std::asin(std::clamp(-local.z,-1.f,1.f)),across=std::asin(std::clamp(-local.x*hand,-1.f,1.f));
+    float raised=math::acos(std::clamp(-local.y,-1.f,1.f));
+    float behind=math::asin(std::clamp(-local.z,-1.f,1.f)),across=math::asin(std::clamp(-local.x*hand,-1.f,1.f));
     float excess=std::max(0.f,behind-armBehindLimit(raised)+margin)+std::max(0.f,across-armAcross+margin);
-    float flex=std::acos(std::clamp(dot(upper,fore),-1.f,1.f));
+    float flex=math::acos(std::clamp(dot(upper,fore),-1.f,1.f));
     float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,fore)*hand;
     return excess+(std::max(0.f,turn-armInward+margin)+std::max(0.f,-turn-armOutward+margin))*ramp(10*degrees,turnDefined,flex);
 }
@@ -198,12 +198,12 @@ inline void humanArm(Pose &pose,const Pose &previous,const Rig &rig,int side,flo
     Vec fore=joint[wrist]-swivel(best);
     Vec local=chest.inverse()*unit(swivel(best)-socket);
     for(int pass=0;pass<2;pass++) {
-        float back=std::sin(armBehindLimit(std::acos(std::clamp(-local.y,-1.f,1.f)))-margin);
+        float back=math::sin(armBehindLimit(math::acos(std::clamp(-local.y,-1.f,1.f)))-margin);
         if(-local.z>back) {
             Vec rest=unit(Vec{local.x,local.y,0},Vec{0,-1,0})*std::sqrt(1-sq(back));
             local={rest.x,rest.y,-back};
         }
-        float edge=std::sin(armAcross-margin);
+        float edge=math::sin(armAcross-margin);
         if(-local.x*hand>edge) {
             Vec rest=unit(Vec{0,local.y,local.z},Vec{0,-1,0})*std::sqrt(1-sq(edge));
             local={-hand*edge,rest.y,rest.z};
@@ -211,7 +211,7 @@ inline void humanArm(Pose &pose,const Pose &previous,const Rig &rig,int side,flo
     }
     Vec upper=chest*local,bend=socket+upper*a;
     Vec lower=unit(fore);
-    float flex=std::acos(std::clamp(dot(upper,lower),-1.f,1.f));
+    float flex=math::acos(std::clamp(dot(upper,lower),-1.f,1.f));
     if(flex>10*degrees) {
         float turn=turnAbout(upper,align(-chest.y,upper)*chest.z,lower)*hand;
         float over=std::max(0.f,turn-armInward+margin)-std::max(0.f,-turn-armOutward+margin);
@@ -239,7 +239,7 @@ inline void humanWrist(Pose &pose,const Rig &rig,int side,float planted) {
     bool changed=false;
     if(planted>0&&lean>.05f) {
         Vec straight=level/lean;
-        float window=std::asin(std::min(1.f,std::sin(wristSide-6*degrees)/lean));
+        float window=math::asin(std::min(1.f,math::sin(wristSide-6*degrees)/lean));
         float start=turnAbout(up,straight,flat(grip.x));
         auto over=[&](float angle){return std::abs(twistOf(turnAround(up,angle-start)*grip))-twistLimit;};
         float angle=std::clamp(start,-window,window);
@@ -265,13 +265,13 @@ inline void humanWrist(Pose &pose,const Rig &rig,int side,float planted) {
         if(angle!=start) {grip=turnAround(up,(angle-start)*planted)*grip;changed=true;}
     }
     Vec local=grip.inverse()*fore;
-    float twist=twistOf(grip),extension=std::atan2(local.y,local.x),deviation=std::asin(std::clamp(local.z,-1.f,1.f));
+    float twist=twistOf(grip),extension=math::atan2(local.y,local.x),deviation=math::asin(std::clamp(local.z,-1.f,1.f));
     float turned=std::clamp(twist,-twistLimit,twistLimit);
     float extended=std::clamp(extension,margin-wristFlexion,mix(wristExtension,wristLoaded,planted)-margin);
     float deviated=std::clamp(deviation,5*degrees-wristSide,wristSide-5*degrees);
     if(turned!=twist||extended!=extension||deviated!=deviation) {
         Basis neutral=jointFrame(fore,turnAround(fore,turned*hand)*medial);
-        Vec fingers=neutral*Vec{std::cos(deviated)*std::cos(extended),-std::cos(deviated)*std::sin(extended),-std::sin(deviated)};
+        Vec fingers=neutral*Vec{math::cos(deviated)*math::cos(extended),-math::cos(deviated)*math::sin(extended),-math::sin(deviated)};
         grip=align(fore,fingers)*neutral;
         changed=true;
     }
@@ -308,8 +308,8 @@ inline void setLimb(Pose &pose,int root,Vec origin,Vec bend,Vec end) {
 }
 inline float legExcess(Basis pelvis,float hand,Vec thigh,Vec shin) {
     Vec leg=pelvis.inverse()*thigh;
-    float raise=std::acos(std::clamp(-leg.y,-1.f,1.f));
-    float knee=std::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
+    float raise=math::acos(std::clamp(-leg.y,-1.f,1.f));
+    float knee=math::acos(std::clamp(dot(thigh,shin),-1.f,1.f));
     float defined,turn=hipTurn(pelvis,hand,thigh,shin,defined);
     return std::max(0.f,raise-hipRaiseLimit(leg.z,leg.x*hand)+margin)+
         (std::max(0.f,turn-hipInward+margin)+std::max(0.f,-turn-hipOutward+margin))*ramp(10*degrees,turnDefined,knee)*defined;

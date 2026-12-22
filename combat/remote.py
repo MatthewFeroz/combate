@@ -1,6 +1,7 @@
 """Run combat checks on private, disposable Boat Linux machines."""
 
 import argparse
+import csv
 from concurrent.futures import ThreadPoolExecutor
 import datetime
 import json
@@ -268,6 +269,32 @@ def distribute(args, pool, collect=False):
         return ordered if collect else batch.report(ordered, args.json)
 
 
+def match(args, pool):
+    def record(name, run):
+        options = argparse.Namespace(**{**vars(args), 'mode': 'test', 'folder': args.folder / name, 'parts': 1, 'part': 1})
+        summary = options.folder / 'summary.csv'
+        try:
+            run(options)
+        except ValueError:
+            if not summary.is_file():
+                raise
+        with summary.open(newline='') as rows:
+            return {row['case']: row['state'] for row in csv.DictReader(rows)}
+
+    def here(options):
+        batch.plan(options)
+        batch.work(options)
+        batch.merge(options)
+
+    linux, local = parallel([('linux', lambda options: distribute(options, pool)), ('local', here)],
+                            lambda side: record(*side))
+    different = [case for case in linux if linux[case] != local.get(case)]
+    print(f'{len(linux) - len(different)} of {len(linux)} trials identical on every tick here and on Linux')
+    if different or linux.keys() != local.keys():
+        raise ValueError(f'{len(different)} trials differ, starting with {", ".join(different[:5])}. '
+                         f'See combate compare {args.folder}/linux {args.folder}/local')
+
+
 def main(argv=None, *, recheck=None):
     import preview_pool
     parser = argparse.ArgumentParser(description=__doc__)
@@ -282,15 +309,16 @@ def main(argv=None, *, recheck=None):
     check = modes.add_parser('check', help='Search for movement outliers and verify the full suite plus the worst cases')
     check.add_argument('folder', type=Path, help='New results directory')
     check.add_argument('--jobs', '-j', type=int, default=3, help='Concurrent native jobs per machine')
-    for action in ('scan', 'test'):
-        p = modes.add_parser(action, help='Use the open session or two disposable Linux machines')
+    for action in ('scan', 'test', 'match'):
+        p = modes.add_parser(action, help='Prove this computer and Linux simulate the same bits' if action == 'match' else
+                             'Use the open session or two disposable Linux machines')
         batch.selection_options(p)
         p.add_argument('--jobs', '-j', type=int, default=3, help='Concurrent native jobs per machine')
         if action == 'scan':
             p.add_argument('--json', action='store_true')
             p.set_defaults(retries=0)
         else:
-            p.add_argument('folder', type=Path, nargs='?')
+            p.add_argument('folder', type=Path, nargs='?' if action == 'test' else None)
             p.add_argument('--retries', type=int, default=1)
     args = parser.parse_args(argv)
     if recheck is not None:
@@ -300,8 +328,8 @@ def main(argv=None, *, recheck=None):
         args.recheck = recheck
     if getattr(args, 'jobs', 1) < 1:
         parser.error('Use at least one job per machine')
-    if args.mode == 'check' and args.folder.exists():
-        parser.error('Use a new directory for a full check')
+    if args.mode in ('check', 'match') and args.folder.exists():
+        parser.error(f'Use a new directory for a {args.mode}')
     if args.mode == 'render':
         return preview_pool.dispatch(args)
     if args.mode == 'files':
@@ -328,6 +356,8 @@ def main(argv=None, *, recheck=None):
             if args.mode == 'check':
                 import campaign
                 return campaign.run(args, pool, distribute)
+            if args.mode == 'match':
+                return match(args, pool)
             return distribute(args, pool)
         finally:
             if transient:

@@ -54,7 +54,7 @@ void transferMark(Fighter &fighter,const Rig &rig,int bone,const Impact &hit,Vec
 }
 
 void emit(Fight &fight,Vec point,Vec velocity,float volume) {
-    float radius=.001f*std::cbrt(volume/sphere);
+    float radius=.001f*math::cbrt(volume/sphere);
     point.y=std::max(radius,point.y);
     fight.drops[fight.nextDrop++%fight.drops.size()]={point,velocity,radius,fight.frame};
     fight.flowing=true;
@@ -113,7 +113,8 @@ void Fight::react(const Impact &hit) {
         Vec carry=unit(hit.travel,-outward);
         for(int count=std::min(18,int(wet*.3f));count>0;count--) {
             Vec fan=unit(Vec{roll()-.5f,roll()-.2f,roll()-.5f},up);
-            Vec direction=unit(carry*(.55f+.5f*roll())+fan*(.75f*roll()),carry);
+            float ahead=.55f+.5f*roll(),aside=.75f*roll();
+            Vec direction=unit(carry*ahead+fan*aside,carry);
             Vec velocity=target.velocity+direction*(hit.impulse*(.04f+.07f*roll()));
             spray[nextSpray++%spray.size()]={pose.at[Head]+direction*(.085f*rig.faceScale()),velocity,.0005f+.0009f*roll(),frame};
         }
@@ -155,7 +156,8 @@ void Fight::react(const Impact &hit) {
         float share=std::min(scatter,1.1f+12.f*sq(random()));
         float spread=random()*2-1;
         float speed=hit.impulse*(.032f+random()*.044f)/(.75f+.06f*share);
-        Vec direction=unit(along*(shear+.29f*(random()-.5f))+across*spread*(.76f-.42f*shear)+outward*(.10f+.63f*random()));
+        float ahead=shear+.29f*(random()-.5f),away=.10f+.63f*random();
+        Vec direction=unit(along*ahead+across*spread*(.76f-.42f*shear)+outward*away);
         emit(*this,hit.point+outward*.003f,target.velocity+direction*speed,share);
         scatter-=share;
     }
