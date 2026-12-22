@@ -4,9 +4,13 @@ Keep one current note per move. Use game speed and alternate angles, both physiq
 
 ## Get-up and ground rolls · December 22, 2026
 
-The get-up and both ground rolls are rebuilt in `engine/Rise.cpp`. There is one get-up for every throw: roll to the side, hands and knees, one foot through, half-kneel with a hand on the knee, stand. There is one shoulder roll, used forward and back: tuck, turn on the back until the head points along the roll, go over one shoulder, finish on the knee and foot. The positions are authored and estimated by eye. Balance and muscle effort are not solved.
+The get-up and both ground rolls are rebuilt in `engine/Rise.cpp`. The positions are authored and estimated by eye. Balance and muscle effort are not solved.
 
-Only the start depends on the landing: which side the body rolls to and how far it turns. Across the six throws, both slots and three gaps, every joint is within 10 mm from tick 24 to tick 36 after the press, measured from where the fighter will stand. For a press just before landing it is within 80 mm. By the end the arms differ by up to 160 mm because the guard follows the opponent.
+There is one get-up for every throw, a sit-up stand-up: curl and sit up the way the body already lies, post the rear hand behind the hip, plant the lead foot, lift the hips on hand and foot, step the rear foot under the body, stand. All six throws land on the back, so nobody turns over on the floor. The turn toward the opponent is spread over the lift and the stand, head and shoulders first, then the hips, pivoting on the feet.
+
+There is one shoulder roll, used forward and back: knees to the chest, turn on the back as the hips rise, go over the shoulders, take the weight on both hands and the feet, stand without stopping in a half-kneel. The forward roll now bends its path around the thrower. Before, it was refused for lack of room after an Osoto-gari, and after a hip throw or foot sweep when pressed at landing. In open space it is no longer refused after any throw. Close to the ring edge it still can be.
+
+The beats, supports and time are the same after every throw. The amount of turn differs, so the poses only match once the fighter is upright.
 
 Press to standing, the same for all six throws, both fighters and both slots, always facing the opponent:
 
@@ -14,21 +18,23 @@ Press to standing, the same for all six throws, both fighters and both slots, al
 | --- | --- | --- | --- | --- | --- | --- |
 | Standing, ticks after landing | 73 | 73 | 73 | 73–74 | 80 | 140 |
 
-A press in the last ten ticks before landing now counts for every throw. Before, that depended on the throw. Throw advantage is unchanged. Saved exchanges move to version 10 to keep the remembered press. Older files still load.
+A press in the last ten ticks before landing counts for every throw. Throw advantage is unchanged. Saved exchanges move to version 10 to keep the remembered press. Older files still load.
 
-`packs/recovery.json` covers all of this for both thrown fighters, both slots and mirrors. The previous motion fails 70 of its 96 trials and this one passes all of them. `make test` checks the timing, the remembered press and the facing. Worst values against the previous motion after a hip throw, foot sweep, Osoto-gari and body drop:
+`packs/recovery.json` covers this for both thrown fighters, both slots and mirrors, names the throw it expects, and limits trunk turn, wrist turn, knee travel and joint range. The first version of this rebuild turned the body over in about six ticks and fails all 96 trials. This one passes all 96. Worst values over presses from landing to lying still, against that first version:
 
-- Past joint range: get-up 71° to 13° (21° after an inside trip), forward roll 147° to 25°, back roll 145° to 13°.
-- Knee travel in one tick: forward roll 867 mm to 215 mm, back roll 597 mm to 159 mm.
-- An Osoto-gari get-up pressed just after landing moves the knee at most 180 mm in one tick.
+| | Get-up | Rolls |
+| --- | --- | --- |
+| Pelvis or chest turn in one tick | 26° to 9.3° | 26° to 12.4° |
+| Joint travel in one tick | 281 mm to 138 mm | 275 mm to 175 mm |
+| Past joint range | 21° to 16° | 139° to 20° |
 
 Remaining:
 
-- After a foot sweep or inside trip the feet point at the opponent, so the body swings about 180° in roughly six ticks before it reaches hands and knees. A forward roll from there also turns on the back for about 0.7 s first.
-- The move from the floor to hands and knees takes about 0.25 s, which is quick for a heavy person. Slowing it would change throw advantage.
-- The hip turn into a roll and the wrists are fast: up to 69° of wrist turn in one tick in the back roll.
-- Getting up out of a broken pin moves the Grappler's rear elbow 372 mm in one tick, from 150–193.
-- The short sidestep roll out of a broken pin is still the older motion in `engine/Fall.cpp`, with separate handling for sasae, inside trip, foot sweep and the turning throws. The shared get-up follows it.
+- An Osoto-gari back roll pressed about 20 ticks after landing turns the hips up to 12.4° in one tick. The body is still settling from the fall. Every other roll stays under 10°.
+- In the get-up the lead ankle rolls 16° past its range for a few ticks as the foot lands on the turn, and the posting arm reaches 15° past its range behind the back.
+- For up to seven ticks after an early press nothing counts as bearing weight, because the body is still bouncing from the landing. The back roll also has one tick between the shoulders leaving the mat and the hands taking the weight.
+- After a foot sweep or inside trip the feet lie against the thrower's leg, so the legs still touch for two or three ticks as they lift.
+- The short sidestep roll out of a broken pin is still the older motion in `engine/Fall.cpp`, and joints there pass their range by up to 93°. The shared get-up follows it. The Grappler's rear elbow now moves 145 mm in one tick there, from 373.
 
 Not run in Unreal, so clothing and skin contact are unchecked.
 

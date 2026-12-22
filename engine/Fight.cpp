@@ -1602,7 +1602,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 for(int bone=0;bone<BoneCount;++bone)
                     if(bone!=Ankle&&bone!=RAnkle&&bone!=Knee&&bone!=RKnee) fighter.interrupted.at[bone]+=motion;
             }
-            if(tie.owner>=0||follow.owner==index||(fighter.doll.active&&fighter.doll.ground>=bracePlant&&fighter.doll.ground<1.2f)) continue;
+            if(tie.owner>=0||follow.owner==index||(fighter.doll.active&&fighter.doll.ground>=bracePlant)) continue;
             if(last.result==Broken&&fighter.interruptedMove==Sasae&&fighter.stun&&fighter.reactionAge<=10) {
                 fighter.face(index?-line:line,.033f);
                 continue;

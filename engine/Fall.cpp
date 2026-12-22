@@ -64,11 +64,15 @@ static bool startRoll(Fighter &down,const Fighter &owner,Vec axis,int lane) {
         Vec offset=flat(owner.pos-down.pos);
         Vec toward=unit(offset,down.forward);
         Vec outside=cross(up,toward)*down.stats().lead;
-        float turn=ramp(2.32f,1.06f,length(offset));
+        float turn=ramp(2.32f,1.06f,length(offset)),apart=std::min(1.05f,length(offset));
+        auto fits=[&] {
+            Vec escape=limit(down.pos+direction*distance,ringRadius)-down.pos;
+            return dot(escape,direction)>=.72f*distance&&length(offset-closest(offset,{},escape))>=apart;
+        };
         direction=lane==Right?unit(toward*(1-.30f*turn)+outside*turn):-toward;
         distance=down.stats().height*(lane==Right?.79f-.30f*turn:.68f);
-        Vec escape=limit(down.pos+direction*distance,ringRadius)-down.pos;
-        if(dot(escape,direction)<.72f*distance||length(offset-closest(offset,{},escape))<std::min(.78f,length(offset))) return false;
+        for(int wider=0;lane==Right&&!fits()&&wider<6;wider++) direction=unit(direction-toward*.25f,outside);
+        if(!fits()) return false;
     }
     doll.riseFrom=0;
     doll.escape=limit(down.pos+direction*distance,ringRadius)-down.pos;
@@ -742,11 +746,12 @@ static void followRise(Fighter &fighter,Vec opponent) {
     fighter.ragdoll.age+=stepTime;
     doll.timer+=stepTime;
     if(!doll.waiting(fighter.input)) advanceGround(doll,doll.ground,doll.rollTime,true);
-    float travel=doll.shoulderRoll()?ramp(0,doll.rollLength()*(doll.forwardRoll()?.85f:.54f),doll.rollTime):ramp(.28f,.57f,doll.ground);
+    bool rolling=doll.shoulderRoll();
+    float travel=rolling?ramp(0,doll.rollLength()*(doll.forwardRoll()?.85f:.42f),doll.rollTime):ramp(.28f,.57f,doll.ground);
     fighter.pos=limit(doll.origin+doll.escape*travel,ringRadius);
     if(doll.ground<bracePlant) {
         float turn=math::atan2(dot(doll.aim,cross(up,doll.heading)),dot(doll.aim,doll.heading));
-        fighter.forward=yaw(turn*ramp(.30f,.57f,doll.ground))*doll.heading;
+        fighter.forward=yaw(turn*(rolling?travel:ramp(.30f,.57f,doll.ground)))*doll.heading;
     }
     fighter.face(opponent,.022f*ramp(1.12f,1.37f,doll.ground));
     for(int foot:{0,1}) {

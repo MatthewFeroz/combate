@@ -742,7 +742,11 @@ Pose leaveBody(const Ragdoll &body,const Rig &rig,int id,const Pose &pose) {
     rotateLimbs(out,rig);
     for(int side:{0,1}) {
         int ankle=Ankle+side*sideStride,wrist=Wrist+side*sideStride;
-        for(int bone:{ankle,wrist}) out.rotation[bone]=blendBasis(pose.rotation[bone],lying.rotation[bone],held);
+        auto carried=[&](const Pose &from) {
+            return align(from.at[ankle]-from.at[ankle-1],out.at[ankle]-out.at[ankle-1])*from.rotation[ankle];
+        };
+        out.rotation[ankle]=blendBasis(carried(pose),carried(lying),1-ramp(0,leaveTime*.6f,body.age));
+        out.rotation[wrist]=blendBasis(pose.rotation[wrist],lying.rotation[wrist],held);
         out.knuckles[side]=out.rotation[wrist]*rig.handAxis(side*sideStride);
         out.forefoot[side]=mix(pose.forefoot[side],lying.forefoot[side],held);
         out.grip[side]=mix(pose.grip[side],lying.grip[side],held);
