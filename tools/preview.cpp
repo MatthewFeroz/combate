@@ -147,8 +147,7 @@ void render(int argc,char** argv) {
                 <<skins[slot].sole[side]*1000<<','<<(side?face.y:face.x)<<','<<face.z<<','<<fight.serial<<'\n';
         }
         for(int slot:{0,1}) {
-            if(!bodies[slot].mesh) bodies[slot].label(models[fight.player[slot].id],skins[slot],sheets[slot]);
-            bodies[slot].pose(skins[slot],sheets[slot]);
+            bodies[slot].pose(models[fight.player[slot].id],skins[slot],sheets[slot]);
         }
         for(auto [parts,worst]:overlap(bodies)) depths<<tick<<','<<zoneNames[parts.first]<<','<<zoneNames[parts.second]<<','
             <<worst.first<<','<<worst.second.x<<','<<worst.second.y<<','<<worst.second.z<<'\n';

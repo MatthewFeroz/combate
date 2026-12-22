@@ -6,8 +6,8 @@ struct Shell {
     const Mesh* mesh=nullptr;
     const Skin* skin=nullptr;
     const surface::Sheet* sheets=nullptr;
-    std::vector<std::vector<bool>> outer;
     std::vector<int> probes;
+    mutable std::vector<std::vector<signed char>> outer;
 
     static bool strikes(const surface::Bounds& box,Vec from,Vec inverse) {
         float near=0,far=1.e6f;
@@ -49,6 +49,24 @@ struct Shell {
         for(Vec ray:{Vec{.31f,.86f,.41f},Vec{-.74f,.12f,.66f},Vec{.43f,-.29f,-.85f},Vec{-.21f,.55f,-.81f},Vec{.92f,.17f,.35f}}) votes+=layers(p,ray)>0;
         return votes>=3;
     }
+    bool encloses(Vec p) const {
+        if(!contains(p)) return false;
+        int votes=0,rays=0;
+        for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++) if(x||y||z) {
+            rays++;
+            votes+=layers(p,unit(Vec{x+.031f,y+.047f,z+.059f}))>0;
+        }
+        return votes*4>=rays*3;
+    }
+    bool outside(int zone,int face) const {
+        auto& known=outer[zone][face];
+        if(known<0) {
+            const auto& t=sheets[zone].tree->faces[face];
+            Vec a=skin->points[t.a],b=skin->points[t.b],c=skin->points[t.c];
+            known=!contains((a+b+c)*(1/3.f)+unit(cross(b-a,c-a))*.002f);
+        }
+        return known;
+    }
     static Vec nearest(Vec p,Vec a,Vec b,Vec c) {
         Vec u=b-a,v=c-a,n=cross(u,v),w=p-a;
         float size=dot(n,n);
@@ -85,33 +103,25 @@ struct Shell {
                     stack[top++]=swap?node.right:node.left;stack[top++]=swap?node.left:node.right;
                     continue;
                 }
-                for(int i=node.start;i<node.start+node.count;i++) if(outer[zone][i]) {
+                for(int i=node.start;i<node.start+node.count;i++) {
                     const auto& t=sheet.tree->faces[i];
                     float gap=length2(nearest(p,skin->points[t.a],skin->points[t.b],skin->points[t.c])-p);
-                    if(gap<best) {best=gap;found=zone;}
+                    if(gap<best&&outside(zone,i)) {best=gap;found=zone;}
                 }
             }
         }
         return {std::sqrt(best)*1000,found};
     }
-    void label(const Mesh& model,const Skin& rest,const surface::Sheet (&at)[ZoneCount]) {
-        mesh=&model;skin=&rest;sheets=at;
-        outer.resize(ZoneCount);
-        std::vector<bool> shown(model.vertices.size());
-        for(int zone=0;zone<ZoneCount;zone++) {
-            const auto& faces=model.groups[zone].faces;
-            outer[zone].resize(faces.size());
-            for(size_t i=0;i<faces.size();i++) {
-                const auto& t=faces[i];
-                Vec normal=unit(cross(rest.points[t.b]-rest.points[t.a],rest.points[t.c]-rest.points[t.a]));
-                if(contains(t.center(rest.points)+normal*.002f)) continue;
-                outer[zone][i]=true;
-                shown[t.a]=shown[t.b]=shown[t.c]=true;
-            }
+    void pose(const Mesh& model,const Skin& now,const surface::Sheet (&at)[ZoneCount]) {
+        mesh=&model;skin=&now;sheets=at;
+        if(probes.empty()) {
+            std::vector<bool> used(model.vertices.size());
+            for(const auto& group:model.groups) for(const auto& t:group.faces) used[t.a]=used[t.b]=used[t.c]=true;
+            for(size_t i=0;i<used.size();i++) if(used[i]) probes.push_back(int(i));
         }
-        for(size_t i=0;i<shown.size();i++) if(shown[i]) probes.push_back(int(i));
+        outer.resize(ZoneCount);
+        for(int zone=0;zone<ZoneCount;zone++) outer[zone].assign(model.groups[zone].faces.size(),-1);
     }
-    void pose(const Skin& now,const surface::Sheet (&at)[ZoneCount]) {skin=&now;sheets=at;}
 };
 
 using Depths=std::map<std::pair<int,int>,std::pair<float,Vec>>;
@@ -126,7 +136,7 @@ inline Depths overlap(const Shell (&bodies)[2]) {
                 const auto& box=other.sheets[zone].boxes[0];
                 near=p.x>=box.lo.x&&p.x<=box.hi.x&&p.y>=box.lo.y&&p.y<=box.hi.y&&p.z>=box.lo.z&&p.z<=box.hi.z;
             }
-            if(!near||!other.contains(p)) continue;
+            if(!near||!other.encloses(p)) continue;
             auto [deep,zone]=other.depth(p);
             int own=mine.mesh->vertices[i].zone;
             auto& worst=out[slot?std::pair{zone,own}:std::pair{own,zone}];
