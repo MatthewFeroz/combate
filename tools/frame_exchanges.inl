@@ -88,9 +88,9 @@ Run simulate(const Card &card,const std::string &group,int first,float gap,Respo
     while(t.tick<500) {
         Keys a=0,b=defense.hold;
         if(ground||clinch) {
-            if(!t.tick) a=command(ground?FootSweep:Clinch);
-            if(clinch&&fight.tie.move==Clinch&&!choiceSent) {
-                a=card.input.front();
+            if(!t.tick) a=command(Clinch);
+            if(fight.tie.move==Clinch&&!choiceSent&&defense.choice!=Response::Break&&card.slug!="grab-break") {
+                a=ground?moves[FootSweep].afterClinch:card.input.front();
                 choiceSent=true;
             }
         } else if(t.tick%2==0&&t.tick/2<int(card.input.size())) a=card.input[t.tick/2];
@@ -107,6 +107,7 @@ Run simulate(const Card &card,const std::string &group,int first,float gap,Respo
             b=defense.choice==Response::Escape?Throw:Keys(Throw|Near);
             escaped=true;
         }
+        if(defense.choice!=Response::Roll) b|=rise(fight.player[1]);
         const auto seen=t.events.size();
         t.step(fight,a,b);
         if(fight.winner>=0) {

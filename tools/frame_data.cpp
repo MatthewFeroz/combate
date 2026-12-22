@@ -55,7 +55,7 @@ constexpr const char *levels[]={"High","Mid","Low","Grab"};
 constexpr const char *tokens[]={"Back","Forward","Far","Near","Guard","Crouch","Jab","Cross","Low","Kick","Throw"};
 constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X","Y","A","B","LB"};
 constexpr Keys buttons[]={Low,Throw,Jab,Cross,Kick};
-constexpr Keys finishes[]={Right,Left,Far,Near,Low,Jab};
+constexpr Keys finishes[]={Jab,Cross,Low,Kick,Right,Left,Far,Near};
 static_assert(std::size(fighterNames)==std::size(athletes));
 static_assert(std::size(tokens)==std::size(keyboardNames[Single])&&std::size(tokens)==std::size(gamepad));
 static_assert([] {
@@ -78,7 +78,7 @@ std::string span(int low,int high) {return low==high?"":text("%s to %s",signedFr
 int centimeters(float meters) {return int(std::lround(meters*100));}
 
 Keys command(Move move) {
-    return Keys(moves[move].keys|moves[move].afterClinch);
+    return moves[move].keys;
 }
 bool punches(Route goal,Route from,std::vector<Keys> &sequence) {
     if(size_t(from)>=std::size(boxing)||sequence.size()>std::size(boxing)) return false;
@@ -141,6 +141,9 @@ struct Bout {
 bool ready(const Fighter &fighter) {
     return fighter.move==Idle&&!fighter.stun&&!fighter.guardStun&&
         (!fighter.doll.active||(fighter.vitality>0&&fighter.doll.ground>=riseTime));
+}
+Keys rise(const Fighter &down) {
+    return down.doll.active&&down.doll.ground>=0&&!down.doll.rising?Left:0;
 }
 bool landed(Result result) {return result==Hit||result==Counter||result==Knockout;}
 bool guarded(Result result) {return result==Blocked||result==Crushed;}
@@ -379,7 +382,7 @@ Grapple grapple(int id,float gap,Hold hold) {
     while(bout.tick<hold.limit) {
         Keys first=bout.tick==0?hold.entry:0;
         if(hold.choice&&result.grip&&!chosen&&bout.tick>=result.grip+hold.wait) {first=hold.choice;chosen=true;}
-        size_t seen=bout.step(first,Keys(hold.defend|(bout.tick+1==hold.tap?Throw:0)));
+        size_t seen=bout.step(first,Keys(hold.defend|rise(target)|(bout.tick+1==hold.tap?Throw:0)));
         for(size_t index=seen;index<bout.reports.size();index++) {
             const Impact &impact=bout.reports[index].impact;
             if(impact.result==Broken&&!result.broken) result.broken=bout.tick;
@@ -484,8 +487,14 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
         if(study.followUp(button)!=bool(chosen.start))
             problem(text("%s clinch input %u differs between Move Study and play",fighterNames[id],unsigned(button)));
         if(!chosen.start) continue;
-        covered[chosen.finish]=true;
         std::string name=chosen.strike?text("Clinch %s",lower(moves[chosen.finish].name).c_str()):moves[chosen.finish].name;
+        Card *same=nullptr;
+        for(Card &other:group.cards) if(other.name==name) same=&other;
+        if(same) {
+            for(size_t bit=0;bit<std::size(tokens);bit++) if(button==(1<<bit)) same->notes.push_back(text("%s also works.",tokens[bit]));
+            continue;
+        }
+        covered[chosen.finish]=true;
         Card card{slugOf(name),name,"In the clinch",{button}};
         std::string sample=text("%.2f m",gap);
         if(chosen.strike) {
@@ -497,7 +506,7 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
             Hold late{.entry=entry,.choice=button,.wait=settled};
             Grapple delayed=grapple(id,gap,late);
             Window window=breakWindow(id,gap,late,delayed.start);
-            card.timings.push_back({"Break",text("%d F",window.before+window.after),"grab","Tap Throw from F1"});
+            if(window.before+window.after) card.timings.push_back({"Break",text("%d F",window.before+window.after),"grab","Tap Throw from F1"});
             film(id,card.slug,[&] {return grapple(id,gap,{.entry=entry,.choice=button});});
             throwRows(card,chosen,chosen.start-1);
             card.details.push_back({"Level",levels[moves[chosen.finish].height],"",""});
@@ -509,12 +518,13 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
 }
 void groundCards(int id,Group &group) {
     int rival=0;
-    Keys entry=command(FootSweep);
+    Keys entry=command(FootSweep),choice=moves[FootSweep].afterClinch;
     float gap=lab.studyGap(FootSweep);
     std::string setup=lower(moves[FootSweep].name);
     std::string taken=text("after the opponent's %s lands",setup.c_str()),given=text("after your %s lands",setup.c_str());
 
-    Grapple suffered=grapple(rival,gap,{.entry=entry});
+    Grapple suffered=grapple(rival,gap,{.entry=entry,.choice=choice});
+    auto sweep=[&](int tick) {return tick==0?entry:tick==suffered.grip?choice:Keys(0);};
     if(suffered.grip) {
         Window window=breakWindow(rival,gap,{.entry=entry},suffered.grip);
         Card card{"grab-break","Grab break","Opponent grabs you",{Throw}};
@@ -534,7 +544,7 @@ void groundCards(int id,Group &group) {
         int full=0;
         while(braced.tick<suffered.landing) {
             const Doll &fall=braced.fight.player[1].doll;
-            braced.step(braced.tick==0?entry:0,fall.active&&fall.ground<0?Guard:0);
+            braced.step(sweep(braced.tick),fall.active&&fall.ground<0?Guard:0);
             if(!full&&fall.brace>=.9999f) full=braced.tick-suffered.release;
         }
         filming=nullptr;
@@ -554,7 +564,7 @@ void groundCards(int id,Group &group) {
         shoot(id,"stand-up");
         Bout plain(rival,gap);
         while(plain.tick<suffered.acts[1]) {
-            plain.step(plain.tick==0?entry:0,plain.tick>=landing?Guard:0);
+            plain.step(sweep(plain.tick),plain.tick>=landing?Keys(Guard|rise(plain.fight.player[1])):Keys(0));
             if(plain.tick<landing) continue;
             if(plain.fight.player[1].doll.canRoll()) window++;
             if(!guardUp&&plain.fight.player[1].guarding) guardUp=plain.tick;
@@ -567,7 +577,7 @@ void groundCards(int id,Group &group) {
             const Fighter &down=rolled.fight.player[1];
             float balance=down.balance;
             if(first) origin=down.pos;
-            rolled.step(rolled.tick==0?entry:0,first||second?Right:0);
+            rolled.step(sweep(rolled.tick),first||second?Right:0);
             if(second) cost=balance-down.balance;
             if(rolled.tick>landing&&ready(down)) {
                 stands=rolled.tick+1;
@@ -594,7 +604,7 @@ void groundCards(int id,Group &group) {
     for(int side:{0,1}) {
         if(!side&&id) continue;
         int owner=0;
-        Grapple thrown=grapple(owner,gap,{.entry=entry});
+        Grapple thrown=grapple(owner,gap,{.entry=entry,.choice=choice});
         if(!thrown.landing||!thrown.acts[1]) {
             problem(text("no pin setup after %s's sweep",fighterNames[owner]));
             continue;
@@ -603,7 +613,7 @@ void groundCards(int id,Group &group) {
         float cost[2]={0,0};
         Bout watch(owner,gap);
         while(watch.tick<thrown.acts[1]) {
-            watch.step(watch.tick==0?entry:0,0);
+            watch.step(sweep(watch.tick),rise(watch.fight.player[1]));
             if(watch.tick<thrown.landing||!watch.fight.canPin(0)) continue;
             if(!opens) opens=watch.tick+1;
             window++;
@@ -615,14 +625,14 @@ void groundCards(int id,Group &group) {
         if(!side) {
             shoot(id,"pin");
             Bout held(owner,gap);
-            while(held.tick<opens) held.step(held.tick==0?entry:held.tick+1==opens?Throw:0,0);
+            while(held.tick<opens) held.step(held.tick+1==opens?Keys(Throw):sweep(held.tick),0);
             filming=nullptr;
         } else shoot(id,"pin-escape");
         Bout bout(owner,gap);
         while(bout.tick<opens+1) {
             bool pin=bout.tick+1==opens,escape=bout.tick==opens;
             float balance[2]={bout.fight.player[0].balance,bout.fight.player[1].balance};
-            size_t seen=bout.step(bout.tick==0?entry:pin?Throw:0,escape?Throw:0);
+            size_t seen=bout.step(pin?Keys(Throw):sweep(bout.tick),escape?Throw:0);
             if(pin&&bout.fight.pin.owner==0) {pinned=bout.tick;cost[0]=balance[0]-bout.fight.player[0].balance;}
             if(escape&&pinned) for(size_t index=seen;index<bout.reports.size();index++) if(bout.reports[index].impact.result==Broken) {
                 escaped=bout.tick;
