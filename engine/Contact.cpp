@@ -618,7 +618,7 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
         auto test=[&](const SurfaceSweep &receiver,int guard) {
             Contact next=earliest(source,receiver,axis);
             if(next.fraction>=hit.fraction) return;
-            if(shoe&&fighter.move==Chop&&covered) next.point=nearestSurface(source,receiver,next.fraction,axis);
+            if(shoe&&covered&&(fighter.move==Chop||zone>=6)) next.point=nearestSurface(source,receiver,next.fraction,axis);
             hit={next.point,next.fraction,shoe,part,guard};
         };
         if(guardHand) {
