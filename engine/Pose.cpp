@@ -496,8 +496,31 @@ void Fight::guideClinchHand(int index,float age) {
     int wrist=Wrist+lead,hand=lead?1:0;
     Basis rest=jointFrame(rig.handAxis(lead),rig.palm[hand]);
     Basis grip=jointFrame(pose.at[wrist]-pose.at[wrist-1],-outward-fighter.forward*.36f);
-    pose.rotation[wrist]=blendBasis(pose.rotation[wrist],grip*rest.inverse(),hold);
+    Basis goal=grip*rest.inverse();
+    if(age<9) {
+        const auto &loaded=fighter.interrupted.rotation;
+        Basis carried=pose.rotation[wrist-1]*loaded[wrist-1].inverse()*loaded[wrist];
+        Basis delta=goal*carried.inverse();
+        float angle=std::acos(std::clamp(.5f*(delta.x.x+delta.y.y+delta.z.z-1),-1.f,1.f));
+        float duration=std::max(4.f,1.5f*angle/.54f);
+        goal=partialRotation(delta,ramp(0,duration,age))*carried;
+        hold=1-ramp(.69f,.92f,separation());
+    }
+    pose.rotation[wrist]=blendBasis(pose.rotation[wrist],goal,hold);
     pose.knuckles[hand]=pose.rotation[wrist]*rig.handAxis(lead);
+    auto jacket=gripClothing(other,other.pose);
+    Vec socket=pose.at[wrist-2];
+    for(int pass=0;pass<3;pass++) {
+        auto contact=fingerContact(handShape(rig,pose,hand),jacket,-fighter.forward);
+        if(contact.gap>=-.002f) break;
+        Vec step=contact.normal*std::min(.019f,-contact.gap-.002f);
+        Vec next=softenReach(socket,pose.at[wrist]+step,span,.007f);
+        Vec hinge=pose.at[wrist-1]-socket;
+        Basis relative=pose.rotation[wrist-1].inverse()*pose.rotation[wrist];
+        placeWrist(pose,rig,lead,next,hinge);
+        pose.rotation[wrist]=pose.rotation[wrist-1]*relative;
+        pose.knuckles[hand]=pose.rotation[wrist]*rig.handAxis(lead);
+    }
 }
 static Vec kneeClearance(const Fighter &source,const Rig &rig,const Pose &pose,int hand) {
     int knee=Knee+sideStride-source.leadSide();
