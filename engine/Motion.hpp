@@ -42,14 +42,14 @@ struct SasaeStep {
 Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &motion,const Rig &rig,Vec hip,Vec planted,Vec &pole);
 Basis shoeAxis(Vec shin,Vec pole,Vec forward);
 inline Basis kickDeflection(const Fighter &fighter,float elapsed) {
-    Vec shift=fighter.rebound*(elapsed*std::exp(-14*elapsed));
+    Vec shift=fighter.rebound*(elapsed*math::exp(-14*elapsed));
     return align(fighter.contactKnee,fighter.contactKnee+shift);
 }
 inline Vec softenReach(Vec origin,Vec target,float span,float blend) {
     Vec path=target-origin;
     float start=span-.001f-blend;
     if(length2(path)<=sq(start)) return target;
-    return origin+unit(path)*(span-.001f-blend*std::exp((start-length(path))/blend));
+    return origin+unit(path)*(span-.001f-blend*math::exp((start-length(path))/blend));
 }
 inline Vec freeAnkle(Vec hip,Vec ankle,const Rig &rig,int side) {
     float span=rig.span(Hip+side,Knee+side)+rig.span(Knee+side,Ankle+side);
@@ -57,15 +57,15 @@ inline Vec freeAnkle(Vec hip,Vec ankle,const Rig &rig,int side) {
     return mix(ankle,softenReach(hip,ankle,span-.028f,.040f),airborne);
 }
 inline Vec elbowRoom(Vec shoulder,Vec target,float upper,float lower,Vec direction) {
-    float span=std::sqrt(sq(upper)+sq(lower)+2*upper*lower*std::cos(143.f*pi/180));
+    float span=std::sqrt(sq(upper)+sq(lower)+2*upper*lower*math::cos(143.f*pi/180));
     Vec reach=target-shoulder;
     if(length2(reach)>sq(span+.026f)) return target;
     float spare=length(reach)-span;
-    return target+unit(reach,direction)*(.026f*std::exp((spare-.026f)/.026f)-spare);
+    return target+unit(reach,direction)*(.026f*math::exp((spare-.026f)/.026f)-spare);
 }
 inline Vec ballPivot(int id) {return id?Vec{0,-.081151f,.148546f}:Vec{0,-.073209f,.137777f};}
 inline float forefootCompression(int id,float flex) {
-    return id?.00465f*std::sin(1.48f*flex):.00862f*(1-sq(1-flex/1.10f));
+    return id?.00465f*math::sin(1.48f*flex):.00862f*(1-sq(1-flex/1.10f));
 }
 inline Vec bendToes(Vec point,Vec pivot,Basis bend) {
     return mix(point,pivot+bend*(point-pivot),ramp(-.027f,.020f,point.z-pivot.z));

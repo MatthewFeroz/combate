@@ -84,7 +84,7 @@ float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose) {
 static float axialAngle(Basis from,Basis to,Vec axis) {
     Vec reference=unit(cross(axis,std::abs(axis.y)<.8f?up:front));
     Vec turned=to*(from.inverse()*reference);
-    return std::atan2(dot(axis,cross(reference,turned)),dot(reference,turned));
+    return math::atan2(dot(axis,cross(reference,turned)),dot(reference,turned));
 }
 
 Palette deform(const Rig &rig,const Pose &pose) {
