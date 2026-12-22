@@ -31,7 +31,7 @@ GAPS = ('rear_leg_gap_mm', 'rear_to_lead_mm')
 PEAKS = ('elbow_mm', 'wrist_mm', 'flex_deg', 'knee_mm', 'ankle_mm',
          'rear_elbow_mm', 'rear_wrist_mm', 'rear_flex_deg', 'lead_knee_mm', 'lead_ankle_mm',
          'elbow_turn_deg', 'wrist_turn_deg', 'defender_roll_tick', 'knee_turn_deg', 'ankle_turn_deg',
-         'recovery_over_deg') + GAPS
+         'recovery_over_deg', 'trunk_turn_deg') + GAPS
 
 
 def digest(value):
