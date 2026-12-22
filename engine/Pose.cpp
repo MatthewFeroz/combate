@@ -2096,7 +2096,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             Vec upper=prior[elbow]-prior[shoulder],lower=prior[wrist]-prior[elbow];
             Vec nextUpper=joint[elbow]-joint[shoulder],nextLower=joint[wrist]-joint[elbow];
             float distanceToGuard=std::max(length(nextUpper-upper),length(nextUpper+nextLower-upper-lower));
-            float step=stepTime*9.5f*scale;
+            float step=stepTime*5.2f*scale;
             if(distanceToGuard>step) {
                 float t=step/distanceToGuard;
                 joint[elbow]=joint[shoulder]+unit(mix(upper,nextUpper,t))*rig.span(shoulder,elbow);
