@@ -784,7 +784,7 @@ static bool upperArmTie(const Fight &fight,int index,int side) {
     const Fighter &owner=fight.player[index];
     return fight.tie.move==Clinch&&fight.tie.owner==index&&outsideTie(owner,fight.player[1-index],side);
 }
-static void clearArm(Pose &pose,const Pose &prior,const Fighter &fighter,const Rig &rig,int side,const keyed::Solids &solids,float weight,bool steady) {
+static void clearArm(Pose &pose,const Pose &prior,const Fighter &fighter,const Rig &rig,int side,const keyed::Solids &solids,float weight,bool steady,float hold) {
     int hand=side/sideStride,shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     auto limb=keyed::fittedArm(pose,fighter.id,hand);
     float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist);
@@ -797,6 +797,19 @@ static void clearArm(Pose &pose,const Pose &prior,const Fighter &fighter,const R
         anatomy::humanArm(limb,prior,rig,side,0,-1);
         bend=limb.at[elbow];goal=limb.at[wrist];
     };
+    if(hold>0) {
+        Vec grip=align(fore,goal-bend)*palm,toward;
+        float nearest=.07f;
+        for(const auto &solid:solids) {
+            auto at=closestFractions(goal,goal+grip,solid.from,solid.to);
+            Vec path=mix(solid.from,solid.to,at[1])-goal-grip*at[0];
+            float gap=length(path)-solid.radius-limb[2].radius+.008f;
+            if(gap<nearest) {nearest=gap;toward=gap>0?unit(path)*gap:Vec{};}
+        }
+        goal+=toward*hold;
+        bend=jointIK(socket,goal,bend-socket,upper,lower);
+        human();
+    }
     if(steady) {
         Vec carry=socket-prior.at[shoulder];
         goal=mix(goal,prior.at[wrist]+carry,.4f);
@@ -817,9 +830,9 @@ static void clearArm(Pose &pose,const Pose &prior,const Fighter &fighter,const R
         auto widen=[](Vec &sum,Vec push) {if(length2(push)>length2(sum)) sum=push;};
         press(mix(socket,bend,.4f),bend,limb[0].radius-.004f,[&](Vec push,float) {widen(swivel,push);});
         press(bend,goal,limb[1].radius-.004f,[&](Vec push,float along) {widen(swivel,push*(1-along));widen(shift,push*along);});
-        press(goal,goal+grip,limb[2].radius+.004f,[&](Vec push,float) {widen(shift,push);});
+        press(goal,goal+grip,limb[2].radius-.008f,[&](Vec push,float) {widen(shift,push);});
         for(int part=0;part<20;part++) if(part%4)
-            press(goal+turn*(fingers[part].from-start),goal+turn*(fingers[part].to-start),fingers[part].radius+.008f,[&](Vec push,float) {widen(shift,push);});
+            press(goal+turn*(fingers[part].from-start),goal+turn*(fingers[part].to-start),fingers[part].radius-.004f,[&](Vec push,float) {widen(shift,push);});
         if(length2(swivel)+length2(shift)<1.e-7f) break;
         goal+=shift;
         Vec pole=bend+swivel*1.5f-mix(socket,goal,.5f);
@@ -842,7 +855,7 @@ static void clearArms(Fight &fight,int index,const Pose &prior,float age,bool ar
     add(keyed::fittedRibs(other.pose,other.id));
     add(keyed::fittedLegs(other.pose,other.id));
     if(arms) for(int hand:{0,1}) add(keyed::fittedArm(other.pose,other.id,hand));
-    for(int side:{0,sideStride}) clearArm(fighter.pose,prior,fighter,fight.rigs[fighter.id],side,solids,ramp(0,2,age),index==fight.tie.owner);
+    for(int side:{0,sideStride}) clearArm(fighter.pose,prior,fighter,fight.rigs[fighter.id],side,solids,ramp(0,2,age),index==fight.tie.owner,arms&&index==fight.tie.owner?ramp(0,12,age)*(1-ramp(16,24,age)):0);
 }
 
 void Fight::fitGrip(int index,const Pose &prior,float time) {
