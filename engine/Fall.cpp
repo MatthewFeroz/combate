@@ -615,7 +615,6 @@ void Fight::fall(int index,Vec impulse,Move thrownBy) {
     fighter.move=Idle;fighter.punches={};fighter.fromClinch=false;fighter.stun=0;fighter.guardStun=0;fighter.velocity={};
     fighter.guarding=false;fighter.buffer=0;fighter.reactionAge=100;
     goLimp(index);
-    if(thrownBy==ShoulderThrow) driveBody(fighter.ragdoll,rigs[fighter.id],fighter.id,impulse);
 }
 static int struckBone(Site site) {
     constexpr int trunk[]={Head,Head,Neck,Chest,Chest,Root};
@@ -655,6 +654,11 @@ void Fight::fallBody(int index,int slice) {
     forces.target=&doll.start;
     forces.other=&other.pose;
     forces.otherId=other.id;
+    Vec sleeve;
+    if(follow.owner==1-index&&holdsSleeve(follow.move,other.reactionAge)) {
+        sleeve=sleeveHold(other);
+        forces.sleeve=&sleeve;
+    }
     float drop=std::max({0.f,-body.part[Root].speed.y,-body.part[Chest].speed.y});
     RagdollLandings landed;
     stepBody(body,rigs[fighter.id],fighter.id,forces,landed);

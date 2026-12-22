@@ -19,6 +19,7 @@ using anatomy::turnAbout;
 constexpr int substeps=8;
 constexpr float interval=stepTime/substeps;
 constexpr float recovery=.4f,stopRate=2.f,sinkRate=.2f,limitJump=.05f;
+constexpr float sleeveStiffness=1800,sleeveDamping=90,sleeveSlack=.04f,sleeveGrip=220;
 constexpr int parents[BoneCount]={-1,Root,Waist,Chest,Neck,Chest,Shoulder,Elbow,Root,Hip,Knee,Chest,RShoulder,RElbow,Root,RHip,RKnee};
 constexpr float shares[BoneCount]={.1117f,.1633f,.1596f,.0140f,.0554f,.0271f,.0162f,.0061f,.1416f,.0433f,.0137f,.0271f,.0162f,.0061f,.1416f,.0433f,.0137f};
 constexpr float strength[Ankle+1]={0,340,300,45,35,70,45,10,300,240,130};
@@ -516,6 +517,13 @@ struct Solver {
     }
     void step(const RagdollForces &forces,const Basis (&rest)[BoneCount],const std::vector<Shell> &standing,RagdollLandings &landed) {
         contacts.clear();stops.clear();
+        if(forces.sleeve) {
+            Vec cuff=body.part[RWrist].at-frame[RWrist]*model.center[RWrist],arm=cuff-body.part[RElbow].at;
+            Vec reach=*forces.sleeve-cuff;
+            Vec line=unit(reach);
+            float pull=sleeveStiffness*std::max(0.f,length(reach)-sleeveSlack)-sleeveDamping*dot(velocity(RElbow,arm),line);
+            kick(RElbow,arm,line*(std::clamp(pull,0.f,sleeveGrip)*ramp(0,sleeveSlack,length(reach)-sleeveSlack)*interval));
+        }
         for(float &slack:body.slack) slack=std::max(0.f,slack-stopRate*interval);
         body.sink=std::max(0.f,body.sink-sinkRate*interval);
         for(int bone=0;bone<BoneCount;bone++) {
@@ -592,7 +600,7 @@ struct Solver {
         }
     }
 };
-std::vector<Shell> standingShells(const Pose &pose,int id) {
+std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping) {
     float scale=athletes[id].height/1.8f;
     std::vector<Shell> shells;
     auto add=[&](Vec from,Vec to,float radius) {shells.push_back({from,to,radius*scale});};
@@ -603,6 +611,7 @@ std::vector<Shell> standingShells(const Pose &pose,int id) {
         add(at[Hip+side],at[Knee+side],.074f);
         add(at[Knee+side],at[Ankle+side],.054f);
         add(at[Ankle+side]-up*.03f,at[Ankle+side]+pose.rotation[Ankle+side]*Vec{0,-.05f,.13f},.04f);
+        if(gripping) continue;
         add(at[Shoulder+side],at[Elbow+side],.046f);
         add(at[Elbow+side],at[Wrist+side],.040f);
         add(at[Wrist+side],pose.fist(side),.040f);
@@ -659,10 +668,6 @@ void strikeBody(Ragdoll &body,int id,int bone,Vec point,Vec impulse) {
     body.quiet=0;
     part.spin+=limit(cross(limit(point-part.at,.12f),impulse)/(mass*sq(.10f)),14.f);
 }
-void driveBody(Ragdoll &body,const Rig &rig,int id,Vec velocity) {
-    Vec change=velocity-bodyMomentum(body,rig,id).velocity;
-    for(auto &part:body.part) part.speed+=change;
-}
 void shiftBody(Ragdoll &body,Vec offset) {
     for(auto &part:body.part) part.at+=offset;
 }
@@ -681,7 +686,7 @@ void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,Ra
         }
     }
     std::vector<Shell> standing;
-    if(forces.other) standing=standingShells(*forces.other,forces.otherId);
+    if(forces.other) standing=standingShells(*forces.other,forces.otherId,forces.sleeve);
     for(int step=0;step<substeps;step++) {
         for(int side:{0,1}) body.socket[side]=mix(body.socket[side],model.anchor[Shoulder+side*sideStride],interval/.12f);
         solver.step(forces,rest,standing,landed);

@@ -356,10 +356,10 @@ struct Tie {
         if(move==Trip) return std::clamp(age*2-escapeFrames,0,escapeFrames);
         return 0;
     }
-    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?37:move==Sasae?sasaeFrames:move==BodyDrop?43:move==HipThrow?60:holdFrames;}
+    int finish() const {return move==ShoulderThrow?28:followFrames;}
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?40:move==Sasae?sasaeFrames:move==BodyDrop?43:move==HipThrow?60:holdFrames;}
     float motionAge(float time) const {
-        if(move==ShoulderThrow) return time*holdFrames/duration();
-        if(time<=escapeFrames||move==Clinch||move==Sasae||move==BodyDrop||move==HipThrow||duration()==holdFrames) return time;
+        if(time<=escapeFrames||move==Clinch||move==Sasae||move==ShoulderThrow||move==BodyDrop||move==HipThrow||duration()==holdFrames) return time;
         return escapeFrames+(time-escapeFrames)*(holdFrames-escapeFrames)/(duration()-escapeFrames);
     }
 };
@@ -412,7 +412,6 @@ struct Fight {
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }
     Pose animate(int index,float fraction,float priorCover=1) const;
-    void shoulderGrip(const Pose (&previous)[2],float age);
     void holdArms(int index,const Pose &prior,const Pose &opponent);
     bool plum() const;
     bool plumStrike(int index) const;

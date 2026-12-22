@@ -12,11 +12,25 @@ Measured in the open drill on both rivals, both slots: lands on the back 1.03 s 
 
 Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
 
-## Osoto-gari reaping knee · December 22, 2026
+## Osoto-gari · December 22, 2026
 
-The reaping knee was steered straight down while the foot passed under the hip, so its plane was undefined: the knee drifted 17 cm sideways, then snapped back. It now stays perpendicular to the leg about the hip's side-to-side axis from the start of the reap. Peak knee turn fell from 42.0 to 33.6 degrees per tick (limit 42), hip raise no longer runs 9.8 degrees over and the ankle roll overrun fell from 30 to 18. Landing tick, damage and leg clearance (177 mm at 0.72 m) are unchanged across both rivals and slots at 0.65–0.90 m.
+Osoto-gari is now a keyed throw in `engine/Throw.cpp`, like the body drop and hip throw. Its old steering code in `engine/Pose.cpp` and the shoulder pivot in `engine/Motion.cpp` are deleted. The beats and their timing come from a [Kodokan and IJF Academy demonstration](https://www.youtube.com/watch?v=c-A_nP7mKAc), mirrored for a right-handed grip: step beside the foot, chest to chest, leg through, calf to calf, reap, land on the back, hold on one leg, stand. Poses were estimated by eye from the side view at 18.4–20.8 s, the slow motion at 24–33.6 s and 89–104 s, and the views from behind at 37.2–40.4 s and 50.0–53 s.
 
-Remaining: the sleeve arm still turns up to 77 degrees past its range, as before. Checked in CPU previews, not on the fitted Unreal surface.
+The fall is the simulated body from release, 41 ticks into the throw. The thrower keeps the sleeve through the landing with a pull of at most 220 N and lets go before standing. The reaping calf pushes the caught leg.
+
+Measured in the open drill on both rivals, both slots, at 0.65–0.90 m. Ranges are Striker/Grappler rival:
+
+- Lands 70 ticks after the grip locks, from 61/60. Damage 47.8/50.9, from 44.0/56.2. The thrower's advantage is 38 ticks, from 66/65, because the finish is held.
+- Supporting foot slides 0 mm, from 352/308. Calves meet at 106/96 mm between centres, about touching; before, the legs never came closer than 177 mm.
+- Both of the thrown fighter's feet stay on the mat until the calves meet. In the footage the free foot leaves first and the reaped foot last, and that is the order here.
+- The thrower's joints stay within 2 degrees of their ranges. The sleeve arm ran up to 77 over.
+- After landing, the head stays at least 376 mm from the supporting shin and 845 mm from the reaping foot.
+
+The two pack cases that reach this throw, `osoto-72` and `knee-sweep-80`, used to require the legs to stay 175 mm apart, which forbids a reap. When an Osoto-gari lands they now require the closest approach to be 95–130 mm (`reap_gap_mm`). The old throw fails that at 177 and 330 mm. It checks the closest approach over the whole exchange, so it does not prove the contact came at the reap.
+
+Remaining: the entry is authored, not solved; the thrown sleeve arm runs 16 degrees past its range behind the back for 3 ticks (12 for 6 ticks on the Grappler); against the Grappler the thrower's supporting leg brushes the caught leg by up to 16 mm; the held forearm comes within 20 mm of the supporting shin after the landing; the freed arm stays up for a moment as the fallen fighter rolls.
+
+On the fitted Unreal surface, against both rivals, clothing and skin of the two fighters cross on 95/98 ticks, from 62/69. Most of it is chest to chest and thigh to thigh, which never met before; the held forearm also crosses the supporting trouser leg for about 20 ticks after the landing. The check reports the length of the crossing, not its depth. Twelve ticks seen from both sides against the Striker show no body part passing through. Feet go at most 2.2 mm into the mat, from 0.5.
 
 ## Falls as a simulated body · December 21, 2026
 
@@ -30,7 +44,7 @@ Every fall, knockout and takedown landing now runs on a jointed rigid body in `e
 - **Drills.** 408 suite trials pass and replay exactly. Of 396 pack cases the same 66 fail as before. Downed heavy kicks hit in 72 of 72 trials, from 64. Downed low kicks hit in 71 of 72, from 72; the miss passes over a leg that is still falling aside after an inside trip.
 - The simulation costs 0.13 ms per tick while a body is falling, 0.15 ms at worst over one knockout.
 
-**Estimates, not validated against people:** muscle and passive joint stiffness, damping, mat friction, clothing thickness, the 10° resting elbow, the resistance of the calf against the thigh past 115°, the thrower's downward drive on an Osoto-gari at release, and the landing damage factors, which were set to keep takedown damage near its earlier values.
+**Estimates, not validated against people:** muscle and passive joint stiffness, damping, mat friction, clothing thickness, the 10° resting elbow, the resistance of the calf against the thigh past 115°, the strength of the thrower's hold on the sleeve in an Osoto-gari, and the landing damage factors, which were set to keep takedown damage near its earlier values.
 
 Still wrong or open:
 

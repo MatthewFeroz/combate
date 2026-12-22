@@ -10,7 +10,7 @@ flowchart TD
     Clinch -->|"Defender taps Grab in the first 18F, or holds the throw's direction"| Break["Grip Break -> back to Neutral"]
     Clinch -->|"Low (J / A)"| Knee["Clinch Knee (11F). Guard stops it"]
     Clinch -->|"Jab (U / X, Striker)"| Hook["Clinch Hook (12F). Ducking slips it"]
-    Clinch -->|"Forward (Grappler)"| Osoto["Osoto-gari -> 46-53 dmg"]
+    Clinch -->|"Forward (Grappler)"| Osoto["Osoto-gari -> 48-51 dmg"]
     Clinch -->|"Back (Grappler)"| Sasae["Sasae-tsurikomi-ashi -> 32-36 dmg"]
     Clinch -->|"Down (Grappler)"| Sweep["Foot Sweep -> 23-26 dmg"]
     Clinch -->|"Up (Grappler)"| Trip["Inside Trip -> 22-24 dmg"]
@@ -42,7 +42,7 @@ flowchart TD
 | **Foot sweep** *(Grappler)* | `Grip -> Down` | lands 46–47F after the grip | **23–26** | Fast ground entry (Stomp / Ground Kick / Pin) |
 | **Inside trip** *(Grappler)* | `Grip -> Up` | lands 53–54F after the grip | **22–24** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** *(Grappler)* | `Grip -> Back` | lands 58–59F after the grip | **32–36** | Throws past your hip into immediate ground follow-up |
-| **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Cross` | lands 60–62F after the grip | **46–53** | Major outer leg reap slam; opens Stomp or Pin |
+| **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Kick` | lands 70F after the grip | **48–51** | Major outer reap onto the back; opens Stomp or Pin |
 | **Clinch knee** | `Grip -> Low` | 11F | **31–38** Grappler, **60–63** Striker | Standing guard stops it |
 | **Clinch hook** *(Striker)* | `Grip -> Jab` | 12F | **17–19** | Ducking slips it |
 | **Grounded Stomp** | `Kick` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |

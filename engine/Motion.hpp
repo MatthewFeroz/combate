@@ -26,16 +26,6 @@ struct StrikeMotion {
     float pelvis=0, counterArm=0, counterHand=0, outside=0, elapsed=0;
 };
 StrikeMotion strikeMotion(const Fighter &fighter,float age);
-struct ShoulderPivot {
-    float age;
-    float enter() const {return ramp(0,11,age);}
-    float swivel() const {return ramp(13,21,age);}
-    float lift() const {return ramp(10,18,age);}
-    static constexpr float cast=-3.08f,turn=-2.99f,stepIn=-2.75f;
-    Vec center(const Tie &tie,Vec side) const {
-        return tie.anchor+side*.15f-tie.direction*.2f;
-    }
-};
 struct SasaeStep {
     float age;
     float plant() const {return ramp(0,10,age);}
@@ -88,6 +78,8 @@ void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side,float lo
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
 void placeClinch(Fight &fight,float age);
 bool keyedThrow(Move move);
+constexpr bool holdsSleeve(Move move,float age) {return move==ShoulderThrow&&age<21;}
+Vec sleeveHold(const Fighter &thrower);
 void placeThrow(Fight &fight,float age);
 std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
