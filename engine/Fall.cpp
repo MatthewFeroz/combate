@@ -575,10 +575,12 @@ static void advanceGround(const Doll &doll,float &ground,float &rollTime,bool co
     ground+=stepTime*(settling?.5f:1+.35f*drive);
 }
 int Doll::recoverySlices() const {
+    Doll quickest=*this;
+    quickest.rising=true;
     float progress=std::max(0.f,ground),rollClock=rollTime;
     int count=0;
     while(progress<riseTime) {
-        advanceGround(*this,progress,rollClock,true);
+        advanceGround(quickest,progress,rollClock,true);
         ++count;
     }
     return count;
