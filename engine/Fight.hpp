@@ -214,6 +214,7 @@ struct Doll {
     int rollLane=0,rollBuffer=0;
     int riseTap=0,tapWindow=0;
     bool rising=false;
+    uint16_t riseBuffer=0;
     bool shoulderRoll() const {return rollTime>=0&&(rollLane==Left||rollLane==Right);}
     bool forwardRoll() const {return rollLane==Right;}
     static constexpr float rollLimit=.48f,rearPlant=.97f,sideDuration=.49f;

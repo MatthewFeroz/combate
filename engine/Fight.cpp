@@ -74,6 +74,8 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,co
         doll.rollBuffer=10;
         doll.riseTap=doll.tapWindow=0;
     }
+    if(doll.riseBuffer>0) doll.riseBuffer--;
+    if(edge&(directions|attacks)) doll.riseBuffer=11;
     fighter.pressed|=edge;
     fighter.input=input;
     if(tie.owner>=0&&tie.move==Clinch) {

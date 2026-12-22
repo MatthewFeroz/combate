@@ -7,7 +7,7 @@
 namespace fl {
 namespace rising {
 using anatomy::degrees;
-constexpr float forever=9,kneelTurn=75,turnLimit=48;
+constexpr float forever=9;
 struct Leg {
     float raise,out,bend,inward=0;
     Vec thigh(int side) const {
@@ -38,9 +38,8 @@ struct Hold {
 };
 struct Clip {
     std::vector<Beat> beats;
-    Hold launch[2]{{forever,forever+1,forever+2,forever+3,{}},{forever,forever+1,forever+2,forever+3,{}}};
     Hold foot,toes,palm[2],thigh,carry{forever,forever+1,forever+2,forever+3,{}};
-    float kneel[4],step[2],stand,end,tuck=1.08f;
+    float kneel[4],step[2],stand,end;
 };
 struct Stage {
     Vec origin,forward,across;
@@ -127,10 +126,10 @@ Vec splayed(Vec thigh,Vec shin) {
     spread=std::copysign(std::max(std::abs(spread),std::abs(drift)),drift);
     return (back*std::sqrt(1-sq(spread))+aside*spread)*wide+up*shin.y;
 }
-void rest(Clip &clip,const Stage &stage,bool feet=false) {
+void rest(Clip &clip,const Stage &stage) {
     auto &beats=clip.beats;
-    if(!feet) beats.push_back({.91f,{-.03f,.525f,-.14f},stage.upright(-8,22,0),{0,16,0},{0,-22,0},{{100,8,95},{0,0,90}},{{{.32f,-.15f,.75f},{1,-.4f,0}},{{.05f,-.45f,.55f},{.5f,-.8f,-.2f}}}});
-    beats.push_back({1.05f,{0,feet?.63f:.58f,-.07f},stage.upright(-10,33,0),{0,16,0},{0,-28,0},{{95,8,95},{0,0,90}},{{{.05f,-.35f,.65f},{.6f,-.8f,0}},{{.05f,-.45f,.55f},{.5f,-.8f,-.2f}}}});
+    beats.push_back({.91f,{-.03f,.525f,-.14f},stage.upright(-8,22,0),{0,16,0},{0,-22,0},{{100,8,95},{0,0,90}},{{{.32f,-.15f,.75f},{1,-.4f,0}},{{.05f,-.45f,.55f},{.5f,-.8f,-.2f}}}});
+    beats.push_back({1.05f,{0,.58f,-.07f},stage.upright(-10,33,0),{0,16,0},{0,-28,0},{{95,8,95},{0,0,90}},{{{.05f,-.35f,.65f},{.6f,-.8f,0}},{{.05f,-.45f,.55f},{.5f,-.8f,-.2f}}}});
     beats.push_back({1.22f,{0,.73f,-.04f},stage.upright(-18,24,0),{-4,12,0},{0,-18,0},{{60,8,70},{0,0,60}},{{{.05f,-.05f,.65f},{.6f,-.8f,0}},{{.05f,.05f,.45f},{.5f,-.8f,-.2f}}}});
     beats.push_back({1.46f,{0,.875f,-.028f},stage.upright(-28,6,0),{-8,4,0},{0,-8,0},{{30,8,40},{0,0,40}},{{{.05f,.25f,.45f},{.6f,-.8f,0}},{{.05f,.25f,.45f},{.5f,-.8f,-.2f}}}});
     clip.thigh={.82f,.94f,1.06f,1.20f,{}};
@@ -148,31 +147,22 @@ Clip turnOver(const Stage &stage,Vec from,float turn,float side) {
     drawn.time=.28f;
     drawn.pelvis=stage.lying(-turn,34*side);
     drawn.leg[0]=drawn.leg[1]={92,6,104};
-    clip.beats={lying,drawn,aside,
-        {.60f,{0,.40f,-.28f},stage.upright(0,54,6*side),{0,30,0},{0,-22,0},{{96,10,128},{92,2,128}},{{{.05f,-.30f,.72f},{.7f,-.6f,0}},{{.05f,-.30f,.72f},{.7f,-.6f,0}}}},
+    float raised=ramp(105,45,std::abs(turn));
+    Beat knees{.60f,{0,.40f,-.28f},stage.upright(0,54,6*side),{0,30,0},{0,-22,0},{{96,10,128},{92,2,128}},{{{.05f,-.30f,.72f},{.7f,-.6f,0}},{{.05f,-.30f,.72f},{.7f,-.6f,0}}}};
+    clip.beats={lying,drawn,aside,knees,
         {.77f,{-.05f,.48f,-.25f},stage.upright(-10,46,-8),{0,24,0},{0,-28,0},{{120,14,112},{0,0,110}},{{{.32f,-.20f,.75f},{1,-.4f,0}},{{.05f,-.45f,.60f},{.7f,-.6f,0}}}}};
+    if(raised>0) {
+        Beat propped=knees;
+        propped.time=.51f;
+        propped.hips=mix(aside.hips,knees.hips,.5f);
+        propped.pelvis=blendBasis(blendBasis(aside.pelvis,knees.pelvis,.5f),stage.upright((side*90-turn)*.5f,12,24*side),raised);
+        clip.beats.insert(clip.beats.begin()+3,propped);
+    }
     clip.foot={.70f,.90f,forever,forever+1,{}};
-    clip.toes={.50f,.66f,forever,forever+1,{-.12f,0,-.51f}};
+    clip.toes={.55f,.69f,forever,forever+1,{-.12f,0,-.51f}};
     clip.palm[1]={.46f,.62f,.76f,.90f,{-.25f,0,.20f},15};
     clip.palm[0]={.46f,.62f,.66f,.78f,{.20f,0,.22f},-10};
     float kneel[]={.54f,.76f,.97f,1.07f};
-    std::copy_n(kneel,4,clip.kneel);
-    rest(clip,stage);
-    return clip;
-}
-Clip postUp(const Stage &stage,Vec from,float turn) {
-    Clip clip;
-    Arm guard{{.10f,.05f,.62f},{.7f,-.7f,0}};
-    clip.beats={
-        {.21f,from,stage.lying(-turn,-12),{0,20,0},{0,32,0},{{75,8,95},{60,10,70}},{guard,{{.5f,-.5f,.1f},{.5f,-.3f,-.5f}}}},
-        {.38f,from,stage.upright(-turn*.6f-12,-58,-16),{0,40,-6},{8,14,0},{{85,8,100},{62,22,76}},{guard,{{.5f,-.6f,-.1f},{.4f,-.3f,-.7f}}}},
-        {.54f,{-.08f,.23f,-.38f},stage.upright(-turn*.3f-18,-26,-22),{0,26,-8},{12,4,0},{{85,8,100},{58,14,106}},{guard,{{.5f,-.7f,-.2f},{.4f,-.3f,-.7f}}}},
-        {.70f,{-.11f,.37f,-.42f},stage.upright(-16,6,-26),{0,20,-6},{10,-8,0},{{95,8,100},{48,6,116}},{guard,{{.5f,-.8f,0},{.4f,-.3f,-.7f}}}}};
-    clip.foot={.24f,.38f,forever,forever+1,{}};
-    clip.toes={.68f,.88f,forever,forever+1,{-.12f,0,-.51f}};
-    clip.palm[1]={.24f,.40f,.80f,.95f,{-.46f,0,-.40f},-115};
-    clip.palm[0]={forever,forever+1,forever+2,forever+3,{}};
-    float kneel[]={.64f,.84f,.97f,1.07f};
     std::copy_n(kneel,4,clip.kneel);
     rest(clip,stage);
     return clip;
@@ -203,39 +193,6 @@ Clip backOver(const Stage &stage,Vec from,float turn,float travel) {
     rest(clip,stage);
     return clip;
 }
-Clip frontOver(const Stage &stage,Vec from,float turn) {
-    Vec path=Vec{-.05f,0,-.48f}-from;
-    path.y=0;
-    float lay=math::atan2(path.x,path.z)/degrees,first=lay+wrapped(-turn-lay);
-    auto along=[&](float share) {return from+path*share;};
-    Arm reach{{.05f,.05f,.80f},{.7f,-.6f,0}},tucked{{.10f,-.20f,.62f},{.8f,-.5f,0}},outside{{.32f,-.18f,.75f},{1,-.4f,0}};
-    Clip clip;
-    clip.beats={
-        {-.53f,from,stage.upright(first,-90,0),{0,14,0},{0,28,0},{{70,8,80},{70,8,80}},{tucked,tucked}},
-        {-.34f,along(.02f),stage.upright(mix(lay,first,.55f),-42,0),{0,42,0},{0,20,0},{{96,8,118},{96,10,122}},{reach,reach}},
-        {-.17f,along(.14f)+up*.38f,stage.upright(mix(lay,first,.12f),22,4),{0,50,0},{0,16,0},{{112,8,128},{108,8,128}},{reach,reach}},
-        {-.03f,along(.34f)+up*.58f,stage.upright(lay,84,20),{0,42,0},{0,42,20},{{96,8,104},{88,8,100}},{reach,reach}},
-        {.11f,along(.46f),stage.upright(lay,142,60),{0,42,0},{0,44,34},{{92,8,92},{78,8,84}},{tucked,tucked}},
-        {.26f,along(.72f),stage.upright(lay*.95f,204,44),{0,40,0},{0,44,28},{{98,8,96},{92,8,104}},{tucked,tucked}},
-        {.41f,along(.93f),stage.upright(lay*.75f,262,4),{0,40,0},{0,42,-6},{{104,8,108},{92,24,122,10}},{tucked,tucked}},
-        {.54f,along(1.f),stage.upright(lay*.36f-4,318,-4),{0,40,0},{0,12,0},{{98,8,106},{100,10,112}},{outside,reach}},
-        {.68f,{-.05f,.33f,-.27f},stage.upright(lay*.06f-8,380,-4),{0,40,0},{0,-6,0},{{116,12,116},{116,12,120}},{outside,reach}},
-        {.86f,{-.04f,.47f,-.12f},stage.upright(-10,390,-2),{0,28,0},{0,-22,0},{{106,10,110},{100,8,112}},{outside,{{.05f,-.35f,.65f},{.7f,-.6f,0}}}}};
-    clip.foot={.44f,.62f,forever,forever+1,{}};
-    clip.toes={.47f,.62f,forever,forever+1,{-.15f,0,-.11f}};
-    clip.tuck=.5f;
-    Vec ahead=along(.66f),side=heading(lay+90)*.19f;
-    clip.palm[0]={-.16f,-.05f,-.05f,.05f,ahead+side,lay-20};
-    clip.palm[1]={-.16f,-.05f,-.05f,.05f,ahead-side,lay+20};
-    for(int limb:{0,1}) {
-        Vec step=along(.31f-.07f*limb)+heading(lay+90)*(limb?-.13f:.13f);
-        clip.launch[limb]={-.42f+.03f*limb,-.28f+.03f*limb,-.07f+.04f*limb,.05f+.04f*limb,step,lay};
-    }
-    float kneel[]={forever,forever+1,forever+2,forever+3};
-    std::copy_n(kneel,4,clip.kneel);
-    rest(clip,stage,true);
-    return clip;
-}
 }
 
 static float bodyLow(const Rig &rig,const Fighter &fighter,const Pose &pose) {
@@ -247,11 +204,8 @@ static float riseClock(const Doll &doll) {
     if(doll.shoulderRoll()) {
         float length=doll.rollLength(),exit=doll.forwardRoll()?length:length*.74f;
         if(doll.rollTime>=exit) return doll.ground;
-        if(doll.forwardRoll()&&dot(doll.escape,doll.heading)<0) {
-            float share=doll.rollTime/exit;
-            return -.05f+.69f*mix(share,sq(share),.695f);
-        }
-        return (doll.forwardRoll()?.64f:rearPlant)-exit+doll.rollTime;
+        float share=doll.rollTime/exit;
+        return doll.forwardRoll()?-.05f+.69f*mix(share,sq(share),.695f):rearPlant-exit+doll.rollTime;
     }
     constexpr float open=.21f,joined=.80f;
     float ground=doll.ground;
@@ -267,12 +221,8 @@ static rising::Clip riseClip(const Fighter &fighter,const rising::Stage &stage) 
     Vec from=stage.point(doll.origin);
     from.y=0;
     float turn=rising::bearing(doll.heading,doll.aim,stage.lead);
-    if(doll.shoulderRoll()) {
-        float travel=rising::bearing(doll.aim,doll.escape,stage.lead);
-        bool back=dot(doll.escape,doll.heading)<0||!doll.forwardRoll();
-        return back?rising::backOver(stage,from,turn,travel):rising::frontOver(stage,from,turn);
-    }
-    return std::abs(turn)>rising::kneelTurn-1?rising::turnOver(stage,from,turn,rising::bearing(doll.heading,doll.escape,stage.lead)>0?1.f:-1.f):rising::postUp(stage,from,turn);
+    if(doll.shoulderRoll()) return rising::backOver(stage,from,turn,rising::bearing(doll.aim,doll.escape,stage.lead));
+    return rising::turnOver(stage,from,turn,rising::bearing(doll.heading,doll.escape,stage.lead)>0?1.f:-1.f);
 }
 static void planGround(Fighter &fighter) {
     Doll &doll=fighter.doll;
@@ -292,14 +242,11 @@ void planRise(Fighter &fighter,Vec opponent) {
     float lead=fighter.stats().lead,scale=fighter.stats().height/1.8f;
     planGround(fighter);
     float turn=rising::bearing(doll.heading,opponent,lead);
-    Vec shift;
-    if(std::abs(turn)>rising::turnLimit) {
-        Basis pelvis=fighter.pose.rotation[Root];
-        float resting=-math::atan2(pelvis.x.y*lead,pelvis.z.y)/anatomy::degrees;
-        float side=std::abs(turn)>115&&std::abs(resting)>25?std::copysign(1.f,resting):std::copysign(1.f,turn);
-        turn=std::copysign(std::clamp(std::abs(turn),rising::kneelTurn,172.f),turn);
-        shift=rising::heading(side*90)*.16f+rising::heading(turn)*.10f;
-    } else shift=rising::heading(turn)*.36f+rising::heading(turn+90)*.05f;
+    Basis pelvis=fighter.pose.rotation[Root];
+    float resting=-math::atan2(pelvis.x.y*lead,pelvis.z.y)/anatomy::degrees;
+    auto effort=[&](float side) {return 1.3f*std::abs(side*84-resting)+std::abs(rising::wrapped(side*90-turn));};
+    float side=effort(1)<effort(-1)?1.f:-1.f;
+    Vec shift=rising::heading(side*90)*.16f+rising::heading(turn)*.10f;
     Basis lying=facing(doll.heading);
     doll.aim=lying*rising::heading(turn*lead);
     shift.x*=lead;
@@ -388,14 +335,13 @@ Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard) {
         float swing=math::sin(pi*ramp(hold.from,hold.set,time));
         if(limb) {
             float stepped=ramp(clip.step[0],clip.step[1],time);
-            const float tuck=clip.tuck;
+            constexpr float tuck=1.08f;
             Basis toes=facing(stage.forward)*yaw(-8*stage.lead*degrees)*pitch(tuck);
             at=mix(stage(hold.at),at,stepped);
             curls[limb]=mix(tuck,curls[limb],stepped);
             grounds[limb]=blendBasis(toes,grounds[limb],stepped);
             at.y=soleHeight(grounds[limb],rig,foot,curls[limb])+.045f*math::sin(pi*stepped)+.02f*swing;
-            Vec down=clip.kneel[0]<forever?up*-.5f:up*.35f;
-            bend=mix(stage.forward*.9f+down-stage.across*.1f,bend,ramp(clip.stand,clip.end,time));
+            bend=mix(stage.forward*.9f-up*.5f-stage.across*.1f,bend,ramp(clip.stand,clip.end,time));
         } else {
             float height=at.y;
             at=mix(stage({.15f,0,.25f}),at,ramp(.72f,.86f,time));
@@ -403,17 +349,6 @@ Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard) {
             bend=mix(stage.forward+up*.35f+stage.across*mix(.18f,.35f,math::sin(pi*ramp(hold.from,hold.set+.12f,time))),bend,home);
         }
         grounded[limb]=hold.weight(time);
-        const Hold &launch=clip.launch[limb];
-        if(float pressed=launch.weight(time);pressed>0) {
-            float heel=.45f+.45f*ramp(launch.lift-.14f,launch.clear,time);
-            grounds[limb]=facing(stage.forward)*yaw(launch.turn*stage.lead*degrees)*pitch(heel);
-            at=stage(launch.at);
-            at.y=soleHeight(grounds[limb],rig,foot,heel);
-            bend=heading(launch.turn);
-            bend=stage.across*bend.x+stage.forward*bend.z+up*.35f;
-            curls[limb]=heel;
-            grounded[limb]=pressed;
-        }
         float reach=(rig.span(hip,Knee+side)+rig.span(Knee+side,ankle))*.995f;
         Vec offset=joint[hip]-at;
         grounded[limb]*=mix(1-ramp(.90f,1,length(flat(offset))/reach),1.f,home);
@@ -427,7 +362,7 @@ Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard) {
         Leg leg=through<Leg>(beats,time,[&](const Beat &beat) {return beat.leg[limb];});
         Vec thigh=rotation[Root]*leg.thigh(side),shin=rotation[Root]*leg.shin(side);
         Vec bent=jointIK(joint[hip],spots[limb],bends[limb],upper,lower);
-        if(limb&&time>clip.toes.from&&clip.kneel[0]<forever) {
+        if(limb&&time>clip.toes.from) {
             Vec resting=joint[hip]+unit(kneel-joint[hip],-up)*upper;
             bent=mix(resting,bent,ramp(clip.kneel[2],clip.kneel[3],time));
         }
@@ -477,7 +412,7 @@ Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard) {
         joint[elbow]=jointIK(joint[shoulder],target,bend,upper,fore);
         joint[elbow]=floorHinge(joint[shoulder],target,joint[elbow],.062f*scale);
         joint[wrist]=target;
-        anatomy::humanArm(pose,fighter.pose,rig,side,clip.kneel[0]<forever?set:0.f,.055f*scale);
+        anatomy::humanArm(pose,fighter.pose,rig,side,set,.055f*scale);
         posted[index]=set;
         Vec fingers=yaw(hold.turn*stage.lead*degrees)*stage.forward;
         Basis flatPalm=jointFrame(unit(fingers+up*.05f),-up);

@@ -89,7 +89,7 @@ void Fight::groundInput() {
         if(!doll.active||down.vitality<=0||doll.rollTime>=0) continue;
         if(doll.rollBuffer>0) doll.rollBuffer--;
         int horizontal=down.pressed&(Left|Right);
-        if((down.input|down.pressed)&(directions|attacks)) doll.rising=true;
+        if(doll.ground>=0&&((down.input|down.pressed)&(directions|attacks))) doll.rising=true;
         if(doll.tapWindow&&!--doll.tapWindow) doll.riseTap=0;
         if(horizontal==(Left|Right)) doll.riseTap=doll.tapWindow=0;
         else if(horizontal) {
@@ -602,7 +602,8 @@ static void landThrow(Fight &fight,int index,int slice,float speed,float hard) {
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
     Fighter &fighter=player[index];
     Doll &doll=fighter.doll;
-    doll={};doll.active=true;doll.start=fighter.pose;
+    const auto remembered=doll.riseBuffer;
+    doll={};doll.active=true;doll.riseBuffer=remembered;doll.start=fighter.pose;
     doll.center=doll.start.at[Root];
     doll.thrownBy=thrownBy;
     doll.velocity=impulse;
@@ -671,6 +672,7 @@ void Fight::fallBody(int index,int slice) {
         if(bone==Chest) landingLoad(fighter,Spine,std::min(16.f,sq(speed)*.58f)*(1+hard));
         if(doll.ground>=0||(awake&&bone==Head)) continue;
         doll.ground=0;
+        doll.rising=awake&&doll.riseBuffer>0;
         doll.landingImpulse=fighter.stats().kg*drop*(1.08f-.045f*doll.brace+.45f*hard);
         if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,drop,hard);
     }

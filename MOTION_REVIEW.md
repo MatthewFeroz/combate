@@ -4,23 +4,30 @@ Keep one current note per move. Use game speed and alternate angles, both physiq
 
 ## Get-up and ground rolls · December 22, 2026
 
-The get-up, forward roll and back roll are rebuilt in `engine/Rise.cpp`. Each plans from where the simulated fall left the body, then moves through supports: roll to the side, elbow and hand down, hands and knees, one foot through, half-kneel with a hand on the knee, stand. A fighter lying with the feet toward the opponent posts one hand and stands from there. The rolls tuck the head, cross one shoulder and the back, and finish over the feet. The positions are authored and estimated by eye. Balance and muscle effort are not solved. Recovery ticks, first-action ticks and throw advantage are unchanged.
+The get-up and both ground rolls are rebuilt in `engine/Rise.cpp`. There is one get-up for every throw: roll to the side, hands and knees, one foot through, half-kneel with a hand on the knee, stand. There is one shoulder roll, used forward and back: tuck, turn on the back until the head points along the roll, go over one shoulder, finish on the knee and foot. The positions are authored and estimated by eye. Balance and muscle effort are not solved.
 
-`packs/recovery.json` runs all three after a hip throw, foot sweep, Osoto-gari and body drop, for both thrown fighters, both slots and mirrors. The old motion fails 39 of 48 trials and the new one passes 48. Worst values, old to new:
+Only the start depends on the landing: which side the body rolls to and how far it turns. Across the six throws, both slots and three gaps, every joint is within 9 mm from tick 24 to tick 36 after the press, measured from where the fighter will stand. By the end the arms differ by up to 134 mm because the guard follows the opponent.
 
-- Past joint range: get-up 71° to 23°, forward roll 147° to 25°, back roll 145° to 13°.
+Press to standing, the same for all six throws, both fighters and both slots, always facing the opponent:
+
+| Press, ticks after landing | -10 to 0 | +1 | +5 | +10 | +20 | +80 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Standing, ticks after landing | 73 | 73 | 73 | 73–74 | 80 | 140 |
+
+A press in the last ten ticks before landing now counts for every throw. Before, that depended on the throw. Throw advantage is unchanged. Saved exchanges move to version 10 to keep the remembered press. Older files still load.
+
+`packs/recovery.json` covers all of this for both thrown fighters, both slots and mirrors, and `make test` checks the timing, the remembered press and the facing. Worst values against the previous motion after a hip throw, foot sweep, Osoto-gari and body drop:
+
+- Past joint range: get-up 71° to 21°, forward roll 147° to 25°, back roll 145° to 13°.
 - Knee travel in one tick: forward roll 867 mm to 215 mm, back roll 597 mm to 159 mm.
-- Depth of a joint centre below the mat in the get-up: 61 mm to 28 mm.
+- An Osoto-gari get-up pressed just after landing moves the knee at most 180 mm in one tick.
 
 Remaining:
 
-- Pressing recovery within about 8 ticks of landing is still rough. The Osoto-gari get-up moves the Striker's knee 397 mm in one tick, from 156. A roll pressed 2 ticks after a body drop runs 124° past range for the Grappler, from 134 and 82.
-- Getting up out of a pin runs up to 98° past range, about as before, and the knee can move 395 mm in one tick, from 265.
-- Some feet and hands move faster per tick than before: the rear ankle reaches 245 mm in the foot-sweep get-up, from 106, and a foot reaches about 318 mm landing from the forward roll. Wrists turn up to 95° in one tick in the rolls, from 39.
-- An elbow overlaps the hip by about 100 mm for 10 ticks of the back roll. The hands drag about 140 mm under the body in the forward roll.
-- The body hovers up to 34 mm for a moment as the simulated fall hands over.
+- After a foot sweep or inside trip the feet point at the opponent, so the body swings about 180° in roughly six ticks before it reaches hands and knees. A forward roll from there also turns on the back for about 0.7 s first.
 - The move from the floor to hands and knees takes about 0.25 s, which is quick for a heavy person. Slowing it would change throw advantage.
-- A low kick at a rolling fighter hits less often. In 192 timed kicks it landed 70 times, from 116. At a fighter getting up it landed 96 of 96, from 88.
+- The hip turn into a roll and the wrists are fast: up to 69° of wrist turn in one tick in the back roll.
+- The short sidestep roll out of a broken pin is still the older motion in `engine/Fall.cpp`, with separate handling for sasae, inside trip, foot sweep and the turning throws. The shared get-up follows it.
 
 Not run in Unreal, so clothing and skin contact are unchecked.
 

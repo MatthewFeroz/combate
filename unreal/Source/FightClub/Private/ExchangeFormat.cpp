@@ -62,6 +62,10 @@ struct ExchangeCodec {
             bool lengthwise=format>=7&&(d.rollLane==Left||d.rollLane==Right);
             valid&=(d.rollLane==0||d.rollLane==Near||d.rollLane==Far||lengthwise)&&d.rollBuffer>=0&&d.rollBuffer<=10;
         }
+        if(format>=10) {
+            field(d.riseBuffer);
+            valid&=d.riseBuffer<=11;
+        }
         if(format>=7) {
             fields(d.riseTap,d.tapWindow);
             valid&=(d.riseTap==0||d.riseTap==Left||d.riseTap==Right)&&d.tapWindow>=0&&d.tapWindow<=10;
