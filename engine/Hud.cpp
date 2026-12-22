@@ -258,7 +258,7 @@ void vitals(Canvas &ui,const Game &game,const Hud &hud,float level) {
     else ui.label(text("%d",(game.timer+59)/60),center,49,25.5f,opacity(bone,level),Light,.5f,1);
 }
 std::string impactLabel(const Impact &hit) {
-    if(hit.result==Thrown&&onHardwood(hit.point)) return text("%.0f DMG   /   HARDWOOD 2X",hit.damage);
+    if(hit.landing()&&onHardwood(hit.point)) return text("%.0f DMG   /   HARDWOOD 2X",hit.damage);
     if(hit.region==Base&&hit.damage>0) return text("%.0f DMG   /   %.0f INJURY",hit.damage,hit.localDamage);
     if(hit.region==Base||hit.site==LHand||hit.site==RightHand) return text("%.0f INJURY",hit.localDamage);
     return text("%.0f DMG",hit.damage);

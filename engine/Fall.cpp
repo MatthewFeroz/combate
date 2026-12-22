@@ -587,8 +587,7 @@ static void landThrow(Fight &fight,int index,int slice,float speed,float hard) {
     const float surface=1.f+hard;
     Site site=pivotThrow(doll.thrownBy)?Spine:Pelvis;
     float load=doll.landingDamage*.55f*std::min(1.4f,sq(speed/3.8f))*surface;
-    float floorHp=hard>.5f?0.f:1.f;
-    float damage=std::min(load*(1-.45f*doll.brace),std::max(0.f,fighter.vitality-floorHp));
+    float damage=std::min(load*(1-.45f*doll.brace),fighter.vitality);
     landingLoad(fighter,site,load*.87f);
     landingLoad(fighter,sideSite(LShoulder,fighter.leadSide()),load*.70f);
     landingLoad(fighter,sideSite(LUpper,fighter.leadSide()),load*.49f);
@@ -597,7 +596,8 @@ static void landThrow(Fight &fight,int index,int slice,float speed,float hard) {
     fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*(1.f+.35f*hard)*speed/3.8f);
     fighter.regen=70;
     int advantage=(doll.recoverySlices()+slice)/slices-std::max(0,owner.remaining()-1);
-    fight.report({Thrown,doll.thrownBy,Torso,1-index,0,advantage,damage,doll.landingImpulse,flat(doll.center),site});
+    Result result=fighter.vitality<=0&&!fight.infiniteHealth?Knockout:Thrown;
+    fight.report({result,doll.thrownBy,Torso,1-index,0,advantage,damage,doll.landingImpulse,flat(doll.center),site});
 }
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
     Fighter &fighter=player[index];
