@@ -31,7 +31,7 @@ GAPS = ('rear_leg_gap_mm', 'rear_to_lead_mm')
 PEAKS = ('elbow_mm', 'wrist_mm', 'flex_deg', 'knee_mm', 'ankle_mm',
          'rear_elbow_mm', 'rear_wrist_mm', 'rear_flex_deg', 'lead_knee_mm', 'lead_ankle_mm',
          'elbow_turn_deg', 'wrist_turn_deg', 'defender_roll_tick', 'knee_turn_deg', 'ankle_turn_deg',
-         'throw_press_mm') + GAPS
+         'recovery_over_deg', 'trunk_turn_deg', 'throw_press_mm') + GAPS
 
 
 def digest(value):
@@ -48,7 +48,8 @@ def simulation_files():
                                         Path(native.__file__).resolve()]
     files.extend(UE / p for p in ('CombatDrill.h', 'CombatSession.h', 'ExchangeFormat.h'))
     files.extend(engine / (p + '.cpp') for p in ('Body', 'Contact', 'Deform', 'Fall', 'Fight', 'Footwork',
-                                                 'Game', 'Impact', 'Motion', 'Pose', 'Ragdoll', 'SupportMesh', 'Throw'))
+                                                 'Game', 'Impact', 'Motion', 'Pose', 'Ragdoll', 'Rise', 'SupportMesh',
+                                                 'Throw'))
     files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Deform', 'Fight', 'Fitted', 'Game',
                                                  'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Ragdoll',
                                                  'Studio', 'Tuning'))

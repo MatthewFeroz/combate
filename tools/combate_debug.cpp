@@ -246,6 +246,34 @@ bool test(const Rig (&rigs)[2]) {
         check(finished?"throw on the mat knocks out a hurt fighter":"throw on the mat leaves a fresh fighter in the fight",
               result==(finished?Knockout:Thrown)&&fight.winner==(finished?0:-1)&&(fight.player[1].vitality<=0)==finished);
     }
+    {
+        bool even=true,remembered=true,facing=true;
+        for(int id:{0,1}) for(int slot:{0,1}) for(uint16_t key:{uint16_t(Jab),uint16_t(Cross),uint16_t(Low),uint16_t(Kick),uint16_t(Near),uint16_t(Far)}) {
+            auto stand=[&](int land,int press) {
+                Fight fight;
+                fight.reset(rigs,.72f,slot?std::array{id,0}:std::array{0,id});
+                for(int tick=1;tick<400;tick++) {
+                    uint16_t keys[2]{};
+                    keys[slot]=tick==1?Throw:tick==23?key:0;
+                    if(land&&tick==land+press) keys[1-slot]=Right;
+                    fight.tick(keys[0],keys[1]);
+                    const Fighter &down=fight.player[1-slot];
+                    if(!land&&down.doll.active&&down.doll.ground>=0) return tick;
+                    if(land&&tick>land&&!down.doll.active) {
+                        facing&=dot(down.forward,unit(flat(fight.player[slot].pos-down.pos)))>.99f;
+                        return tick-land;
+                    }
+                }
+                return -1;
+            };
+            int land=stand(0,0);
+            even&=stand(land,80)==140&&stand(land,20)==80;
+            remembered&=stand(land,-10)==73&&stand(land,0)==73&&stand(land,-11)==-1;
+        }
+        check("every throw takes the same time to get up from",even);
+        check("a press up to ten ticks before landing starts the get-up",remembered);
+        check("every get-up ends facing the opponent",facing);
+    }
     auto sequence=[&]() {
         Fight fight;
         fight.reset(rigs,1.05f,false);

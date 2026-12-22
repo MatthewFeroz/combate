@@ -3,7 +3,7 @@
 
 namespace fl {
 struct ExchangeFormat {
-    static constexpr uint32_t version=9;
+    static constexpr uint32_t version=10;
     static constexpr int maxBytes=16*1024*1024;
     static_assert(sizeof(Fight)==16176,"Review saved exchange fields and version when the simulation changes");
 

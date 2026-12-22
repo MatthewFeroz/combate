@@ -67,7 +67,10 @@ float floorPoint(const SupportPoint &sample,const SkinTransform *palette,float e
 }
 }
 
-float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose) {
+static bool trunkBone(int bone) {
+    return bone==1||(bone>=34&&bone<=38)||bone==74||(bone>=110&&bone<=114);
+}
+float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose,bool trunkOnly) {
     Palette palette=deform(rig,pose);
     SkinTransform transforms[skinCount];
     for(int bone=0;bone<skinCount;bone++) transforms[bone]=dualQuaternion(palette[bone]);
@@ -75,6 +78,7 @@ float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose) {
     float lowest=pose.at[Root].y;
     auto points=supportSurface(fighter.id);
     for(const auto &point:points) {
+        if(trunkOnly&&!trunkBone(point.bones[0])) continue;
         int side=point.position[0]<=0;
         lowest=std::min(lowest,floorPoint(point,transforms,pose.expansion,arms[side]));
     }
