@@ -38,15 +38,56 @@ Remaining:
 
 Not run in Unreal, so clothing and skin contact are unchecked.
 
-## Body drop and hip throw · December 21, 2026
+## Body drop and hip throw · December 22, 2026
 
-The Grappler's grip now has four throws on four buttons: Jab body drop (tai-otoshi), Cross hip throw (o-goshi), Low sasae, Kick Osoto-gari. Directions still pick the older throws. The Grappler's grip knee is gone. The defender gets one guess: a held punch stops the two new throws, a held kick stops the rest.
+The Grappler's grip has four throws on four buttons: Jab body drop (tai-otoshi), Cross hip throw (o-goshi), Low sasae, Kick Osoto-gari. Directions still pick the older throws. The Grappler's grip knee is gone. The defender gets one guess: a held punch stops these two throws, a held kick stops the rest.
 
-`engine/Throw.cpp` plays keyframes from `engine/ThrowKeys.inl`, estimated by eye from Kodokan demonstration footage. They place pelvis, spine, feet and hands; leg and arm chains keep their lengths. The thrown body is pushed clear of the thrower's trunk and legs. The entry, turn and lift are therefore authored, not solved. From release (0.72 s body drop, 1.00 s hip throw) the thrown fighter is the simulated body. The thrower holds the finish for 19 ticks before standing.
+`engine/Throw.cpp` plays keyframes from `engine/ThrowKeys.inl`. The beats are estimated by eye from Kodokan demonstrations of the [body drop](https://www.youtube.com/watch?v=4x6S3Q-Ktv8) (side view, 5.55–7.2 s) and the [hip throw](https://www.youtube.com/watch?v=yhu1mfy2vJ4) (side view, 5.9–7.6 s). The entry, turn and lift are authored, not solved from forces. From release (0.88 s body drop, 1.00 s hip throw) the thrown fighter is the simulated body.
 
-Measured in the open drill on both rivals, both slots: lands on the back 1.03 s and 1.10 s after the grip locks, 23–30 and 50–51 damage, energy never rises more than 1 J in flight.
+**Cause.** The first version put arms up to 170 mm and trunks up to 113 mm inside the other body. It kept bodies apart with shapes thinner than the clothed fighters and never tested an arm against the other body. The body drop also carried the opponent over the head like a hip throw, played faster than the footage.
 
-Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
+**Change.** Both throws use the fitted sizes from Osoto-gari. Each hand and elbow is searched for from where it was on the last tick, so an arm goes around a body and stops short when the grip is out of reach. In the body drop the thrower stays low and across, and the opponent passes over the right side at the speed of the footage. In the hip throw the wrapping arm goes under the arm and round the back, and the sleeve is held through the carry. Planted feet turn on the ball. The smooth path that clears the bodies is written into the keys, so the run-time push is a small correction. Pushing up to 30 cm at run time had moved the head 169 mm in one tick and then stalled it.
+
+**Measure.** Worst depth from tick 30 to release over both slots at 0.65, 0.72 and 0.90 m, Striker/Grappler rival. Where the slots share a pose and differ, the lower reading is used, because the measure misreads single points by up to 50 mm.
+
+| | Body drop before | Now | Hip throw before | Now |
+| --- | --- | --- | --- | --- |
+| Thrower's arms / torso | 137/151 mm | 20/17 mm | 156/170 mm | 16/9 mm |
+| Thrower's arms / legs and head | 34/50 | 0/0 | 154/140 | 5/23 |
+| Torso / thrown arms | 171/170 | 17/19 | 115/147 | 3/13 |
+| Arms / arms | 162/153 | 25/25 | 153/170 | 27/25 |
+| Torso / torso | 92/113 | 0/0 | 71/78 | 14/16 |
+| Torso / thrown legs | 0/0 | 0/10 | 51/86 | 16/12 |
+| Legs / legs | 0/67 | 11/63 | 53/74 | 6/70 |
+| Head / any part | 46/68 | 0/0 | 77/78 | 0/0 |
+| Thrower's arm travel in one tick | 126/134 | 89/89 | 167/168 | 90/90 |
+| Thrown arm travel in one tick | 115/105 | 89/88 | 133/123 | 109/108 |
+| Past joint range, thrower | 10/10° | 9/9° | 87/86° | 10/10° |
+| Past joint range, thrown | 35/40° | 3/4° | 0/18° | 0/1° |
+| Planted foot slide | 25/25 mm | 5/5 mm | 29/29 mm | 2/2 mm |
+| Landing tick | 93/93 | 92/92 | 97/97 | 94/94 |
+| Damage | 23.3/29.8 | 25.0/29.0 | 49.9/51.1 | 46.1/54.1 |
+| Throw advantage | 56 | 55 | 43 | 40 |
+| Centre of mass, downward at landing | 2.87/2.82 m/s | 3.42/3.36 | 3.21/2.85 | 3.21/3.10 |
+| Pelvis at landing | 2.98/2.88 m/s | 3.86/3.70 | 3.95/3.60 | 4.09/3.82 |
+| Chest at landing | 1.53/1.39 m/s | 2.84/2.80 | 3.20/2.76 | 2.28/2.16 |
+
+The body drop's landing damage factor is 55, from 90, so the faster landing costs about the same.
+
+`shoulder-toss` and the new `body-drop` cases in `packs/throw_recovery.json` fail above 45 mm of capsule overlap (`max_throw_press_mm`). The first version reads 214–253 mm, this one 6–34 mm.
+
+**Remaining.**
+
+- The body drop's trunks stay about 48 mm apart on average during the pull, and the opponent passes higher over the back than in the footage. The first version was closer only because the bodies overlapped.
+- Against the Grappler the hip throw's trunks part by up to 90 mm at ticks 57–63. Hip and thigh carry the contact.
+- The hip throw's chest lands slower than before, while the pelvis and centre of mass land as fast or faster.
+- The 63–70 mm between the Grapplers' legs is the shared clinch pose at tick 30. It clears as the throw starts.
+- The thrown body surges by 16 mm for one tick at tick 70 of the body drop, on the Striker.
+- After release the thrower's hand moves up to 122 mm in one tick, from 119, and the thrown hand 123/113, from 100/96. The thrown leg moves up to 178/171 mm in the body drop, from 168/163, and 155/150 in the hip throw, from 112/116.
+- After a body drop from 0.90 m the thrown Striker's toes turn 17° past their range as the body settles.
+- The body drop's thrower lets go of the sleeve at release instead of guiding the landing.
+
+Not run in Unreal, so the fitted cloth and skin there are unchecked.
 
 ## Osoto-gari body clearance · December 22, 2026
 
@@ -54,7 +95,7 @@ Matthew saw the throwing arm go through the opponent's chest at tick 50. It did,
 
 **Cause.** The keyed throw kept bodies apart with shapes 30–55 mm thinner than the clothed fighters, aimed the gripping hand at or inside the chest, and never tested an arm against the other body. The wide spacing in the first fix came from the reaping leg. It swung 26 cm sideways, so its thigh pushed the other fighter away.
 
-**Change.** Bodies are separated using sizes measured from the fitted surface. The reaping leg swings nearly straight forward and hooks at the end. The thrown fighter leans until the near sides of the two chests touch, up to 26 degrees, and the lean fades out as the calves meet. The lapel hand holds the collarbone with the elbow bent and down. Each arm bends around the other fighter's trunk, legs and arms, except the thrower's sleeve arm, which follows its keys. A hand that cannot reach stops short. The body drop and hip throw do not use this code and give identical results.
+**Change.** Bodies are separated using sizes measured from the fitted surface. The reaping leg swings nearly straight forward and hooks at the end. The thrown fighter leans until the near sides of the two chests touch, up to 26 degrees, and the lean fades out as the calves meet. The lapel hand holds the collarbone with the elbow bent and down. Each arm bends around the other fighter's trunk, legs and arms, except the thrower's sleeve arm, which follows its keys. A hand that cannot reach stops short. The section above brings the body drop and hip throw onto the same sizes.
 
 **Measure.** `combat/preview.py` writes `depths.csv`: how far the skin or cloth of one fighter sits inside the other, by body part and tick. The first version of this measure decided once, in the guard stance, which cloth faces outward, so it missed the armpits and misread open sleeves. It now decides on every tick. All numbers here use the corrected measure and vary by about 5 mm with point sampling. Worst depth from tick 30 to release, Striker/Grappler rival:
 
