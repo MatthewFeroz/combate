@@ -48,6 +48,37 @@ Measured in the open drill on both rivals, both slots: lands on the back 1.03 s 
 
 Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
 
+## Sasae arms and block · December 22, 2026
+
+In the Sasae the arms went up to 74 mm into the other fighter, and the blocking foot left the shin before the leg lifted.
+
+**Cause.** Both grips steered the hands to a point on the other body and never tested the arm against it.
+
+**Change.** Each arm bends around the other fighter's trunk, legs and arms, using the sizes measured for the Osoto-gari. The blocking foot stays on the low shin two ticks longer, and the tripped foot lifts clear of the mat as it leaves. The timing of the block follows a [Kodokan and IJF Academy demonstration](https://www.youtube.com/watch?v=699i--pvYmE) at 45–47.8 s, read by eye. The other throws replay identically.
+
+**Measure.** Worst value from tick 32 to release, at 0.65, 0.72 and 0.90 m in both slots, Striker/Grappler rival:
+
+| Measure | Before | Now |
+| --- | --- | --- |
+| Thrower's arm in the body, head or legs | 73/32 mm | 8/0 mm |
+| Thrown fighter's arm in the thrower's body | 55/0 mm | 0/0 mm |
+| Arm in arm | 74/67 mm | 10/1 mm |
+| Trunks and legs, including the block | 13/2 mm | 13/7 mm |
+| Thrower's elbow, largest move in one tick | 80/83 mm | 76/75 mm |
+| Thrown fighter's elbow | 144/153 mm | 144/154 mm |
+| Support foot slide | 5/4 mm | 1/1 mm |
+| Tripped foot dragged along the mat | 105/110 mm | 24/8 mm |
+| Downward speed of the body at landing | 3.57/3.37 m/s | 3.62/3.40 m/s |
+| Damage | 31.2/36.0 | 30.9/35.0–35.7 |
+
+Landing tick 70/69 and advantage +69/+68 are unchanged. `verify-move` now reports arm overlap for the Sasae as `throw_press_mm`. The pack cases read 4–6 mm, from 48–132.
+
+**Remaining.**
+
+- For the first two ticks of the throw, 30 and 31, the arms still overlap by up to 28 mm. That comes from the shared clinch pose.
+- Joints still past their range, as before: the thrower's right ankle rolls 18/22 degrees too far, and the thrown Grappler's right ankle 22. The thrown Grappler's right upper arm twists 39 degrees too far, from 58.
+- The pose is steered, not driven by forces. It has not been checked on the fitted Unreal surface.
+
 ## Osoto-gari body clearance · December 22, 2026
 
 Matthew saw the throwing arm go through the opponent's chest at tick 50. It did, by up to 171 mm, and the section below was wrong to say no body part passed through. The crossing count it relied on does not measure depth. A first fix kept the arms out but left the chests 107–262 mm apart, with the lapel arm straight and the fist at the chin.
