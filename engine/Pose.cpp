@@ -2018,6 +2018,12 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         float recoveryTime=std::max((landingKick?9.f:6.f)+4.f*rise,6.f+(escapedKick?9.5f:8.f)*airborneKick);
         if(isKick(fighter.interruptedMove)&&isKick(other.move)) recoveryTime=std::max(recoveryTime,11.f);
         if(caughtKnee) recoveryTime=std::max(recoveryTime,12.f*ramp(.17f,.70f,fighter.interrupted.at[Ankle+rear].y));
+        bool returningKnee=fighter.interruptedMove==ShortKnee&&!tied&&!released&&action==Idle&&last.result!=Broken;
+        if(returningKnee) {
+            const Pose &start=fighter.interrupted;
+            float height=start.at[Ankle+rear].y-soleHeight(start.rotation[Ankle+rear],rig,rear!=0,start.forefoot[rear!=0]);
+            duration=std::max(duration,ticksPerSecond*std::sqrt(2.f*std::max(0.f,height)/gravity));
+        }
         float recover=ramp(0,std::clamp(duration,recoveryTime,16.f),fighter.reactionAge);
         bool unpivot=!tied&&last.result==Broken&&fighter.interruptedMove==Sasae;
         bool recoverKick=(fighter.interruptedMove==Chop||fighter.interruptedMove==Round)&&recover<1&&fighter.interrupted.at[Ankle+rear].y>bind[Ankle+rear].y+.005f;
@@ -2048,7 +2054,9 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
                         joint[bone]+=rotation[bone]*ball-shoe*ball;
                         rotation[bone]=shoe;
                     }
-                } else if(fighter.interrupted.at[bone].y<=ground+.085f) weight=std::max(weight,ramp(.32f,1.f,support.phase));
+                } else if(fighter.interrupted.at[bone].y<=ground+.085f&&!(returningKnee&&bone==Ankle+rear)) {
+                    weight=std::max(weight,ramp(.32f,1.f,support.phase));
+                }
                 if(landingTicks>0) {
                     float step=bone==Ankle+rear?1-sq(1-landing):ramp(.65f*landingTicks,landingTicks+2.5f,fighter.reactionAge);
                     weight=std::min(weight,step);
