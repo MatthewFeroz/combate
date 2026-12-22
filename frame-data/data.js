@@ -864,19 +864,19 @@ window.FRAME_DATA={
          "notes":["Grappler only.","Back also works."]},
         {"slug":"osoto-gari","name":"Osoto-gari","image":"moves/1-osoto-gari.webp","clip":"moves/1-osoto-gari.mp4","context":"In the clinch","input":[["Kick"]],
          "timings":[
-          {"label":"Release","value":"F39","tone":"grab","sub":""},
-          {"label":"Landing","value":"F43","tone":"grab","sub":""},
-          {"label":"Advantage","value":"+66","tone":"plus","sub":"you act F50, opponent F116"}
+          {"label":"Release","value":"F42","tone":"grab","sub":""},
+          {"label":"Landing","value":"F52","tone":"grab","sub":""},
+          {"label":"Advantage","value":"+38","tone":"plus","sub":"you act F87, opponent F125"}
          ],
          "details":[
-          {"label":"Damage","value":"44.0","tone":"","sub":"Landing cannot KO"},
+          {"label":"Damage","value":"47.8","tone":"","sub":"Landing cannot KO"},
           {"label":"Level","value":"Grab","tone":"","sub":""},
           {"label":"Stamina","value":"16","tone":"","sub":""},
           {"label":"Sample","value":"0.72 m","tone":"","sub":"F1 is the frame the finish starts"}
          ],
          "p1":1,"exchanges":[{"cm":72,"runs":[
-{"response":"Stand still","ready":[79,145],"lanes":[[[1,"Startup","Clinch",["Throw"]],[10,"Startup","Clinch",[]],[11,"Holding","Clinch",[]],[12,"Holding","Clinch",["Kick"]],[29,"Holding","Clinch",[]],[67,"Holding","Osoto-gari",[]],[78,"Recovery","",[]],[148,"Ready","",[]]],[[10,"Ready","",[]],[29,"Held","Clinch",[]],[67,"Held","Osoto-gari",[]],[71,"Falling","",[]],[72,"Grounded","",[]],[73,"Grounded","",["Back"]],[144,"Grounded","",[]],[148,"Ready","",[]]]],"events":[{"at":11,"by":0,"move":"Clinch","result":"Grab","site":"","damage":0.0},{"at":72,"by":0,"move":"Osoto-gari","result":"Throw","site":"Spine","damage":44.0}],"replies":[]},
-{"response":"Guard","ready":[79,145],"lanes":[[[1,"Startup","Clinch",["Throw"]],[10,"Startup","Clinch",[]],[11,"Holding","Clinch",[]],[12,"Holding","Clinch",["Kick"]],[29,"Holding","Clinch",[]],[67,"Holding","Osoto-gari",[]],[78,"Recovery","",[]],[148,"Ready","",[]]],[[10,"Guard","",["Guard"]],[29,"Held","Clinch",["Guard"]],[67,"Held","Osoto-gari",["Guard"]],[71,"Falling","",["Guard"]],[72,"Grounded","",["Guard"]],[73,"Grounded","",["Back","Guard"]],[144,"Grounded","",["Guard"]],[148,"Guard","",["Guard"]]]],"events":[{"at":11,"by":0,"move":"Clinch","result":"Grab","site":"","damage":0.0},{"at":72,"by":0,"move":"Osoto-gari","result":"Throw","site":"Spine","damage":28.3}],"replies":[]},
+{"response":"Stand still","ready":[116,154],"lanes":[[[1,"Startup","Clinch",["Throw"]],[10,"Startup","Clinch",[]],[11,"Holding","Clinch",[]],[12,"Holding","Clinch",["Kick"]],[29,"Holding","Clinch",[]],[70,"Holding","Osoto-gari",[]],[115,"Recovery","",[]],[157,"Ready","",[]]],[[10,"Ready","",[]],[29,"Held","Clinch",[]],[70,"Held","Osoto-gari",[]],[80,"Falling","",[]],[81,"Grounded","",[]],[82,"Grounded","",["Back"]],[153,"Grounded","",[]],[157,"Ready","",[]]]],"events":[{"at":11,"by":0,"move":"Clinch","result":"Grab","site":"","damage":0.0},{"at":81,"by":0,"move":"Osoto-gari","result":"Throw","site":"Spine","damage":47.8}],"replies":[]},
+{"response":"Guard","ready":[116,154],"lanes":[[[1,"Startup","Clinch",["Throw"]],[10,"Startup","Clinch",[]],[11,"Holding","Clinch",[]],[12,"Holding","Clinch",["Kick"]],[29,"Holding","Clinch",[]],[70,"Holding","Osoto-gari",[]],[115,"Recovery","",[]],[157,"Ready","",[]]],[[10,"Guard","",["Guard"]],[29,"Held","Clinch",["Guard"]],[70,"Held","Osoto-gari",["Guard"]],[80,"Falling","",["Guard"]],[81,"Grounded","",["Guard"]],[82,"Grounded","",["Back","Guard"]],[153,"Grounded","",["Guard"]],[157,"Guard","",["Guard"]]]],"events":[{"at":11,"by":0,"move":"Clinch","result":"Grab","site":"","damage":0.0},{"at":81,"by":0,"move":"Osoto-gari","result":"Throw","site":"Spine","damage":26.7}],"replies":[]},
 {"response":"Break grip","ready":[27,27],"lanes":[[[1,"Startup","Clinch",["Throw"]],[10,"Startup","Clinch",[]],[11,"Holding","Clinch",[]],[12,"Break","",[]],[16,"Hitstop","",[]],[26,"Recovery","",[]],[30,"Ready","",[]]],[[10,"Ready","",[]],[11,"Held","Clinch",[]],[12,"Break","",["Throw"]],[16,"Hitstop","",[]],[26,"Recovery","",[]],[30,"Ready","",[]]]],"events":[{"at":11,"by":0,"move":"Clinch","result":"Grab","site":"","damage":0.0},{"at":12,"by":0,"move":"Clinch","result":"Break","site":"","damage":0.0}],"replies":[]}]}],
          "notes":["Grappler only.","Forward also works."]},
         {"slug":"inside-trip","name":"Inside trip","image":"moves/1-inside-trip.webp","clip":"moves/1-inside-trip.mp4","context":"In the clinch","input":[["Far"]],
