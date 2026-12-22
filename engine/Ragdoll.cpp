@@ -600,7 +600,7 @@ struct Solver {
         }
     }
 };
-std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping) {
+std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping,bool clothed) {
     float scale=athletes[id].height/1.8f;
     std::vector<Shell> shells;
     auto add=[&](Vec from,Vec to,float radius) {shells.push_back({from,to,radius*scale});};
@@ -608,10 +608,10 @@ std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping) {
     add(at[Root],at[Chest]+pose.rotation[Chest].z*.03f,.12f);
     add(at[Head]+pose.rotation[Head].y*.06f,at[Head]+pose.rotation[Head].y*.11f,.085f);
     for(int side:{0,sideStride}) {
-        add(at[Hip+side],at[Knee+side],.074f);
-        add(at[Knee+side],at[Ankle+side],.054f);
+        add(at[Hip+side],at[Knee+side],clothed?.130f:.074f);
+        add(at[Knee+side],at[Ankle+side],clothed?.100f:.054f);
         add(at[Ankle+side]-up*.03f,at[Ankle+side]+pose.rotation[Ankle+side]*Vec{0,-.05f,.13f},.04f);
-        if(gripping) continue;
+        if(gripping||clothed) continue;
         add(at[Shoulder+side],at[Elbow+side],.046f);
         add(at[Elbow+side],at[Wrist+side],.040f);
         add(at[Wrist+side],pose.fist(side),.040f);
@@ -686,7 +686,7 @@ void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,Ra
         }
     }
     std::vector<Shell> standing;
-    if(forces.other) standing=standingShells(*forces.other,forces.otherId,forces.sleeve);
+    if(forces.other) standing=standingShells(*forces.other,forces.otherId,forces.sleeve,forces.clothed);
     for(int step=0;step<substeps;step++) {
         for(int side:{0,1}) body.socket[side]=mix(body.socket[side],model.anchor[Shoulder+side*sideStride],interval/.12f);
         solver.step(forces,rest,standing,landed);

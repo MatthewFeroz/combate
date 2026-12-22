@@ -31,6 +31,7 @@ struct RagdollForces {
     const Pose *target=nullptr,*other=nullptr;
     const Vec *sleeve=nullptr;
     int otherId=0;
+    bool clothed=false;
 };
 using RagdollLandings=std::array<float,Ragdoll::count>;
 void trackBody(Ragdoll &body,const Rig &rig,int id,const Pose &pose,const Pose &before,float time);

@@ -1,5 +1,5 @@
 #include "ExchangeFormat.h"
-#include "preview_mesh.hpp"
+#include "body_depth.hpp"
 #include <iostream>
 #include <sstream>
 
@@ -100,7 +100,7 @@ struct Canvas {
 };
 
 void render(int argc,char** argv) {
-    if(argc<11||(argc-9)%2) throw std::runtime_error("Expected rigs, meshes, capture version, width, selection and camera pairs");
+    if(argc<9||(argc-9)%2) throw std::runtime_error("Expected rigs, meshes, capture version, width, selection and camera pairs");
     Rig rigs[2];
     Mesh models[2];
     for(int id:{0,1}) {
@@ -132,7 +132,9 @@ void render(int argc,char** argv) {
     for(int i=9;i<argc;i+=2) cameras.emplace_back(take,ticks,std::stof(argv[i]),std::stof(argv[i+1]),w,h);
     Skin skins[2];
     surface::Sheet sheets[2][ZoneCount];
-    std::ofstream issues("crossings.csv"),frames("frames.csv");
+    Shell bodies[2];
+    std::ofstream issues("crossings.csv"),frames("frames.csv"),depths("depths.csv");
+    depths<<"tick,p1,p2,depth_mm,x_m,y_m,z_m\n";
     issues<<"tick,from,to,material,span_mm,x_m,y_m,z_m,fold\n";
     frames<<"tick,frame,freeze,slot,side,sole_mm,blink,jaw,serial\n";
     for(int tick:ticks) {
@@ -144,6 +146,12 @@ void render(int argc,char** argv) {
             for(int side:{0,1}) frames<<tick<<','<<fight.frame<<','<<fight.freeze<<','<<slot+1<<','<<"LR"[side]<<','
                 <<skins[slot].sole[side]*1000<<','<<(side?face.y:face.x)<<','<<face.z<<','<<fight.serial<<'\n';
         }
+        for(int slot:{0,1}) {
+            if(!bodies[slot].mesh) bodies[slot].label(models[fight.player[slot].id],skins[slot],sheets[slot]);
+            bodies[slot].pose(skins[slot],sheets[slot]);
+        }
+        for(auto [parts,worst]:overlap(bodies)) depths<<tick<<','<<zoneNames[parts.first]<<','<<zoneNames[parts.second]<<','
+            <<worst.first<<','<<worst.second.x<<','<<worst.second.y<<','<<worst.second.z<<'\n';
         std::vector<FindingMark> marks;
         surface::examine(sheets,marks);
         for(auto& m:marks) {
@@ -162,7 +170,7 @@ void render(int argc,char** argv) {
             std::cout.write(reinterpret_cast<const char*>(canvas.pixels.data()),w*h*3);
         }
     }
-    if(!frames.flush()||!issues.flush()||!std::cout.flush()) throw std::runtime_error("Cannot write render output");
+    if(!frames.flush()||!issues.flush()||!depths.flush()||!std::cout.flush()) throw std::runtime_error("Cannot write render output");
 }
 }
 int main(int argc,char** argv) {

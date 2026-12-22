@@ -12,6 +12,40 @@ Measured in the open drill on both rivals, both slots: lands on the back 1.03 s 
 
 Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
 
+## Osoto-gari body clearance · December 22, 2026
+
+Matthew saw the throwing arm go through the opponent's chest at tick 50. It did, by up to 171 mm, and the section below was wrong to say no body part passed through. The crossing count it relied on does not measure depth.
+
+**Cause.** The keyed throw kept bodies apart with shapes 30–55 mm thinner than the clothed fighters, aimed the gripping hand at or inside the chest, and never tested an arm against the other body.
+
+**Change.** Osoto-gari now separates bodies using sizes measured from the fitted surface, then bends each arm around the other fighter's trunk, legs and arms. A hand that cannot reach stops short. The entry step crosses before it goes forward. The planted leg can still reach its spot. The falling body meets legs as thick as the clothed ones and passes the thrower's arms. The body drop and hip throw do not use this code and give identical results.
+
+**Measure.** `combat/preview.py` now writes `depths.csv`: how far the skin or cloth of one fighter sits inside the other, by body part and tick. Points placed 20 mm inside the surface read 16–20 mm. Worst depth from tick 30 to release, Striker/Grappler rival:
+
+| Parts, thrower / thrown | Before | After |
+| --- | --- | --- |
+| Forearm / torso | 158/171 mm | under 15 mm |
+| Upper arm / torso | 157/163 mm | under 15 mm |
+| Torso / reaped thigh | 82/210 mm | under 15 mm |
+| Torso / torso | 107/102 mm | none |
+| Reaping thigh / reaped thigh | 97/111 mm | 12/42 mm |
+| Reaping calf / reaped calf | 44/87 mm | 12/83 mm |
+
+Crossing pairs over the exchange fall from 593/593 to 224/203. `osoto-72` now fails above 110 mm of capsule overlap between arms, trunks and thighs (`max_throw_press_mm`). The old throw reads 241/255 and this one 66/82. The reap gap check now reads whichever pair of legs met. Against the Grappler it had been reading the entry step.
+
+Landing tick 81, advantage +38 and a planted foot that slides 0 mm are unchanged. Calves meet at 128/122 mm. Damage is 61.0/43.8, from 47.8/50.9, because the body now falls clear of the thrower's legs.
+
+**Remaining.**
+
+- The chests no longer touch. They are 107–262 mm apart from tick 44 to 66. A real Osoto-gari is chest to chest.
+- Against the Grappler the reaping leg presses 83 mm into the calf and 67 mm into the thigh around tick 54, for 2 to 4 ticks.
+- As the throw starts, the hands still sit where the shared clinch pose puts them: up to 53 mm into the chest on ticks 30–33, and one forearm 63 mm on tick 30.
+- The sleeve grip closes 54/43 mm into the forearm around tick 39.
+- When the sleeve is let go, the Striker's arm brushes through the thrower's hand, thigh and jacket by 52–71 mm for 1 or 2 ticks each between ticks 94 and 99.
+- The lead elbow moves 190 mm in one tick at tick 38, while the body steps in at about 95 mm per tick.
+
+The same measure on the other takedowns, worst arm or torso depth before landing, Striker/Grappler rival: body drop 171/171 mm, hip throw 152/170, Sasae 76/102, foot sweep 71/73, inside trip 51/70. They are not changed here.
+
 ## Osoto-gari · December 22, 2026
 
 Osoto-gari is now a keyed throw in `engine/Throw.cpp`, like the body drop and hip throw. Its old steering code in `engine/Pose.cpp` and the shoulder pivot in `engine/Motion.cpp` are deleted. The beats and their timing come from a [Kodokan and IJF Academy demonstration](https://www.youtube.com/watch?v=c-A_nP7mKAc), mirrored for a right-handed grip: step beside the foot, chest to chest, leg through, calf to calf, reap, land on the back, hold on one leg, stand. Poses were estimated by eye from the side view at 18.4–20.8 s, the slow motion at 24–33.6 s and 89–104 s, and the views from behind at 37.2–40.4 s and 50.0–53 s.
@@ -30,7 +64,7 @@ The two pack cases that reach this throw, `osoto-72` and `knee-sweep-80`, used t
 
 Remaining: the entry is authored, not solved; the thrown sleeve arm runs 16 degrees past its range behind the back for 3 ticks (12 for 6 ticks on the Grappler); against the Grappler the thrower's supporting leg brushes the caught leg by up to 16 mm; the held forearm comes within 20 mm of the supporting shin after the landing; the freed arm stays up for a moment as the fallen fighter rolls.
 
-On the fitted Unreal surface, against both rivals, clothing and skin of the two fighters cross on 95/98 ticks, from 62/69. Most of it is chest to chest and thigh to thigh, which never met before; the held forearm also crosses the supporting trouser leg for about 20 ticks after the landing. The check reports the length of the crossing, not its depth. Twelve ticks seen from both sides against the Striker show no body part passing through. Feet go at most 2.2 mm into the mat, from 0.5.
+On the fitted Unreal surface, against both rivals, clothing and skin of the two fighters cross on 95/98 ticks, from 62/69. Most of it is chest to chest and thigh to thigh, which never met before; the held forearm also crosses the supporting trouser leg for about 20 ticks after the landing. The check reports the length of the crossing, not its depth. The section above gives the depths, which were large. Feet go at most 2.2 mm into the mat, from 0.5.
 
 ## Falls as a simulated body · December 21, 2026
 

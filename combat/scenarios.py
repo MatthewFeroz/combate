@@ -54,7 +54,8 @@ def encode(scene, slot):
     expect = scene.get('expect', {})
     keys(expect, (), ('events', 'actions', 'sites', 'min_damage', 'no_damage', 'max_elbow_deg', 'max_knee_step_mm',
                       'max_elbow_turn_deg', 'max_wrist_turn_deg', 'max_knee_turn_deg', 'max_ankle_turn_deg',
-                      'defender_roll', 'min_rear_leg_gap_mm', 'min_rear_to_lead_mm', 'reap_gap_mm'))
+                      'defender_roll', 'min_rear_leg_gap_mm', 'min_rear_to_lead_mm', 'reap_gap_mm',
+                      'max_throw_press_mm'))
     for k, v in expect.items():
         if k == 'events':
             if not isinstance(v, list) or any(event not in EVENTS for event in v):
@@ -118,8 +119,9 @@ def evaluate(scene, contacts, peaks):
     reaped = 'reap_gap_mm' in expect and any(contact[:2] == ['land', 'Osoto-gari'] for contact in map(list, contacts))
     if reaped:
         low, high = expect['reap_gap_mm']
-        if not low <= peaks['rear_to_lead_mm'] <= high:
-            errors.append(f"rear_to_lead_mm {peaks['rear_to_lead_mm']} outside {low}–{high} during the reap")
+        nearest = min(peaks['rear_leg_gap_mm'], peaks['rear_to_lead_mm'])
+        if not low <= nearest <= high:
+            errors.append(f'reaping leg gap {nearest} outside {low}–{high}')
     for name in ('rear_leg_gap_mm', 'rear_to_lead_mm'):
         key = 'min_' + name
         if reaped and name == 'rear_to_lead_mm':
@@ -133,6 +135,7 @@ def evaluate(scene, contacts, peaks):
                           ('max_wrist_turn_deg', ('wrist_turn_deg',)),
                           ('max_knee_turn_deg', ('knee_turn_deg',)),
                           ('max_ankle_turn_deg', ('ankle_turn_deg',)),
+                          ('max_throw_press_mm', ('throw_press_mm',)),
                           ('max_knee_step_mm', ('knee_mm', 'lead_knee_mm'))]:
         if limit not in expect:
             continue

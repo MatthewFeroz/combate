@@ -281,7 +281,7 @@
       "ticks": 108,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}],
       "defender": [],
-      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "reap_gap_mm": [95, 130], "actions": ["Clinch", "Osoto-gari"], "events": ["grab", "land"], "min_damage": 25}
+      "expect": {"max_knee_step_mm": 180, "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42, "max_ankle_turn_deg": 42, "min_rear_to_lead_mm": 175, "reap_gap_mm": [95, 130], "max_throw_press_mm": 110, "actions": ["Clinch", "Osoto-gari"], "events": ["grab", "land"], "min_damage": 25}
     },
     {
       "name": "inside-trip-65",
