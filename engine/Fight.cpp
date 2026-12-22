@@ -1364,10 +1364,10 @@ static void plantFeet(Fighter &fighter) {
         plant.heading=unit(flat(fighter.pose.rotation[ankle].z),fighter.forward);
     }
 }
-static void followThrow(Fight &fight) {
+static void followThrow(Fight &fight,const Pose (&prior)[2]) {
     Fighter &owner=fight.player[fight.follow.owner];
     if(fight.tie.owner>=0||!owner.stun||owner.doll.active) {fight.follow={};return;}
-    owner.pose=throwPose(fight,fight.follow,fight.follow.age+owner.reactionAge)[fight.follow.owner];
+    owner.pose=throwPose(fight,fight.follow,fight.follow.age+owner.reactionAge,prior)[fight.follow.owner];
     plantFeet(owner);
     if(owner.reactionAge<fight.follow.finish()) return;
     owner.interrupted=owner.pose;
@@ -1444,7 +1444,7 @@ static void handleTie(Fight &fight) {
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    other.doll.landingDamage=(sweep?47.f:tie.move==ShoulderThrow?170.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:tie.move==ShoulderThrow?170.f:tie.move==Sasae?52.f:tie.move==BodyDrop?55.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:1.36f);
@@ -1639,10 +1639,10 @@ void Fight::tick(uint16_t first,uint16_t second) {
         }
         const bool keyed=tie.owner>=0&&keyedThrow(tie.move);
         if(keyed) {
-            auto poses=throwPose(*this,tie,tie.age-1+time);
+            auto poses=throwPose(*this,tie,tie.age-1+time,old);
             for(int index:{0,1}) player[index].pose=poses[index];
         }
-        if(follow.owner>=0) followThrow(*this);
+        if(follow.owner>=0) followThrow(*this,old);
         if(tie.move==Sasae) propStep(tie.age-1+time);
         if(!keyed) for(int index:{0,1}) guideTripLeg(index,time);
         if(tie.move==Sasae) sasaeGrip(old,tie.age-1+time);
