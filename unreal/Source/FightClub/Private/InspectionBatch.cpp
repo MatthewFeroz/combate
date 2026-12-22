@@ -36,7 +36,7 @@ void ReportRig(FString& Data,int32 Tick,const fl::Fight& Fight,const fl::FrameCh
 bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,int32 Offset,bool StudyCloth,bool StudyRig) {
     FString Fabric=TEXT("tick,frame,slot,fighter,region,triangles,rest_cm2,mean_extension_pct,mean_compression_pct,area_above_120_pct,area_below_70_pct,peak_ratio,peak_x_m,peak_y_m,peak_z_m\n");
     FString Rig=TEXT("tick,frame,slot,fighter,bone,child,rest_mm,fitted_mm,start_error_mm,end_error_mm,start_x_m,start_y_m,start_z_m,end_x_m,end_y_m,end_z_m\n");
-    FString Torso=TEXT("tick,frame,slot,fighter,layer,front_samples,back_samples,front_y_mm,back_y_mm,depth_mm,head_y_mm,pelvis_y_mm,travel_mm,phase_rad,ground_s,pin_owner,pressure,pin_samples,pin_overlaps,min_gap_mm,median_gap_mm\n");
+    FString Torso=TEXT("tick,frame,slot,fighter,layer,front_samples,back_samples,front_y_mm,back_y_mm,depth_mm,head_y_mm,pelvis_y_mm,travel_mm,phase_rad,ground_s,pin_owner,pressure,pin_samples,pin_overlaps,min_gap_mm,median_gap_mm,frame_hand,frame_target,frame_material,frame_gap_mm\n");
     FString Frames=TEXT("tick,frame,freeze,slot,side,elbow_deg,knee_deg,wrist_deg,ankle_deg,sole_mm,patch_mm,shared_vertices,alerts,folds,heel_weight,forefoot_weight,upperarm_twist_deg,forearm_twist_deg\n");
     FString Issues=TEXT("tick,frame,kind,from,to,material,measure,unit,severe,fold,regions,segments,x_m,y_m,z_m\n");
     const TCHAR* Kinds[]={TEXT("bend"),TEXT("snap"),TEXT("crossing"),TEXT("mat")};
@@ -60,7 +60,11 @@ bool WriteReport(const fl::StudioReplay& Studio,const FString& Stem,int32 First,
                 Body.doll.active?Body.doll.ground:-1.f,Fight.pin.owner+1,Fight.pin.pressure);
             const auto& Gap=Frame.pinGap;
             if(Kit&&Slot==Fight.pin.owner&&Gap.samples)
-                Torso+=FString::Printf(TEXT("%d,%d,%.4f,%.4f\n"),Gap.samples,Gap.overlaps,Gap.minimum,Gap.median);
+                Torso+=FString::Printf(TEXT("%d,%d,%.4f,%.4f,"),Gap.samples,Gap.overlaps,Gap.minimum,Gap.median);
+            else Torso+=TEXT(",,,,");
+            if(Kit&&Slot==Fight.pin.owner&&Gap.frameZone>=0)
+                Torso+=FString::Printf(TEXT("%s,%s,%s,%.4f\n"),Gap.frameHand?TEXT("R"):TEXT("L"),
+                    UTF8_TO_TCHAR(fl::zoneNames[Gap.frameZone]),Gap.frameKit?TEXT("kit"):TEXT("skin"),Gap.frameGap);
             else Torso+=TEXT(",,,\n");
         }
         if(StudyCloth) for(const auto& Sample:Frame.fabric) {

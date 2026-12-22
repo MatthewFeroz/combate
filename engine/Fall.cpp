@@ -260,23 +260,63 @@ Pose Fight::pinDefense(float age) const {
         if(flex>space) lower=partialRotation(align(lower,upper),(flex-space)/flex*ramp(2,12,age))*lower;
         joint[wrist]=joint[elbow]+lower;
     }
-    rotateLimbs(pose,rig);
+    Basis palms[2];
     for(int hand:{0,1}) {
-        int side=hand*sideStride,elbow=Elbow+side,wrist=Wrist+side;
-        Basis offset=start.rotation[elbow].inverse()*start.rotation[wrist];
-        pose.rotation[wrist]=pose.rotation[elbow]*partialRotation(offset,1-ramp(3,17,age));
+        int side=hand*sideStride,shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
         Vec out=lateral*(hand?-1.f:1.f);
         bool near=dot(out,outside)>0;
         Vec fingers=near?unit(up*.16f+out*.96f-down.forward*.25f):unit(-out*.89f+up*.55f-down.forward*.32f);
         Vec normal=near?unit(out*.12f+up*.12f-down.forward):unit(-out-up*.6f-down.forward*.28f);
         if(near) fingers=unit(mix(fingers,-out*.68f+up*.15f+down.forward*.68f,cover));
+        palms[hand]=jointFrame(fingers,normal)*jointFrame(rig.handAxis(side),rig.palm[hand]).inverse();
+        pose.grip[hand]=mix(start.grip[hand],near?.48f:.11f,ramp(6,Pin::entry,age));
+        if(!near&&age>15) {
+            pose.rotation[wrist]=palms[hand];
+            auto patch=fingerContact(handShape(rig,pose,hand),gripClothing(owner,owner.pose),up);
+            Vec offset=joint[wrist]-owner.pose.at[shoulder];
+            float coverDepth=-dot(offset,owner.pose.rotation[Chest].z);
+            float collarPad=(owner.judoka()?.019f:.043f)-(down.judoka()?0.f:.006f);
+            float clearance=mix(-.014f,collarPad,ramp(-.025f,.07f,coverDepth));
+            float reach=std::clamp(patch.gap-clearance,-.04f,.125f)*ramp(15,Pin::entry,age);
+            if(reach!=0) {
+                float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist);
+                Vec target=softenReach(joint[shoulder],joint[wrist]-patch.normal*reach,upper+lower,.04f);
+                joint[elbow]=jointIK(joint[shoulder],target,joint[elbow]-joint[shoulder],upper,lower);
+                joint[wrist]=target;
+            }
+        }
+    }
+    rotateLimbs(pose,rig);
+    for(int hand:{0,1}) {
+        int side=hand*sideStride,elbow=Elbow+side,wrist=Wrist+side;
+        Basis offset=start.rotation[elbow].inverse()*start.rotation[wrist];
+        pose.rotation[wrist]=pose.rotation[elbow]*partialRotation(offset,1-ramp(3,17,age));
         float engage=ramp(6,Pin::entry,age);
-        Basis palm=jointFrame(fingers,normal)*jointFrame(rig.handAxis(side),rig.palm[hand]).inverse();
-        pose.rotation[wrist]=partialRotation(palm*pose.rotation[wrist].inverse(),engage)*pose.rotation[wrist];
-        pose.grip[hand]=mix(start.grip[hand],near?.48f:.11f,engage);
+        pose.rotation[wrist]=partialRotation(palms[hand]*pose.rotation[wrist].inverse(),engage)*pose.rotation[wrist];
         pose.knuckles[hand]=pose.rotation[wrist]*rig.handAxis(side);
     }
     return pose;
+}
+static float supportPin(const Fighter &top,const Fighter &bottom,const Rig *rigs,Pose &pose,
+                        Vec leftKnee,Vec rightKnee,float weight) {
+    if(weight<=0) return 0;
+    auto radius=[](const Fighter &f) {return f.judoka()?.19f:.14f;};
+    Vec upper=ribPivot(top,rigs[top.id],pose),lower=ribPivot(bottom,rigs[bottom.id],bottom.pose);
+    float span=radius(top)+radius(bottom),depth=span-length(upper-lower);
+    if(depth<=0) return 0;
+    Vec hinge=unit(rightKnee-leftKnee);
+    auto radial=[&](Vec p) {return p-leftKnee-hinge*dot(p-leftKnee,hinge);};
+    Vec a=radial(upper),b=radial(lower);
+    float lever=length(a)*length(b);
+    if(lever<.001f||dot(cross(b,a),hinge)<=0) return 0;
+    float along=dot(upper-lower,hinge);
+    float goal=(length2(a)+length2(b)+sq(along)-sq(span))/(2*lever);
+    float angle=std::acos(std::clamp(goal,-1.f,1.f))-std::acos(std::clamp(dot(a,b)/lever,-1.f,1.f));
+    float give=std::clamp(angle,0.f,.16f)*weight*depth/(depth+.003f);
+    Basis yield=turnAround(hinge,give);
+    pose.at[Root]=leftKnee+yield*(pose.at[Root]-leftKnee);
+    for(int bone:{Root,Waist,Chest,Neck,Head}) pose.rotation[bone]=yield*pose.rotation[bone];
+    return give;
 }
 Pose Fight::pinPose(float age) const {
     const Fighter &owner=player[pin.owner],&down=player[1-pin.owner];
@@ -354,6 +394,7 @@ Pose Fight::pinPose(float age) const {
         if(bone==Neck||bone==Head) body=body*yaw(turn*(bone==Neck?.077f:.22f));
         rotation[bone]=blendBasis(start.rotation[bone],body*pitch(lean),reach);
     }
+    float give=supportPin(owner,down,rigs,pose,touchdown[0],touchdown[1],ramp(land,Pin::entry,age));
     seatSpine(rig,pose,{});
     for(int bone:{Waist,Chest,Neck,Head}) joint[bone]=mix(start.at[bone],joint[bone],ramp(0,6,age));
     for(int foot:{0,1}) {
@@ -465,6 +506,11 @@ Pose Fight::pinPose(float age) const {
             bend=mix(bend,hinge-joint[shoulder],close);
         }
         if(arc>.001f) target=softenReach(joint[shoulder],target,upper+lower+.001f-(high?.037f:.007f)*arc,.085f*arc);
+        if(give>0) {
+            target+=along*(give*(high?1.f:-1.f)*(upper+lower));
+            float slack=std::min(.04f,give*.72f);
+            target=softenReach(joint[shoulder],target,upper+lower+.001f-.5f*slack,slack);
+        }
         joint[wrist]=elbowRoom(joint[shoulder],target,upper,lower,out);
         joint[elbow]=jointIK(joint[shoulder],joint[wrist],bend,upper,lower);
         joint[elbow]=followHinge(joint[shoulder],joint[wrist],joint[elbow],owner.pose.at[elbow],.018f);

@@ -13,15 +13,18 @@ constexpr BackSupport fittedBack[]={
     {{{0,.044402f,-.003398f},{0,.073924f,.017071f},{0,.078765f,.007837f},{0,.094804f,-.006337f},{0,.122155f,-.026761f}},
      {.015958f,.113227f,-.035503f},.187740f,.576204f}
 };
-inline Vec collarPivot(const Fighter &fighter,const Rig &rig,const Pose &pose,int side) {
+inline Vec ribPivot(const Fighter &fighter,const Rig &rig,const Pose &pose) {
     const auto &back=fittedBack[fighter.id];
     const auto &r=pose.rotation;
-    auto between=[&](int a,int b,float t) {return partialRotation(r[b]*r[a].inverse(),t)*r[a];};
     Vec hips=pose.at[Root]+r[Root]*((rig.bind[Hip]+rig.bind[RHip])*.5f-rig.bind[Root]);
+    return hips+r[Root]*back.spine[0]+partway(pose,Root,Waist,.4f)*back.spine[1]+
+        partway(pose,Root,Waist,.8f)*back.spine[2]+r[Waist]*back.spine[3];
+}
+inline Vec collarPivot(const Fighter &fighter,const Rig &rig,const Pose &pose,int side) {
+    const auto &back=fittedBack[fighter.id];
     Vec collar=back.collar;
     if(side) collar.x=-collar.x;
-    return hips+r[Root]*back.spine[0]+between(Root,Waist,.4f)*back.spine[1]+
-        between(Root,Waist,.8f)*back.spine[2]+r[Waist]*back.spine[3]+between(Waist,Chest,.65f)*back.spine[4]+r[Chest]*collar;
+    return ribPivot(fighter,rig,pose)+partway(pose,Waist,Chest,.65f)*back.spine[4]+pose.rotation[Chest]*collar;
 }
 inline Vec fittedShoulder(const Fighter &fighter,const Rig &rig,const Pose &pose,int side,Vec socket) {
     Vec pivot=collarPivot(fighter,rig,pose,side);

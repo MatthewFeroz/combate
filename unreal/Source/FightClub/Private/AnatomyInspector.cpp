@@ -8,6 +8,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#if WITH_EDITOR
+#include "Distance/DistTriangle3Triangle3.h"
+#endif
 
 namespace {
 fl::Vec ToFight(FVector3f Point) {return {Point.Y*.01f,Point.Z*.01f,-Point.X*.01f};}
@@ -312,9 +315,63 @@ void FinishFrame(fl::Inspection& Audit,int32 Index) {
     Audit.complete++;
 }
 
+#if WITH_EDITOR
+double BoxGapSquared(const fl::surface::Bounds& A,const fl::surface::Bounds& B) {
+    auto X=A.lo-B.hi,Y=B.lo-A.hi;
+    return 1.e6*(fl::sq(FMath::Max3(X.x,Y.x,0.f))+fl::sq(FMath::Max3(X.y,Y.y,0.f))+fl::sq(FMath::Max3(X.z,Y.z,0.f)));
+}
+
+struct FFrameQuery {
+    const fl::surface::Sheet& Hand;
+    const fl::surface::Sheet& Target;
+    int32 Zone;
+    fl::PinGap& Result;
+    double Best;
+
+    void Visit(int32 I,int32 J) {
+        if(BoxGapSquared(Hand.boxes[I],Target.boxes[J])>=Best) return;
+        const auto& A=Hand.tree->nodes[I];
+        const auto& B=Target.tree->nodes[J];
+        if(A.left>=0&&(B.left<0||A.count>=B.count)) {
+            bool Left=BoxGapSquared(Hand.boxes[A.left],Target.boxes[J])<BoxGapSquared(Hand.boxes[A.right],Target.boxes[J]);
+            Visit(Left?A.left:A.right,J);
+            Visit(Left?A.right:A.left,J);
+        } else if(B.left>=0) {
+            bool Left=BoxGapSquared(Hand.boxes[I],Target.boxes[B.left])<BoxGapSquared(Hand.boxes[I],Target.boxes[B.right]);
+            Visit(I,Left?B.left:B.right);
+            Visit(I,Left?B.right:B.left);
+        } else {
+            auto Triangle=[](const fl::surface::Sheet& S,const fl::surface::Triangle& T) {
+                const auto& P=*S.points;
+                return UE::Geometry::FTriangle3d(Vector(P[T.a])*1000.,Vector(P[T.b])*1000.,Vector(P[T.c])*1000.);
+            };
+            for(int32 K=A.start;K<A.start+A.count&&Best>0;K++) {
+                const auto& Source=Hand.tree->faces[K];
+                if(Source.cloth) continue;
+                auto Box=Source.bounds(*Hand.points);
+                if(BoxGapSquared(Box,Target.boxes[J])>=Best) continue;
+                auto Palm=Triangle(Hand,Source);
+                for(int32 M=B.start;M<B.start+B.count&&Best>0;M++) {
+                    const auto& Face=Target.tree->faces[M];
+                    if(BoxGapSquared(Box,Face.bounds(*Target.points))>=Best) continue;
+                    UE::Geometry::FDistTriangle3Triangle3d Distance(Palm,Triangle(Target,Face));
+                    double Gap=Distance.GetSquared();
+                    if(Gap>=0&&Gap<Best) {
+                        Best=Gap;
+                        Result.frameGap=FMath::Sqrt(Gap);
+                        Result.frameZone=Zone;
+                        Result.frameKit=Face.cloth;
+                    }
+                }
+            }
+        }
+    }
+};
+#endif
+
 struct FSurfacePair {
     FSurfacePose Poses[2];
-    int32 PinOwner=-1;
+    int32 PinOwner=-1,FrameHand=-1;
     fl::SurfaceCheck Crossings() const {
         fl::SurfaceCheck Results;
         std::vector<fl::Vec> Points[2];
@@ -323,6 +380,19 @@ struct FSurfacePair {
         if(PinOwner>=0&&Results.torso[0][1].frontCount&&Results.torso[1][1].frontCount) {
             auto Center=(Results.torso[0][1].front+Results.torso[1][1].front)*.5f;
             Results.pinGap=fl::surface::verticalGap(Sheets[1-PinOwner][fl::Trunk],Sheets[PinOwner][fl::Trunk],Center);
+#if WITH_EDITOR
+            auto& Gap=Results.pinGap;
+            Gap.frameHand=FrameHand;
+            const auto& Hand=Sheets[1-PinOwner][FrameHand?fl::RightPalm:fl::LeftPalm];
+            double Best=DBL_MAX;
+            for(int32 Zone:{fl::Trunk,fl::LeftArm,fl::RightArm}) {
+                const auto& Target=Sheets[PinOwner][Zone];
+                if(Hand.boxes.empty()||Target.boxes.empty()||Best==0) continue;
+                FFrameQuery Query{Hand,Target,Zone,Gap,Best};
+                Query.Visit(0,0);
+                Best=Query.Best;
+            }
+#endif
         }
         fl::surface::examine(Sheets,Results.marks);
         return Results;
@@ -373,7 +443,11 @@ struct FStudioInspector {
             if(Frame.sampled) continue;
             const auto& Fight=Studio.frames()[Tick];
             FSurfacePair Pair;
-            if(StudyRig&&Fight.pin.age>=fl::Pin::entry) Pair.PinOwner=Fight.pin.owner;
+            if(StudyRig&&Fight.pin.owner>=0&&Fight.pin.age>=fl::Pin::entry) {
+                Pair.PinOwner=Fight.pin.owner;
+                const auto& Bottom=Fight.player[1-Pair.PinOwner];
+                Pair.FrameHand=fl::dot(fl::cross(fl::up,Bottom.forward),Fight.pin.destination-Bottom.pos)>0?1:0;
+            }
             for(int32 Slot:{0,1}) {
                 const int32 Index=Fight.player[Slot].id+(Slot&&Fight.player[0].id==Fight.player[1].id?2:0);
                 auto& Actor=Actors[Index];

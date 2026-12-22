@@ -73,6 +73,9 @@ struct TorsoCheck {
 struct PinGap {
     int samples=0,overlaps=0;
     float minimum=0,median=0;
+    int frameHand=-1,frameZone=-1;
+    float frameGap=-1;
+    bool frameKit=false;
 };
 struct SurfaceCheck {
     std::vector<FindingMark> marks;

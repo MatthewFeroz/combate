@@ -1,5 +1,7 @@
 #include "CombatSession.h"
+#include "Contact.hpp"
 #include "ExchangeFormat.h"
+#include "Fitted.hpp"
 #include "Hud.hpp"
 #include "PinSurface.h"
 #include <cassert>
@@ -211,7 +213,38 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     return original;
 }
 
-static bool replay(const char* path) {
+static void ribPose(const char* path,const Exchange& take) {
+    std::string source=path;
+    for(size_t pos=0;(pos=source.find('"',pos))!=std::string::npos;pos+=2) source.insert(pos,1,'"');
+    for(int t=0;t<=take.length();++t) {
+        const auto& frame=take.recorded[t];
+        if(frame.pin.owner<0) continue;
+        for(int slot:{0,1}) {
+            const auto& body=frame.player[slot];
+            const auto& rig=frame.rigs[body.id];
+            const auto& pose=body.pose;
+            Vec hub=ribPivot(body,rig,pose);
+            Basis axis=partway(pose,Waist,Chest,.65f);
+            std::printf("\"%s\",%d,%d,%d,%d,%d,%.4f,%.4f",source.c_str(),t,slot+1,body.id,frame.pin.owner+1,
+                        frame.pin.age,frame.pin.bridge,frame.pin.pressure);
+            for(Vec v:{hub,axis.x,axis.y,axis.z,pose.at[Root],pose.at[Head]})
+                std::printf(",%.7f,%.7f,%.7f",v.x,v.y,v.z);
+            if(slot==frame.pin.owner) {
+                const auto& down=frame.player[1-slot];
+                int hand=dot(cross(up,down.forward),frame.pin.destination-down.pos)>0;
+                auto shape=handShape(frame.rigs[down.id],down.pose,hand);
+                auto hit=fingerContact(shape,gripClothing(body,pose),up);
+                auto socket=pose.at[Shoulder+hand*sideStride];
+                Vec offset=pose.rotation[Chest].inverse()*(down.pose.at[Wrist+hand*sideStride]-socket);
+                std::printf(",%c,%.3f,%.5f,%.5f,%.5f,%.6f,%.6f,%.6f",hand?'R':'L',hit.gap*1000,
+                            hit.normal.x,hit.normal.y,hit.normal.z,offset.x,offset.y,offset.z);
+            } else std::printf(",,,,,,,,");
+            std::puts("");
+        }
+    }
+}
+
+static bool replay(const char* path,bool ribs) {
     CombatSession session;
     start(session,0,1,false);
     std::ifstream file(path,std::ios::binary|std::ios::ate);
@@ -234,6 +267,10 @@ static bool replay(const char* path) {
     session.command(Menu::Compare);
     auto preview=session.game.exchange();
     if(!ExchangeFormat::write(preview,simulated)||raw!=simulated) return false;
+    if(ribs) {
+        ribPose(path,preview);
+        return true;
+    }
     constexpr const char* events[]={"","miss","hit","block","crush","counter","break","land","ko","grab","pin","release","clash"};
     static_assert(std::size(events)==Clash+1);
     std::printf("%s  %d ticks exact\n",path,preview.length());
@@ -248,7 +285,11 @@ static bool replay(const char* path) {
 }
 
 int main(int argc,char** argv) {
-    for(int i=1;i<argc;i++) if(!replay(argv[i])) {
+    bool ribs=argc>2&&std::string(argv[1])=="--rib-pose";
+    if(ribs) std::puts("file,tick,slot,id,owner,age,bridge,pressure,x,y,z,side_x,side_y,side_z,up_x,up_y,up_z,"
+                       "front_x,front_y,front_z,root_x,root_y,root_z,head_x,head_y,head_z,"
+                       "frame_hand,proxy_gap_mm,nx,ny,nz,wrist_x,wrist_y,wrist_z");
+    for(int i=ribs?2:1;i<argc;i++) if(!replay(argv[i],ribs)) {
         std::fprintf(stderr,"Invalid or non-reproducible exchange: %s\n",argv[i]);
         return 1;
     }
