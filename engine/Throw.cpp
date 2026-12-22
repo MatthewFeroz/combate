@@ -146,6 +146,14 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
         target.y=std::max(target.y,soleHeight(shoe,rig,foot));
         if(script.reap) target=pose.at[hip]+limit(target-pose.at[hip],(rig.span(hip,knee)+rig.span(knee,ankle))*.998f);
         pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
+        if(reaper&&foot&&lifted>0) for(int pass=0;pass<4;pass++) {
+            Vec shin=reaper->at[RKnee],heel=reaper->at[RAnkle];
+            auto [s,t]=closestFractions(pose.at[knee],target,shin,heel);
+            float gap=length(mix(pose.at[knee],target,s)-mix(shin,heel,t));
+            target-=stage.along*std::max(0.f,.107f*scale-gap);
+            target=pose.at[hip]+limit(target-pose.at[hip],(rig.span(hip,knee)+rig.span(knee,ankle))*.998f);
+            pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
+        }
         pose.at[ankle]=target;
         Vec shin=unit(pose.at[ankle]-pose.at[knee]);
         Vec toe=unit(pole-shin*dot(pole,shin));
