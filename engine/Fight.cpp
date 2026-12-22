@@ -1444,7 +1444,7 @@ static void handleTie(Fight &fight) {
     Vec direction=unit(flat(velocity),-other.forward);
     float force=owner.stats().kg/other.stats().kg;
     fight.fall(1-tie.owner,velocity,tie.move);
-    other.doll.landingDamage=(sweep?47.f:tie.move==ShoulderThrow?220.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
+    other.doll.landingDamage=(sweep?47.f:tie.move==ShoulderThrow?170.f:tie.move==Sasae?52.f:tie.move==BodyDrop?90.f:tie.move==HipThrow?125.f:92.f)*force*owner.movePower;
     owner.body.stress(.32f);
     owner.interrupted=owner.pose;owner.reactionAge=0;
     owner.velocity=tie.move==Sasae?-flat(velocity)*(.18f/force):-direction*(sweep?.43f:1.36f);

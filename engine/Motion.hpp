@@ -78,7 +78,7 @@ void limitWrist(Pose &pose,const Pose &previous,const Rig &rig,int side,float lo
 Vec shoulderSocket(const Pose &pose,const Rig &rig,int side,Vec offset);
 void placeClinch(Fight &fight,float age);
 bool keyedThrow(Move move);
-constexpr bool heldSleeve(Move move) {return move==ShoulderThrow;}
+constexpr bool holdsSleeve(Move move,float age) {return move==ShoulderThrow&&age<21;}
 Vec sleeveHold(const Fighter &thrower);
 void placeThrow(Fight &fight,float age);
 std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age);

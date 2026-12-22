@@ -653,7 +653,7 @@ void Fight::fallBody(int index,int slice) {
     forces.other=&other.pose;
     forces.otherId=other.id;
     Vec sleeve;
-    if(follow.owner==1-index&&heldSleeve(follow.move)) {
+    if(follow.owner==1-index&&holdsSleeve(follow.move,other.reactionAge)) {
         sleeve=sleeveHold(other);
         forces.sleeve=&sleeve;
     }

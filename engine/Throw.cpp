@@ -129,15 +129,17 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
             spot+=stride*moved;
             raise=std::min(.05f,.15f*length(stride))*math::sin(pi*moved);
         }
+        Basis ground=level;
+        if(script.reap&&!thrower&&!foot) level=blendBasis(level,stage.heading(step[3]),sat(step[4]/30));
         Basis shoe=level*pitch(step[4]*degrees);
         Vec pivot=ballPivot(fighter.id);
-        Vec planted=spot+flat(level*pivot-shoe*pivot);
+        Vec planted=spot+flat(ground*pivot-shoe*pivot);
         planted.y=soleHeight(shoe,rig,foot)+raise;
         planted.y=mix(std::max(soles[foot].y,planted.y),planted.y,ramp(script.start,script.start+.10f,film));
         Vec pole=unit(pose.rotation[Root].z+level.z*1.2f)*(1-lifted)+pose.rotation[Root].z*lifted-pose.rotation[Root].x*(foot?.12f:-.12f);
         Vec floating=pose.at[Root]+local(pose.rotation[Root],{air[0],air[1],air[2]},scale);
         if(reaper&&foot) {
-            Vec calf=mix(reaper->at[RKnee],reaper->at[RAnkle],.75f)-stage.along*(.13f*scale);
+            Vec calf=mix(reaper->at[RKnee],reaper->at[RAnkle],.75f)-stage.along*(.145f*scale);
             floating=mix(calf,floating,ramp(script.hook[0],script.hook[1],film));
         }
         Vec target=mix(planted,floating,lifted);
@@ -235,7 +237,7 @@ float clearance(const Pose &pose,const float (&lifted)[2],float scale,const Pose
 }
 
 Vec sleeveHold(const Fighter &thrower) {
-    return keyed::sternum(thrower.pose)+keyed::local(thrower.pose.rotation[Chest],{-.10f,-.30f,.34f},thrower.stats().height/1.8f);
+    return keyed::sternum(thrower.pose)+keyed::local(thrower.pose.rotation[Chest],{-.10f,-.20f,.42f},thrower.stats().height/1.8f);
 }
 bool keyedThrow(Move move) {return move==BodyDrop||move==HipThrow||move==ShoulderThrow;}
 static keyed::Stage throwStage(const Tie &tie,const keyed::Script &script) {
