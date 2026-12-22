@@ -54,7 +54,8 @@ def encode(scene, slot):
     expect = scene.get('expect', {})
     keys(expect, (), ('events', 'actions', 'sites', 'min_damage', 'no_damage', 'max_elbow_deg', 'max_knee_step_mm',
                       'max_elbow_turn_deg', 'max_wrist_turn_deg', 'max_knee_turn_deg', 'max_ankle_turn_deg',
-                      'defender_roll', 'min_rear_leg_gap_mm', 'min_rear_to_lead_mm', 'reap_gap_mm'))
+                      'max_recovery_over_deg', 'max_trunk_turn_deg', 'defender_roll', 'min_rear_leg_gap_mm',
+                      'min_rear_to_lead_mm', 'reap_gap_mm'))
     for k, v in expect.items():
         if k == 'events':
             if not isinstance(v, list) or any(event not in EVENTS for event in v):
@@ -128,11 +129,15 @@ def evaluate(scene, contacts, peaks):
             errors.append(f'{name} {peaks[name]} below {expect[key]}')
     if 'defender_roll' in expect and bool(peaks['defender_roll_tick']) != expect['defender_roll']:
         errors.append('unexpected defender roll' if peaks['defender_roll_tick'] else 'defender never rolled')
+    if 'max_trunk_turn_deg' in expect and not peaks['trunk_turn_deg']:
+        errors.append('defender never got up')
     for limit, fields in [('max_elbow_deg', ('flex_deg', 'rear_flex_deg')),
                           ('max_elbow_turn_deg', ('elbow_turn_deg',)),
                           ('max_wrist_turn_deg', ('wrist_turn_deg',)),
                           ('max_knee_turn_deg', ('knee_turn_deg',)),
                           ('max_ankle_turn_deg', ('ankle_turn_deg',)),
+                          ('max_recovery_over_deg', ('recovery_over_deg',)),
+                          ('max_trunk_turn_deg', ('trunk_turn_deg',)),
                           ('max_knee_step_mm', ('knee_mm', 'lead_knee_mm'))]:
         if limit not in expect:
             continue

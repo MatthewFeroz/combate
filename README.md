@@ -86,7 +86,7 @@ The Striker has no throws. He clasps both hands behind the head and picks Low Ki
 | --- | --- |
 | Being thrown | Hold Guard before landing. Six airborne ticks give a full brace, reducing health loss by 45% and saving 12 stamina. |
 | Landing | Tap or hold a sidestep just before landing or while **Roll** appears. After a neutral sweep, trip or sasae you have about 0.62 seconds. A quick rise shortens that. The game remembers a side input for ten ticks. A roll costs 12 stamina and wins a simultaneous pin attempt. A late roll can still get hit. |
-| Getting up | Hold Duck to delay getting up. Tap left or right for a quicker rise. With no input, the fighter gets up automatically. |
+| Getting up | Tap any direction or attack to get up. It takes one second once the fighter is lying still, and is the same after every throw. A tap up to ten ticks before landing counts. With no input, or holding only Duck or Guard, the fighter stays down. |
 | Ground kick | Follow the throw, then press Low or Body Kick while **Kick** appears. This is a window to start the kick. The foot still has to reach. A roll or an early rise can avoid it. |
 | Standing over the opponent | Face them and tap Throw when **Pin** appears. Entry costs 13 stamina. You get one attempt per fall. |
 | On top | Hold Guard to apply pressure. Both players spend stamina. Tap Throw to release. A loose pin starts releasing at 0.9 seconds unless a bridge is in progress. Even with pressure, release starts by 1.9 seconds. |

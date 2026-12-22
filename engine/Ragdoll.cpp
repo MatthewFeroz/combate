@@ -720,7 +720,14 @@ Pose bodyPose(const Ragdoll &body,const Rig &rig,int id,const Pose &previous) {
     return pose;
 }
 Pose leaveBody(const Ragdoll &body,const Rig &rig,int id,const Pose &pose) {
-    Pose lying=bodyPose(body,rig,id,pose),out=pose;
+    constexpr float fade=.08f;
+    Ragdoll moving=body;
+    float drift=fade*(1-math::exp(-body.age/fade));
+    for(auto &part:moving.part) {
+        part.at+=part.speed*drift;
+        part.turn=quaternion(turnAround(unit(part.spin),length(part.spin)*drift)*matrix(part.turn));
+    }
+    Pose lying=bodyPose(moving,rig,id,pose),out=pose;
     float held=1-ramp(0,leaveTime,body.age);
     auto lean=[&](Vec from,Vec to) {return partialRotation(align(from,to),held)*from;};
     out.at[Root]=mix(pose.at[Root],lying.at[Root],held);
@@ -728,13 +735,18 @@ Pose leaveBody(const Ragdoll &body,const Rig &rig,int id,const Pose &pose) {
     for(int bone:{Waist,Chest,Neck,Head}) out.at[bone]=out.at[bone-1]+lean(pose.at[bone]-pose.at[bone-1],lying.at[bone]-lying.at[bone-1]);
     for(int side:{0,sideStride}) for(int root:{Shoulder+side,Hip+side}) {
         int trunk=root==Shoulder+side?Chest:Root;
-        out.at[root]=out.at[trunk]+mix(pose.at[root]-pose.at[trunk],lying.at[root]-lying.at[trunk],held);
-        for(int bone:{root+1,root+2}) out.at[bone]=out.at[bone-1]+lean(pose.at[bone]-pose.at[bone-1],lying.at[bone]-lying.at[bone-1]);
+        Basis now=pose.rotation[trunk].inverse(),then=lying.rotation[trunk].inverse();
+        out.at[root]=out.at[trunk]+out.rotation[trunk]*mix(now*(pose.at[root]-pose.at[trunk]),then*(lying.at[root]-lying.at[trunk]),held);
+        for(int bone:{root+1,root+2}) out.at[bone]=out.at[bone-1]+out.rotation[trunk]*lean(now*(pose.at[bone]-pose.at[bone-1]),then*(lying.at[bone]-lying.at[bone-1]));
     }
     rotateLimbs(out,rig);
     for(int side:{0,1}) {
         int ankle=Ankle+side*sideStride,wrist=Wrist+side*sideStride;
-        for(int bone:{ankle,wrist}) out.rotation[bone]=blendBasis(pose.rotation[bone],lying.rotation[bone],held);
+        auto carried=[&](const Pose &from) {
+            return align(from.at[ankle]-from.at[ankle-1],out.at[ankle]-out.at[ankle-1])*from.rotation[ankle];
+        };
+        out.rotation[ankle]=blendBasis(carried(pose),carried(lying),1-ramp(0,leaveTime*.6f,body.age));
+        out.rotation[wrist]=blendBasis(pose.rotation[wrist],lying.rotation[wrist],held);
         out.knuckles[side]=out.rotation[wrist]*rig.handAxis(side*sideStride);
         out.forefoot[side]=mix(pose.forefoot[side],lying.forefoot[side],held);
         out.grip[side]=mix(pose.grip[side],lying.grip[side],held);

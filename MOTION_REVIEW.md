@@ -2,6 +2,42 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Get-up and ground rolls · December 22, 2026
+
+The get-up and both ground rolls are rebuilt in `engine/Rise.cpp`. The positions are authored and estimated by eye. Balance and muscle effort are not solved.
+
+There is one get-up for every throw, a sit-up stand-up: curl and sit up the way the body already lies, post the rear hand behind the hip, plant the lead foot, lift the hips on hand and foot, step the rear foot under the body, stand. All six throws land on the back, so nobody turns over on the floor. The turn toward the opponent is spread over the lift and the stand, head and shoulders first, then the hips, pivoting on the feet.
+
+There is one shoulder roll, used forward and back: knees to the chest, turn on the back as the hips rise, go over the shoulders, take the weight on both hands and the feet, stand without stopping in a half-kneel. The forward roll now bends its path around the thrower. Before, it was refused for lack of room after an Osoto-gari, and after a hip throw or foot sweep when pressed at landing. In open space it is no longer refused after any throw. Close to the ring edge it still can be.
+
+The beats, supports and time are the same after every throw. The amount of turn differs, so the poses only match once the fighter is upright.
+
+Press to standing, the same for all six throws, both fighters and both slots, always facing the opponent:
+
+| Press, ticks after landing | -10 to 0 | +1 | +5 | +10 | +20 | +80 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Standing, ticks after landing | 73 | 73 | 73 | 73–74 | 80 | 140 |
+
+A press in the last ten ticks before landing counts for every throw. Throw advantage is unchanged. Saved exchanges move to version 10 to keep the remembered press. Older files still load.
+
+`packs/recovery.json` covers this for both thrown fighters, both slots and mirrors, names the throw it expects, and limits trunk turn, wrist turn, knee travel and joint range. The first version of this rebuild turned the body over in about six ticks and fails all 96 trials. This one passes all 96. Worst values over presses from landing to lying still, against that first version:
+
+| | Get-up | Rolls |
+| --- | --- | --- |
+| Pelvis or chest turn in one tick | 26° to 9.3° | 26° to 12.4° |
+| Joint travel in one tick | 281 mm to 138 mm | 275 mm to 175 mm |
+| Past joint range | 21° to 16° | 139° to 20° |
+
+Remaining:
+
+- An Osoto-gari back roll pressed about 20 ticks after landing turns the hips up to 12.4° in one tick. The body is still settling from the fall. Every other roll stays under 10°.
+- In the get-up the lead ankle rolls 16° past its range for a few ticks as the foot lands on the turn, and the posting arm reaches 15° past its range behind the back.
+- For up to seven ticks after an early press nothing counts as bearing weight, because the body is still bouncing from the landing. The back roll also has one tick between the shoulders leaving the mat and the hands taking the weight.
+- After a foot sweep or inside trip the feet lie against the thrower's leg, so the legs still touch for two or three ticks as they lift.
+- The short sidestep roll out of a broken pin is still the older motion in `engine/Fall.cpp`, and joints there pass their range by up to 93°. The shared get-up follows it. The Grappler's rear elbow now moves 145 mm in one tick there, from 373.
+
+Not run in Unreal, so clothing and skin contact are unchecked.
+
 ## Body drop and hip throw · December 21, 2026
 
 The Grappler's grip now has four throws on four buttons: Jab body drop (tai-otoshi), Cross hip throw (o-goshi), Low sasae, Kick Osoto-gari. Directions still pick the older throws. The Grappler's grip knee is gone. The defender gets one guess: a held punch stops the two new throws, a held kick stops the rest.
@@ -58,8 +94,6 @@ Still wrong or open:
 
 Every pose passes `jointLimits` before contact and rendering. `engine/Anatomy.hpp` holds the range of each joint and measures a pose against it: spine, neck, shoulder girdle, shoulder, elbow, forearm, wrist, hip, knee and ankle. The neck, wrist bend, wrist side bend and forearm twist are now clamped there for every pose. Over the 1,000 local replays (115,120 ticks, both fighters), poses outside range fell from 5,162 to 0 for the neck, from 22,731 to 382 for forearm twist and from 5,221 to 68 for wrist side bend. No event, damage figure or largest joint step changed. The remaining forearm cases are the back-roll landing (up to 6° over) and clinch hands (up to 14°). The remaining wrist cases are the clinch knee (up to 19°).
 
-The back roll now carries its fold in the spine (66° of 80°) and keeps the shoulders where they are until the feet land, instead of folding the hips 157° and turning them 179°. In `roll-early` the Striker's hips stay at or under 124°. The front hip still reaches 137° for the Striker in `ground-roll` and 141° for the Grappler for about ten ticks after the feet land, because the staggered stance pulls that foot further forward. Check ticks 94–106 of `roll-early`: the trunk rises to hip height 0.79 m on the toes before the knees finish folding, with the hands off the floor. The roll passes all 1,000 replays with no failed expectation; one scene changes (`ground-escape` Striker against Striker, a low kick that missed now lands on the shin).
-
 Hip fold and rotation are held for every pose by turning the knee about the line from hip to ankle. Feet and hip sockets are not moved. Rotation is the shin's turn about the thigh, measured from the plane through the thigh and the pelvis's side axis, so a knee carried out to the side of a folded hip counts as a sideways raise and not as rotation. The first version of this measure counted it as rotation: it reported 43,486 poses out of range where the true figure is 17,980, and it swung a checking knee 340 mm inward. The knee now moves to the nearest position that brings the hip inside range, weighed against how far it has to turn, so a leg a few degrees over keeps a small residue instead of being swung across.
 
 With the limit on, the standing motions that relied on impossible hips were rebuilt. All 1,000 replays pass with no failed expectation and `verify-move --mirrors` passes for the body kick, low kick, push kick, clinch and clinch knee. Over 460,480 leg poses, hip rotation outside range falls from 17,980 to 3,190 and hip raise from 12,342 to 1,092. No standing strike is outside hip range.
@@ -71,7 +105,7 @@ With the limit on, the standing motions that relied on impossible hips were rebu
 
 Against the replays from before the limit, 40 trials in 16 scenes change an event and 168 trials in 35 scenes change damage by more than 0.5. Inspect these three: in `guard-reply` Grappler against Grappler the third body kick passes the guard to the ribs on tick 168, in `pack-knee-retreat-72` Grappler against Striker a clinch knee that missed now lands on the pelvis on tick 37, and in `push-vs-round` Grappler against Grappler a clash becomes a body kick to the elbow on tick 24. The largest knee step goes from 179 to 176 mm. Two trials of `guard-reply` gain an ankle step over 200 mm (156 to 212): the kicking foot accelerating into contact, checked tick by tick.
 
-Still outside hip range, all on the ground, and not fixable by turning the knee: stand-ups, pins, bridges and trip landings hold the shin 74–80° outward of the knee against 45° for 20–45 ticks (`get-up` ticks 90–122, `turn-pin` ticks 186–232). The forward roll folds the hip 133.5° against 111.5° and the Grappler back roll 141° against 130°. `pack-interrupted-kick-wrist` Striker against Striker is 18° over for ten ticks. These motions need rebuilding in `engine/Fall.cpp`. None of this has been run in Unreal or on the Linux replays.
+Still outside hip range: pins, bridges and trip landings hold the shin 74–80° outward of the knee against 45° for 20–45 ticks (`turn-pin` ticks 186–232). `pack-interrupted-kick-wrist` Striker against Striker is 18° over for ten ticks. None of this has been run in Unreal or on the Linux replays.
 
 Measured but not held yet, as a share of poses: ankle roll 4.6%, ankle bend 3.0%, toe turn 1.3%, shoulder girdle 1.1 to 1.3%, shoulder rotation 1.0% (100° over in the turn pin, 46° in the shoulder toss), spine side bend 0.9%, arm behind the body 0.8% and arm across 0.6%. Elbows and knees never over-bend. The measurements, tools and the unapplied solvers for these joints are in `~/Work/Combate archive/Playtest-20261220/Evidence/JointLimits1220`.
 
