@@ -37,7 +37,7 @@ using RagdollLandings=std::array<float,Ragdoll::count>;
 void trackBody(Ragdoll &body,const Rig &rig,int id,const Pose &pose,const Pose &before,float time);
 void releaseBody(Ragdoll &body,const Rig &rig,int id,const Pose &pose);
 void strikeBody(Ragdoll &body,int id,int bone,Vec point,Vec impulse);
-constexpr float leaveTime=.2f;
+constexpr float leaveTime=.22f;
 Pose leaveBody(const Ragdoll &body,const Rig &rig,int id,const Pose &pose);
 void shiftBody(Ragdoll &body,Vec offset);
 void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,RagdollLandings &landed);

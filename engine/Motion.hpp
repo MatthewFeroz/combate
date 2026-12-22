@@ -84,5 +84,11 @@ void placeThrow(Fight &fight,float age);
 float throwOverlap(const Pose &thrower,int throwerId,const Pose &thrown,int thrownId);
 std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const Pose (&prior)[2]);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
+Vec floorHinge(Vec root,Vec end,Vec hinge,float floor);
+void supportHands(Pose &pose,const Rig &rig);
+void planRise(Fighter &fighter,Vec opponent);
+void planRoll(Fighter &fighter,Vec opponent);
+void clearMat(Pose &pose,const Rig &rig,const Fighter &fighter);
+Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard);
 Pose fallenPose(const Fighter &fighter,const Rig &rig,const Fighter &other,const Pose *standing=nullptr);
 }

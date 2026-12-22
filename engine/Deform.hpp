@@ -78,5 +78,5 @@ struct SupportSurface {
 };
 SupportSurface supportSurface(int id);
 ArmShape armShape(const Fighter &fighter,const Pose &pose,int side);
-float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose);
+float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose,bool trunkOnly=false);
 }

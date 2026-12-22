@@ -1,6 +1,7 @@
 #include "CombatDrill.h"
 #include "CombatSession.h"
 #include "Motion.hpp"
+#include "Anatomy.hpp"
 #include <cstdio>
 #include <span>
 #include <charconv>
@@ -102,7 +103,20 @@ LegGaps legGaps(const Fight &fight,const Pose (&shown)[2]) {
     return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b)),press};
 }
 
-using Peaks=std::array<float,18>;
+float jointsOver(const Fighter &player,const Rig &rig,const Pose &pose) {
+    if(!player.doll.active||player.ragdoll.live||player.doll.ground<0||player.vitality<=0) return 0;
+    auto angles=anatomy::measure(player,rig,pose);
+    float most=0;
+    for(int i=0;i<anatomy::AngleCount;i++) most=std::max(most,angles.over(i)/anatomy::degrees);
+    return most;
+}
+
+float trunkTurn(const Fighter &player,const Pose &pose,const Pose &prior) {
+    if(!player.doll.active||player.ragdoll.live||player.doll.ground<0||player.vitality<=0) return 0;
+    return std::max(turn(prior.rotation[Root],pose.rotation[Root]),turn(prior.rotation[Chest],pose.rotation[Chest]));
+}
+
+using Peaks=std::array<float,20>;
 bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fight& before,const Fight& fight,
             const Pose& p,const Pose& q,LegGaps gap,Peaks* peaks=nullptr) {
     const Fighter& player=fight.player[index];
@@ -132,7 +146,8 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
     bool rolled=index!=slot&&player.doll.active&&player.doll.rollTime>=0&&before.player[index].doll.rollTime<0;
     Peaks values{travel(Elbow+lead),travel(Wrist+lead),degrees(arm,forearm),travel(Knee+rear),travel(Ankle+rear),
                  travel(Elbow+rear),travel(Wrist+rear),degrees(upper,lower),travel(Knee+lead),travel(Ankle+lead),
-                 localTurn(Elbow),localTurn(Wrist),float(rolled?tick:0),localTurn(Knee),localTurn(Ankle),gap.press,gap.rears,gap.opposite};
+                 localTurn(Elbow),localTurn(Wrist),float(rolled?tick:0),localTurn(Knee),localTurn(Ankle),jointsOver(player,rig,p),
+                 trunkTurn(player,p,q),gap.press,gap.rears,gap.opposite};
     if(peaks) {
         for(size_t i=0;i<values.size();i++) {
             if(!std::isfinite(values[i])) return false;
@@ -155,8 +170,8 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
     if(reported) std::printf("%s,%s,%s,%.4f,%.4f,%.5f,%.5f,%.5f",results[event.result],moves[event.move].name,
         event.site==SiteCount?"":siteNames[event.site],event.damage,event.impulse,event.point.x,event.point.y,event.point.z);
     else std::printf(",,,,,,,");
-    std::printf(",%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f\n",
-        values[6],values[7],values[8],values[9],values[10],values[11],int(values[12]),values[13],values[14],values[15],gap.rears,gap.opposite);
+    std::printf(",%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        values[6],values[7],values[8],values[9],values[10],values[11],int(values[12]),values[13],values[14],values[15],values[16],values[17],gap.rears,gap.opposite);
     return true;
 }
 
@@ -200,7 +215,7 @@ void header() {
               "pelvis_mm,head_mm,shoulder_mm,elbow_mm,wrist_mm,flex_deg,rear_elbow_mm,knee_mm,ankle_mm,"
               "pivot_deg,plant,ball_mm,lead_clearance_mm,rear_clearance_mm,"
               "event,action,site,damage,impulse,contact_x_m,contact_y_m,contact_z_m,rear_wrist_mm,rear_flex_deg,lead_knee_mm,lead_ankle_mm,"
-              "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,throw_press_mm,rear_leg_gap_mm,rear_to_lead_mm");
+              "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,recovery_over_deg,trunk_turn_deg,throw_press_mm,rear_leg_gap_mm,rear_to_lead_mm");
 }
 
 enum class TrialMode {Scan,Record,Verify};

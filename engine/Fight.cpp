@@ -74,6 +74,8 @@ static void bufferCommand(Fighter &fighter,uint16_t input,Vec axis,Vec toward,co
         doll.rollBuffer=10;
         doll.riseTap=doll.tapWindow=0;
     }
+    if(doll.riseBuffer>0) doll.riseBuffer--;
+    if(edge&(directions|attacks)) doll.riseBuffer=11;
     fighter.pressed|=edge;
     fighter.input=input;
     if(tie.owner>=0&&tie.move==Clinch) {
@@ -1600,7 +1602,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 for(int bone=0;bone<BoneCount;++bone)
                     if(bone!=Ankle&&bone!=RAnkle&&bone!=Knee&&bone!=RKnee) fighter.interrupted.at[bone]+=motion;
             }
-            if(tie.owner>=0||follow.owner==index||(fighter.doll.active&&fighter.doll.ground>=bracePlant&&fighter.doll.ground<1.2f)) continue;
+            if(tie.owner>=0||follow.owner==index||(fighter.doll.active&&fighter.doll.ground>=bracePlant)) continue;
             if(last.result==Broken&&fighter.interruptedMove==Sasae&&fighter.stun&&fighter.reactionAge<=10) {
                 fighter.face(index?-line:line,.033f);
                 continue;
@@ -1688,8 +1690,13 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 continue;
             }
             bool leaving=body.doll.active&&body.ragdoll.age<leaveTime;
-            if(leaving) body.pose=leaveBody(body.ragdoll,rig,body.id,body.pose);
+            if(leaving) {
+                body.pose=leaveBody(body.ragdoll,rig,body.id,body.pose);
+                clearMat(body.pose,rig,body);
+                body.interrupted=old[index];
+            }
             jointLimits(body,rig,body.pose,old[index],initial[index]);
+            if(leaving) clearMat(body.pose,rig,body);
             if(!leaving) trackBody(body.ragdoll,rig,body.id,body.pose,old[index],stepTime);
         }
         if (winner>=0||tie.owner>=0||freeze) continue;
