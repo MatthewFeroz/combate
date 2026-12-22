@@ -2145,7 +2145,7 @@ Vec tip(const Fighter &fighter,const Pose &pose) {
     if (isKick(fighter.move)) return pose.at[Ankle+rear]+pose.rotation[Ankle+rear]*Vec{0,-.03f,.124f};
     return (pose.at[Wrist]+pose.at[RWrist])*.5f;
 }
-float tipRadius(Move move) { return move==ShortKnee?.083f:isKick(move)?.064f:.046f; }
+float tipRadius(Move move) { return moveDef(move).tipRadius; }
 Capsule strikingLeg(const Fighter &fighter,const Pose &pose) {
     int rear=sideStride-fighter.leadSide();
     Vec ankle=pose.at[Ankle+rear],knee=pose.at[Knee+rear];

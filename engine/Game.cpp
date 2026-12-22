@@ -105,6 +105,17 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
+    if(command==Menu::DebugHud) {view.debugHud=!view.debugHud;return;}
+    if(command==Menu::ReloadMoves) {
+        std::string err;
+        bool ok=moveTable().loadJsonFile(moveTable().sourcePath,&err) ||
+                moveTable().loadJsonFile("assets/moves.json",&err) ||
+                moveTable().loadJsonFile("../assets/moves.json",&err);
+        debugToast=ok ? ("RELOADED MOVES.JSON  v"+std::to_string(moveTable().version))
+                      : ("RELOAD FAILED: "+err);
+        debugToastTimer=180;
+        return;
+    }
     if(command==Menu::PadSide) {padSwap=!padSwap;return;}
     if(command==Menu::Controls) {
         if(panel==Help) panel=underlay;
@@ -274,6 +285,7 @@ uint16_t Game::opponent(int slot) {
     return botKeys=buttons[choice%4];
 }
 void Game::tick(uint16_t first,uint16_t second,bool step) {
+    if(debugToastTimer>0) debugToastTimer--;
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
     else if(panel!=Play) return;
     if(study!=Idle) {

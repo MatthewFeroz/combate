@@ -44,6 +44,8 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
 }
 
 Menu Shortcut(FKey Key,fl::Panel Panel) {
+    if(Key==EKeys::F3) return Menu::DebugHud;
+    if(Key==EKeys::F5) return Menu::ReloadMoves;
     if(Key==EKeys::Tab||Key==EKeys::F8) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
     if(Key==EKeys::Backslash||Key==EKeys::F7) return Menu::OpenCapture;
     if(Panel==fl::Title) {
@@ -132,6 +134,26 @@ uint16 FRingsideState::Keys(int32 Slot) const {
 
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
     if(Action==Menu::None) return;
+    if(Action==Menu::ReloadMoves) {
+        const FString Candidates[]={
+            FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(),TEXT("../assets/moves.json"))),
+            FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/moves.json")))
+        };
+        std::string Err;
+        bool Loaded=false;
+        for(const FString& Path:Candidates) {
+            if(FPaths::FileExists(Path)) {
+                Loaded=fl::moveTable().loadJsonFile(TCHAR_TO_UTF8(*Path),&Err);
+                if(Loaded) break;
+            }
+        }
+        Session.game.debugToast=Loaded
+            ? ("RELOADED MOVES.JSON  v"+std::to_string(fl::moveTable().version))
+            : ("MOVES.JSON RELOAD FAILED: "+Err);
+        Session.game.debugToastTimer=180;
+        Dirty=true;
+        return;
+    }
     if(Action==Menu::Capture) {Captures.Save(Session.game);return;}
     int32 Available=Session.game.available;
     bool Shared=Session.game.twoPlayers;

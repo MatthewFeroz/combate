@@ -49,8 +49,9 @@ def prepare_simulation():
 def prepare():
     runtime.mkdir(parents=True, exist_ok=True)
     prepare_simulation()
-    for name in ('type.bin', 'MHR-LICENSE.txt', 'CREDITS.txt', 'OFL.txt'):
-        shutil.copy2(source / name, runtime / name)
+    for name in ('type.bin', 'MHR-LICENSE.txt', 'CREDITS.txt', 'OFL.txt', 'moves.json'):
+        if (source / name).is_file():
+            shutil.copy2(source / name, runtime / name)
     for fighter, name in zip(fighters, roster):
         rig = (source / f'{name}.rig').read_bytes()
         if len(rig) != 499 * 12:
@@ -58,7 +59,11 @@ def prepare():
         (runtime / f'{fighter}.rig').write_bytes(rig)
     inputs = [source / name for name in ('stone.jpg', 'harbor.jpg', 'Jost.ttf', 'type.png')]
     textures = [generated / f'T_{name}.tga' for name in arena_textures]
-    if needs_update(textures, [project / 'textures.py', *inputs]):
+    cooked_arena = [project / 'Content/Arena' / f'M_{name}.uasset' for name in arena_materials] + [
+        project / 'Content/Arena' / f'T_{name}.uasset' for name in arena_textures
+    ]
+    arena_ready = all(p.is_file() for p in cooked_arena)
+    if not arena_ready and needs_update(textures, [project / 'textures.py', *inputs]):
         subprocess.run([python, project / 'textures.py'], check=True)
     print('Prepared combat measurements, ground support and arena textures.', flush=True)
 
@@ -177,7 +182,10 @@ def build_editor(engine, module_only=False):
     look = project / 'Content/Arena'
     outputs = [look / f'M_{name}.uasset' for name in arena_materials]
     outputs.extend(look / f'T_{name}.uasset' for name in arena_textures)
-    if not needs_update(outputs, [project / 'materials.py', *(generated / f'T_{name}.tga' for name in arena_textures)]):
+    tgas = [generated / f'T_{name}.tga' for name in arena_textures]
+    if all(p.is_file() for p in outputs) and not all(p.is_file() for p in tgas):
+        return editor
+    if not needs_update(outputs, [project / 'materials.py', *tgas]):
         return editor
     generate(commandlet, 'materials.py')
     for name in arena_materials:

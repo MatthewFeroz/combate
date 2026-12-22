@@ -19,6 +19,7 @@ struct ExchangeCodec {
     }
     void field(int& v) {v=std::bit_cast<int>(word(std::bit_cast<uint32_t>(v)));valid&=v>=-100000000&&v<=100000000;}
     void field(unsigned& v) {v=word(v);}
+    void field(uint8_t& v) {auto n=word(v);valid&=n<=UINT8_MAX;v=uint8_t(n);}
     void field(uint16_t& v) {auto n=word(v);valid&=n<=UINT16_MAX;v=uint16_t(n);}
     void field(float& v) {v=std::bit_cast<float>(word(std::bit_cast<uint32_t>(v)));valid&=std::isfinite(v)&&std::abs(v)<1.e6f;}
     void field(bool& v) {auto n=word(v);valid&=n<=1;v=n!=0;}
@@ -33,6 +34,14 @@ struct ExchangeCodec {
     void field(Result& v) {choice(v,Clash);}
     void field(Region& v) {choice(v,None);}
     void field(Collapse& v) {choice(v,int(Collapse::Fold));}
+    void field(FighterState& v) {choice(v,int(FighterState::KO));}
+    void field(HitReaction& v) {choice(v,int(HitReaction::Throw));}
+    void field(MotionCommand& v) {choice(v,int(MotionCommand::SidestepNear));}
+    void field(InputSample& s) {fields(s.raw,s.pressed,s.released,s.dir,s.facesRight);}
+    void field(InputBuffer& b) {
+        fields(b.ring,b.head,b.count,b.lastRaw,b.pendingMotion,b.motionTTL);
+        valid&=b.head>=0&&b.head<InputBuffer::capacity&&b.count>=0&&b.count<=InputBuffer::capacity;
+    }
     template<class... T> void fields(T&... values) {(field(values),...);}
     template<class T,size_t N> void field(std::array<T,N>& items) {for(auto& item:items) field(item);}
     template<class T,size_t N> void field(T (&items)[N]) {for(auto& item:items) field(item);}
@@ -80,12 +89,16 @@ struct ExchangeCodec {
             field(f.sweat);
             valid&=f.sweat>=0&&f.sweat<=1;
         }
+        if(format>=5) {
+            fields(f.inputBuf,f.fsmState,f.fsmAge,f.dashTimer,f.dashDir,f.stepTimer,f.stepDir,f.lastReaction,f.counterStagger);
+        }
         valid&=f.id>=0&&f.id<2&&f.stateAge>=0&&length2(f.pos)<10000;
     }
     void field(Impact& h) {
         fields(h.result,h.move,h.region,h.attacker,h.frame,h.advantage,h.damage,h.impulse,h.point,h.site,
                h.fraction,h.route,h.stunFrames,h.hits,h.gap,h.totalDamage,h.trap,h.travel,h.strikingPart,
                h.guardPart,h.shoe,h.localDamage);
+        if(format>=5) fields(h.reaction,h.counterStagger);
         valid&=h.attacker>=0&&h.attacker<2;
     }
     void field(Drop& d) {fields(d.position,d.velocity,d.radius,d.frame);}

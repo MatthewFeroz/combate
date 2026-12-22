@@ -9,16 +9,23 @@ SHDC ?= $(BUILD)/sokol-shdc
 SOURCES = $(wildcard engine/*.cpp)
 OBJECTS = $(patsubst engine/%.cpp,$(BUILD)/%.o,$(SOURCES)) $(BUILD)/Platform.o
 ASSETS = $(addprefix assets/,kai.mesh kai.jpg kai_detail.jpg rook.mesh rook.jpg rook_detail.jpg \
-    harbor.jpg stone.jpg wear.jpg type.bin type.png CREDITS.txt MHR-LICENSE.txt OFL.txt)
+    harbor.jpg stone.jpg wear.jpg type.bin type.png moves.json CREDITS.txt MHR-LICENSE.txt OFL.txt)
 EMXX ?= $(BUILD)/emsdk/upstream/emscripten/em++
 EM_PYTHON = $(firstword $(wildcard $(abspath $(BUILD))/emsdk/python/*/bin/python3))
 WEBFLAGS = -DSOKOL_GLES3 --pre-js web/touch.js -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0
 APP = $(OUTPUT)/FightClub.app/Contents
 
-.PHONY: all mac web lakebed frame-data check-frame-data publish-frame-data combat-lab
+.PHONY: all mac web lakebed frame-data check-frame-data publish-frame-data combat-lab debug test
 all: mac web
 mac: $(APP)/_CodeSignature/CodeResources
 web: $(OUTPUT)/index.html
+debug: $(OUTPUT)/combate-debug
+test: debug
+	$(OUTPUT)/combate-debug test
+
+$(OUTPUT)/combate-debug: tools/combate_debug.cpp unreal/Source/FightClub/Private/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+	mkdir -p $(OUTPUT)
+	$(CXX) $(CPPFLAGS) -pthread $< unreal/Source/FightClub/Private/FightSimulation.cpp -o $@
 frame-data: $(BUILD)/frame_data
 	@set -e; out=$$(mktemp frame-data/data.js.XXXXXX); trap 'rm -f "$$out"' EXIT; \
 		$(BUILD)/frame_data > "$$out"; chmod 644 "$$out"; mv "$$out" frame-data/data.js

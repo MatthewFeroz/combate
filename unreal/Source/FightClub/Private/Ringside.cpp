@@ -104,6 +104,12 @@ void ARingsideArena::BeginPlay() {
     Mat->SetMaterial(0,CanvasMat);
     State->Hud.names[0]="Grappler";
     State->Hud.names[1]="Striker";
+    {
+        const FString RepoMoves=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(),TEXT("../assets/moves.json")));
+        const FString CookedMoves=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/moves.json")));
+        if(FPaths::FileExists(RepoMoves)) fl::moveTable().loadJsonFile(TCHAR_TO_UTF8(*RepoMoves),nullptr);
+        else if(FPaths::FileExists(CookedMoves)) fl::moveTable().loadJsonFile(TCHAR_TO_UTF8(*CookedMoves),nullptr);
+    }
     for(int32 Index=0;Index<2;++Index) {
         const FString Name=FString::Printf(TEXT("Fighter%02d"),Index+1);
         const FString Path=FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData"),Name+TEXT(".rig"));

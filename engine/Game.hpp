@@ -13,13 +13,13 @@ enum class Menu {
     Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
-    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep
+    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep, DebugHud, ReloadMoves
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep};
 static_assert(std::size(studyCommands)==FootSweep+1);
 struct LabView {
     int focus=0;
-    bool clay=false,catchHit=false,meter=false;
+    bool clay=false,catchHit=false,meter=false,debugHud=false;
     float azimuth=0,elevation=.09f,range=1,offset=0;
     void zoom(float amount) {
         if(!focus) focus=1;
@@ -64,6 +64,8 @@ struct Game {
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
+    std::string debugToast;
+    int debugToastTimer=0;
     static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
     static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step};
     int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}

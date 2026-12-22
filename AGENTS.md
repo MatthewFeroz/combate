@@ -16,6 +16,17 @@ Use Python 3.15 when available and the selected interpreter for child scripts. K
 
 Batch changes before building on Matthew’s Mac. Use the installed game for recorded poses. Rebuild without asking when a reproduced gameplay or presentation problem needs new executable code, the relevant Linux replays pass on both fighters, slots and mirrors, and the Mac has spare capacity. Run `./combate build-check --run FOLDER --fix NAME` first. Wait for nominal thermal state, normal memory pressure, light load and no active game or Unreal build. Keep one low-priority two-job package at a time. Skip builds for small tuning, tools or docs. Check the candidate at game speed before switching the shortcuts.
 
+## Fight Studio & fast move verification workflow
+
+Make **Fight Studio** + `./combate verify-move` the default debug, inspection and tuning loop for every motion, contact, animation and game-feel task — do not tune blindly from code, write throwaway `/tmp` measurement scripts, or run full regression suites on every tweak.
+
+- **One focused track per thread:** Keep move biomechanics, cloth/gi tailoring, and unrelated engine fixes in separate threads/worktrees. Do not mix multiple heavy tracks into one long-running thread.
+- **Orient first:** Run `./combate doctor` before trusting any running window or Desktop build. For parallel feature work, isolate your branch with `./combate workspace start --snapshot <base> <branch>` (and `./combate workspace test` / `combine`) instead of editing another agent’s active checkout.
+- **Fast inner loop (~1–2 s, no Boat sweeps):** Tune a move with `./combate verify-move <move>` (add `--record DIR` to pinpoint exact ticks of joint jumps >= 65 mm/tick, and `--before DIR` for before/after deltas). Do **not** write one-off C++/Python measurement scripts in `/tmp` for metrics `verify-move` already reports.
+- **Sub-second fitted checks & single-pass visual sheet:** When iterating on fitted surfaces, start a warm resident worker once with `./combate inspect-server start --editor` (makes `./combate inspect` run in `< 1 s` instead of 11 s; stop with `./combate inspect-server stop` when done). For visual + fitted checks, run `./combate verify-move <move> --fit DIR --editor` (or `./combate inspect <cmb> --output DIR --frames DIR/frames --frame-ticks 0,8,14,22 --editor`) to export fitted CSVs, sparse keyframe PNGs, and a single `contact-sheet.png` in **one** Unreal launch instead of two cold boots.
+- **Cap iterations & gate heavy suites to the end:** Do **not** run 6 MB Boat sweeps, 48-capture Unreal batch inspections, or 2,456-trial `boat check` / `--suite all` suites on intermediate tweaks. Limit inner-loop tuning to **3–4 focused iterations** before reviewing in Fight Studio (`./combate replay <capture>`, **I** fitted surface, **F** next issue, **N** next event, **B** before/after resimulation), then run the broad Boat regression suite **once** as the final sign-off gate after `verify-move` is green.
+- **Prove every fix with before/after Studio comparisons:** Compare `./combate verify-move <move> --before .build/before` and `./combate compare .build/before .build/after` across both fighters, slots and mirrors, and leave a clickable Fight Studio capture + `contact-sheet.png` ready for Matthew to inspect when handing off visual or combat changes.
+
 ## Simulation checks
 
 - Start with support, mass, momentum and gravity. Carry position and velocity through impacts, releases and landings. Explain any intentional discontinuity.

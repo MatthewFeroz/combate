@@ -157,6 +157,54 @@ void frameMeter(Canvas &ui,const Game &game,Hud &hud) {
     }
     ui.label(selected?text("-%d ticks     F %05d     Click to rewind",selected,sample.frame):"Click an earlier tick to rewind",left+1192,top+11,12,selected?bone:ash,Normal,1);
 }
+void debugInspector(Canvas &ui,const Game &game) {
+    const Fight &fight=game.displayed();
+    float w=430,h=216,x=ui.width-w-28,y=146;
+    ui.rect(x,y,w,h,opacity(ink,.86f));
+    frame(ui,x,y,w,h,hair);
+    ui.label(text("FSM & INPUT BUFFER   MOVETABLE v%llu",static_cast<unsigned long long>(moveTable().version)),
+             x+14,y+22,11,bone,Bold,0,1.6f);
+    ui.label("F3 HIDE   F5 RELOAD",x+w-14,y+22,10,ash,Normal,1,1.3f);
+    ui.rect(x+12,y+30,w-24,1,hair);
+    for(int slot:{0,1}) {
+        const Fighter &f=fight.player[slot];
+        float top=y+48+slot*78;
+        Color stateCol=bone;
+        if(f.fsmState==FighterState::Startup) stateCol=startup;
+        else if(f.fsmState==FighterState::Active) stateCol=active;
+        else if(f.fsmState==FighterState::Recovery) stateCol=recovery;
+        else if(f.fsmState==FighterState::CounterStagger||f.fsmState==FighterState::Hitstun||f.fsmState==FighterState::KO) stateCol=red;
+        else if(f.fsmState==FighterState::DashForward||f.fsmState==FighterState::DashBack||f.fsmState==FighterState::Sidestep) stateCol=cover;
+        else if(f.fsmState==FighterState::Clinch||f.fsmState==FighterState::Throw) stateCol=clinch;
+
+        std::string tags;
+        if(f.isHoming()) tags+=" [HOMING]";
+        if(f.isCrushingHigh()) tags+=" [HI-CRUSH]";
+        if(f.isCrushingLow()) tags+=" [LO-CRUSH]";
+        if(f.inCancelWindow()) tags+=" [CANCEL]";
+        if(f.counterStagger) tags+=" [CH-STAGGER]";
+        else if(f.lastReaction!=HitReaction::None) tags+=std::string(" [")+hitReactionName(f.lastReaction)+"]";
+
+        const MoveDef &md=moveDef(f.move);
+        ui.label(text("%s  [%s:%d]%s",playerLabel(game,slot),fighterStateName(f.fsmState),f.fsmAge,tags.c_str()),
+                 x+14,top,11.5f,stateCol,Bold,0,1.0f);
+        if(f.move!=Idle) {
+            ui.label(text("MOVE %s  F%d/%d (%d/%d/%d)  TRACK %s",
+                          md.name,f.stateAge,f.duration(f.move),md.startup,md.active,md.recovery,
+                          formatMoveFlags(md.flags).c_str()),
+                     x+14,top+18,10.5f,bone,Normal,0,.6f);
+        } else {
+            ui.label(text("SPD %.2fm/s  BAL %.0f  GAP %.2fm  DASH %d  STEP %d",
+                          length(f.velocity),f.balance,fight.separation(),f.dashTimer,f.stepTimer),
+                     x+14,top+18,10.5f,ash,Normal,0,.6f);
+        }
+        std::string hist=f.inputBuf.formatHistory(12);
+        ui.label(text("IN [%s]",hist.c_str()),x+14,top+36,10.5f,quiet,Normal,0,.8f);
+        if(slot==0) ui.rect(x+12,top+50,w-24,1,fade(hair,.5f));
+    }
+    ui.label("DBL-TAP A/D DASH   W/S SIDESTEP   DOWN+CROSS HI-CRUSH",x+14,y+h-12,9.5f,ash,Normal,0,1.1f);
+}
+
 const char *effect(const Fighter &fighter,Site site) {
     const Body &body=fighter.body;
     if(site==SiteCount) return "";
@@ -767,6 +815,14 @@ void Hud::layout(Presentation &renderer,const Game &game) {
             button(ui.width-144,ui.height-28,112,"Esc   Pause",Menu::Pause,false,fade(ash,.62f));
         }
         if(game.muted) ui.label("MUTED",ui.width-40,44,10.5f,ash,Normal,1,2.2f);
+    }
+    if(game.view.debugHud) debugInspector(ui,game);
+    if(game.debugToastTimer>0&&!game.debugToast.empty()) {
+        float tw=ui.measure(game.debugToast,12,Bold,1.4f)+34;
+        float tx=center-tw*.5f,ty=118;
+        ui.rect(tx,ty,tw,28,opacity(ink,.92f));
+        frame(ui,tx,ty,tw,28,active);
+        ui.label(game.debugToast,center,ty+18,12,active,Bold,.5f,1.4f);
     }
     if(game.frontEnd&&!game.hidden&&game.panel==Play&&!game.countdown)
         button(ui.width-345,108,150,"Tab   Capture",Menu::Capture,false,quiet);

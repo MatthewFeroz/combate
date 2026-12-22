@@ -1,5 +1,7 @@
 #pragma once
+#include "InputBuffer.hpp"
 #include "Math.hpp"
+#include "MoveData.hpp"
 #include "Tuning.hpp"
 #include <array>
 #include <cstdio>
@@ -22,9 +24,6 @@ struct Footwork {
     bool firm=false;
     void read(uint16_t keys,float balance);
 };
-enum Move { Idle, Lead, Drive, BodyCross, Hook, Chop, Round, Push, ShortKnee, Trip, Sasae, Clinch, FootSweep, ShoulderThrow, MoveCount };
-enum Height { High, Mid, LowLine, Grab };
-enum class MotionPath { Rest, Straight, Cross, Hook, Swing, Thrust, Knee, Hold, Turn };
 struct Action {
     Move id;
     const char *name;
@@ -209,6 +208,29 @@ struct Doll {
     Pose start;
 };
 enum Phase { Free, Windup, Live, Return, Stunned, Shield, Crouched, Falling, Held, Finished };
+enum class FighterState : uint8_t {
+    Neutral,
+    Walk,
+    Crouch,
+    Guard,
+    DashForward,
+    DashBack,
+    Sidestep,
+    Startup,
+    Active,
+    Recovery,
+    Blockstun,
+    Hitstun,
+    CounterStagger,
+    GuardCrush,
+    Clinch,
+    Throw,
+    Knockdown,
+    Wakeup,
+    Pin,
+    KO
+};
+const char *fighterStateName(FighterState state);
 struct FootPlant {
     Vec position,heading,origin,destination,startHeading,endHeading;
     float phase=1,duration=0,rise=0;
@@ -242,6 +264,13 @@ struct Fighter {
     Vec freeClinchElbow,freeClinchWrist;
     FootPlant feet[2];
     Footwork footwork;
+    InputBuffer inputBuf;
+    FighterState fsmState=FighterState::Neutral;
+    int fsmAge=0;
+    int dashTimer=0, dashDir=0; // +1 forward, -1 back
+    int stepTimer=0, stepDir=0; // +1 far, -1 near
+    HitReaction lastReaction=HitReaction::None;
+    bool counterStagger=false;
     float limp=0,weightShift=0;
     float stepDistance=0,moveRange=0,contactAge=-1,reactionAge=100,lowAngle=0;
     float kneeRelease=0,clinchReach=0,tripTurn=0;
@@ -269,10 +298,35 @@ struct Fighter {
     int start(Move action) const {
         const auto &step=boxing[punches.route];
         int penalty=action==move?injuryDelay:body.delay(action,leadSide());
-        return (step.move==action?step.startup:moves[action].startup)+stats().delay+penalty;
+        return (step.move==action?step.startup:moveDef(action).startup)+stats().delay+penalty;
     }
-    int duration(Move action) const { return start(action)+moves[action].active+moves[action].recovery; }
+    int duration(Move action) const {
+        const MoveDef &d=moveDef(action);
+        return start(action)+d.active+d.recovery;
+    }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
+    bool isDashing() const { return dashTimer>0; }
+    bool isSidestepping() const { return stepTimer>0; }
+    bool isHoming() const {
+        if (move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_Homing) && d.trackingWindow.contains(stateAge);
+    }
+    bool isCrushingHigh() const {
+        if (move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_HighCrush) && d.evadeWindow.contains(stateAge);
+    }
+    bool isCrushingLow() const {
+        if (move==Idle) return false;
+        const MoveDef &d=moveDef(move);
+        return d.hasFlag(MF_LowCrush) && d.evadeWindow.contains(stateAge);
+    }
+    bool inCancelWindow() const {
+        if (move==Idle || !connected || contactAge<0) return false;
+        const MoveDef &d=moveDef(move);
+        return d.cancelWindow.contains(stateAge-int(contactAge));
+    }
     Phase phaseAt(int age) const;
     Phase phase() const { return phaseAt(stateAge); }
     Phase visiblePhase() const { return phaseAt(stateAge-1); }
@@ -295,6 +349,8 @@ struct Impact {
     int strikingPart=-1,guardPart=-1;
     bool shoe=false;
     float localDamage=0;
+    HitReaction reaction=HitReaction::None;
+    bool counterStagger=false;
 };
 struct Drop {
     Vec position,velocity;
