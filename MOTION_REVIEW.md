@@ -73,7 +73,7 @@ Against the replays from before the limit, 40 trials in 16 scenes change an even
 
 Still outside hip range, all on the ground, and not fixable by turning the knee: stand-ups, pins, bridges and trip landings hold the shin 74–80° outward of the knee against 45° for 20–45 ticks (`get-up` ticks 90–122, `turn-pin` ticks 186–232). The forward roll folds the hip 133.5° against 111.5° and the Grappler back roll 141° against 130°. `pack-interrupted-kick-wrist` Striker against Striker is 18° over for ten ticks. These motions need rebuilding in `engine/Fall.cpp`. None of this has been run in Unreal or on the Linux replays.
 
-Measured but not held yet, as a share of poses: ankle roll 4.6%, ankle bend 3.0%, toe turn 1.3%, shoulder girdle 1.1 to 1.3%, shoulder rotation 1.0% (100° over in the turn pin, 46° in the shoulder toss), spine side bend 0.9%, arm behind the body 0.8% and arm across 0.6%. Elbows and knees never over-bend. The measurements, tools and the unapplied solvers for these joints are in `dist/Review/Playtest-20261220/Evidence/JointLimits1220`.
+Measured but not held yet, as a share of poses: ankle roll 4.6%, ankle bend 3.0%, toe turn 1.3%, shoulder girdle 1.1 to 1.3%, shoulder rotation 1.0% (100° over in the turn pin, 46° in the shoulder toss), spine side bend 0.9%, arm behind the body 0.8% and arm across 0.6%. Elbows and knees never over-bend. The measurements, tools and the unapplied solvers for these joints are in `~/Work/Combate archive/Playtest-20261220/Evidence/JointLimits1220`.
 
 ## Throw recovery and clinch knee · December 18, 2026
 
