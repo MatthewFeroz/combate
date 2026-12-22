@@ -497,6 +497,55 @@ static void rotateChain(Pose &pose,int pivot,int end,Basis rotation) {
         pose.rotation[joint]=rotation*pose.rotation[joint];
     }
 }
+static void yieldForearm(const Fighter &source,Fighter &target,const Rig &rig,const Pose &prior) {
+    if(source.move!=Lead||target.move!=Idle||target.guarding||target.guardStun||target.doll.active) return;
+    if(source.stateAge<source.start(Lead)*.54f) return;
+    int arm=6+2*(source.leadSide()/sideStride);
+    auto punch=targets(source,source.pose);
+    Pose &pose=target.pose;
+    for(int hand:{0,1}) {
+        int side=hand*sideStride,shoulder=Shoulder+side,wrist=Wrist+side;
+        float sign=hand?-1.f:1.f;
+        Vec outward=cross(up,target.forward)*sign;
+        Vec was=flat(prior.at[wrist]-prior.at[shoulder]),now=flat(pose.at[wrist]-pose.at[shoulder]);
+        if(std::min(length2(was),length2(now))<sq(.08f)) continue;
+        float carry=sign*std::atan2(cross(now,was).y,dot(now,was));
+        float swing=std::clamp(carry-stepTime*10.f,0.f,.63f);
+        auto rotate=[&](float amount) {
+            Basis turn=yaw(sign*amount);
+            rotateChain(pose,shoulder,wrist,turn);
+            pose.knuckles[hand]=turn*pose.knuckles[hand];
+        };
+        if(swing>0) rotate(swing);
+        int shield=6+2*hand;
+        for(int pass=0;pass<3;pass++) {
+            auto forearm=targets(target,pose);
+            float needed=0;
+            auto separate=[&](const Capsule &x,const Capsule &y) {
+                auto [u,v]=closestFractions(x.from,x.to,y.from,y.to);
+                Vec p=mix(x.from,x.to,u),q=mix(y.from,y.to,v);
+                Vec gap=q-p;
+                float radius=x.radius+y.radius;
+                float depth=sq(radius)-length2(gap);
+                if(depth<=0) return;
+                float across=dot(gap,outward);
+                float shift=std::sqrt(sq(across)+depth)-across;
+                float lever=dot(target.forward,q-pose.at[shoulder]);
+                needed=std::max(needed,shift/std::max(.10f,lever));
+            };
+            for(int a:{arm,arm+1}) for(int b:{shield,shield+1}) separate(punch[a],forearm[b]);
+            const Capsule &line=punch[arm];
+            Vec center=pose.at[wrist];
+            if(length2(center-closest(center,line.from,line.to))<sq(.21f)) {
+                for(const auto &pad:handShape(rig,pose,hand)) separate(line,pad);
+            }
+            float step=std::min(needed,std::min(.63f,carry+stepTime*26.f)-swing);
+            if(step<=0) break;
+            rotate(step);
+            swing+=step;
+        }
+    }
+}
 static void turnLeg(Pose &pose,int side,Vec correction) {
     float angle=length(correction);
     if(angle>.00001f) rotateChain(pose,Hip+side,Ankle+side,turnAround(correction/angle,std::min(.072f,angle)));
@@ -1534,6 +1583,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for(int index:{0,1}) clearGroundKick(*this,index,old);
         for(int index:{0,1}) guideReturningLeg(player[index],player[1-index],old[index]);
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
+        for(int index:{0,1}) yieldForearm(player[index],player[1-index],rigs[player[1-index].id],old[1-index]);
         for(int index:{0,1}) {
             auto &body=player[index];
             jointLimits(body,rigs[body.id],body.pose,old[index],initial[index]);
