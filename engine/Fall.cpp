@@ -524,6 +524,9 @@ static void landingLoad(Fighter &fighter,Site site,float amount) {
     }
     fighter.body.load(site,amount);
 }
+static int settleFrames(const Doll &doll) {
+    return doll.thrownBy==FootSweep||doll.thrownBy==Trip||doll.thrownBy==Sasae?8:0;
+}
 static void landThrow(Fight &fight,int index,int slice,float speed) {
     Fighter &fighter=fight.player[index];
     const Fighter &owner=fight.player[1-index];
@@ -539,7 +542,7 @@ static void landThrow(Fight &fight,int index,int slice,float speed) {
     fighter.balance=std::max(0.f,fighter.balance-(32.f-12.f*doll.brace)*speed/3.8f);
     fighter.regen=70;
     int riseSlices=int(std::ceil(riseTime/stepTime));
-    int advantage=(riseSlices+slice)/slices-std::max(0,owner.remaining()-1);
+    int advantage=(riseSlices+slice)/slices+settleFrames(doll)-std::max(0,owner.remaining()-1);
     fight.report({Thrown,doll.thrownBy,Torso,1-index,0,advantage,damage,doll.landingImpulse,flat(doll.center),site});
 }
 void Fight::fall(int index,Vec impulse,Move thrownBy) {
@@ -665,7 +668,10 @@ void Fight::solveDoll(int index,Vec opponent,int slice) {
             if(doll.ground<.40f) doll.ground=std::min(.40f,doll.ground+.34f*recover);
         } else if(!doll.waiting(fighter.input)) {
             float drive=doll.rising?ramp(.06f,.32f,doll.ground)*(1-ramp(.95f,1.4f,doll.ground)):0.f;
-            doll.ground+=stepTime*(1+.35f*drive);
+            constexpr float settleStart=.12f;
+            bool settling=!doll.rising&&fighter.vitality>0&&doll.ground>=settleStart&&
+                doll.ground<settleStart+float(settleFrames(doll))/ticksPerSecond;
+            doll.ground+=stepTime*(settling?.5f:1+.35f*drive);
         }
         Vec before=doll.velocity;
         doll.velocity.y-=gravity*stepTime;
