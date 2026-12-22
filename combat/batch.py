@@ -47,11 +47,12 @@ def simulation_files():
                                         Path(native.__file__).resolve()]
     files.extend(UE / p for p in ('CombatDrill.h', 'CombatSession.h', 'ExchangeFormat.h'))
     files.extend(engine / (p + '.cpp') for p in ('Body', 'Contact', 'Deform', 'Fall', 'Fight', 'Footwork',
-                                                 'Game', 'Impact', 'Motion', 'Pose', 'SupportMesh'))
+                                                 'Game', 'Impact', 'Motion', 'Pose', 'Ragdoll', 'SupportMesh', 'Throw'))
     files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Deform', 'Fight', 'Fitted', 'Game',
-                                                 'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Studio',
-                                                 'Tuning'))
+                                                 'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Ragdoll',
+                                                 'Studio', 'Tuning'))
     files.append(engine / 'LegProfiles.inl')
+    files.append(engine / 'ThrowKeys.inl')
     return files
 
 
