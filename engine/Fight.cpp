@@ -1688,8 +1688,13 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 continue;
             }
             bool leaving=body.doll.active&&body.ragdoll.age<leaveTime;
-            if(leaving) body.pose=leaveBody(body.ragdoll,rig,body.id,body.pose);
+            if(leaving) {
+                body.pose=leaveBody(body.ragdoll,rig,body.id,body.pose);
+                clearMat(body.pose,rig,body);
+                body.interrupted=old[index];
+            }
             jointLimits(body,rig,body.pose,old[index],initial[index]);
+            if(leaving) clearMat(body.pose,rig,body);
             if(!leaving) trackBody(body.ragdoll,rig,body.id,body.pose,old[index],stepTime);
         }
         if (winner>=0||tie.owner>=0||freeze) continue;

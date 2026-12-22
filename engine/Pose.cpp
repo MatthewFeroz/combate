@@ -1245,7 +1245,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
     const Athlete &stats=fighter.stats();
     const Rig &rig=rigs[fighter.id];
     if (fighter.ragdoll.live) return fighter.pose;
-    if (fighter.doll.active && (fighter.vitality<=0 || fighter.doll.ground<.19f)) return fallenPose(fighter,rig,other);
+    if (fighter.doll.active && (fighter.vitality<=0 || (fighter.doll.ground<.19f&&fighter.doll.riseFrom<=0))) return fallenPose(fighter,rig,other);
     Pose pose;
     Joints &joint=pose.at;
     auto &rotation=pose.rotation;
@@ -2325,7 +2325,8 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         if(fighter.fromClinch&&(side==fighter.leadSide()?action==ShortKnee:!fighter.judoka())) curl=mix(.31f,.97f,returning);
         pose.grip[side?1:0]=mix(fighter.interrupted.grip[side?1:0],curl,ramp(0,6,fighter.reactionAge));
     }
-    return fighter.doll.active?fallenPose(fighter,rig,other,&pose):pose;
+    if(!fighter.doll.active) return pose;
+    return fighter.doll.riseFrom>0?risePose(fighter,rig,pose):fallenPose(fighter,rig,other,&pose);
 }
 
 std::array<Capsule,10> targets(const Fighter &fighter,const Pose &pose) {

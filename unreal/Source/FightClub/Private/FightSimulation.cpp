@@ -12,6 +12,7 @@
 #include "Contact.cpp"
 #include "Deform.cpp"
 #include "Fall.cpp"
+#include "Rise.cpp"
 #include "Fight.cpp"
 #include "Footwork.cpp"
 #include "Game.cpp"

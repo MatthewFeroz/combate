@@ -203,7 +203,7 @@ struct Body {
 };
 struct Doll {
     Move thrownBy=Idle;
-    float landingDamage=0,landingImpulse=0,brace=0,riseHeight=0;
+    float landingDamage=0,landingImpulse=0,brace=0,riseFrom=0;
     Vec center,velocity,heading,aim;
     Vec shoes[2],hands[2],shoeSpeed[2],handSpeed[2];
     Vec deflection[2],deflectionSpeed[2];
@@ -220,7 +220,7 @@ struct Doll {
     float rollLength() const {return shoulderRoll()?(forwardRoll()?1.17f:1.38f):sideDuration;}
     float slideLength() const {return rollLength()*(shoulderRoll()&&!forwardRoll()?.70f:1.f);}
     bool waiting(uint16_t keys) const {return !rising&&rollTime<0&&ground>=.21f&&ground<.27f;}
-    Vec escape,braceFacing;
+    Vec escape,origin;
     bool canRoll() const {return active&&ground>=0&&ground<rollLimit&&rollTime<0;}
     bool canGroundKick() const {return active&&ground>=0&&ground<rearPlant;}
     int recoverySlices() const;
