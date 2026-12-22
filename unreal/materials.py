@@ -20,8 +20,11 @@ def import_texture(name):
     texture = editor.load_asset(f'{destination}/T_{name}')
     if not texture:
         raise RuntimeError(f'Missing texture for {name}')
-    if name in ('Overlay', 'Dojo', 'Tatami'):
+    if name in ('Overlay', 'Dojo', 'Tatami', 'DojoWood', 'DojoWoodN', 'DojoWashi', 'DojoSky'):
         texture.set_editor_property('never_stream', True)
+    if name == 'DojoWoodN':
+        texture.set_editor_property('srgb', False)
+        texture.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP)
     if name == 'Tatami':
         texture.set_editor_property('srgb', False)
         texture.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
@@ -67,6 +70,80 @@ def surface(result, name, texture):
                 graph.connect_material_property(multiply, '', unreal.MaterialProperty.MP_BASE_COLOR),
                 graph.connect_material_property(color, 'A', unreal.MaterialProperty.MP_ROUGHNESS))):
         raise RuntimeError(f'Cannot wire M_{name}')
+
+
+def dojo_wood_material(result, diffuse_tex, normal_tex):
+    node, custom = material_nodes(result)
+    diff = graph.create_material_expression(result, unreal.MaterialExpressionTextureSample, -780, -240)
+    diff.set_editor_property('texture', diffuse_tex)
+    norm = graph.create_material_expression(result, unreal.MaterialExpressionTextureSample, -780, 60)
+    norm.set_editor_property('texture', normal_tex)
+    norm.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -780, 320)
+    # Modulate base color and compute wood-grain roughness variation (satin planks, rougher seams/pores)
+    pins = [('Tex', diff, ''), ('Tint', color, ''), ('Rough', color, 'A')]
+    outputs = [('OutRough', unreal.CustomMaterialOutputType.CMOT_FLOAT1)]
+    wood = custom(pins, outputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3, """
+        float lum = dot(Tex, float3(0.30, 0.59, 0.11));
+        float pore = saturate(1.0 - lum * 1.9);
+        OutRough = clamp(lerp(0.24, 0.86, Rough) + pore * 0.22 - 0.06, 0.18, 0.94);
+        return Tex * Tint;
+        """, -420, -40)
+    if not all((graph.connect_material_property(wood, '', unreal.MaterialProperty.MP_BASE_COLOR),
+                graph.connect_material_property(wood, 'OutRough', unreal.MaterialProperty.MP_ROUGHNESS),
+                graph.connect_material_property(norm, '', unreal.MaterialProperty.MP_NORMAL))):
+        raise RuntimeError('Cannot wire M_DojoWood')
+
+
+def dojo_glow_material(result, washi_tex):
+    node, custom = material_nodes(result)
+    washi = graph.create_material_expression(result, unreal.MaterialExpressionTextureSample, -780, -120)
+    washi.set_editor_property('texture', washi_tex)
+    color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -780, 180)
+    pins = [('Washi', washi, ''), ('Tint', color, ''), ('Glow', color, 'A')]
+    outputs = [('Emissive', unreal.CustomMaterialOutputType.CMOT_FLOAT3)]
+    lit = custom(pins, outputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3, """
+        float boost = pow(saturate(Glow), 1.45) * 3.4;
+        Emissive = Washi * Tint * boost;
+        return Washi * Tint * 0.62;
+        """, -420, 0)
+    rough = graph.create_material_expression(result, unreal.MaterialExpressionConstant, -420, 220)
+    rough.set_editor_property('r', 0.82)
+    if not all((graph.connect_material_property(lit, '', unreal.MaterialProperty.MP_BASE_COLOR),
+                graph.connect_material_property(lit, 'Emissive', unreal.MaterialProperty.MP_EMISSIVE_COLOR),
+                graph.connect_material_property(rough, '', unreal.MaterialProperty.MP_ROUGHNESS))):
+        raise RuntimeError('Cannot wire M_DojoGlow')
+
+
+def dojo_metal_material(result):
+    color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -520, 0)
+    metal = graph.create_material_expression(result, unreal.MaterialExpressionConstant, -520, 220)
+    metal.set_editor_property('r', 0.88)
+    if not all((graph.connect_material_property(color, '', unreal.MaterialProperty.MP_BASE_COLOR),
+                graph.connect_material_property(metal, '', unreal.MaterialProperty.MP_METALLIC),
+                graph.connect_material_property(color, 'A', unreal.MaterialProperty.MP_ROUGHNESS))):
+        raise RuntimeError('Cannot wire M_DojoMetal')
+
+
+def dojo_rays_material(result):
+    result.set_editor_property('two_sided', True)
+    result.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+    result.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE)
+    node, custom = material_nodes(result)
+    uv = node(unreal.MaterialExpressionTextureCoordinate, -240)
+    color = node(unreal.MaterialExpressionVertexColor, -80)
+    eye = node(unreal.MaterialExpressionCameraVectorWS, 80)
+    norm = node(unreal.MaterialExpressionVertexNormalWS, 240)
+    pins = [('Coords', uv, ''), ('Tint', color, ''), ('Alpha', color, 'A'), ('Eye', eye, ''), ('Normal', norm, '')]
+    shaft = custom(pins, [], unreal.CustomMaterialOutputType.CMOT_FLOAT3, """
+        float edgeU = sin(3.14159265 * saturate(Coords.x));
+        edgeU = pow(edgeU, 1.8);
+        float edgeV = smoothstep(0.0, 0.22, Coords.y) * (1.0 - smoothstep(0.48, 1.0, Coords.y));
+        float facing = pow(abs(dot(normalize(Eye), normalize(Normal))), 1.5);
+        return Tint * (Alpha * edgeU * edgeV * facing * 0.42);
+        """, -460, 0)
+    if not graph.connect_material_property(shaft, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError('Cannot wire M_DojoRays')
 
 
 def material_nodes(result):
@@ -178,12 +255,12 @@ def tatami(result, texture):
         SurfaceNormal = normalize(MatNormal + float3(-slope.y, slope.x, 0.));
         float radius = length(origin - 6000.);
         float aa = max(1., .5 * fwidth(radius));
-        float3 dye = lerp(float3(.286,.378,.374), float3(.029,.044,.059), smoothstep(4125.-aa, 4125.+aa, radius));
-        float stripe = smoothstep(4160.-aa, 4160.+aa, radius) - smoothstep(4230.-aa, 4230.+aa, radius);
+        float3 dye = lerp(float3(.286,.378,.374), float3(.029,.044,.059), smoothstep(2745.-aa, 2745.+aa, radius));
+        float stripe = smoothstep(2775.-aa, 2775.+aa, radius) - smoothstep(2835.-aa, 2835.+aa, radius);
         dye = lerp(dye, float3(.69,.62,.42), stripe);
         float2 tile = floor((sampleMM + float2(1000.*floor(sampleMM.y/1000.),0.)) / float2(2000.,1000.));
         float batch = frac(dot(tile,float2(.61803,.41421))) - .5;
-        float polish = 1.-smoothstep(1100.,4100.,radius);
+        float polish = 1.-smoothstep(900.,2740.,radius);
         float fiber = (.43-emboss.r)*grain;
         Roughness = clamp(.60 + batch*.06 - polish*.075 - fiber*.22 + (emboss.a-.5)*.32
                           + .20*groove + .10*land + .15*wear + .16*nap, .36, .89);
@@ -308,7 +385,10 @@ def fluids(result):
 
 
 def material(name):
-    texture = import_texture(name) if name not in ('Clay', 'Marks', 'Fluids', 'Spray') else None
+    no_tex = ('Clay', 'Marks', 'Fluids', 'Spray', 'DojoMetal', 'DojoRays')
+    tex_name = 'DojoWashi' if name == 'DojoGlow' else name
+    texture = import_texture(tex_name) if name not in no_tex else None
+    extra_norm = import_texture('DojoWoodN') if name == 'DojoWood' else None
     path = f'{destination}/M_{name}'
     if editor.does_asset_exist(path):
         result = editor.load_asset(path)
@@ -319,13 +399,21 @@ def material(name):
         overlay(result, texture)
     elif name == 'Tatami':
         tatami(result, texture)
-    elif name == 'Harbor':
+    elif name in ('Harbor', 'DojoSky'):
         result.set_editor_property('two_sided', True)
         result.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
         sky = graph.create_material_expression(result, unreal.MaterialExpressionTextureSample, -360, 0)
         sky.set_editor_property('texture', texture)
         if not graph.connect_material_property(sky, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-            raise RuntimeError('Cannot wire the harbor')
+            raise RuntimeError(f'Cannot wire {name}')
+    elif name == 'DojoWood':
+        dojo_wood_material(result, texture, extra_norm)
+    elif name == 'DojoGlow':
+        dojo_glow_material(result, texture)
+    elif name == 'DojoMetal':
+        dojo_metal_material(result)
+    elif name == 'DojoRays':
+        dojo_rays_material(result)
     elif name == 'Marks':
         result.set_editor_property('two_sided', True)
         color = graph.create_material_expression(result, unreal.MaterialExpressionVertexColor, -300, 0)
@@ -358,5 +446,5 @@ def material(name):
         raise RuntimeError(f'Cannot save M_{name}')
 
 
-for asset in ('Ring', 'Tatami', 'Dojo', 'Overlay', 'Harbor', 'Clay', 'Marks', 'Fluids', 'Spray'):
+for asset in ('Ring', 'Tatami', 'Dojo', 'DojoWood', 'DojoGlow', 'DojoMetal', 'DojoSky', 'DojoRays', 'Overlay', 'Harbor', 'Clay', 'Marks', 'Fluids', 'Spray'):
     material(asset)

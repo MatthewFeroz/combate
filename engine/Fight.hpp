@@ -6,7 +6,9 @@
 
 namespace fl {
 constexpr int ticksPerSecond = 60, slices = 4;
-constexpr float stepTime = 1.f / (ticksPerSecond*slices), ringRadius = 4.55f;
+constexpr float stepTime = 1.f / (ticksPerSecond*slices), ringRadius = 4.55f, tatamiRadius = 2.85f;
+inline bool onHardwood(Vec pos) { return length2(flat(pos)) > sq(tatamiRadius); }
+inline float floorHardness(Vec pos) { return ramp(tatamiRadius - .03f, tatamiRadius + .09f, length(flat(pos))); }
 constexpr float gravity=9.81f, maxVitality=160.f;
 constexpr float injuryScale=100.f/maxVitality;
 enum Command : uint16_t {
