@@ -72,10 +72,24 @@ At close range, press Throw to take a grip. The Grappler then picks a throw: Jab
 
 Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. In shared training press `7`, then `S + R` for a sweep. P2 can hold `L` to brace, tap a sidestep near landing to roll, hold Duck to stay down or press left or right to rise faster. A standing fighter can kick a grounded opponent within reach. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
+## Release the Mac app
+
+Merge to `main`, update the prepared checkout that holds `dist/Current` to it and run `./combate release`. It runs every fight check, packages, stamps the version on the title screen, compares the packaged game with the simulator, installs it here, publishes it to other Macs and pushes a `v` tag. Versions are the date and that day's count, for example `2026.12.22.1`. It stops before packaging if the checkout is not a clean `main`, a check fails, or a game or Unreal build is open.
+
+```sh
+./combate release --candidate
+./combate release --list
+./combate release --rollback 2026.12.22.1
+```
+
+A candidate packages any commit into `.build/candidate` and never publishes or tags. The last three versions stay available. Rolling back needs no build. Both Macs start the chosen version the next time they open the game.
+
+Git does not track the generated arena, clothing and MetaHumans. After changing their scripts, run `./combate build editor` before a release.
+
 ## Rebuild the Mac app
 
-The local integration branch is `fight-club/combined`. From this prepared project run `bash unreal/package-local.sh`. It prints an isolated candidate path. Before installing, test that executable with a fresh user directory and the Mac launch flags in [Play.command](../Play.command). Check the title, selection, both input layouts and gameplay. Exercise `-FightDrill=recover`, `-FightDrill=guard-reply` and `-FightDrill=knee-limp`. Use `-FightSwap` and `-FightP2` for the other fighter and slot.
+To package by hand, run `bash unreal/package-local.sh` from the prepared project. It prints an isolated candidate path. Before installing, test that executable with a fresh user directory and the Mac launch flags in [Play.command](../Play.command). Check the title, selection, both input layouts and gameplay. Exercise `-FightDrill=recover`, `-FightDrill=guard-reply` and `-FightDrill=knee-limp`. Use `-FightSwap` and `-FightP2` for the other fighter and slot.
 
 After verification run `python3 unreal/install-local.py /path/to/candidate/Mac/FightClub.app`. This moves the candidate into `dist/builds` and switches `dist/Current` atomically. The Desktop shortcuts resolve through `dist/Combate.app` to [Play.command](../Play.command). An open match continues on its original build. Keep the previous directory until it is unused. No release, upload or other checkout is involved.
 
-To play on another Apple silicon Mac on the same Tailscale network, run `python3 unreal/share-mac.py URL`, where URL serves `~/Previews/combate`. It copies `dist/Current` there and prints one command for the other Mac. That command puts Combate on its Desktop. Each start downloads the files that changed since the last one and still works offline. Run `share-mac.py` again after each install.
+To play on another Apple silicon Mac on the same Tailscale network, run the command printed at the end of a release. It puts Combate on that Mac’s Desktop. Each start downloads the files that changed since the last one, with a progress window, and still works offline. If a download fails, the version already there starts. For a new address, run `python3 unreal/share-mac.py URL` once, where URL serves `~/Previews/combate`.

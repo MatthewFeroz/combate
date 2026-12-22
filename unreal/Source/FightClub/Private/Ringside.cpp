@@ -21,6 +21,9 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
+#if PLATFORM_MAC
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 ARingsideMode::ARingsideMode() {
     DefaultPawnClass=ARingsideArena::StaticClass();
@@ -150,6 +153,12 @@ void ARingsideArena::BeginPlay() {
     Mat->SetMaterial(0,CanvasMat);
     State->Hud.names[0]="Grappler";
     State->Hud.names[1]="Striker";
+#if PLATFORM_MAC
+    char Release[64]{};
+    CFTypeRef Stamp=CFBundleGetValueForInfoDictionaryKey(CFBundleGetMainBundle(),CFSTR("CombateBuild"));
+    if(Stamp&&CFGetTypeID(Stamp)==CFStringGetTypeID()&&
+       CFStringGetCString(static_cast<CFStringRef>(Stamp),Release,sizeof Release,kCFStringEncodingUTF8)) State->Hud.version=Release;
+#endif
     for(int32 Index=0;Index<2;++Index) {
         const FString Name=FString::Printf(TEXT("Fighter%02d"),Index+1);
         const FString Path=FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData"),Name+TEXT(".rig"));
