@@ -175,6 +175,8 @@ The comparison separates changed test definitions, older drills without input fi
 
 On a checkout enabled for Combate Lab, `test`, `run`, `merge`, `boat test` and `boat check` send completed, replay-verified results to the private PlanetScale history. The coordinator checks the plan, result and capture checksums, trace checksums and merged summary first. A failed gameplay expectation stays visible and keeps the command's failure status. Scans and incomplete runs are excluded.
 
+Enabling one checkout covers every Git worktree of the same repository, so agents working in their own copies save to the same history. Separate clones and exported source trees stay off.
+
 The lab stores scenario inputs, numeric measurements, events, failed expectations, timestamps and identifying hashes. Replays, trace files, source and audio stay out of the database. The credentials and uploader stay on the coordinating Mac. An identical result for the same simulation, input and platform is recorded once.
 
 ```sh
