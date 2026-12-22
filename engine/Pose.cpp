@@ -792,6 +792,36 @@ static Vec clearFingers(const HandShape &hand,const Capsule &part,Vec shift,Vec 
     return move;
 }
 
+static Vec slideFingers(const HandShape &prior,const HandShape &hand,const Capsule &part,Vec shift,Vec advance,Vec fallback,float margin) {
+    Vec move;
+    float deepest=0;
+    for(size_t i=0;i<hand.size();i++) {
+        Vec from=prior[i].to+advance,to=hand[i].to+shift;
+        float radius=part.radius+hand[i].radius+margin;
+        auto [along,axis]=closestFractions(from,to,part.from,part.to);
+        if(length2(mix(from,to,along)-mix(part.from,part.to,axis))>=sq(radius)) continue;
+        auto offset=[&](float t) {
+            Vec point=mix(from,to,t);
+            return point-closest(point,part.from,part.to);
+        };
+        float before=0;
+        if(length2(offset(0))>sq(radius)) {
+            for(int n=0;n<7;n++) {
+                float mid=(before+along)*.5f;
+                if(length2(offset(mid))>sq(radius)) before=mid;
+                else along=mid;
+            }
+        }
+        Vec normal=unit(offset(before),fallback);
+        float depth=radius-dot(offset(before)+(to-from)*(1-before),normal);
+        if(depth>deepest) {
+            deepest=depth;
+            move=normal*depth;
+        }
+    }
+    return move;
+}
+
 static void carryArm(Pose &pose,const Pose &prior,const Rig &rig,int side,Vec goal,Vec pole,Vec forward) {
     int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
     Vec base=pose.at[shoulder],lower=pose.at[wrist]-pose.at[elbow];
@@ -1008,7 +1038,12 @@ void Fight::holdArms(int index,const Pose &prior,const Pose &opponent) {
         Vec carry=prior.at[wrist]+limit(base-prior.at[shoulder],.008f);
         Vec shift=carry+limit(hand-carry,travel*horizon)-hand;
         auto fingers=handShape(rig,pose,side/sideStride);
-        for(auto &part:grip) shift+=clearFingers(fingers,part,shift,-fighter.forward,.004f*scale);
+        bool sweepRear=tie.move==FootSweep&&tie.owner==index&&side!=fighter.leadSide();
+        for(int zone:{0,1,2,3}) {
+            if(sweepRear&&zone==(side?2:3))
+                shift+=slideFingers(handShape(rig,prior,side!=0),fingers,grip[zone],shift,advance,-fighter.forward,.004f*scale);
+            else shift+=clearFingers(fingers,grip[zone],shift,-fighter.forward,.004f*scale);
+        }
         for(int zone:{6,7,8,9,0}) shift+=clearFingers(fingers,parts[zone],shift,-fighter.forward,.004f*scale);
         shift+=clearFingers(fingers,own,shift,fighter.forward,.004f*scale);
         Vec guide=prior.at[elbow]+limit(pose.at[elbow]-prior.at[elbow],.112f);
