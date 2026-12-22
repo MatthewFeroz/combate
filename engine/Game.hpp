@@ -120,7 +120,7 @@ struct Game {
     }
     bool followUp(int keys) const {
         if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
-        int choices=Low|(fight.player[0].judoka()?Cross|directions:Jab);
+        int choices=Low|Jab|(fight.player[0].judoka()?Cross|Kick|directions:0);
         return fight.tie.owner==0&&fight.tie.move==Clinch&&(keys&choices);
     }
     Site mainInjury(int player) const;
