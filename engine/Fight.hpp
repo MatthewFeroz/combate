@@ -332,6 +332,7 @@ struct Impact {
     int strikingPart=-1,guardPart=-1;
     bool shoe=false,unsupported=false;
     float localDamage=0,staminaLoss=0,stringDamage=0;
+    bool landing() const {return result==Thrown||(result==Knockout&&isGrab(move));}
     float yawResponse(Vec pivot,const Athlete &body) const {
         float moment=cross(point-pivot,travel*impulse).y;
         float inertia=body.kg*.55f*sq(.096f*body.height);

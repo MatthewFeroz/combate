@@ -235,6 +235,17 @@ bool test(const Rig (&rigs)[2]) {
         check("hardwood throw deals 2x tatami landing damage",
               tatamiDmg>0&&woodDmg>tatamiDmg*1.95f&&woodDmg<tatamiDmg*2.05f&&woodImp>tatamiImp*1.40f);
     }
+    for(float health:{20.f,maxVitality}) {
+        Fight fight;
+        fight.reset(rigs,.72f,false);
+        fight.player[1].vitality=health;
+        for(int tick=0;tick<240&&!fight.last.landing();tick++) fight.tick(tick?0:Left|Throw,0);
+        bool finished=health<maxVitality;
+        Result result=fight.last.result;
+        for(int tick=0;tick<240;tick++) fight.tick(0,0);
+        check(finished?"throw on the mat knocks out a hurt fighter":"throw on the mat leaves a fresh fighter in the fight",
+              result==(finished?Knockout:Thrown)&&fight.winner==(finished?0:-1)&&(fight.player[1].vitality<=0)==finished);
+    }
     auto sequence=[&]() {
         Fight fight;
         fight.reset(rigs,1.05f,false);

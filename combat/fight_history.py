@@ -166,9 +166,24 @@ def flush():
     return 0
 
 
+def repository(folder):
+    result = subprocess.run(['git', '-C', folder, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'],
+                            capture_output=True, text=True)
+    lines = result.stdout.splitlines()
+    if result.returncode or len(lines) != 2 or Path(lines[0]).resolve() != Path(folder).resolve():
+        return None
+    return Path(lines[1]).resolve()
+
+
 def active():
     try:
-        return ENABLED.is_file() and not ENABLED.is_symlink() and ENABLED.read_text().strip() == str(batch.ROOT)
+        if not ENABLED.is_file() or ENABLED.is_symlink():
+            return False
+        enabled = ENABLED.read_text().strip()
+        if enabled == str(batch.ROOT):
+            return True
+        shared = repository(enabled) if Path(enabled).is_absolute() else None
+        return shared is not None and shared == repository(str(batch.ROOT))
     except (OSError, UnicodeError):
         print('Cannot read the Combate Lab setting. Automatic upload disabled.', file=sys.stderr)
         return False
