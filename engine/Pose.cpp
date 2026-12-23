@@ -784,6 +784,80 @@ static bool upperArmTie(const Fight &fight,int index,int side) {
     const Fighter &owner=fight.player[index];
     return fight.tie.move==Clinch&&fight.tie.owner==index&&outsideTie(owner,fight.player[1-index],side);
 }
+static void clearArm(Pose &pose,const Pose &prior,const Fighter &fighter,const Rig &rig,int side,const keyed::Solids &solids,float weight,bool steady,float hold) {
+    int hand=side/sideStride,shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
+    auto limb=keyed::fittedArm(pose,fighter.id,hand);
+    float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist);
+    Vec socket=pose.at[shoulder],start=pose.at[wrist],bend=pose.at[elbow],goal=start;
+    Vec palm=pose.knuckles[hand],fore=unit(start-bend);
+    auto fingers=handShape(rig,pose,hand);
+    auto human=[&] {
+        Pose limb=pose;
+        limb.at[elbow]=bend;limb.at[wrist]=goal;
+        anatomy::humanArm(limb,prior,rig,side,0,-1);
+        bend=limb.at[elbow];goal=limb.at[wrist];
+    };
+    if(hold>0) {
+        Vec grip=align(fore,goal-bend)*palm,toward;
+        float nearest=.07f;
+        for(const auto &solid:solids) {
+            auto at=closestFractions(goal,goal+grip,solid.from,solid.to);
+            Vec path=mix(solid.from,solid.to,at[1])-goal-grip*at[0];
+            float gap=length(path)-solid.radius-limb[2].radius+.008f;
+            if(gap<nearest) {nearest=gap;toward=gap>0?unit(path)*gap:Vec{};}
+        }
+        goal+=toward*hold;
+        bend=jointIK(socket,goal,bend-socket,upper,lower);
+        human();
+    }
+    if(steady) {
+        Vec carry=socket-prior.at[shoulder];
+        goal=mix(goal,prior.at[wrist]+carry,.4f);
+        bend=jointIK(socket,goal,mix(bend,prior.at[elbow]+carry,.45f)-socket,upper,lower);
+    }
+    human();
+    for(int pass=0;pass<8;pass++) {
+        Vec swivel,shift;
+        Basis turn=align(fore,goal-bend);
+        Vec grip=turn*palm;
+        auto press=[&](Vec from,Vec to,float radius,auto apply) {
+            Capsule part{from,to,radius};
+            for(const auto &solid:solids) {
+                Vec push=keyed::apart(part,solid,-fighter.forward);
+                if(length2(push)>0) apply(push,closestFractions(from,to,solid.from,solid.to)[0]);
+            }
+        };
+        auto widen=[](Vec &sum,Vec push) {if(length2(push)>length2(sum)) sum=push;};
+        press(mix(socket,bend,.4f),bend,limb[0].radius-.004f,[&](Vec push,float) {widen(swivel,push);});
+        press(bend,goal,limb[1].radius-.004f,[&](Vec push,float along) {widen(swivel,push*(1-along));widen(shift,push*along);});
+        press(goal,goal+grip,limb[2].radius-.008f,[&](Vec push,float) {widen(shift,push);});
+        for(int part=0;part<20;part++) if(part%4)
+            press(goal+turn*(fingers[part].from-start),goal+turn*(fingers[part].to-start),fingers[part].radius-.004f,[&](Vec push,float) {widen(shift,push);});
+        if(length2(swivel)+length2(shift)<1.e-7f) break;
+        goal+=shift;
+        Vec pole=bend+swivel*1.5f-mix(socket,goal,.5f);
+        goal=softenReach(socket,elbowRoom(socket,goal,upper,lower,fighter.forward),upper+lower,.026f);
+        bend=jointIK(socket,goal,pole,upper,lower);
+        human();
+    }
+    if(length2(goal-start)+length2(bend-pose.at[elbow])<1.e-7f) return;
+    goal=mix(start,goal,weight);
+    Vec pole=mix(pose.at[elbow],bend,weight)-socket;
+    carryArm(pose,prior,rig,side,goal,pole,fighter.forward);
+    pose.knuckles[hand]=pose.rotation[wrist]*rig.handAxis(side);
+}
+
+static void clearArms(Fight &fight,int index,const Pose &prior,float age,bool arms) {
+    Fighter &fighter=fight.player[index];
+    const Fighter &other=fight.player[1-index];
+    auto solids=keyed::fittedTrunk(other.pose,other.id);
+    auto add=[&](const keyed::Solids &part) {solids.insert(solids.end(),part.begin(),part.end());};
+    add(keyed::fittedRibs(other.pose,other.id));
+    add(keyed::fittedLegs(other.pose,other.id));
+    if(arms) for(int hand:{0,1}) add(keyed::fittedArm(other.pose,other.id,hand));
+    for(int side:{0,sideStride}) clearArm(fighter.pose,prior,fighter,fight.rigs[fighter.id],side,solids,ramp(0,2,age),index==fight.tie.owner,arms&&index==fight.tie.owner?ramp(0,12,age)*(1-ramp(16,24,age)):0);
+}
+
 void Fight::fitGrip(int index,const Pose &prior,float time) {
     auto &owner=player[index];
     const auto &other=player[1-index];
@@ -793,9 +867,8 @@ void Fight::fitGrip(int index,const Pose &prior,float time) {
     float age=(caught?tie.age:owner.stateAge-owner.start(owner.move))+time-1;
     float release=caught?(tie.move==Sasae?21.f:float(tie.duration()-4)):float(moves[owner.move].active);
     float load=caught?1-ramp(release,tie.duration(),age):ramp(-6,-1,age)*(1-ramp(release,release+5,age));
-    if(load<=0) return;
     auto zones=gripClothing(other,other.pose);
-    for(int side:{0,sideStride}) {
+    if(load>0) for(int side:{0,sideStride}) {
         int elbow=Elbow+side,wrist=Wrist+side,shoulder=Shoulder+side;
         Vec start=prior.at[wrist]+limit(pose.at[shoulder]-prior.at[shoulder],.011f);
         int h=side!=0;
@@ -843,6 +916,7 @@ void Fight::fitGrip(int index,const Pose &prior,float time) {
             carryArm(pose,prior,rig,side,goal,pole,owner.forward);
         }
     }
+    if(caught&&tie.move==Sasae) clearArms(*this,index,prior,age,true);
 }
 
 void Fight::sasaeGrip(const Pose (&previous)[2],float age) {
@@ -861,7 +935,7 @@ void Fight::sasaeGrip(const Pose (&previous)[2],float age) {
         Vec socket=pose.at[shoulder];
         float upper=rig.span(shoulder,elbow),lower=rig.span(elbow,wrist),extra=length(rig.handAxis(slot));
         Vec source=fighter.interrupted.fist(slot);
-        Vec goal=mix(source,aim,engage);
+        Vec goal=mix(source,aim,index==tie.owner?engage:ramp(0,14,age));
         Vec start=prior.at[wrist]+limit(socket-prior.at[shoulder],.011f);
         bool pulling=index==tie.owner;
         const Fighter &partner=player[1-index];
@@ -904,6 +978,10 @@ void Fight::sasaeGrip(const Pose (&previous)[2],float age) {
             target=softenReach(socket,elbowRoom(socket,target,upper,lower,fighter.forward),upper+lower,.026f);
             bend=jointIK(socket,target,path,upper,lower);
         }
+        Pose limb=pose;
+        limb.at[elbow]=bend;limb.at[wrist]=target;
+        anatomy::humanArm(limb,prior,rig,slot,0,-1);
+        bend=limb.at[elbow];target=limb.at[wrist];
         target=start+limit(target-start,stepTime*6.7f);
         carryArm(pose,prior,rig,slot,target,bend-socket,fighter.forward);
         Basis rest=jointFrame(rig.handAxis(slot),rig.palm[hand]);
@@ -937,6 +1015,8 @@ void Fight::sasaeGrip(const Pose (&previous)[2],float age) {
     Vec normal=unit(wrap-unit(arm)*dot(wrap,unit(arm)),-side);
     Vec handle=control+normal*(other.judoka()?.141f:.108f);
     take(tie.owner,rear,handle,-away*.67f-up*.98f,-normal,.69f);
+    clearArms(*this,tie.owner,previous[tie.owner],age,false);
+    clearArms(*this,1-tie.owner,previous[1-tie.owner],age,true);
 }
 
 void Fight::holdArms(int index,const Pose &prior,const Pose &opponent) {

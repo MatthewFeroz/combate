@@ -534,7 +534,8 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
             Basis startShoe=fight.player[index].interrupted.rotation[ankle];
             if(index==tie.owner&&foot==lead) {
                 Vec base=tie.anchor-axis*.240f+side*.368f;
-                feet[foot]=mix(start,base+up*ground,plant)+(up*.064f-axis*.09f)*math::sin(pi*plant);
+                float step=ramp(1,10,age);
+                feet[foot]=mix(start,base+up*ground,step)-axis*(.09f*math::sin(pi*step))+up*(.064f*math::sin(pi*plant));
                 pose.rotation[ankle]=blendBasis(startShoe,facing(axis)*yaw(-sign*1.47f),plant);
             } else if(index==tie.owner) {
                 Basis prop=facing(axis)*yaw(-sign*1.47f)*roll(sign*1.08f)*pitch(-.17f);
@@ -560,6 +561,7 @@ void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose
                 }
                 feet[foot]=mix(from,past,release);
                 feet[foot]+=axis*((stopped?.105f:.114f)*math::sin(pi*release));
+                if(stopped) feet[foot].y+=.05f*math::sin(pi*release);
                 Basis shoe=facing(-axis)*yaw(-sign*.22f);
                 Basis stepIn=stopped?blendBasis(startShoe,shoe,reach):startShoe;
                 pose.rotation[ankle]=yaw(-sign*1.80f*release)*stepIn*pitch(.61f*release);

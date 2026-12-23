@@ -94,12 +94,27 @@ float legGap(const Pose (&shown)[2],int a,int b) {
 struct LegGaps {
     float rears,opposite,press;
 };
+
+float armPress(const Fight &fight,const Pose (&shown)[2]) {
+    float deepest=0;
+    for(int index:{0,1}) {
+        int id=fight.player[index].id,other=fight.player[1-index].id;
+        const Pose &pose=shown[index],&facing=shown[1-index];
+        auto solids=keyed::fittedTrunk(facing,other);
+        for(const auto &part:{keyed::fittedRibs(facing,other),keyed::fittedLegs(facing,other),keyed::fittedArm(facing,other,0),keyed::fittedArm(facing,other,1)})
+            solids.insert(solids.end(),part.begin(),part.end());
+        for(int hand:{0,1}) for(const auto &limb:keyed::fittedArm(pose,id,hand)) for(const auto &solid:solids)
+            deepest=std::max(deepest,1000*length(keyed::apart(limb,solid,up)));
+    }
+    return deepest;
+}
+
 LegGaps legGaps(const Fight &fight,const Pose (&shown)[2]) {
     int a=fight.player[0].leadSide(),b=fight.player[1].leadSide();
     int rearA=sideStride-a,rearB=sideStride-b;
     const Tie &held=fight.follow.owner>=0?fight.follow:fight.tie;
     bool throwing=held.owner>=0&&keyedThrow(held.move)&&(fight.follow.owner>=0||held.age>4);
-    float press=throwing?1000*throwOverlap(shown[held.owner],fight.player[held.owner].id,shown[1-held.owner],fight.player[1-held.owner].id):0;
+    float press=throwing?1000*throwOverlap(shown[held.owner],fight.player[held.owner].id,shown[1-held.owner],fight.player[1-held.owner].id):held.owner>=0&&held.move==Sasae&&held.age>4?armPress(fight,shown):0;
     return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b)),press};
 }
 
