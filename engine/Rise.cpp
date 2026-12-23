@@ -350,7 +350,7 @@ Pose risePose(const Fighter &fighter,const Rig &rig,const Pose &guard) {
         spots[limb]=at;
         Vec knees=unit(flat(rotation[Root].z)+flat(rotation[Root].y)*std::max(0.f,-rotation[Root].z.y),stage.forward);
         Vec outward=rotation[Root].x*(side?-1.f:1.f);
-        bends[limb]=mix(unit(knees+unit(flat(turned.z))*.6f)+outward*(limb&&tread.land>0?mix(.6f,.22f,ramp(tread.land,tread.land+.3f,time)):.22f)+up*(limb?.35f-.5f*ramp(tread.lift-.04f,tread.land,time)*(1-ramp(tread.land,clip.sink,time)):.35f),guard.at[Knee+side]-guard.at[hip],home);
+        bends[limb]=mix(unit(knees+unit(flat(turned.z))*.6f)+outward*(limb&&tread.land>0?mix(.6f,.22f,ramp(tread.land,tread.land+.3f,time)):doll.rollTime<0?.30f:.22f)+up*(limb?.35f-.5f*ramp(tread.lift-.04f,tread.land,time)*(1-ramp(tread.land,clip.sink,time)):.35f),guard.at[Knee+side]-guard.at[hip],home);
         grounded[limb]=planted;
         float reach=(rig.span(hip,Knee+side)+rig.span(Knee+side,ankle))*.995f;
         Vec offset=joint[hip]-at;

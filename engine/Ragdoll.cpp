@@ -251,6 +251,35 @@ Basis braced(int bone) {
     default: return {};
     }
 }
+Basis arching(int bone) {
+    float hand=handed(bone);
+    switch(kind(bone)) {
+    case Waist: return pitch(-.20f);
+    case Chest: return pitch(-.24f);
+    case Neck: case Head: return pitch(-.20f);
+    case Shoulder: return roll(.55f*hand)*pitch(.20f);
+    case Elbow: return pitch(-.90f);
+    case Hip: return roll(.16f*hand)*pitch(-.25f);
+    case Knee: return pitch(.70f);
+    case Ankle: return pitch(.25f);
+    default: return {};
+    }
+}
+Basis curling(int bone,float side) {
+    float hand=handed(bone);
+    bool struck=hand*side>0;
+    switch(kind(bone)) {
+    case Waist: return roll(-.12f*side)*pitch(.16f)*yaw(-.12f*side);
+    case Chest: return roll(-.12f*side)*pitch(.12f)*yaw(-.14f*side);
+    case Neck: case Head: return pitch(.06f)*yaw(.16f*side);
+    case Shoulder: return roll((struck?.12f:.05f)*hand)*pitch(struck?-.55f:-.65f)*yaw(-1.7f*hand);
+    case Elbow: return pitch(-2.1f);
+    case Hip: return roll((struck?.10f:-.25f)*hand)*pitch(struck?-1.15f:-1.05f);
+    case Knee: return pitch(struck?1.75f:1.45f);
+    case Ankle: return pitch(.25f);
+    default: return {};
+    }
+}
 Vec limitArm(Vec along,float hand) {
     for(int pass=0;pass<2;pass++) {
         float back=math::sin(anatomy::armBehindLimit(math::acos(std::clamp(-along.y,-1.f,1.f))));
@@ -592,7 +621,7 @@ struct Solver {
             float size=length(speed);
             if(size<1.e-6f) continue;
             Vec axis=speed/size;
-            float load=damping[kind(bone)]*(model.mass[Root]/8.f)*(1+2.5f*forces.tone)*interval;
+            float load=damping[kind(bone)]*(model.mass[Root]/8.f)*(1+2.5f*forces.tone+forces.slack)*interval;
             float weight=dot(axis,resist(parent,axis))+dot(axis,resist(bone,axis));
             Vec impulse=axis*(size*load/(1+load*weight));
             body.part[parent].spin+=resist(parent,impulse);
@@ -682,7 +711,12 @@ void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,Ra
         frames(rig,model,*forces.target,world);
         for(int bone=1;bone<BoneCount;bone++) {
             Basis held=hold(bone,world[parents[bone]].inverse()*world[bone]);
-            rest[bone]=partialRotation(braced(bone)*held.inverse(),forces.tuck)*held;
+            auto toward=[&](Basis goal,float amount) {rest[bone]=partialRotation(goal*rest[bone].inverse(),amount)*rest[bone];};
+            rest[bone]=held;
+            toward(braced(bone),forces.tuck);
+            toward(relaxed(bone),forces.slack);
+            toward(arching(bone),forces.arch);
+            toward(curling(bone,forces.side),forces.curl);
         }
     }
     std::vector<Shell> standing;
