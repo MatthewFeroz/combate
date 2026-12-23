@@ -1,6 +1,6 @@
 # Combate in Unreal
 
-The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. They share the 60 Hz combat simulation with the older clients. The two roster files in `assets/` supply each fighter’s joint measurements and sampled surfaces. During preparation, `launch.py` checks the rigs and generates the shared support mesh. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
+The Unreal 5.9 game renders two original MetaHumans. Fighter01 is the shaved Grappler in a gi. Fighter02 is the Striker in training gear. Both run on the 60 Hz combat simulation. The two roster files in `assets/` supply each fighter’s joint measurements and sampled surfaces. During preparation, `launch.py` checks the rigs and generates the shared support mesh. Unreal uses its own skeletal meshes, faces, body DNA, hair and clothing.
 
 On a Mac with the packaged game, run `./Play.command` from the project root. For a second game with separate saves use `./combate play --instance sparring`. See the [CLI guide](../combat/CLI.md) for capture, replay, inspection and testing. This local Development build runs without the editor. A fresh clone requires the build below.
 

@@ -4,7 +4,7 @@ Use the private repository with Git LFS enabled. `main` is the one true copy of 
 
 - Start each independent change on a separate branch. Open a focused review PR against the branch containing its prerequisites. Describe the behavior, exact inputs, observed results and remaining gaps. Leave merges and game releases to the owner.
 - Use `git lfs install --local`, `git lfs pull` and `git lfs fsck` for the two editable [Creator sources](workshop/README.md). Keep generated Unreal content, local builds and temporary captures out of commits. Keep the portrait, source and game assets private.
-- Follow the [Unreal setup](unreal/README.md) for the current game. The older Metal and web clients share the fight logic. Verify changes in the client they affect. Use a separate output directory for competing builds.
+- Follow the [Unreal setup](unreal/README.md) for the game. Use a separate output directory for competing builds.
 
 ## Frame guide
 
