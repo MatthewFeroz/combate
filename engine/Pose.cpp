@@ -375,6 +375,36 @@ static void legLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
     }
 }
 
+void steadyArms(const Ragdoll &motion,const Rig &rig,Pose &pose,const Pose &prior) {
+    constexpr float quicken=300,brake=600;
+    Basis carry=pose.rotation[Chest]*prior.rotation[Chest].inverse();
+    for(int side:{0,sideStride}) {
+        int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
+        Vec forearm=pose.at[wrist]-pose.at[elbow],along[2];
+        bool jerked=false;
+        for(int part:{0,1}) {
+            int bone=shoulder+part;
+            Vec last=unit(prior.at[bone+1]-prior.at[bone]),from=carry*last,goal=unit(pose.at[bone+1]-pose.at[bone]);
+            Vec speed=carry*cross(motion.part[bone].spin-motion.part[Chest].spin,last);
+            Vec toward=unit(goal-from*dot(goal,from));
+            float angle=math::acos(std::clamp(dot(from,goal),-1.f,1.f));
+            auto most=[&](Vec change) {return (dot(change,speed)<0?brake:quicken)*stepTime;};
+            Vec change=toward*(angle/stepTime)-speed;
+            along[part]=goal;
+            if(length(change)<=most(change)) continue;
+            change=toward*std::min(angle/stepTime,std::sqrt(2*brake*angle))-speed;
+            along[part]=unit(from+(speed+limit(change,most(change)))*stepTime);
+            jerked=true;
+        }
+        if(!jerked) continue;
+        pose.at[elbow]=pose.at[shoulder]+along[0]*rig.span(shoulder,elbow);
+        pose.at[wrist]=pose.at[elbow]+along[1]*rig.span(elbow,wrist);
+        Basis hand=align(forearm,along[1])*pose.rotation[wrist];
+        rotateArm(pose,rig,side);
+        pose.rotation[wrist]=hand;
+        pose.knuckles[side?1:0]=hand*rig.handAxis(side);
+    }
+}
 void jointLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior,const Pose &start) {
     for(int side:{0,sideStride}) {
         armLimits(body,rig,pose,prior,start,side);

@@ -3,6 +3,7 @@
 #include <vector>
 
 namespace fl {
+void steadyArms(const Ragdoll &motion,const Rig &rig,Pose &pose,const Pose &prior);
 void jointLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior,const Pose &start);
 void stopAt(Pose &pose,const Pose &before,float time);
 constexpr float jabExtensionBand=.030f;

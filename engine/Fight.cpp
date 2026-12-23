@@ -1734,6 +1734,8 @@ void Fight::tick(uint16_t first,uint16_t second) {
                 clearMat(body.pose,rig,body);
                 body.interrupted=old[index];
             }
+            bool throwing=isGrab(last.move)&&last.attacker==index&&body.reactionAge<40&&(body.move==Idle||body.stateAge<5);
+            if(!leaving&&(tie.owner>=0||throwing)) steadyArms(body.ragdoll,rig,body.pose,old[index]);
             jointLimits(body,rig,body.pose,old[index],initial[index]);
             if(leaving) clearMat(body.pose,rig,body);
             if(!leaving) trackBody(body.ragdoll,rig,body.id,body.pose,old[index],stepTime);
