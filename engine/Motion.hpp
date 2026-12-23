@@ -81,7 +81,8 @@ bool keyedThrow(Move move);
 constexpr bool holdsSleeve(Move move,float age) {return move==ShoulderThrow&&age<21;}
 Vec sleeveHold(const Fighter &thrower);
 void placeThrow(Fight &fight,float age);
-std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age);
+float throwOverlap(const Pose &thrower,int throwerId,const Pose &thrown,int thrownId);
+std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const Pose (&prior)[2]);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
 Vec floorHinge(Vec root,Vec end,Vec hinge,float floor);
 void supportHands(Pose &pose,const Rig &rig);
