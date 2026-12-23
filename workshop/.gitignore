@@ -2,8 +2,8 @@
 /Content/*
 !/Content/SourceRoster/
 /Content/SourceRoster/*
-!/Content/SourceRoster/Fighter01.uasset
-!/Content/SourceRoster/Fighter02.uasset
+!/Content/SourceRoster/Grappler.uasset
+!/Content/SourceRoster/Striker.uasset
 /DerivedDataCache/
 /Intermediate/
 /Saved/

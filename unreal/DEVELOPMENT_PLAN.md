@@ -18,7 +18,7 @@ Their [corrective rig talk](https://speakerdeck.com/bandainamcostudios/cedec2024
 
 ## Desktop integration
 
-The [project](FightClub.uproject) builds the current working tree's simulation through [FightSimulation.cpp](Source/FightClub/Private/FightSimulation.cpp). Fighter 01 and fighter 02 share the original 60 Hz simulation with four physics slices per advancing tick. [Ringside.cpp](Source/FightClub/Private/Ringside.cpp) sends the CPU-skinned positions, normals, portrait coordinates and colors to Unreal. [The launcher guide](README.md) covers the packaged Mac app and Move Study captures.
+The [project](FightClub.uproject) builds the current working tree's simulation through [FightSimulation.cpp](Source/FightClub/Private/FightSimulation.cpp). The Grappler and Striker share the original 60 Hz simulation with four physics slices per advancing tick. [Ringside.cpp](Source/FightClub/Private/Ringside.cpp) sends the CPU-skinned positions, normals, portrait coordinates and colors to Unreal. [The launcher guide](README.md) covers the packaged Mac app and Move Study captures.
 
 ## Build order and acceptance checks
 

@@ -138,5 +138,5 @@ def import_outfit(name, material):
 
 
 fabric = cloth()
-for fighter in ('Fighter01', 'Fighter02'):
+for fighter in ('Grappler', 'Striker'):
     import_outfit(fighter, fabric)

@@ -4,7 +4,7 @@ December 15, 2026 · Proposed production plan
 
 This proposal describes the earlier roster. The [playable build](README.md) uses the Grappler and Striker. Current contact and recovery results are in the [motion log](../MOTION_REVIEW.md).
 
-**The first deliverable is one exchange worth playing over and over.** Fighter 01 in black and fighter 02 in ivory meet at kicking distance. One steps in. A body kick lands, glances off a moving guard, misses a sidestep or gets interrupted. Either player can recover, counter, close into a clinch or leave. A successful throw leads to a contested rise. The player should be able to tell who has the advantage by watching how each fighter catches their weight.
+**The first deliverable is one exchange worth playing over and over.** The Grappler and Striker meet at kicking distance. One steps in. A body kick lands, glances off a moving guard, misses a sidestep or gets interrupted. Either player can recover, counter, close into a clinch or leave. A successful throw leads to a contested rise. The player should be able to tell who has the advantage by watching how each fighter catches their weight.
 
 Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar from Virtua Fighter Crossroads is fluid, readable interaction while both players retain control. Its concept footage is a visual reference. The systems below are original proposals for Combate.
 
@@ -12,7 +12,7 @@ Use the [studio research](DEVELOPMENT_PLAN.md) for direction. The quality bar fr
 
 Record two versions of the same exchange with identical attacker inputs. In one, the defender has both feet set. In the other, the defender has just lifted a foot. Match the distance and facing at contact as closely as possible. The body kick should produce a credible difference in how the arms absorb contact, how far the torso turns and whether a recovery step is needed. Give the defender a chance to turn that step into a counter or a clinch. A clean sidestep should leave the kicker responsible for stopping their own rotation.
 
-1. **Reproduce the current game.** Capture the full local source and asset manifest, including uncommitted files, the uploaded portrait texture, both rigs and the Unreal project. A checkout of the current remote commit alone omits local work. Coordinate with the hourly move task and pin each comparison to one unchanged snapshot. Verify the packaged roster, swaps and Lex's two judo finishes first.
+1. **Reproduce the current game.** Capture the full local source and asset manifest, including uncommitted files, the uploaded portrait texture, both rigs and the Unreal project. A checkout of the current remote commit alone omits local work. Coordinate with the hourly move task and pin each comparison to one unchanged snapshot. Verify the packaged roster, swaps and the Grappler's judo finishes first.
 2. **Instrument the exchange.** Record the seed, starting transforms, per-tick inputs, actual foot contacts, estimated load, pelvis and trunk velocity, joint transforms, contact geometry, freeze, damage, balance and first actionable tick. Keep input at 60 Hz with four simulation slices per advancing tick. Reuse the same input tape in shared C++, Unreal and the web build. Compare gameplay events exactly and pose differences numerically. Preserve a failing tape when a discrepancy appears.
 3. **Make weight visible.** Start with sole contact patches and a rig-specific estimate of segment mass. Use mass-center velocity, angular momentum, contact direction and available support to choose a brace, pivot, recovery step or loss of balance. Track the ground contribution to momentum. A moving body can travel outside its support area. Avoid snapping it back inside. Treat inferred load as a model to validate against movement footage.
 4. **Make contact trustworthy.** Use the solved pose for both collision and rendering. Compare swept contact against the deformed triangles on both fighters. Check the support heel, hip turn, counterbalancing arm, covering hand, striking surface, recoil and replant. Let an unreachable target escape. Preserve residual motion through interruption and return to stance.
@@ -27,7 +27,7 @@ These are historical observations from the [motion log](../MOTION_REVIEW.md). Re
 | Body kick | 01 as P2, 1.17 m, idle 12, Right 9 against Left + Kick at +7, inspect tick 23 | The reported marker was 61 mm from a sampled defender vertex. Does the nearest deformed triangle agree with the event? |
 | Push kick | Both sides, 0.88 m, idle 53, Right + Near 10 against Left + Low at +3 | Does the supporting foot stay down until the other foot can accept weight without delaying replant or the next jab? |
 | Short knee | 01 as P2, 1.05 m, idle 55, Left + Near 2, Back + Low at 0 against Far at −12 then Kick at +2 | Trace the reported 392 mm knee jump at tick 6 back to the first bad slice. Check that the fix keeps the shoes clear. |
-| Crowded boxing | 0.73 m, idle 1, forward 8, jab/cross/jab at 0/13/25 against Guard at +6 | Inspect elbow fold and sleeve clipping, then counter. Compare block/next-jab ticks 41/59 for 01 and 47/65 for 02. |
+| Crowded boxing | 0.73 m, idle 1, forward 8, jab/cross/jab at 0/13/25 against Guard at +6 | Inspect elbow fold and sleeve clipping, then counter. Compare block/next-jab ticks 41/59 for the Grappler and 47/65 for the Striker. |
 
 ## Delivery sequence
 
@@ -45,7 +45,7 @@ Each review produces a playable candidate and a short list of regressions. Expan
 | Playable increment | Decision for the player | Proof before expanding |
 | --- | --- | --- |
 | Distance and tempo | Commit to the kick, stop after the jab, delay the cross, angle off or step inside. Recoveries depend on stance and remaining momentum. | Test the earliest legal guard, jab and sidestep against each string. A failed entry must leave a punishable opening. |
-| Hand fighting and clinch | Reuse direction and guard to brace, turn, make space or contest a grip. Lex can use a foot sweep or shoulder turn when the grip and loaded foot allow it. Give 02 a distinct way to frame, turn out or make room for a short knee. | Both players can influence the exchange after entry. Test held guard plus repeated throw against early, delayed and aborted finishes. Flag any single input that covers every branch. |
+| Hand fighting and clinch | Reuse direction and guard to brace, turn, make space or contest a grip. The Grappler can use a foot sweep or shoulder turn when the grip and loaded foot allow it. Give the Striker a distinct way to frame, turn out or make room for a short knee. | Both players can influence the exchange after entry. Test held guard plus repeated throw against early, delayed and aborted finishes. Flag any single input that covers every branch. |
 | Fall and wake-up | Carry throw velocity into the floor. Roll away, brace and guard, delay the rise or contest a pin. The standing fighter chooses pressure, a pin attempt or a safe retreat. | Verify a hand, hip, knee or sole takes weight before the previous support releases. Test crowding at the boundary, escape timing and attacks on the first actionable tick. |
 | Fatigue and accumulated damage | Repeated commitments change foot recovery, posture and grip endurance. Show fatigue through movement and breathing. Keep the existing injury rules legible. | Compare fresh and tired copies of the same tape. Retain useful defensive responses and check for endless stun, damage loops and inaccessible moves. |
 | Opponent behavior | Build opponents around distance, recent habits and delayed visual cues. Let them overcommit, adapt, and make mistakes. | Replay identical seeds. Test jab pressure, crouch guard, low-kick repetition, retreat and pin escapes. Track timeouts, consecutive misses and which decisions actually win. |
@@ -70,7 +70,7 @@ The lead agent owns design, implementation, integration and final playback. Use 
 | Dimension | Assignments |
 | --- | --- |
 | 8 exchange families | Footwork and boundaries, boxing strings, body and push kicks, low kicks and knees, clinch, throws, fall and wake-up, pins and round transitions |
-| 4 attacker setups | Lex P1, Lex P2, 02 P1, 02 P2 |
+| 4 attacker setups | Grappler P1, Grappler P2, Striker P1, Striker P2 |
 | 4 review questions | Support and anatomy, surface contact and visual continuity, counterplay and timing, replay and platform agreement |
 
 Eight families × four setups × four questions give 128 assignments. Within each, vary distance, approach, facing, timing, fatigue and defender action. Include success, defended attempt, miss and interruption where applicable. Start small, increase parallelism while throughput improves, and queue the remaining assignments when memory, build contention, rate limits or duplicated findings reduce useful output. Keep the exact reference snapshot in every report.
