@@ -3,11 +3,11 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import date
 import hashlib
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -61,10 +61,9 @@ def info(app):
 
 
 def remote():
-    day = date.today().strftime('%Y.%m.%d')
     refs = dict(reversed(line.split('\t')) for line in
-                git('ls-remote', 'origin', 'refs/heads/main', f'refs/tags/v{day}.*').splitlines())
-    return refs.pop('refs/heads/main', None), day, [name.removeprefix('refs/tags/v') for name in refs]
+                git('ls-remote', '--refs', 'origin', 'refs/heads/main', 'refs/tags/v*').splitlines())
+    return refs.pop('refs/heads/main', None), [name.removeprefix('refs/tags/v') for name in refs]
 
 
 def published(folder):
@@ -72,10 +71,12 @@ def published(folder):
     return [line.split() for line in path.read_text().splitlines()] if path.is_file() else []
 
 
-def next_version(day, tagged, folder):
-    used = {*tagged, *git('tag', '--list', f'v{day}.*').replace('v', '').split(),
-            *(entry[0] for entry in published(folder))}
-    return f"{day}.{1 + max((int(v.rsplit('.', 1)[1]) for v in used if v.startswith(day + '.')), default=0)}"
+def next_version(minor, tagged, folder):
+    names = {*tagged, *(tag.removeprefix('v') for tag in git('tag', '--list', 'v*').split()),
+             *(entry[0] for entry in published(folder))}
+    numbers = [tuple(map(int, name.split('.'))) for name in names if re.fullmatch(r'\d+\.\d+\.\d+', name)]
+    major, middle, last = max(numbers, default=(0, 1, 0))
+    return f'{major}.{middle + 1}.0' if minor else f'{major}.{middle}.{last + 1}'
 
 
 def check():
@@ -133,7 +134,7 @@ def stamp(app, version, commit, candidate):
     path = app / 'Contents/Info.plist'
     data = plistlib.loads(path.read_bytes())
     data.update(CFBundleShortVersionString=version, CombateCommit=commit, CombateCandidate=candidate,
-                CombateBuild=f"{version}{' candidate' if candidate else ''}   {commit[:7]}")
+                CombateBuild=f"{'Beta ' if version.startswith('0.') else ''}{version}{' candidate' if candidate else ''}   {commit[:7]}")
     path.write_bytes(plistlib.dumps(data))
     run('codesign', '--force', '--sign', '-', '--preserve-metadata=entitlements,identifier,flags', app)
     run('codesign', '--verify', '--deep', '--strict', app)
@@ -199,6 +200,7 @@ def main():
     mode.add_argument('--candidate', action='store_true', help='Package this commit for testing. Never publishes or tags.')
     mode.add_argument('--list', action='store_true', help='Show the kept versions')
     mode.add_argument('--rollback', metavar='VERSION', help='Publish a kept version again without rebuilding')
+    parser.add_argument('--minor', action='store_true', help='Start the next 0.N.0 for a big update. The default adds one to the last number')
     parser.add_argument('--folder', type=Path, default=Path.home() / 'Previews/combate', help='Published folder')
     args = parser.parse_args()
     if args.list:
@@ -209,7 +211,7 @@ def main():
     commit = git('rev-parse', 'HEAD')
     if git('status', '--porcelain'):
         raise ValueError('Commit or remove local changes first')
-    tip, day, tagged = remote()
+    tip, tagged = remote()
     if not args.candidate:
         if commit != tip:
             raise ValueError(f"Releases come from main. This checkout is on {commit[:7]} and main is {(tip or 'missing')[:7]}")
@@ -218,7 +220,7 @@ def main():
     busy = build_check.workload()
     if busy:
         raise ValueError('Not packaging now. ' + '. '.join(busy))
-    version = next_version(day, tagged, args.folder)
+    version = next_version(args.minor, tagged, args.folder)
     print(f"Combate {version}{' candidate' if args.candidate else ''} from {commit[:7]}")
 
     with step('Quick checks'):
