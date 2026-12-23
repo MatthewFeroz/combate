@@ -343,12 +343,10 @@ int main(int argc,char** argv) {
         };
         for(const auto& d:drills) show(d,d.grapplerOnly?"combat-grappler":"combat");
         for(const auto& d:movementDrills) show(d,d.grapplerOnly?"movement-grappler":"movement");
-        for(size_t i=0;i<exercises.size();++i) {
-            const auto& move=moves[1+i/exerciseCount];
-            const auto& d=exercises[i];
-            show(d,d.grapplerOnly?"move-grappler":"move",!isGrab(move.id)?"strike":
+        const CombatDrill *next=exercises.data();
+        for(const auto& move:moves) if(practiced(move.id)) for(int test=0;test<exerciseCount;test++,next++)
+            show(*next,next->grapplerOnly?"move-grappler":"move",!isGrab(move.id)?"strike":
                  move.id==Clinch?"clinch":move.afterClinch?"follow":"throw");
-        }
         return 0;
     }
     bool verify=argc==8&&std::string_view(argv[1])=="--verify";
