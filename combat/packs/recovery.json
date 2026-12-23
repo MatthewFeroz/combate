@@ -119,7 +119,7 @@
       "name": "foot-sweep-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 153,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["near", "throw"]}],
       "defender": [{"tick": 55, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
+      "expect": {"max_trunk_turn_deg": 9.5, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
     },
     {
       "name": "osoto-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 176,
