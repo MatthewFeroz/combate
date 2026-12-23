@@ -285,6 +285,9 @@ struct Fighter {
     void face(Vec offset,float maxTurn);
     void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0,const FootPlant *opposingLead=nullptr);
     void interrupt();
+    float jolt() const {
+        return ramp(.01f,.08f,recoil+std::abs(neckSnap)+std::abs(twist)+std::abs(lean)+length(reaction.bend));
+    }
     float breath() const {
         return (math::sin(breathPhase)+.16f*math::sin(2*breathPhase))*(1+.48f*body.adrenaline);
     }

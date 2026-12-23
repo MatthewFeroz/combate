@@ -28,6 +28,7 @@ struct Rig;
 struct Pose;
 struct RagdollForces {
     float tone=0,friction=.6f,tuck=0,slack=0,arch=0,curl=0,side=1;
+    bool neckHeld=false;
     const Pose *target=nullptr,*other=nullptr;
     const Vec *sleeve=nullptr;
     int otherId=0;

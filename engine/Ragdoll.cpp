@@ -567,9 +567,9 @@ struct Solver {
             slide(bone,part.speed*interval);
             turn(bone,part.spin*interval);
         }
+        auto guarded=[&](int bone) {return forces.neckHeld&&(kind(bone)==Neck||kind(bone)==Head)?4.f:1.f;};
         if(forces.tone>.001f) for(int bone=1;bone<BoneCount;bone++) {
-            float guarded=kind(bone)==Neck||kind(bone)==Head?1+4*forces.tuck:1.f;
-            float stiffness=strength[kind(bone)]*guarded*forces.tone*model.mass[Root]/8.f;
+            float stiffness=strength[kind(bone)]*guarded(bone)*forces.tone*model.mass[Root]/8.f;
             rotate(bone,toward(bone,rest[bone]),1/(stiffness*sq(interval)));
         }
         for(int bone=1;bone<BoneCount;bone++)
@@ -621,7 +621,7 @@ struct Solver {
             float size=length(speed);
             if(size<1.e-6f) continue;
             Vec axis=speed/size;
-            float load=damping[kind(bone)]*(model.mass[Root]/8.f)*(1+2.5f*forces.tone+forces.slack)*interval;
+            float load=damping[kind(bone)]*guarded(bone)*(model.mass[Root]/8.f)*(1+2.5f*forces.tone+forces.slack)*interval;
             float weight=dot(axis,resist(parent,axis))+dot(axis,resist(bone,axis));
             Vec impulse=axis*(size*load/(1+load*weight));
             body.part[parent].spin+=resist(parent,impulse);

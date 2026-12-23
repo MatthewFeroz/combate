@@ -650,6 +650,7 @@ void Fight::fallBody(int index,int slice) {
     RagdollForces forces;
     forces.tone=awake?mix(.30f,.45f,doll.brace):.8f*math::exp(-body.age/.10f);
     forces.tuck=awake?ramp(.02f,.22f,body.age):0.f;
+    forces.neckHeld=awake;
     if(awake&&doll.impactAge>=0) {
         doll.impactAge+=stepTime;
         const float age=doll.impactAge,hurt=doll.pain*(1-ramp(1.6f,4.5f,age));

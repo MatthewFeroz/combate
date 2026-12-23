@@ -41,6 +41,9 @@ inline Basis partialRotation(Basis offset,float amount) {
     float angle=2*math::atan2(length(turn.spin),std::abs(turn.scalar));
     return turnAround(unit(turn.spin),angle*amount);
 }
+inline float turnBetween(Basis from,Basis to) {
+    return math::acos(std::clamp(.5f*(dot(from.x,to.x)+dot(from.y,to.y)+dot(from.z,to.z)-1),-1.f,1.f));
+}
 inline Basis partway(const Pose &pose,int from,int to,float share) {
     return partialRotation(pose.rotation[to]*pose.rotation[from].inverse(),share)*pose.rotation[from];
 }
