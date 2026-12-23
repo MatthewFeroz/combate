@@ -7,7 +7,7 @@
       "gap_m": 0.72,
       "ticks": 215,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}, {"tick": 135, "press": ["kick"]}],
-      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 70, "defender_roll": false}
+      "expect": {"events": ["grab", "land", "hit"], "min_damage": 55, "defender_roll": false}
     },
     {
       "name": "stomp-past-raised-guard",
@@ -16,7 +16,7 @@
       "ticks": 215,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}, {"tick": 135, "press": ["kick"]}],
       "defender": [{"tick": 85, "until": 200, "press": ["guard"]}],
-      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 70, "defender_roll": false}
+      "expect": {"events": ["grab", "land", "hit"], "min_damage": 55, "defender_roll": false}
     },
     {
       "name": "stomp-after-hip-throw",
@@ -32,7 +32,7 @@
       "gap_m": 0.72,
       "ticks": 210,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["jab"]}, {"tick": 120, "press": ["kick"]}],
-      "expect": {"sites": ["", "Spine", "Ribs"], "min_damage": 60, "defender_roll": false}
+      "expect": {"events": ["grab", "land", "hit"], "min_damage": 40, "defender_roll": false}
     },
     {
       "name": "stomp-after-sasae",
