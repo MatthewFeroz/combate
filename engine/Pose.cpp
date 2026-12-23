@@ -376,7 +376,7 @@ static void legLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &
 }
 
 void steadyArms(const Ragdoll &motion,const Rig &rig,Pose &pose,const Pose &prior) {
-    constexpr float quicken=300,brake=600;
+    constexpr float quicken=400,brake=800;
     Basis carry=pose.rotation[Chest]*prior.rotation[Chest].inverse();
     for(int side:{0,sideStride}) {
         int shoulder=Shoulder+side,elbow=Elbow+side,wrist=Wrist+side;
