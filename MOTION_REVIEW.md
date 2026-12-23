@@ -48,6 +48,25 @@ Measured in the open drill on both rivals, both slots: lands on the back 1.03 s 
 
 Remaining: the thrower lets go of the sleeve at release instead of guiding the landing; arms and thighs still overlap the other body during the hip throw's lift; the thrower's shins cross on the first step; the thrown head brushes the thrower's shin; the hip throw's wrapping arm turns up to 63 degrees in one tick as it lets go; limits run over by up to 14 degrees for 4 ticks at the body drop's landing.
 
+## Stomp on a downed fighter · December 22, 2026
+
+Body Kick over a downed fighter used to count contact from about half of the windup. The foot touched a hand, elbow or the head while the knee was still rising, stopped there and went home. The knee now lifts, and the heel drives down over the last four windup ticks onto the nearest part of the trunk. Contact only counts from three ticks before the active window. The lead foot takes the step, the thrower turns to the body, and an arm in the way is pushed aside. A rolling fighter cannot be stomped. The STOMP prompt and the move use the same check.
+
+Six throws, both defenders and slots, with a press every four ticks from 60 to 200, gave these totals against a fighter lying still:
+
+| | Before | After |
+| --- | --- | --- |
+| Stomps that landed | 424 of 434 | 520 of 520 |
+| On the trunk | 118 | 348 |
+| On a hand or elbow for no damage | 104 | 0 |
+| On the head | 42 | 0 |
+| Ribs damage, low, mean and high | 23, 49, 63 | 30, 46, 71 |
+| Thigh damage, low, mean and high | 7, 13, 18 | 10, 21, 26 |
+
+The prompt matched the press on all 10,680 sampled ticks. It was wrong on 1,228 before. Knee travel in those stomps peaks at 182 mm per tick, and at 239 mm against a fighter who rises after a sasae. The planted foot slides up to 25 mm.
+
+Ribs after a hip throw take 60 to 71 of 160, the strongest result. The foot still sinks slightly into the belly or thigh after a sasae or sweep. A fighter who is rising is often brushed for light damage instead of missed cleanly. A ground kick, with the KICK prompt, can still stop on a hand for no damage. CPU previews only, with approximate skin and cloth.
+
 ## Osoto-gari · December 22, 2026
 
 Osoto-gari is now a keyed throw in `engine/Throw.cpp`, like the body drop and hip throw. Its old steering code in `engine/Pose.cpp` and the shoulder pivot in `engine/Motion.cpp` are deleted. The beats and their timing come from a [Kodokan and IJF Academy demonstration](https://www.youtube.com/watch?v=c-A_nP7mKAc), mirrored for a right-handed grip: step beside the foot, chest to chest, leg through, calf to calf, reap, land on the back, hold on one leg, stand. Poses were estimated by eye from the side view at 18.4–20.8 s, the slow motion at 24–33.6 s and 89–104 s, and the views from behind at 37.2–40.4 s and 50.0–53 s.

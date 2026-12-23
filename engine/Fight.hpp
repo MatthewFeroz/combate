@@ -295,6 +295,8 @@ struct Fighter {
     }
     const Athlete &stats() const { return athletes[id]; }
     bool stomp() const {return move==Round&&lowAngle<0;}
+    static constexpr float stompLift=3.5f,stompPlant=6,stompDrive=4,stompReach=1.13f,stompHeight=.45f;
+    bool stomping() const {return stomp()&&!connected&&stateAge>=start(Round)-3&&phase()!=Return;}
     bool downKick() const {return (move==Chop||move==Round)&&lowAngle!=0;}
     float groundBias() const {return std::abs(lowAngle);}
     bool trackingBodyKick(const Fighter &other) const {
@@ -403,6 +405,7 @@ struct Fight {
         return .003f*(pose.expansion-fighter.interrupted.expansion)*ramp(0,Pin::entry,pin.age);
     }
     bool canPin(int index) const;
+    bool canStomp(int index) const;
     void groundInput();
     void advancePin();
     Pose pinPose(float age) const;

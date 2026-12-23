@@ -92,9 +92,10 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
         float open=action==Round&&!fighter.downKick()?.36f+.64f*ramp(.72f,1.24f,fighter.moveRange):0;
         float rotation=(driveAge-prep)/(start+1.f-prep);
         if(fighter.stomp()) {
-            float climb=ramp(0.f,start*.62f,driveAge);
-            float smash=ramp(start*.44f,start+2.5f,driveAge);
-            motion.lift=ramp(0.f,start*.55f,age)*(1-ramp(.38f,.98f,returnTime));
+            float peak=start-Fighter::stompDrive;
+            float rise=sat((driveAge-Fighter::stompLift)/(peak-Fighter::stompLift)),climb=mix(ease(rise),rise,.35f);
+            float smash=sat((driveAge-peak)/(Fighter::stompDrive+4));
+            motion.lift=ramp(Fighter::stompLift,peak-2,age)*(1-ramp(.38f,.98f,returnTime));
             motion.turn=climb*(1-ramp(.05f,.85f,returnTime));
             motion.pivot=.18f*motion.turn;
             motion.pelvis=.22f*motion.turn;
@@ -102,7 +103,7 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
             motion.counterHand=.45f*motion.turn;
             motion.swing=climb;
             motion.reach=smash;
-            motion.fold=ramp(0,.72f,returnTime);
+            motion.fold=ramp(.08f,.80f,returnTime);
         } else {
             motion.lift=ramp(0,.40f,phase)*(1-ramp(.36f,.94f,returnTime));
             if(fighter.downKick()) motion.lift=ramp(0,.60f,phase)*(1-ramp(.31f,.98f,returnTime));
@@ -262,21 +263,22 @@ Vec kickAnkle(const Fighter &fighter,const Fighter &other,const StrikeMotion &mo
         float span=upper+lower;
         Vec toAim=fighter.aim-hip;
         Vec flatAim=limit(flat(toAim),span*.76f);
-        Vec target=hip+flatAim;
-        target.y=std::clamp(fighter.aim.y,.13f,.26f);
-        Vec stompOffset=limit(target-hip,span-.014f);
-        Vec chamber=hip+flatAim*.38f-inside*(.04f*span)-up*(.38f*span);
+        Vec chamber=hip+limit(flatAim*.72f,.52f*span)-inside*(.04f*span)-up*(.26f*span);
         Vec stompPole=unit(forward*1.15f+up*.45f-inside*.14f);
-        float liftPhase=ease(motion.swing);
-        float drivePhase=mix(ease(motion.reach),motion.reach*motion.reach,.25f);
+        float liftPhase=motion.swing;
+        float drivePhase=motion.reach*motion.reach;
         Vec swing=mix(planted,chamber,liftPhase);
-        swing=mix(swing,hip+stompOffset,drivePhase);
+        swing.y=mix(planted.y,chamber.y,liftPhase*(1.7f-.7f*liftPhase));
+        float height=mix(swing.y,rig.bind[Ankle+offset].y,drivePhase);
+        Vec across=mix(flat(swing-hip),flatAim,1-sq(1-motion.reach));
+        if(motion.reach>0) across=limit(across,std::sqrt(std::max(0.f,sq(span-.014f)-sq(height-hip.y))));
+        swing=Vec{hip.x+across.x,height,hip.z+across.z};
         float back=ease(motion.fold);
         pole=mix(pole,stompPole,liftPhase*(1-back));
         if(motion.fold>0) {
             Vec from=hip+fighter.contactPoint;
-            Vec arc=up*(.10f*span*math::sin(pi*back));
-            swing=mix(from,planted,back)+arc;
+            swing=mix(from,planted,back);
+            swing.y=mix(from.y,planted.y,back*back)+.17f*span*math::sin(pi*back);
             if(length2(fighter.contactKnee)>1e-6f)
                 pole=mix(unit(fighter.contactKnee),pole,back);
         }

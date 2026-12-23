@@ -364,8 +364,7 @@ void readout(Canvas &ui,const Game &game) {
             clock=1-fighter.doll.ground/Doll::rollLimit;
         }
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);
-        bool stompRange=length2(flat(fighter.pos-fight.player[owner].pos))<sq(1.25f);
-        const char *kickLabel=stompRange?"STOMP":"KICK";
+        const char *kickLabel=fight.canStomp(owner)?"STOMP":"KICK";
         std::string low=game.pad[owner]?"A / CROSS":key(owner,Low);
         if(fight.canPin(owner)) rows.push_back({owner,{{kick,kickLabel},{low,"LOW KICK"},{grab(owner),"PIN"}}});
         else if(fight.player[owner].move==Idle&&!fight.player[owner].stun&&!fight.player[owner].guardStun)

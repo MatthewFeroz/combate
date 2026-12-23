@@ -142,6 +142,12 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
             continue;
         }
         if(!foot.grounded()) {
+            float traveled=foot.walking?ramp(.065f,.935f,foot.phase):ease(foot.phase);
+            if(stomp()&&stateAge==0&&index==lead&&traveled<.9f) {
+                foot.destination=flat(desired[lead]+forward*(stepDistance-.115f*scale)+velocity*.049f);
+                foot.origin=flat(foot.position-foot.destination*traveled)*(1/(1-traveled));
+                foot.duration=stompPlant/(ticksPerSecond*(1-foot.phase));
+            }
             if(move==Idle||pivot) {
                 float remaining=foot.duration*(1-foot.phase);
                 Vec predicted=landing(index,remaining);
@@ -201,6 +207,11 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
                 step(lead,feet[lead].position+limit(plant-feet[lead].position,duration*3.8f),duration);
                 return;
             }
+        }
+        if(stomp()) {
+            Vec plant=desired[lead]+shift-forward*(.115f*scale);
+            if(stateAge<=3&&length(plant-feet[lead].position)>.06f) step(lead,plant,(stompPlant-stateAge)/ticksPerSecond);
+            return;
         }
         if(!kick&&length(feet[rear].position-pos-shift)>.484f*scale&&stateAge<start(move)-3) {
             step(rear,desired[rear]+shift*.74f,.089f);

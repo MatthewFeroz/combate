@@ -20,8 +20,8 @@ flowchart TD
     Trip --> Down
     Osoto --> Down
 
-    Down -->|"Attacker: Kick (< 1.25 m)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
-    Down -->|"Attacker: Kick (1.25 m+)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
+    Down -->|"Attacker: Kick (STOMP prompt)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
+    Down -->|"Attacker: Kick (KICK prompt)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
     Down -->|"Attacker: Grab (close)"| Pin["Side-Control Pin"]
 
     Down -->|"Defender: No input / Guard / Duck"| StayDown["Stays Down on Mat (no auto get-up)"]
@@ -45,6 +45,6 @@ flowchart TD
 | **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Kick` | lands 70F after the grip | **48–51** | Major outer reap onto the back; opens Stomp or Pin |
 | **Clinch knee** | `Grip -> Low` | 11F | **31–38** Grappler, **60–63** Striker | Standing guard stops it |
 | **Clinch hook** *(Striker)* | `Grip -> Jab` | 12F | **17–19** | Ducking slips it |
-| **Grounded Stomp** | `Kick` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
+| **Grounded Stomp** | `Kick` over a downed foe while the prompt says STOMP | 21F | **30–71** ribs, **10–26** thigh | Lifts the knee and drives the heel into the nearest part of the trunk. The prompt appears when one step reaches it. Rolling away or rising escapes it |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
 | **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |
