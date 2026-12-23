@@ -39,10 +39,6 @@ def entries():
     return [line.split() for line in path.read_text().splitlines()] if path.is_file() else []
 
 
-def order(entry):
-    return tuple(map(int, entry[0].split('.')))
-
-
 def packed(build):
     return {files / f'{line.split()[0]}.gz' for line in build.read_text().splitlines()}
 
@@ -103,7 +99,7 @@ def publish():
     manifest = ''.join(f'{name} {access} {path.relative_to(app)}\n' for name, access, path in described).encode()
     place(f'builds/{version}', manifest)
     history.append([version, info['CombateCommit'], f'{datetime.now():%Y-%m-%dT%H:%M}', hashlib.sha256(manifest).hexdigest()])
-    history = sorted(history, key=order, reverse=True)[:kept]
+    history = sorted(history, key=lambda entry: entry[2], reverse=True)[:kept]
     for script, name in (('get.zsh', 'get'), ('play.zsh', 'play')):
         place(name, (root / 'unreal/share' / script).read_text().replace('@URL@', url).encode())
     place('AppIcon.icns', (app / 'Contents/Resources/AppIcon.icns').read_bytes())
