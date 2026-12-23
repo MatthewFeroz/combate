@@ -18,7 +18,7 @@ runtime = project / 'Content' / 'CombatData'
 windows = sys.platform == 'win32'
 python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 'bin/python')
 python = python if python.exists() else sys.executable
-fighters = ('Fighter01', 'Fighter02')
+fighters = ('Grappler', 'Striker')
 roster = ('grappler', 'striker')
 arena_textures = ('Ring', 'Tatami', 'Dojo', 'DojoWood', 'DojoWoodN', 'DojoWashi', 'DojoSky', 'Overlay', 'Harbor')
 arena_materials = ('Ring', 'Tatami', 'Dojo', 'DojoWood', 'DojoGlow', 'DojoMetal', 'DojoSky', 'DojoRays', 'Overlay', 'Harbor', 'Clay', 'Marks', 'Fluids', 'Spray')

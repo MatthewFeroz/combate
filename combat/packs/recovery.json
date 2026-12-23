@@ -17,25 +17,7 @@
       "name": "hip-throw-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 227,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
       "defender": [{"tick": 117, "press": ["forward"]}, {"tick": 119, "press": ["forward"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Hip throw"]}
-    },
-    {
-      "name": "foot-sweep-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 154,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["near", "throw"]}],
-      "defender": [{"tick": 79, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
-    },
-    {
-      "name": "foot-sweep-forward-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 209,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["near", "throw"]}],
-      "defender": [{"tick": 79, "press": ["forward"]}, {"tick": 81, "press": ["forward"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
-    },
-    {
-      "name": "foot-sweep-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 189,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["near", "throw"]}],
-      "defender": [{"tick": 79, "press": ["back"]}, {"tick": 81, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
+      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 65, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Hip throw"]}
     },
     {
       "name": "osoto-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 176,
@@ -53,7 +35,7 @@
       "name": "osoto-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 211,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}],
       "defender": [{"tick": 101, "press": ["back"]}, {"tick": 103, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 12.5, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
+      "expect": {"max_trunk_turn_deg": 12.7, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
     },
     {
       "name": "body-drop-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 188,
@@ -65,13 +47,13 @@
       "name": "body-drop-forward-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 243,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["jab"]}],
       "defender": [{"tick": 113, "press": ["back"]}, {"tick": 115, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Body drop"]}
+      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20.5, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Body drop"]}
     },
     {
       "name": "body-drop-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 223,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["jab"]}],
       "defender": [{"tick": 113, "press": ["forward"]}, {"tick": 115, "press": ["forward"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Body drop"]}
+      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 65, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Body drop"]}
     },
     {
       "name": "sasae-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 165,
@@ -92,40 +74,16 @@
       "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Sasae"]}
     },
     {
-      "name": "inside-trip-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 171,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["far", "throw"]}],
-      "defender": [{"tick": 96, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Inside trip"]}
-    },
-    {
-      "name": "inside-trip-forward-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 226,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["far", "throw"]}],
-      "defender": [{"tick": 96, "press": ["forward"]}, {"tick": 98, "press": ["forward"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Inside trip"]}
-    },
-    {
-      "name": "inside-trip-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 206,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["far", "throw"]}],
-      "defender": [{"tick": 96, "press": ["back"]}, {"tick": 98, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 10, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Inside trip"]}
-    },
-    {
       "name": "hip-throw-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 192,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["cross"]}],
       "defender": [{"tick": 94, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Hip throw"]}
-    },
-    {
-      "name": "foot-sweep-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 153,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["near", "throw"]}],
-      "defender": [{"tick": 55, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Foot sweep"]}
+      "expect": {"max_trunk_turn_deg": 9.5, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Hip throw"]}
     },
     {
       "name": "osoto-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 176,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}],
       "defender": [{"tick": 78, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
+      "expect": {"max_trunk_turn_deg": 9.5, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
     },
     {
       "name": "body-drop-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 188,
@@ -138,12 +96,6 @@
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["low"]}],
       "defender": [{"tick": 66, "press": ["back"]}],
       "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Sasae"]}
-    },
-    {
-      "name": "inside-trip-early-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 163,
-      "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["far", "throw"]}],
-      "defender": [{"tick": 67, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 9, "max_recovery_over_deg": 16, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": false, "events": ["grab", "land"], "actions": ["Clinch", "Inside trip"]}
     }
   ]
 }

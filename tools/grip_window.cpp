@@ -122,7 +122,7 @@ static int groundChecks() {
     game.twoPlayers=true;
     int errors=0;
     std::puts("pair,slot,move,brace,mode,land,first_k,last_k,first_cue,last_cue,last_roll_cue,last_pin_cue,cue_errors,start,hit,site,damage,shown_adv,actual_adv,free_a,free_b,roll,attacks,repeat_hp");
-    for(int id:{0,1}) for(int rid:{0,1}) for(int slot:{0,1}) for(auto move:{FootSweep,Trip,Sasae}) for(int braced:{0,1}) {
+    for(int id:{0,1}) for(int rid:{0,1}) for(int slot:{0,1}) for(auto move:{Sasae}) for(int braced:{0,1}) {
         game.lineup[slot]=id;
         game.lineup[1-slot]=rid;
         auto advance=[&](Fight &f,int a,int b){
@@ -133,7 +133,7 @@ static int groundChecks() {
         start.reset(models,.72f,game.lineup);
         int land=0;
         for(int i=1;i<=125;i++) {
-            int a=i==1?(move==Trip?Throw:moves[move].keys):i==23&&move==Trip?Throw:0;
+            int a=i==1?moves[move].keys:0;
             advance(start,a,braced&&start.player[1-slot].doll.active?Guard:0);
             if(start.last.result==Thrown){land=i;break;}
         }
@@ -208,13 +208,13 @@ int main(int argc,char **argv) {
     if(argc==2&&std::string(argv[1])=="--ground") return groundChecks();
     std::puts("case,tick,start_m,top_slot,top_id,top_keys,bottom_keys,move,age,buffer,freeze,event,tie,tie_age,fall,ground,brace,hp,can_pin_next,pin_age,lane,bridge_age,posted,escaping,pressure,top_balance,bottom_balance,roll_time,hud");
     std::fprintf(stderr,"case,tick,slot,attempt,move,age,distance_m,forward_z,cos_heading,support_margin_mm,lead_digits,lead_gap_mm,lead_limit_mm,lead_reach,rear_digits,rear_gap_mm,rear_limit_mm,rear_reach,secure\n");
-    for(auto move:{Clinch,FootSweep,Sasae}) {
+    for(auto move:{Clinch,Sasae}) {
         std::string prefix=std::string(moves[move].name)+"-";
         int keys=moves[move].keys;
         for(int slot:{0,1}) for(int id:{0,1})
             run(prefix+std::to_string(slot+1)+std::to_string(id),.72f,78,{{1,1,keys}},{},slot,id);
         if(move!=Sasae) run(prefix+"90cm",.90f,26,{{1,1,keys}});
-        int edge=move==Clinch?97:move==FootSweep?96:91;
+        int edge=move==Clinch?97:91;
         for(int cm:{edge-1,edge,edge+1}) run(prefix+std::to_string(cm)+"cm",cm*.01f,23,{{1,1,keys}});
         run(prefix+"100cm",1.f,26,{{1,1,keys}});
         run(prefix+"far",1.22f,25,{{1,1,keys}});
@@ -289,7 +289,7 @@ int main(int argc,char **argv) {
     for(int id:{0,1}) for(int rival:{0,1}) for(int slot:{0,1}) {
         bool same=id==rival;
         std::string pair=std::to_string(id+1)+std::to_string(rival+1)+"-p"+std::to_string(slot+1);
-        for(auto move:{Clinch,FootSweep,Sasae}) {
+        for(auto move:{Clinch,Sasae}) {
             int keys=moves[move].keys;
             std::string name="edge-"+pair+"-"+moves[move].name+"-";
             for(int cm=85;cm<=108;cm++) check(run(name+std::to_string(cm),cm/100.f,25,{{1,1,keys}},{},slot,id,false,same,Lab).feedback);

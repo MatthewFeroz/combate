@@ -364,8 +364,7 @@ void readout(Canvas &ui,const Game &game) {
             clock=1-fighter.doll.ground/Doll::rollLimit;
         }
         std::string kick=game.pad[owner]?"B / CIRCLE":key(owner,Kick);
-        bool stompRange=length2(flat(fighter.pos-fight.player[owner].pos))<sq(1.25f);
-        const char *kickLabel=stompRange?"STOMP":"KICK";
+        const char *kickLabel=fight.canStomp(owner)?"STOMP":"KICK";
         std::string low=game.pad[owner]?"A / CROSS":key(owner,Low);
         if(fight.canPin(owner)) rows.push_back({owner,{{kick,kickLabel},{low,"LOW KICK"},{grab(owner),"PIN"}}});
         else if(fight.player[owner].move==Idle&&!fight.player[owner].stun&&!fight.player[owner].guardStun)
@@ -592,7 +591,7 @@ void lessonPrompt(Canvas &ui,const Game &game) {
             if(fight.pin.owner>=0) cue="Follow the pin controls below.";
             else if(fight.canPin(0)) cue=text("Tap %s now to pin.",grab);
             else if(fight.tie.owner==0&&fight.tie.move==Clinch&&!fight.player[0].judoka()) cue=text("You have the grip. Tap %s for a hook or %s for a knee.",jab,low);
-            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("You have the grip. Press %s to sweep, or any direction to throw.",down);
+            else if(fight.tie.owner==0&&fight.tie.move==Clinch) cue=text("You have the grip. Tap %s for a Sasae.",low);
             else if(fight.player[1].doll.active&&(fight.player[1].doll.rollTime>=0||fight.player[1].doll.ground>=Doll::rollLimit))
                 cue="The pin window closed. Retry or continue to free training.";
             else if(fight.player[1].doll.active||fight.tie.owner==0) cue=text("Tap %s when PIN appears.",grab);

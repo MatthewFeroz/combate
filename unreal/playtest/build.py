@@ -29,7 +29,7 @@ def roster():
     for line in (HERE / 'content.sha256').read_text().splitlines():
         digest, name = line.split('  ')
         if (name in entries or not re.fullmatch(r'[a-f0-9]{64}', digest)
-                or not re.fullmatch(r'(?:Arena|CombatData|FightGear|MetaHumans/Fighter0[12])/[a-zA-Z0-9_/-]+\.(?:uasset|sole|bin|rig|txt)', name)):
+                or not re.fullmatch(r'(?:Arena|CombatData|FightGear|MetaHumans/(?:Grappler|Striker))/[a-zA-Z0-9_/-]+\.(?:uasset|sole|bin|rig|txt)', name)):
             raise ValueError('Invalid content entry ' + name)
         entries[name] = digest
     return entries
@@ -59,8 +59,8 @@ def sources():
         result[name] = sha(p)
         if p.is_relative_to(content) and result[name] != expected[p.relative_to(content).as_posix()]:
             raise ValueError('Content needs review: ' + name)
-    for slot, fighter in enumerate(('grappler', 'striker'), 1):
-        if sha(ROOT / f'assets/{fighter}.rig') != result[f'unreal/Content/CombatData/Fighter0{slot}.rig']:
+    for fighter in ('grappler', 'striker'):
+        if sha(ROOT / f'assets/{fighter}.rig') != result[f'unreal/Content/CombatData/{fighter.capitalize()}.rig']:
             raise ValueError(f'Unmatched rig: {fighter}')
     return result
 

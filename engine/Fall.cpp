@@ -650,10 +650,22 @@ void Fight::fallBody(int index,int slice) {
     RagdollForces forces;
     forces.tone=awake?mix(.30f,.45f,doll.brace):.8f*math::exp(-body.age/.10f);
     forces.tuck=awake?ramp(.02f,.22f,body.age):0.f;
+    forces.neckHeld=awake;
+    if(awake&&doll.impactAge>=0) {
+        doll.impactAge+=stepTime;
+        const float age=doll.impactAge,hurt=doll.pain*(1-ramp(1.6f,4.5f,age));
+        const float throb=.86f+.14f*math::sin(2*pi*.8f*age);
+        forces.slack=ramp(0,.04f,age);
+        forces.arch=hurt*ramp(.09f,.20f,age)*(1-ramp(.28f,.48f,age));
+        forces.curl=hurt*ramp(.28f,.62f,age)*throb;
+        forces.side=doll.painSide;
+        forces.tone=mix(forces.tone,mix(.03f,.16f,doll.brace),forces.slack)+.75f*std::max(forces.arch,forces.curl);
+    }
     forces.friction=mix(.7f,.5f,hard);
     forces.target=&doll.start;
     forces.other=&other.pose;
     forces.otherId=other.id;
+    forces.clothed=doll.thrownBy==ShoulderThrow;
     Vec sleeve;
     if(follow.owner==1-index&&holdsSleeve(follow.move,other.reactionAge)) {
         sleeve=sleeveHold(other);
@@ -676,6 +688,9 @@ void Fight::fallBody(int index,int slice) {
         if(bone==Chest) landingLoad(fighter,Spine,std::min(16.f,sq(speed)*.58f)*(1+hard));
         if(doll.ground>=0||(awake&&bone==Head)) continue;
         doll.ground=0;
+        doll.impactAge=0;
+        doll.pain=ramp(.8f,3.4f,drop)*(1-.6f*doll.brace);
+        doll.painSide=body.part[Shoulder].at.y<body.part[RShoulder].at.y?1.f:-1.f;
         doll.rising=awake&&doll.riseBuffer>0;
         doll.landingImpulse=fighter.stats().kg*drop*(1.08f-.045f*doll.brace+.45f*hard);
         if(doll.thrownBy!=Idle&&winner<0) landThrow(*this,index,slice,drop,hard);

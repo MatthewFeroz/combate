@@ -89,9 +89,9 @@ def inventory(root):
         record = file_record(root / name)
         if record is not None:
             result[name] = record
-    for number, fighter in enumerate(('grappler', 'striker'), 1):
+    for fighter in ('grappler', 'striker'):
         rig = f'assets/{fighter}.rig'
-        cooked = f'unreal/Content/CombatData/Fighter0{number}.rig'
+        cooked = f'unreal/Content/CombatData/{fighter.capitalize()}.rig'
         if rig not in result or cooked not in result or result[rig][0] != result[cooked][0]:
             raise ValueError(f'{root} needs matching Unreal and simulation rigs for {fighter}')
     return result

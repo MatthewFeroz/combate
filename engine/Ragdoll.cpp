@@ -251,6 +251,35 @@ Basis braced(int bone) {
     default: return {};
     }
 }
+Basis arching(int bone) {
+    float hand=handed(bone);
+    switch(kind(bone)) {
+    case Waist: return pitch(-.20f);
+    case Chest: return pitch(-.24f);
+    case Neck: case Head: return pitch(-.20f);
+    case Shoulder: return roll(.55f*hand)*pitch(.20f);
+    case Elbow: return pitch(-.90f);
+    case Hip: return roll(.16f*hand)*pitch(-.25f);
+    case Knee: return pitch(.70f);
+    case Ankle: return pitch(.25f);
+    default: return {};
+    }
+}
+Basis curling(int bone,float side) {
+    float hand=handed(bone);
+    bool struck=hand*side>0;
+    switch(kind(bone)) {
+    case Waist: return roll(-.12f*side)*pitch(.16f)*yaw(-.12f*side);
+    case Chest: return roll(-.12f*side)*pitch(.12f)*yaw(-.14f*side);
+    case Neck: case Head: return pitch(.06f)*yaw(.16f*side);
+    case Shoulder: return roll((struck?.12f:.05f)*hand)*pitch(struck?-.55f:-.65f)*yaw(-1.7f*hand);
+    case Elbow: return pitch(-2.1f);
+    case Hip: return roll((struck?.10f:-.25f)*hand)*pitch(struck?-1.15f:-1.05f);
+    case Knee: return pitch(struck?1.75f:1.45f);
+    case Ankle: return pitch(.25f);
+    default: return {};
+    }
+}
 Vec limitArm(Vec along,float hand) {
     for(int pass=0;pass<2;pass++) {
         float back=math::sin(anatomy::armBehindLimit(math::acos(std::clamp(-along.y,-1.f,1.f))));
@@ -538,9 +567,9 @@ struct Solver {
             slide(bone,part.speed*interval);
             turn(bone,part.spin*interval);
         }
+        auto guarded=[&](int bone) {return forces.neckHeld&&(kind(bone)==Neck||kind(bone)==Head)?4.f:1.f;};
         if(forces.tone>.001f) for(int bone=1;bone<BoneCount;bone++) {
-            float guarded=kind(bone)==Neck||kind(bone)==Head?1+4*forces.tuck:1.f;
-            float stiffness=strength[kind(bone)]*guarded*forces.tone*model.mass[Root]/8.f;
+            float stiffness=strength[kind(bone)]*guarded(bone)*forces.tone*model.mass[Root]/8.f;
             rotate(bone,toward(bone,rest[bone]),1/(stiffness*sq(interval)));
         }
         for(int bone=1;bone<BoneCount;bone++)
@@ -592,7 +621,7 @@ struct Solver {
             float size=length(speed);
             if(size<1.e-6f) continue;
             Vec axis=speed/size;
-            float load=damping[kind(bone)]*(model.mass[Root]/8.f)*(1+2.5f*forces.tone)*interval;
+            float load=damping[kind(bone)]*guarded(bone)*(model.mass[Root]/8.f)*(1+2.5f*forces.tone+forces.slack)*interval;
             float weight=dot(axis,resist(parent,axis))+dot(axis,resist(bone,axis));
             Vec impulse=axis*(size*load/(1+load*weight));
             body.part[parent].spin+=resist(parent,impulse);
@@ -600,7 +629,7 @@ struct Solver {
         }
     }
 };
-std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping) {
+std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping,bool clothed) {
     float scale=athletes[id].height/1.8f;
     std::vector<Shell> shells;
     auto add=[&](Vec from,Vec to,float radius) {shells.push_back({from,to,radius*scale});};
@@ -608,10 +637,10 @@ std::vector<Shell> standingShells(const Pose &pose,int id,bool gripping) {
     add(at[Root],at[Chest]+pose.rotation[Chest].z*.03f,.12f);
     add(at[Head]+pose.rotation[Head].y*.06f,at[Head]+pose.rotation[Head].y*.11f,.085f);
     for(int side:{0,sideStride}) {
-        add(at[Hip+side],at[Knee+side],.074f);
-        add(at[Knee+side],at[Ankle+side],.054f);
+        add(at[Hip+side],at[Knee+side],clothed?.130f:.074f);
+        add(at[Knee+side],at[Ankle+side],clothed?.100f:.054f);
         add(at[Ankle+side]-up*.03f,at[Ankle+side]+pose.rotation[Ankle+side]*Vec{0,-.05f,.13f},.04f);
-        if(gripping) continue;
+        if(gripping||clothed) continue;
         add(at[Shoulder+side],at[Elbow+side],.046f);
         add(at[Elbow+side],at[Wrist+side],.040f);
         add(at[Wrist+side],pose.fist(side),.040f);
@@ -682,11 +711,16 @@ void stepBody(Ragdoll &body,const Rig &rig,int id,const RagdollForces &forces,Ra
         frames(rig,model,*forces.target,world);
         for(int bone=1;bone<BoneCount;bone++) {
             Basis held=hold(bone,world[parents[bone]].inverse()*world[bone]);
-            rest[bone]=partialRotation(braced(bone)*held.inverse(),forces.tuck)*held;
+            auto toward=[&](Basis goal,float amount) {rest[bone]=partialRotation(goal*rest[bone].inverse(),amount)*rest[bone];};
+            rest[bone]=held;
+            toward(braced(bone),forces.tuck);
+            toward(relaxed(bone),forces.slack);
+            toward(arching(bone),forces.arch);
+            toward(curling(bone,forces.side),forces.curl);
         }
     }
     std::vector<Shell> standing;
-    if(forces.other) standing=standingShells(*forces.other,forces.otherId,forces.sleeve);
+    if(forces.other) standing=standingShells(*forces.other,forces.otherId,forces.sleeve,forces.clothed);
     for(int step=0;step<substeps;step++) {
         for(int side:{0,1}) body.socket[side]=mix(body.socket[side],model.anchor[Shoulder+side*sideStride],interval/.12f);
         solver.step(forces,rest,standing,landed);

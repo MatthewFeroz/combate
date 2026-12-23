@@ -27,10 +27,12 @@ struct Ragdoll {
 struct Rig;
 struct Pose;
 struct RagdollForces {
-    float tone=0,friction=.6f,tuck=0;
+    float tone=0,friction=.6f,tuck=0,slack=0,arch=0,curl=0,side=1;
+    bool neckHeld=false;
     const Pose *target=nullptr,*other=nullptr;
     const Vec *sleeve=nullptr;
     int otherId=0;
+    bool clothed=false;
 };
 using RagdollLandings=std::array<float,Ragdoll::count>;
 void trackBody(Ragdoll &body,const Rig &rig,int id,const Pose &pose,const Pose &before,float time);

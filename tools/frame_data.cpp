@@ -55,7 +55,7 @@ constexpr const char *levels[]={"High","Mid","Low","Grab"};
 constexpr const char *tokens[]={"Back","Forward","Far","Near","Guard","Crouch","Jab","Cross","Low","Kick","Throw"};
 constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X","Y","A","B","LB"};
 constexpr Keys buttons[]={Low,Throw,Jab,Cross,Kick};
-constexpr Keys finishes[]={Right,Left,Far,Near,Low,Jab};
+constexpr Keys finishes[]={Right,Left,Low,Jab};
 static_assert(std::size(fighterNames)==std::size(athletes));
 static_assert(std::size(tokens)==std::size(keyboardNames[Single])&&std::size(tokens)==std::size(gamepad));
 static_assert([] {
@@ -509,9 +509,9 @@ void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
 }
 void groundCards(int id,Group &group) {
     int rival=0;
-    Keys entry=command(FootSweep);
-    float gap=lab.studyGap(FootSweep);
-    std::string setup=lower(moves[FootSweep].name);
+    Keys entry=command(Sasae);
+    float gap=lab.studyGap(Sasae);
+    std::string setup=lower(moves[Sasae].name);
     std::string taken=text("after the opponent's %s lands",setup.c_str()),given=text("after your %s lands",setup.c_str());
 
     Grapple suffered=grapple(rival,gap,{.entry=entry});
@@ -589,7 +589,7 @@ void groundCards(int id,Group &group) {
         if(guardUp) card.timings.push_back({"Guard",text("%d F",guardUp-landing),"active","after landing, holding Guard"});
         card.details.push_back({"Sample",text("%.2f m",gap),"",taken});
         group.cards.push_back(card);
-    } else problem(text("%s does not land on %s, ground rows skipped",moves[FootSweep].name,fighterNames[id]));
+    } else problem(text("%s does not land on %s, ground rows skipped",moves[Sasae].name,fighterNames[id]));
 
     for(int side:{0,1}) {
         if(!side&&id) continue;
@@ -780,7 +780,7 @@ int main(int count,char **arguments) {
         groundCards(id,ground);
         roster[id]={strikes,strings,grabs,clinch,ground};
     }
-    for(int move=Idle+1;move<MoveCount;move++) if(!covered[move])
+    for(int move=Idle+1;move<MoveCount;move++) if(!covered[move]&&!retired(Move(move)))
         problem(text("no measured frame card for %s",moves[move].name));
     for(int id:{0,1}) for(Group &group:roster[id]) for(Card &card:group.cards) {
         bool shared=false;

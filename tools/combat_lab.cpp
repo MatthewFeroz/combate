@@ -24,7 +24,7 @@ bool load(const char* path,Rig& rig) {
 bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
     std::puts("seed,slot,attacker,defender,move,catch_tick,break_tick,land_tick,pin_tick,outcome");
     for(int i=0;i<samples;++i) for(int slot:{0,1}) for(int a:{0,1}) for(int b:{0,1}) {
-        for(Move move:{Clinch,FootSweep,Sasae}) {
+        for(Move move:{Clinch,Sasae}) {
             if(moves[move].grapplerOnly&&a) continue;
             Game cpu;
             cpu.dummy=Spar;
@@ -35,7 +35,7 @@ bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
             const char* outcome="interrupted";
             for(int t=1;t<=140;++t) {
                 int actor=t==1?facingKeys(moves[move].keys|moves[move].afterClinch,!slot):0;
-                if(move==Clinch&&fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=a?Low:Far;
+                if(move==Clinch&&fight.tie.owner==slot&&fight.tie.move==Clinch&&fight.tie.age==12) actor=a?Low:Cross;
                 if(fight.canPin(slot)&&!(fight.player[slot].input&Throw)) actor=Throw;
                 if(fight.pin.owner==slot) actor=Guard;
                 bool held=fight.tie.owner==slot;
@@ -92,12 +92,30 @@ float legGap(const Pose (&shown)[2],int a,int b) {
 }
 
 struct LegGaps {
-    float rears,opposite;
+    float rears,opposite,press;
 };
+
+float armPress(const Fight &fight,const Pose (&shown)[2]) {
+    float deepest=0;
+    for(int index:{0,1}) {
+        int id=fight.player[index].id,other=fight.player[1-index].id;
+        const Pose &pose=shown[index],&facing=shown[1-index];
+        auto solids=keyed::fittedTrunk(facing,other);
+        for(const auto &part:{keyed::fittedRibs(facing,other),keyed::fittedLegs(facing,other),keyed::fittedArm(facing,other,0),keyed::fittedArm(facing,other,1)})
+            solids.insert(solids.end(),part.begin(),part.end());
+        for(int hand:{0,1}) for(const auto &limb:keyed::fittedArm(pose,id,hand)) for(const auto &solid:solids)
+            deepest=std::max(deepest,1000*length(keyed::apart(limb,solid,up)));
+    }
+    return deepest;
+}
+
 LegGaps legGaps(const Fight &fight,const Pose (&shown)[2]) {
     int a=fight.player[0].leadSide(),b=fight.player[1].leadSide();
     int rearA=sideStride-a,rearB=sideStride-b;
-    return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b))};
+    const Tie &held=fight.follow.owner>=0?fight.follow:fight.tie;
+    bool throwing=held.owner>=0&&keyedThrow(held.move)&&(fight.follow.owner>=0||held.age>4);
+    float press=throwing?1000*throwOverlap(shown[held.owner],fight.player[held.owner].id,shown[1-held.owner],fight.player[1-held.owner].id):held.owner>=0&&held.move==Sasae&&held.age>4?armPress(fight,shown):0;
+    return {legGap(shown,rearA,rearB),std::min(legGap(shown,a,rearB),legGap(shown,rearA,b)),press};
 }
 
 float jointsOver(const Fighter &player,const Rig &rig,const Pose &pose) {
@@ -113,7 +131,7 @@ float trunkTurn(const Fighter &player,const Pose &pose,const Pose &prior) {
     return std::max(turn(prior.rotation[Root],pose.rotation[Root]),turn(prior.rotation[Chest],pose.rotation[Chest]));
 }
 
-using Peaks=std::array<float,19>;
+using Peaks=std::array<float,20>;
 bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fight& before,const Fight& fight,
             const Pose& p,const Pose& q,LegGaps gap,Peaks* peaks=nullptr) {
     const Fighter& player=fight.player[index];
@@ -144,7 +162,7 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
     Peaks values{travel(Elbow+lead),travel(Wrist+lead),degrees(arm,forearm),travel(Knee+rear),travel(Ankle+rear),
                  travel(Elbow+rear),travel(Wrist+rear),degrees(upper,lower),travel(Knee+lead),travel(Ankle+lead),
                  localTurn(Elbow),localTurn(Wrist),float(rolled?tick:0),localTurn(Knee),localTurn(Ankle),jointsOver(player,rig,p),
-                 trunkTurn(player,p,q),gap.rears,gap.opposite};
+                 trunkTurn(player,p,q),gap.press,gap.rears,gap.opposite};
     if(peaks) {
         for(size_t i=0;i<values.size();i++) {
             if(!std::isfinite(values[i])) return false;
@@ -167,8 +185,8 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
     if(reported) std::printf("%s,%s,%s,%.4f,%.4f,%.5f,%.5f,%.5f",results[event.result],moves[event.move].name,
         event.site==SiteCount?"":siteNames[event.site],event.damage,event.impulse,event.point.x,event.point.y,event.point.z);
     else std::printf(",,,,,,,");
-    std::printf(",%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
-        values[6],values[7],values[8],values[9],values[10],values[11],int(values[12]),values[13],values[14],values[15],values[16],gap.rears,gap.opposite);
+    std::printf(",%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        values[6],values[7],values[8],values[9],values[10],values[11],int(values[12]),values[13],values[14],values[15],values[16],values[17],gap.rears,gap.opposite);
     return true;
 }
 
@@ -212,7 +230,7 @@ void header() {
               "pelvis_mm,head_mm,shoulder_mm,elbow_mm,wrist_mm,flex_deg,rear_elbow_mm,knee_mm,ankle_mm,"
               "pivot_deg,plant,ball_mm,lead_clearance_mm,rear_clearance_mm,"
               "event,action,site,damage,impulse,contact_x_m,contact_y_m,contact_z_m,rear_wrist_mm,rear_flex_deg,lead_knee_mm,lead_ankle_mm,"
-              "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,recovery_over_deg,trunk_turn_deg,rear_leg_gap_mm,rear_to_lead_mm");
+              "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,recovery_over_deg,trunk_turn_deg,throw_press_mm,rear_leg_gap_mm,rear_to_lead_mm");
 }
 
 enum class TrialMode {Scan,Record,Verify};
@@ -325,12 +343,10 @@ int main(int argc,char** argv) {
         };
         for(const auto& d:drills) show(d,d.grapplerOnly?"combat-grappler":"combat");
         for(const auto& d:movementDrills) show(d,d.grapplerOnly?"movement-grappler":"movement");
-        for(size_t i=0;i<exercises.size();++i) {
-            const auto& move=moves[1+i/exerciseCount];
-            const auto& d=exercises[i];
-            show(d,d.grapplerOnly?"move-grappler":"move",!isGrab(move.id)?"strike":
+        const CombatDrill *next=exercises.data();
+        for(const auto& move:moves) if(practiced(move.id)) for(int test=0;test<exerciseCount;test++,next++)
+            show(*next,next->grapplerOnly?"move-grappler":"move",!isGrab(move.id)?"strike":
                  move.id==Clinch?"clinch":move.afterClinch?"follow":"throw");
-        }
         return 0;
     }
     bool verify=argc==8&&std::string_view(argv[1])=="--verify";

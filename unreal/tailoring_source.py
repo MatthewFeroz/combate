@@ -31,7 +31,7 @@ def collect(path):
                 triangles=[(t.x, t.y, t.z) for t in triangles], weights=weights)
 
 
-for name in ('Fighter01', 'Fighter02'):
+for name in ('Grappler', 'Striker'):
     body = collect(f'/Game/MetaHumans/{name}/Body/SKM_{name}_BodyMesh')
     outfit = collect(f'/Game/MetaHumans/{name}/Clothing/{name}_Outfits')
     if list(body["bones"]) != list(outfit["bones"]):

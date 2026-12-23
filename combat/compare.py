@@ -15,6 +15,7 @@ LIMBS = 'rear_elbow_mm rear_wrist_mm rear_flex_deg lead_knee_mm lead_ankle_mm'.s
 MOTION = 'elbow_turn_deg wrist_turn_deg defender_roll_tick'.split()
 LEG_TURNS = ['knee_turn_deg', 'ankle_turn_deg']
 GAPS = ['rear_leg_gap_mm', 'rear_to_lead_mm']
+PRESS = ['throw_press_mm']
 TWISTS = ['upperarm_twist_deg', 'forearm_twist_deg']
 FIT = ['flagged', 'severe', 'between', *FLAGS, 'max_span_mm', 'peak_tick', 'patch_mm', 'below_mm',
        'elbow_deg', 'knee_deg', 'wrist_deg', 'ankle_deg', 'frames']
@@ -38,7 +39,7 @@ def measurement(field, raw):
 def measurements(row, kind):
     fields = BATCH if kind == 'batch' else FIT
     if kind == 'batch':
-        fields = fields + [field for field in LIMBS + MOTION + LEG_TURNS + GAPS if field in row]
+        fields = fields + [field for field in LIMBS + MOTION + LEG_TURNS + GAPS + PRESS if field in row]
     else:
         fields = fields + [field for field in TWISTS if field in row]
     result = {field: measurement(field, row.get(field, '')) for field in fields}
@@ -84,12 +85,13 @@ def read(folder):
             if len(columns) != len(header):
                 raise ValueError('duplicate column names')
             base = set(BATCH) | {'case', 'part', 'platform', 'state', 'capture'}
-            move = set(BATCH + LIMBS + MOTION + LEG_TURNS + GAPS) | {'case'}
+            move = set(BATCH + LIMBS + MOTION + LEG_TURNS + GAPS + PRESS) | {'case'}
             fitted = set(FIT) | {'capture', 'sha256'}
             interval = {'first_tick', 'last_tick'}
-            if columns == move or columns | {'errors'} in (base, base | set(LIMBS), base | set(LIMBS + MOTION),
+            if columns | set(PRESS) == move or columns | {'errors'} in (base, base | set(LIMBS), base | set(LIMBS + MOTION),
                                         base | set(LIMBS + MOTION + GAPS[:1]), base | set(LIMBS + MOTION + GAPS),
-                                        base | set(LIMBS + MOTION + LEG_TURNS + GAPS)):
+                                        base | set(LIMBS + MOTION + LEG_TURNS + GAPS),
+                                        base | set(LIMBS + MOTION + LEG_TURNS + GAPS + PRESS)):
                 kind, key = 'batch', 'case'
             elif columns - {'mode'} in (fitted, fitted | interval, fitted | set(TWISTS), fitted | interval | set(TWISTS)):
                 kind, key = 'fit', 'capture'
@@ -161,7 +163,7 @@ def report(result):
     kind, counts, changed = result['format'], result['counts'], result['changed']
     print(f"{kind}  {counts['before']} -> {counts['after']} cases  "
           f"{len(changed)} changed, {counts['new']} new, {counts['missing']} missing, {counts['unchanged']} unchanged")
-    fields = BATCH + LIMBS + MOTION + LEG_TURNS + GAPS if kind == 'batch' else FIT + TWISTS
+    fields = BATCH + LIMBS + MOTION + LEG_TURNS + GAPS + PRESS if kind == 'batch' else FIT + TWISTS
     if changed:
         totals = {k: sum(k in changes for changes in changed.values()) for k in fields}
         details('Cases by field', (f'{k}={n}' for k, n in totals.items() if n))

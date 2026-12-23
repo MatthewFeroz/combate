@@ -1,7 +1,9 @@
 #pragma once
 #include "Fight.hpp"
+#include <vector>
 
 namespace fl {
+void steadyArms(const Ragdoll &motion,const Rig &rig,Pose &pose,const Pose &prior);
 void jointLimits(const Fighter &body,const Rig &rig,Pose &pose,const Pose &prior,const Pose &start);
 void stopAt(Pose &pose,const Pose &before,float time);
 constexpr float jabExtensionBand=.030f;
@@ -32,7 +34,7 @@ struct SasaeStep {
     float close() const {return ramp(9,Tie::blockFrame,age);}
     float pivot() const {return ramp(6,22,age);}
     float tip() const {return ramp(Tie::blockFrame-1,Tie::sasaeFrames,age);}
-    float clear() const {return ramp(19,29,age);}
+    float clear() const {return ramp(21,31,age);}
     Vec catchPoint(const Tie &tie,Vec side,int lead) const {
         Vec from=tie.soles[1-tie.owner][lead]-tie.anchor;
         float depth=std::clamp(dot(from,tie.direction)-.062f,.035f,.104f);
@@ -81,7 +83,16 @@ bool keyedThrow(Move move);
 constexpr bool holdsSleeve(Move move,float age) {return move==ShoulderThrow&&age<21;}
 Vec sleeveHold(const Fighter &thrower);
 void placeThrow(Fight &fight,float age);
-std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age);
+namespace keyed {
+using Solids=std::vector<Capsule>;
+Vec apart(const Capsule &mine,const Capsule &other,Vec fallback);
+Solids fittedTrunk(const Pose &pose,int id);
+Solids fittedLegs(const Pose &pose,int id);
+Solids fittedArm(const Pose &pose,int id,int hand);
+Solids fittedRibs(const Pose &pose,int id);
+}
+float throwOverlap(const Pose &thrower,int throwerId,const Pose &thrown,int thrownId);
+std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const Pose (&prior)[2]);
 void clinchFeet(const Fight &fight,int index,float age,Vec (&feet)[2],Pose &pose);
 Vec floorHinge(Vec root,Vec end,Vec hinge,float floor);
 void supportHands(Pose &pose,const Rig &rig);

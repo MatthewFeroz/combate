@@ -11,11 +11,11 @@
       "expect": {"events": ["grab", "break"], "no_damage": true}
     },
     {
-      "name": "sweep-side-control",
+      "name": "sasae-side-control",
       "fighter": "grappler",
       "gap_m": 0.72,
-      "ticks": 193,
-      "attacker": [{"tick": 1, "press": ["near", "throw"]}, {"tick": 65, "press": ["throw"]}],
+      "ticks": 204,
+      "attacker": [{"tick": 1, "press": ["back", "throw"]}, {"tick": 76, "press": ["throw"]}],
       "expect": {"events": ["grab", "land", "grab", "pin", "release"], "max_elbow_turn_deg": 45, "max_knee_turn_deg": 42}
     },
     {

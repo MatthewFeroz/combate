@@ -12,16 +12,12 @@ flowchart TD
     Clinch -->|"Jab (U / X, Striker)"| Hook["Clinch Hook (12F). Ducking slips it"]
     Clinch -->|"Forward (Grappler)"| Osoto["Osoto-gari -> 48-51 dmg"]
     Clinch -->|"Back (Grappler)"| Sasae["Sasae-tsurikomi-ashi -> 32-36 dmg"]
-    Clinch -->|"Down (Grappler)"| Sweep["Foot Sweep -> 23-26 dmg"]
-    Clinch -->|"Up (Grappler)"| Trip["Inside Trip -> 22-24 dmg"]
 
     Sasae --> Down["Opponent Downed on Mat"]
-    Sweep --> Down
-    Trip --> Down
     Osoto --> Down
 
-    Down -->|"Attacker: Kick (< 1.25 m)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
-    Down -->|"Attacker: Kick (1.25 m+)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
+    Down -->|"Attacker: Kick (STOMP prompt)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
+    Down -->|"Attacker: Kick (KICK prompt)"| GroundKick["Sweeping Ground Kick onto Legs/Hip"]
     Down -->|"Attacker: Grab (close)"| Pin["Side-Control Pin"]
 
     Down -->|"Defender: No input / Guard / Duck"| StayDown["Stays Down on Mat (no auto get-up)"]
@@ -39,12 +35,10 @@ flowchart TD
 | Action | Input | Startup | Typical Damage (no brace) | Follow-up Advantage |
 | --- | --- | --- | --- | --- |
 | **Grip** | `Grab` | 10F Grappler, 12F Striker | 0 | Opens the choices below. Every choice starts 19F after the grip at the earliest |
-| **Foot sweep** *(Grappler)* | `Grip -> Down` | lands 46–47F after the grip | **23–26** | Fast ground entry (Stomp / Ground Kick / Pin) |
-| **Inside trip** *(Grappler)* | `Grip -> Up` | lands 53–54F after the grip | **22–24** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** *(Grappler)* | `Grip -> Back` | lands 58–59F after the grip | **32–36** | Throws past your hip into immediate ground follow-up |
 | **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Kick` | lands 70F after the grip | **48–51** | Major outer reap onto the back; opens Stomp or Pin |
 | **Clinch knee** | `Grip -> Low` | 11F | **31–38** Grappler, **60–63** Striker | Standing guard stops it |
 | **Clinch hook** *(Striker)* | `Grip -> Jab` | 12F | **17–19** | Ducking slips it |
-| **Grounded Stomp** | `Kick` close (`< 1.25 m`) over downed foe | 21F | **Heavy vertical stomp (1.55×)** | Square-hip vertical heel stomp; hits ribs/torso when close |
+| **Grounded Stomp** | `Kick` over a downed foe while the prompt says STOMP | 21F | **30–71** ribs, **10–26** thigh | Lifts the knee and drives the heel into the nearest part of the trunk. The prompt appears when one step reaches it. Rolling away or rising escapes it |
 | **Side-Control Pin** | `Grab` close over downed foe | Instant entry | Pressure / Stamina drain | Top control; defender must bridge out |
 | **Grounded Stay-Down** | Defender holds nothing / `Guard` / `Duck` | — | Stays down until input | Press any direction/attack to stand up, or double-tap Left/Right to shoulder-roll |

@@ -94,7 +94,7 @@ def main():
             os.environ['COMBATE_PREVIEW_EXPORT'] = str(folder)
             launch.generate(editor, 'anatomy_source.py', render=False)
         for i, name in enumerate(('grappler', 'striker')):
-            pack(folder / f'Fighter0{i+1}.anatomy', (root / 'assets' / f'{name}.rig').read_bytes(),
+            pack(folder / f'{name.capitalize()}.anatomy', (root / 'assets' / f'{name}.rig').read_bytes(),
                  stage / f'{name}.cpu', i)
         stage.rename(args.output)
 

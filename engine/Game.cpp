@@ -187,7 +187,7 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Study||(command>=Menu::StudyLead&&command<=Menu::StudyHipThrow)) {
         if(command==Menu::Study) study=study==Idle?Round:Idle;
         else study=Move(int(command)-int(Menu::StudyLead)+1);
-        if(moves[study].grapplerOnly&&lineup[0]) study=Clinch;
+        if(retired(study)||(moves[study].grapplerOnly&&lineup[0])) study=Clinch;
         studySpacing=moves[study].spacing;
         if(dummy>Crouch) dummy=Manual;
         reset(true);return;

@@ -2,7 +2,7 @@
 
 ## Playable roster
 
-The two original, editable MetaHumans live under **Content → SourceRoster** in `FighterWorkshop.uproject`. Fighter01 is the 177 cm Grappler and Fighter02 is the 189 cm Striker. These are the only workshop assets tracked by Git LFS. Use `git lfs pull` and verify both files with `git lfs fsck` before the [first Unreal build](../unreal/README.md#first-build).
+The two original, editable MetaHumans live under **Content → SourceRoster** in `FighterWorkshop.uproject`. `Grappler` is 177 cm and `Striker` is 189 cm. These are the only workshop assets tracked by Git LFS. Use `git lfs pull` and verify both files with `git lfs fsck` before the [first Unreal build](../unreal/README.md#first-build).
 
 `python3 unreal/launch.py --build-only` invokes [assemble.py](assemble.py) when a needed assembly is missing. The workshop uses the saved rig and textures to generate UE Optimized High characters with AnimBP, in separate folders under `workshop/Content/MetaHumans`. It checks each Blueprint, outfit, body and face mesh and both DNA assets. The game stages these folders under `unreal/Content/MetaHumans` and fits its own skeletal gear. It removes the Grappler's scalp groom at runtime, preserving the editable source.
 
@@ -27,7 +27,7 @@ Open `FighterWorkshop.uproject` and browse to the study folder in the Content Dr
 
 ## Interpret the result
 
-`Saved/<folder>.md` compares reference joint distances in centimetres on both sides. Creator's arm and clothing measurements use surface landmarks. The workshop reads global transforms on the exported skeleton and the bind positions in the two game meshes. A positive difference means a longer segment or wider joint span. Stored preview textures belong to the character asset.
+`Saved/<folder>.md` compares reference joint distances in centimetres on both sides. Creator's arm and clothing measurements use surface landmarks. The workshop reads global transforms on the exported skeleton and the bind positions in the two game rigs. A positive difference means a longer segment or wider joint span. Stored preview textures belong to the character asset.
 
 The profiles in `create.py` were tuned by sampling Creator controls against the exported skeleton. The script reuses those settings. It does not automatically refit a changed game rig. The assets and logs stay local. No high-resolution texture request, cloud autorig, or game packaging step is involved.
 

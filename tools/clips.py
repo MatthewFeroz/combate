@@ -28,7 +28,7 @@ def poster(folder, name, hold, events):
     impact = events[-1][0] if events else 1
     pose = {'clinch': 27, 'grab-break': 16, 'pin': 79, 'pin-escape': 53,
             'stand-up': 99, 'ground-roll': 70, 'breakfall': 42}.get(action, impact)
-    if action in ('inside-trip', 'sasae', 'clinch-foot-sweep', 'foot-sweep', 'shoulder-throw'):
+    if action in ('sasae', 'shoulder-throw'):
         pose -= 7
     with Image.open(folder / f'{pose+hold:04d}.png') as still:
         image = still.convert('RGB').resize((768, 432), Image.Resampling.LANCZOS)

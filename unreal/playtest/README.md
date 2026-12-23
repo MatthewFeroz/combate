@@ -85,7 +85,7 @@ Chest excursion is an animation and contact estimate derived from the fighter's 
 Use a build that supports pin sampling for both sets of recordings. For a single held interval, compare one replay per matchup in each folder. Include the matching pressure hold as a control. The example covers the two bridge directions, a matched post and the escape in the turn drill. Record the same trial names in separate directories before and after a change.
 
 ```sh
-./combate verify-move foot-sweep --mirrors --drill turn-pin --record "$work/sweeps"
+./combate verify-move sasae --mirrors --drill turn-pin --record "$work/sweeps"
 ./combate inspect "$work/sweeps/part-1"/turn-pin-*.cmb "$work/ground/part-1"/pack-pin-pressure-*.cmb \
     --editor --rig --ticks 55 191 --output "$work/fit"
 python3.15 unreal/playtest/pins.py "$previous/fit" "$work/fit" > "$work/pins.csv"

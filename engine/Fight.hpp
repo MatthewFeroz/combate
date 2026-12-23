@@ -63,6 +63,7 @@ constexpr Action moves[] = {
     {BodyDrop,"Body drop",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,10,Jab,true},
     {HipThrow,"Hip throw",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
 };
+constexpr bool retired(Move action) {return action==Trip||action==FootSweep;}
 constexpr bool isGrab(Move action) {return moves[action].height==Grab;}
 constexpr bool pivotThrow(Move action) {return moves[action].path==MotionPath::Turn;}
 constexpr bool isCross(Move action) {return moves[action].path==MotionPath::Cross;}
@@ -91,7 +92,7 @@ constexpr Move readMove(uint16_t press,uint16_t input,bool facesRight) {
 }
 constexpr Move throwToward(int lean,bool facesRight) {
     lean=facingKeys(lean,facesRight);
-    for(const auto &action:moves) if(action.afterClinch&&action.afterClinch==lean) return action.id;
+    for(const auto &action:moves) if(!retired(action.id)&&action.afterClinch&&action.afterClinch==lean) return action.id;
     return Idle;
 }
 static_assert(std::size(moves)==MoveCount);
@@ -209,6 +210,7 @@ struct Doll {
     Vec deflection[2],deflectionSpeed[2];
     unsigned landed=0;
     bool active=false,pinUsed=false;
+    float impactAge=-1,pain=0,painSide=1;
     float timer=0,ground=-1,angle=0,angularSpeed=0,roll=0;
     float rollTime=-1,rollSign=0;
     int rollLane=0,rollBuffer=0;
@@ -283,6 +285,9 @@ struct Fighter {
     void face(Vec offset,float maxTurn);
     void plant(float gap,bool reset=false,bool holdLead=false,float turnRate=0,const FootPlant *opposingLead=nullptr);
     void interrupt();
+    float jolt() const {
+        return ramp(.01f,.08f,recoil+std::abs(neckSnap)+std::abs(twist)+std::abs(lean)+length(reaction.bend));
+    }
     float breath() const {
         return (math::sin(breathPhase)+.16f*math::sin(2*breathPhase))*(1+.48f*body.adrenaline);
     }
@@ -295,6 +300,8 @@ struct Fighter {
     }
     const Athlete &stats() const { return athletes[id]; }
     bool stomp() const {return move==Round&&lowAngle<0;}
+    static constexpr float stompLift=3.5f,stompPlant=6,stompDrive=4,stompReach=1.13f,stompHeight=.45f;
+    bool stomping() const {return stomp()&&!connected&&stateAge>=start(Round)-3&&phase()!=Return;}
     bool downKick() const {return (move==Chop||move==Round)&&lowAngle!=0;}
     float groundBias() const {return std::abs(lowAngle);}
     bool trackingBodyKick(const Fighter &other) const {
@@ -358,8 +365,8 @@ struct Tie {
         if(move==Trip) return std::clamp(age*2-escapeFrames,0,escapeFrames);
         return 0;
     }
-    int finish() const {return move==ShoulderThrow?28:followFrames;}
-    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?40:move==Sasae?sasaeFrames:move==BodyDrop?43:move==HipThrow?60:holdFrames;}
+    int finish() const {return move==ShoulderThrow?28:move==BodyDrop?followFrames-10:followFrames;}
+    int duration() const {return move==Clinch?choiceFrames:move==FootSweep?18:move==ShoulderThrow?40:move==Sasae?sasaeFrames:move==BodyDrop?53:move==HipThrow?60:holdFrames;}
     float motionAge(float time) const {
         if(time<=escapeFrames||move==Clinch||move==Sasae||move==ShoulderThrow||move==BodyDrop||move==HipThrow||duration()==holdFrames) return time;
         return escapeFrames+(time-escapeFrames)*(holdFrames-escapeFrames)/(duration()-escapeFrames);
@@ -403,6 +410,7 @@ struct Fight {
         return .003f*(pose.expansion-fighter.interrupted.expansion)*ramp(0,Pin::entry,pin.age);
     }
     bool canPin(int index) const;
+    bool canStomp(int index) const;
     void groundInput();
     void advancePin();
     Pose pinPose(float age) const;
