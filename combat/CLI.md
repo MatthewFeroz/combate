@@ -42,7 +42,7 @@ A recorded exchange needs the same fighter measurements. Its preview can diverge
 ./combate --no-upload test .build/solo-check --suite none --pack combat/packs/grappling.json --bots 16 --seed 3721 --mirrors -j 1
 ```
 
-`spar` starts at 80 cm and tests a clinch into a trip, a forward sweep and a backward Sasae against the CPU. The attacker tries to pin at the first opportunity. Each seed runs 24 trials across the three moves, both player slots and four lineups. The default 24 seeds give 576 trials. Reusing a seed pairs related trials, including mirrored inputs.
+`spar` starts at 80 cm and tests a clinch into a hip throw or knee, and a direct Sasae, against the CPU. The attacker tries to pin at the first opportunity. Each seed runs 12 trials across the two moves, both player slots and four lineups. The default 24 seeds give 288 trials. Reusing a seed pairs related trials, including mirrored inputs.
 
 Divide CPU breaks by catches to measure escapes from secured grips. A contest means both players reached before a grip settled. An interruption or a miss also precedes a catch. The CSV uses 60 Hz ticks starting at one, with zero for an absent event. Subtract `catch_tick` from `break_tick` only on `cpu-break` rows. A pin counts when control settles, before the bridge contest.
 

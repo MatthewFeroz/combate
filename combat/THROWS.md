@@ -12,12 +12,8 @@ flowchart TD
     Clinch -->|"Jab (U / X, Striker)"| Hook["Clinch Hook (12F). Ducking slips it"]
     Clinch -->|"Forward (Grappler)"| Osoto["Osoto-gari -> 48-51 dmg"]
     Clinch -->|"Back (Grappler)"| Sasae["Sasae-tsurikomi-ashi -> 32-36 dmg"]
-    Clinch -->|"Down (Grappler)"| Sweep["Foot Sweep -> 23-26 dmg"]
-    Clinch -->|"Up (Grappler)"| Trip["Inside Trip -> 22-24 dmg"]
 
     Sasae --> Down["Opponent Downed on Mat"]
-    Sweep --> Down
-    Trip --> Down
     Osoto --> Down
 
     Down -->|"Attacker: Kick (STOMP prompt)"| Stomp["Grounded Stomp onto Downed Opponent (vertical heel stomp)"]
@@ -39,8 +35,6 @@ flowchart TD
 | Action | Input | Startup | Typical Damage (no brace) | Follow-up Advantage |
 | --- | --- | --- | --- | --- |
 | **Grip** | `Grab` | 10F Grappler, 12F Striker | 0 | Opens the choices below. Every choice starts 19F after the grip at the earliest |
-| **Foot sweep** *(Grappler)* | `Grip -> Down` | lands 46–47F after the grip | **23–26** | Fast ground entry (Stomp / Ground Kick / Pin) |
-| **Inside trip** *(Grappler)* | `Grip -> Up` | lands 53–54F after the grip | **22–24** | Tight top position for Stomp or Side-Control Pin |
 | **Sasae** *(Grappler)* | `Grip -> Back` | lands 58–59F after the grip | **32–36** | Throws past your hip into immediate ground follow-up |
 | **Osoto-gari** *(Grappler)* | `Grip -> Forward` or `Kick` | lands 70F after the grip | **48–51** | Major outer reap onto the back; opens Stomp or Pin |
 | **Clinch knee** | `Grip -> Low` | 11F | **31–38** Grappler, **60–63** Striker | Standing guard stops it |

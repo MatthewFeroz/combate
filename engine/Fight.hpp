@@ -63,6 +63,7 @@ constexpr Action moves[] = {
     {BodyDrop,"Body drop",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,10,Jab,true},
     {HipThrow,"Hip throw",MotionPath::Turn,Grab,Throw,.72f,0,0,0,0,0,16,Cross,true}
 };
+constexpr bool retired(Move action) {return action==Trip||action==FootSweep;}
 constexpr bool isGrab(Move action) {return moves[action].height==Grab;}
 constexpr bool pivotThrow(Move action) {return moves[action].path==MotionPath::Turn;}
 constexpr bool isCross(Move action) {return moves[action].path==MotionPath::Cross;}
@@ -91,7 +92,7 @@ constexpr Move readMove(uint16_t press,uint16_t input,bool facesRight) {
 }
 constexpr Move throwToward(int lean,bool facesRight) {
     lean=facingKeys(lean,facesRight);
-    for(const auto &action:moves) if(action.afterClinch&&action.afterClinch==lean) return action.id;
+    for(const auto &action:moves) if(!retired(action.id)&&action.afterClinch&&action.afterClinch==lean) return action.id;
     return Idle;
 }
 static_assert(std::size(moves)==MoveCount);

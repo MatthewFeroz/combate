@@ -14,7 +14,7 @@ This local integration brings the playtest, CPU previews and frame guide togethe
 
 At the end of a solo match, press **R** to retry the finish. The CPU repeats its recorded inputs. Try another defense, then compare both fighters’ health. Press **Esc** for the original score or **Return** for a fresh match. See [finish retry](unreal/playtest/README.md#retry-a-finish).
 
-Choose 2 Players and Training for this takedown drill. Press `7`, then `S + R` for a foot sweep. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
+Choose 2 Players and Training for this takedown drill. Press `7`, then `A + R` for a sasae. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Press `7` to return to free training. See [ground controls](#close-range-play).
 
 Open the [offline guide](frame-data/index.html) with its neighboring files for this build. The [public guide](https://matthewferoz.github.io/fight-club-frame-data/) is released separately. Choose a fighter and input layout. Tap a move to play or pause the development build recording and expand its details for timing and reach. Input counts as frame 1.
 
@@ -78,14 +78,14 @@ Some keyboards drop simultaneous inputs. You can also use two standard-layout pa
 
 In training press `7`, then `Y` solo or `R` on a shared keyboard to rehearse a grab at 0.72 m. Throw always takes a grip first. It reaches about 0.95 m, standing or walking in, and a miss leaves you open. Which way you are walking does not change it. Duck or step out before contact, or tap Throw in the first 18 frames (0.3 seconds) of the grip to break it.
 
-Once the grip holds, the Grappler has four throws: Jab for the body drop, Cross for the hip throw, Low Kick for [sasae](combat/SASAE.md) and Kick for Osoto-gari. Press the button with Throw or during the grip and the throw starts the moment the grip can no longer be broken. A direction still works: forward for Osoto-gari, back for sasae, down for the foot sweep, up for the inside trip. The defender gets one guess: hold a punch to stop the body drop and hip throw, or a kick to stop the rest.
+Once the grip holds, the Grappler has four throws: Jab for the body drop, Cross for the hip throw, Low Kick for [sasae](combat/SASAE.md) and Kick for Osoto-gari. Press the button with Throw or during the grip and the throw starts the moment the grip can no longer be broken. A direction still works: forward for Osoto-gari, back for sasae. The defender gets one guess: hold a punch to stop the body drop and hip throw, or a kick to stop the rest.
 
 The Striker has no throws. He clasps both hands behind the head and picks Low Kick for a knee or Jab for a hook. Standing guard stops the knee and ducking slips the hook. The grip lasts 46 frames, then both players separate. These choices follow the fighter when you swap with `Q`.
 
 | Situation | What to do |
 | --- | --- |
 | Being thrown | Hold Guard before landing. Six airborne ticks give a full brace, reducing health loss by 45% and saving 12 stamina. |
-| Landing | Tap or hold a sidestep just before landing or while **Roll** appears. After a neutral sweep, trip or sasae you have about 0.62 seconds. A quick rise shortens that. The game remembers a side input for ten ticks. A roll costs 12 stamina and wins a simultaneous pin attempt. A late roll can still get hit. |
+| Landing | Tap or hold a sidestep just before landing or while **Roll** appears. After a sasae you have about 0.62 seconds. A quick rise shortens that. The game remembers a side input for ten ticks. A roll costs 12 stamina and wins a simultaneous pin attempt. A late roll can still get hit. |
 | Getting up | Tap any direction or attack to get up. It takes one second once the fighter is lying still, and is the same after every throw. A tap up to ten ticks before landing counts. With no input, or holding only Duck or Guard, the fighter stays down. |
 | Ground kick | Follow the throw, then press Low or Body Kick while **Kick** appears. This is a window to start the kick. The foot still has to reach. A roll or an early rise can avoid it. |
 | Standing over the opponent | Face them and tap Throw when **Pin** appears. Entry costs 13 stamina. You get one attempt per fall. |
@@ -131,7 +131,7 @@ Walk speed and acceleration affect movement on foot. Strike damage scales lost h
 For this shared-keyboard demo, select **2 Players** on the title screen, select Training, confirm the lineup and press `G` right after reset for a clean cross. Press `T`, hold P2's `L` and try the same attack against guard. Press `T` again, hold P2's `;` to duck and compare `G` with `Left Shift + G`. Use `8` to review the two input rows. Press `2` when you're ready to hand over the controllers.
 
 1. Press `1`, `6`, then `7`. Move Study loops P1's body kick and stops on impact. `E` shows the contact shapes and joint guides. `,` goes back one tick, `.` advances one tick and `Esc` resumes. `X` switches between normal and quarter speed.
-2. Pick another P1 attack with a key, pad or the on-screen row. Try `S + R` and `A + R` to compare the foot sweep and sasae. Study sets a starting gap for each move. `9` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
+2. Pick another P1 attack with a key, pad or the on-screen row. Try `D + R` and `A + R` to compare Osoto-gari and sasae. Study sets a starting gap for each move. `9` cycles P2 between live, standing guard, low guard and duck. `Q` swaps builds. `[` and `]` change starting distance by 10 cm.
 3. In training, `4` cycles the match camera, pair orbit, P1 and P2. Use `-` and `=` for zoom. In one-player Unreal training, use the arrows to turn and tilt the orbit camera and `R` to recenter. On a shared keyboard the arrows and `R` stay assigned to the fighters. Mouse controls are drag to rotate, right-drag to pan and wheel to zoom. `5` toggles clay shading. The angles measure the game pose.
 4. Press `7` to leave study. `T` resets both bodies. In the regular lab, `9` also offers repeat jab, repeat cross, sparring and the last recorded tape. `C` starts recording P2 from reset. In solo training you control P2 with the solo keys while recording. Press `C` again to reset and loop the input. Recording ends on KO or at 600 ticks. Reset with `T` to replay from the start.
 5. `8` opens the frame meter in the lab or Move Study. Each column is one input tick for both players, including hitstop. A small white square marks a new attack press. Hover to see both inputs at that moment. Click a past column to rewind there, then use `.` to step or `Esc` to play a different response. Continuing replaces the future of that exchange.

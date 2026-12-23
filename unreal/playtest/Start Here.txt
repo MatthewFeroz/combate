@@ -37,14 +37,14 @@ and the match view. In a close view use the arrow keys to turn and tilt,
   3   Kick against a moving guard. Watch the defender's feet and check
       which part of the arm took the blow. Q swaps the two fighters.
   4   Try K from farther out. Walk in with D, let go, then kick again.
-  5   Hold S and tap Y to sweep. Release both. Tap Y when PIN appears,
+  5   Tap Y to take a grip, then J for a Sasae. Tap Y when PIN appears,
       then hold Space to keep pressure. T sets up another try.
 
 WIN THE EXCHANGE
 
 Close in behind your guard and tap Y to take a grip. The Grappler then
-picks a throw: forward for Osoto-gari, back for Sasae, S for a sweep or
-W for a trip. The Striker clasps behind the head: J knees, U hooks. If
+picks a throw: U for a body drop, I for a hip throw, J for Sasae or K
+for Osoto-gari. The Striker clasps behind the head: J knees, U hooks. If
 you get caught, tap Y right away. After that, hold the throw's direction
 to stop it, guard the knee or duck the hook.
 
@@ -80,7 +80,7 @@ Back plus U throws a hook. Release back for a jab after recovery.
 WATCH A LANDING
 
 Press T at the title, then 0 and the left bracket key [ in order.
-“Breathing on the mat” loops through a sweep, a few seconds on the
+“Breathing on the mat” loops through a Sasae, a few seconds on the
 floor and a stand-up. Watch the lower ribs and belt line. Use Space
 to pause and R to reset the view. Esc takes you back to training.
 

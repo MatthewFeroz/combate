@@ -25,7 +25,7 @@ Measure and review
   inspect-server  Manage a resident headless Unreal inspect worker (<1s fitted checks).
   boat            Split Linux tests across machines. Use 'boat check DIR' for a full search.
   scan        Measure trials in memory. No capture or replay verification.
-  spar        Try clinches, sweeps and Sasae against the live CPU decision code.
+  spar        Try clinches and Sasae against the live CPU decision code.
   test        Record and verify identical replays. Optional output folder.
   plan        Divide trials into portable parts. Use work and merge to finish a run.
   work        Process one part of a plan. Use --part N and -j N for local concurrency.
@@ -91,7 +91,7 @@ def spar():
     import batch
     import csv
     from collections import Counter
-    parser = argparse.ArgumentParser(description='Try three throws from 0.80 m in both slots against the CPU.')
+    parser = argparse.ArgumentParser(description='Try a clinch and a Sasae from 0.80 m in both slots against the CPU.')
     parser.add_argument('--seed', type=int, default=3721)
     parser.add_argument('--samples', type=int, default=24, help='Seeds per move, lineup and slot (1–1024)')
     parser.add_argument('--csv', action='store_true', help='Print individual outcomes and event ticks')
@@ -102,7 +102,7 @@ def spar():
     binary = batch.build(source)
     raw = subprocess.check_output([binary, '--throws', str(args.seed), str(args.samples)], cwd=ROOT, text=True)
     rows = list(csv.DictReader(raw.splitlines()))
-    if len(rows) != 24*args.samples or source != batch.signature():
+    if len(rows) != 12*args.samples or source != batch.signature():
         raise ValueError('Incomplete throw trial or changed simulation sources')
     if args.csv:
         sys.stdout.write(raw)

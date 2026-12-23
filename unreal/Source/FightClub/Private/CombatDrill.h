@@ -85,31 +85,30 @@ inline constexpr CombatDrill movementDrills[]={
     {"push-duck",.80f,68,{{1,Right|Kick}},{{1,Duck,68}}},
     {"push-head",1.49f,68,{{1,Right|Kick}},{{1,Duck,68}}},
     {"push-interrupt",1.f,77,{{7,Right|Kick}},{{1,Kick}}},
-    {"clinch-trip",.72f,160,{{1,Far|Throw}},{{1,Guard,160}},true},
-    {"sweep",.80f,176,{{1,Near|Throw}},{},true},
-    {"roll-early",.80f,183,{{1,Near|Throw}},{{62,Right},{65,Right}},true},
-    {"quick-rise",.80f,172,{{1,Near|Throw}},{{70,Right}},true},
-    {"down-kick",.80f,196,{{1,Near|Throw},{75,Kick}},{},true},
-    {"stay-down",.80f,222,{{1,Near|Throw},{85,Kick}},{{55,Duck,108},{111,Right},{113,Right}},true},
+    {"roll-early",.80f,194,{{1,Left|Throw}},{{73,Right},{76,Right}},true},
+    {"quick-rise",.80f,183,{{1,Left|Throw}},{{81,Right}},true},
+    {"stay-down",.80f,233,{{1,Left|Throw},{96,Kick}},{{66,Duck,119},{122,Right},{124,Right}},true},
     {"get-up",.80f,177,{{1,Left|Throw}},{},true},
-    {"ground-low",.80f,193,{{1,Near|Throw},{81,Right,89},{90,Low}},{},true},
+    {"ground-low",.80f,204,{{1,Left|Throw},{92,Left,100},{101,Low}},{},true},
     {"turn-down-kick",.80f,189,{{1,Left|Throw},{79,Kick}},{},true},
     {"turn-roll-away",.80f,189,{{1,Left|Throw},{79,Kick}},{{70,Right},{72,Right}},true},
     {"turn-roll-late",.80f,195,{{1,Left|Throw},{70,Kick}},{{89,Right},{91,Right}},true},
-    {"ground-prone",.80f,182,{{1,Near|Throw},{70,Low}},{},true},
-    {"ground-escape",.80f,216,{{1,Near|Throw},{81,Right,89},{90,Low}},{{93,Right},{95,Right}},true},
-    {"ground-roll",.80f,216,{{1,Near|Throw},{81,Right,89},{90,Low}},{{70,Right},{72,Right}},true},
+    {"ground-prone",.80f,193,{{1,Left|Throw},{81,Low}},{},true},
+    {"ground-escape",.80f,227,{{1,Left|Throw},{92,Left,100},{101,Low}},{{104,Right},{106,Right}},true},
+    {"ground-roll",.80f,227,{{1,Left|Throw},{92,Left,100},{101,Low}},{{81,Right},{83,Right}},true},
     {"turn-roll-tap",.80f,180,{{1,Left|Throw},{76,Low}},{{96,Right},{98,Right}},true},
     {"push-vs-round",1.f,72,{{1,Right|Kick}},{{3,Kick}}},
-    {"rest-on-mat",.80f,458,{{1,Near|Throw}},{{53,Duck,348}},true}
+    {"rest-on-mat",.80f,469,{{1,Left|Throw}},{{64,Duck,359}},true}
 };
 
 enum class Exercise { Open, Defend, Miss, Interrupt, Count };
 constexpr int exerciseCount=int(Exercise::Count);
+constexpr bool practiced(Move move) {return move!=Idle&&!retired(move);}
+constexpr int practicedCount=int(std::ranges::count_if(moves,[](const auto &move) {return practiced(move.id);}));
 inline constexpr auto exerciseNames=[] {
-    std::array<std::array<char,64>,(MoveCount-1)*exerciseCount> names{};
+    std::array<std::array<char,64>,practicedCount*exerciseCount> names{};
     int index=0;
-    for(const auto& move:moves) if(move.id!=Idle)
+    for(const auto& move:moves) if(practiced(move.id))
         for(auto ending:{"-open","-defend","-miss","-interrupt"}) {
             auto& name=names[index++];
             int n=0;
@@ -121,7 +120,7 @@ inline constexpr auto exerciseNames=[] {
 inline constexpr auto exercises=[] {
     std::array<CombatDrill,exerciseNames.size()> result{};
     int index=0;
-    for(const auto& move:moves) if(move.id!=Idle) {
+    for(const auto& move:moves) if(practiced(move.id)) {
         int duration=isGrab(move.id)?164:move.total()+42;
         for(auto test:{Exercise::Open,Exercise::Defend,Exercise::Miss,Exercise::Interrupt}) {
             auto& drill=result[index];
