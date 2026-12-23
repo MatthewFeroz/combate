@@ -27,7 +27,7 @@ Open `FighterWorkshop.uproject` and browse to the study folder in the Content Dr
 
 ## Interpret the result
 
-`Saved/<folder>.md` compares reference joint distances in centimetres on both sides. Creator's arm and clothing measurements use surface landmarks. The workshop reads global transforms on the exported skeleton and the bind positions in the two game meshes. A positive difference means a longer segment or wider joint span. Stored preview textures belong to the character asset.
+`Saved/<folder>.md` compares reference joint distances in centimetres on both sides. Creator's arm and clothing measurements use surface landmarks. The workshop reads global transforms on the exported skeleton and the bind positions in the two game rigs. A positive difference means a longer segment or wider joint span. Stored preview textures belong to the character asset.
 
 The profiles in `create.py` were tuned by sampling Creator controls against the exported skeleton. The script reuses those settings. It does not automatically refit a changed game rig. The assets and logs stay local. No high-resolution texture request, cloud autorig, or game packaging step is involved.
 

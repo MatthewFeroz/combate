@@ -49,7 +49,7 @@ def compare(directory, name, rig, height):
             positions.append((p.x, p.y, p.z))
 
     with (ROOT.parent / "assets" / rig).open("rb") as f:
-        f.seek(8 + 5 * 12)
+        f.seek(5 * 12)
         game = [tuple(v * 100 for v in xyz) for xyz in struct.iter_unpack("<3f", f.read(12 * 12))]
     lines = [f"## {name} · {height} cm target", "",
              f"Saved character has {textures} synthesized face texture entries and skin roughness {roughness:.2f}.",
@@ -73,8 +73,8 @@ directory = os.environ["FC_STUDY"]
 if not directory.isidentifier():
     raise ValueError("Invalid study folder")
 report = ["# Combate body fit", "", "Reference joint distances in centimetres. Positive values mean a longer or wider Creator skeleton. Height is a saved constraint. These measurements exclude skin, footwear and motion.", ""]
-report += compare(directory, "Study01", "kai.mesh", 177)
-report += compare(directory, "Study02", "rook.mesh", 189)
+report += compare(directory, "Study01", "grappler.rig", 177)
+report += compare(directory, "Study02", "striker.rig", 189)
 output = ROOT / "Saved" / f"{directory}.md"
 output.write_text("\n".join(report), encoding="utf-8")
 unreal.log(f"FC_VERIFIED {output}")

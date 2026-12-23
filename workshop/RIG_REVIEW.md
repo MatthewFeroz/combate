@@ -10,7 +10,7 @@ Both body skeletons reported 342 bones and shared 32 joints with their respectiv
 
 ## Why the earlier hook could still pop
 
-- The [older mesh pipeline](../tools/anatomy.py) selects 17 joint landmarks and 115 skin transforms. Its corrective samples cover an elbow bend, one shoulder pose and a grip. The [runtime shoulder weight](../engine/Deform.cpp) depends on the upper arm's forward projection. A sideways arm receives about 5% of that correction. Shirt triangles could also start compressed in the bind pose. Increasing one weight made some folds worse.
+- The older mesh pipeline selects 17 joint landmarks and 115 skin transforms. Its corrective samples cover an elbow bend, one shoulder pose and a grip. The [runtime shoulder weight](../engine/Deform.cpp) depends on the upper arm's forward projection. A sideways arm receives about 5% of that correction. Shirt triangles could also start compressed in the bind pose. Increasing one weight made some folds worse.
 - In earlier 60 Hz hook captures at 0.86 m the pelvis traveled about 38 and 41 mm horizontally while the base moved less than 1 mm. The chest turns and the body shifts over the feet. An interrupted hook against a simultaneous jab produced an elbow step of 126 and 83 mm respectively. The larger step occurred with only about 2 mm of shoulder movement. A connected skeleton can still jump between samples.
 - An early standalone retargeting experiment reversed the forward direction. Matching distances to a reversed target gave misleadingly small errors. Check handedness, toe and chest orientation, wrist travel and planted contacts in the rendered game. The live world transform and the local skeleton basis serve different purposes.
 
