@@ -74,12 +74,13 @@ Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. 
 
 ## Release the Mac app
 
-Merge to `main`, update the prepared checkout that holds `dist/Current` to it and run `./combate release`. It runs every fight check, packages, stamps the version on the title screen, compares the packaged game with the simulator, installs it here, publishes it to other Macs and pushes a `v` tag. Versions are the date and that day's count, for example `2026.12.22.1`. It stops before packaging if the checkout is not a clean `main`, a check fails, or a game or Unreal build is open.
+Merge to `main`, update the prepared checkout that holds `dist/Current` to it and run `./combate release`. It runs every fight check, packages, stamps the version on the title screen, compares the packaged game with the simulator, installs it here, publishes it to other Macs and pushes a `v` tag. Versions are `0.2.0`, `0.2.1` and so on. A release adds one to the last number, `--minor` starts the next `0.N.0` for a big update, and `1.0.0` ends the beta. The release from December 22, 2026 kept its date and counts as `0.1.0`. It stops before packaging if the checkout is not a clean `main`, a check fails, or a game or Unreal build is open.
 
 ```sh
 ./combate release --candidate
 ./combate release --list
-./combate release --rollback 2026.12.22.1
+./combate release --minor
+./combate release --rollback 0.2.0
 ```
 
 A candidate packages any commit into `.build/candidate` and never publishes or tags. The last three versions stay available. Rolling back needs no build. Both Macs start the chosen version the next time they open the game.
