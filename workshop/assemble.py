@@ -47,6 +47,6 @@ def assemble(name):
         editor.remove_object_to_edit(character)
 
 
-for fighter in ('Fighter01', 'Fighter02'):
+for fighter in ('Grappler', 'Striker'):
     assemble(fighter)
 unreal.log('FC_ROSTER complete')

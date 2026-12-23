@@ -278,8 +278,8 @@ def describe(name, block):
 
 if __name__ == '__main__':
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
-    for file, name in (('Fighter01', 'grappler'), ('Fighter02', 'striker')):
-        fighter = Fighter(source / f'{file}.anatomy')
+    for name in ('grappler', 'striker'):
+        fighter = Fighter(source / f'{name.capitalize()}.anatomy')
         block = fighter.rig()
         (target / f'{name}.rig').write_bytes(block.tobytes())
         surface = fighter.surface()

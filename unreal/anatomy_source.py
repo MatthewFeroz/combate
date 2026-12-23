@@ -42,7 +42,7 @@ def collect(path):
     return data
 
 
-for name in ('Fighter01', 'Fighter02'):
+for name in ('Grappler', 'Striker'):
     parts = dict(body=collect(f'/Game/MetaHumans/{name}/Body/SKM_{name}_BodyMesh'),
                  face=collect(f'/Game/MetaHumans/{name}/Face/SKM_{name}_FaceMesh'),
                  gear=collect(f'/Game/FightGear/SK_{name}'))

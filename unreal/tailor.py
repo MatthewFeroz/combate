@@ -578,7 +578,7 @@ def soles(name, body):
 
 def dress(name):
     body, kit = [Pattern(part) for part in json.loads((folder/f'{name}.pattern').read_text())]
-    gi = name == 'Fighter01'
+    gi = name == 'Grappler'
     soles(name, body)
     top = kit.pieces()
     suit = Suit()
@@ -605,5 +605,5 @@ def dress(name):
 
 
 if __name__ == '__main__':
-    for fighter in ('Fighter01', 'Fighter02'):
+    for fighter in ('Grappler', 'Striker'):
         dress(fighter)

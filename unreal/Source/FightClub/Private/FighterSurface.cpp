@@ -50,7 +50,7 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
     }
     TInlineComponentArray<UGroomComponent*> Grooms(&Actor);
     for(auto* Groom:Grooms) {
-        if(Name==TEXT("Fighter01")&&Groom->GetFName()==TEXT("Hair")) {
+        if(Name==TEXT("Grappler")&&Groom->GetFName()==TEXT("Hair")) {
             Groom->SetGroomAsset(nullptr,nullptr);
             Groom->SetComponentTickEnabled(false);
         } else {
@@ -97,11 +97,11 @@ bool FFighterSkeleton::Initialize(AActor& Actor,const FString& Name,int32 Kit) {
             Fabric->SetScalarParameterValue(TEXT("Kit"),Kit);
         }
         Part->SetForcedLOD(1);
-        if(Name==TEXT("Fighter02")) FinishShortsTrim(*Part);
+        if(Name==TEXT("Striker")) FinishShortsTrim(*Part);
         UE_LOG(LogTemp,Display,TEXT("Combate outfit %s"),*GetNameSafe(Part->GetSkeletalMeshAsset()));
         Part->SetLeaderPoseComponent(Body.Get(),true);
         int32 Drape=Part->GetMaterialIndex(TEXT("Drape"));
-        if(Name==TEXT("Fighter01")&&Drape==INDEX_NONE) {
+        if(Name==TEXT("Grappler")&&Drape==INDEX_NONE) {
             UE_LOG(LogTemp,Error,TEXT("Out-of-date jacket in %s. Regenerate the fight gear."),*OutfitPath);
             return false;
         }

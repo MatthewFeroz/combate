@@ -160,7 +160,7 @@ void ARingsideArena::BeginPlay() {
        CFStringGetCString(static_cast<CFStringRef>(Stamp),Release,sizeof Release,kCFStringEncodingUTF8)) State->Hud.version=Release;
 #endif
     for(int32 Index=0;Index<2;++Index) {
-        const FString Name=FString::Printf(TEXT("Fighter%02d"),Index+1);
+        const FString Name=UTF8_TO_TCHAR(fl::athletes[Index].name);
         const FString Path=FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData"),Name+TEXT(".rig"));
         TArray<uint8> Bytes;
         if(!FFileHelper::LoadFileToArray(Bytes,*Path)||Bytes.Num()!=sizeof(fl::Rig)) {
