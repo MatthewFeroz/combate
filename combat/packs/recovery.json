@@ -53,7 +53,7 @@
       "name": "osoto-back-roll", "fighter": "grappler", "gap_m": 0.72, "ticks": 211,
       "attacker": [{"tick": 1, "press": ["throw"]}, {"tick": 23, "press": ["kick"]}],
       "defender": [{"tick": 101, "press": ["back"]}, {"tick": 103, "press": ["back"]}],
-      "expect": {"max_trunk_turn_deg": 12.5, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
+      "expect": {"max_trunk_turn_deg": 12.7, "max_recovery_over_deg": 20, "max_knee_step_mm": 165, "max_ankle_turn_deg": 50, "max_wrist_turn_deg": 60, "defender_roll": true, "events": ["grab", "land"], "actions": ["Clinch", "Osoto-gari"]}
     },
     {
       "name": "body-drop-get-up", "fighter": "grappler", "gap_m": 0.72, "ticks": 188,

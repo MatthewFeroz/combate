@@ -650,6 +650,7 @@ void Fight::fallBody(int index,int slice) {
     RagdollForces forces;
     forces.tone=awake?mix(.30f,.45f,doll.brace):.8f*math::exp(-body.age/.10f);
     forces.tuck=awake?ramp(.02f,.22f,body.age):0.f;
+    forces.neckHeld=awake;
     forces.friction=mix(.7f,.5f,hard);
     forces.target=&doll.start;
     forces.other=&other.pose;

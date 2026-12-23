@@ -1358,6 +1358,20 @@ static void breakHold(Fight &fight) {
     fight.tie={}; fight.freeze=4;
     fight.report({Broken,move,Torso,owner,0,0,0,0,(fight.player[0].pos+fight.player[1].pos)*.5f+up*1.25f});
 }
+static void turnHead(Fighter &fighter,const Pose &prior) {
+    constexpr float steady=.022f,knocked=.074f,comfortable=.45f;
+    Basis &head=fighter.pose.rotation[Head],&neck=fighter.pose.rotation[Neck];
+    const Basis &before=prior.rotation[Head];
+    float jolt=fighter.jolt(),delta=length(head.z-before.z);
+    if(delta>knocked) head=blendBasis(before,head,knocked/delta);
+    if(fighter.doll.active||jolt>=1) return;
+    Basis carried=fighter.pose.rotation[Chest]*prior.rotation[Chest].inverse()*before;
+    const Basis &from=turnBetween(carried,head)<turnBetween(before,head)?carried:before;
+    float turn=turnBetween(from,head),most=mix(steady,knocked,jolt);
+    if(turn>most) head=partialRotation(head*from.inverse(),most/turn)*from;
+    float strain=turnBetween(neck,head);
+    if(strain>comfortable) neck=partialRotation(head*neck.inverse(),.5f*(1-jolt)*(1-comfortable/strain))*neck;
+}
 static void plantFeet(Fighter &fighter) {
     for(int foot:{0,1}) {
         int ankle=Ankle+sideStride*foot;
@@ -1666,10 +1680,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             fighter.reaction.advance();
             fighter.reaction.apply(fighter.pose);
             if(fighter.doll.active) landHands(index,old[index]);
-            Basis &head=fighter.pose.rotation[Head];
-            Basis prior=old[index].rotation[Head];
-            float delta=length(head.z-prior.z);
-            if(delta>.074f) head=blendBasis(prior,head,.074f/delta);
+            turnHead(fighter,old[index]);
             if(!fighter.doll.active) {
                 if(tie.owner<0&&pin.owner<0) clearGuard(fighter,rigs[fighter.id],player[1-index],old[index]);
                 seatHead(rigs[fighter.id],fighter.pose);

@@ -399,6 +399,7 @@ void rotateLimbs(Pose &pose,const Rig &rig) {
 }
 
 void Fight::alignGaze() {
+    constexpr float neckReach=1.05f;
     for(int pass=0;pass<2;pass++) {
         Vec eyes[2];
         for(int index:{0,1}) {
@@ -415,13 +416,16 @@ void Fight::alignGaze() {
             sight=unit(sight,fighter.forward);
             Vec horizontal=unit(flat(sight),fighter.forward);
             float swivel=std::clamp(math::atan2(dot(horizontal,cross(up,fighter.forward)),dot(horizontal,fighter.forward)),-1.05f,1.05f);
+            Vec chest=unit(flat(fighter.pose.rotation[Chest].z),fighter.forward);
+            float open=math::atan2(dot(chest,cross(up,fighter.forward)),dot(chest,fighter.forward));
+            swivel=open+std::clamp(std::remainder(swivel-open,2*pi),-neckReach,neckReach);
             if(pivotThrow(tie.move)) swivel*=1-ramp(2,10,tie.motionAge(tie.age));
             float slope=std::clamp(-math::asin(std::clamp(sight.y,-1.f,1.f)),-.38f,.79f);
             float flinch=sat(1.25f*fighter.recoil);
             float snap=fighter.neckSnap*(1-1.48f*ramp(5,12,fighter.reactionAge));
             Basis tracking=facing(fighter.forward)*yaw(swivel*(1-flinch)+fighter.twist+snap*.35f)*pitch(slope*(1-flinch)-.55f*flinch-.48f*snap);
             Basis gaze=tracking*roll(fighter.lean-.035f*fighter.stats().lead);
-            Basis tracked=blendBasis(fighter.interrupted.rotation[Head],gaze,ramp(.1f,3.3f,fighter.reactionAge));
+            Basis tracked=blendBasis(fighter.interrupted.rotation[Head],gaze,ramp(.1f,mix(14.f,3.3f,fighter.doll.active?1.f:fighter.jolt()),fighter.reactionAge));
             if(pivotThrow(tie.move)&&index!=tie.owner) {
                 float tuck=ramp(10,19,tie.motionAge(tie.age));
                 tracked=blendBasis(tracked,fighter.pose.rotation[Chest]*pitch(.38f),tuck);
@@ -2028,7 +2032,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         bool escapedKick=!tied&&last.result==Broken&&last.attacker!=index&&(last.move==Trip||last.move==Sasae);
         float airborneKick=(landingKick||escapedKick)?ramp(.19f,.76f,fighter.interrupted.at[Ankle+rear].y):0;
         bool caughtKnee=tie.move==Clinch&&!owner&&fighter.interruptedMove==ShortKnee;
-        float response=ramp(0,released?12.f:caughtKnee?9.f:6.f+std::max(4.f*rise,(escapedKick?6.f:4.f)*airborneKick),fighter.reactionAge);
+        float response=ramp(0,released?(turnRecovery?16.f:12.f):caughtKnee?9.f:6.f+std::max(4.f*rise,(escapedKick?6.f:4.f)*airborneKick),fighter.reactionAge);
         float travel=std::max(length(fighter.interrupted.at[Ankle]-joint[Ankle]),length(fighter.interrupted.at[RAnkle]-joint[RAnkle]));
         float duration=travel*(tie.move==Clinch||landingKick?11.5f:10.f);
         float recoveryTime=std::max((landingKick?9.f:6.f)+4.f*rise,6.f+(escapedKick?9.5f:8.f)*airborneKick);
