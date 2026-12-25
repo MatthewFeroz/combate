@@ -10,8 +10,10 @@ Quat quaternion(Basis basis) {
 Basis matrix(Quat turn) {
     Vec v=turn.v;
     float w=turn.w;
-    auto rotate=[&](Vec value) {Vec t=cross(v,value)*2;return value+t*w+cross(v,t);};
-    return {rotate(right),rotate(up),rotate(front)};
+    float x=v.x*2,y=v.y*2,z=v.z*2;
+    return {{1-(v.y*y+v.z*z),(0+z*w)+v.x*y,(0-y*w)+v.x*z},
+            {(0-z*w)+v.y*x,1-(v.z*z+v.x*x),(0+x*w)+v.y*z},
+            {(0+y*w)+v.z*x,(0-x*w)+v.z*y,1-(v.x*x+v.y*y)}};
 }
 namespace {
 using anatomy::degrees;
@@ -464,7 +466,9 @@ struct Solver {
             rotate(bone,toward(bone,pitch(math::atan2(local.y.z,local.y.y))),0);
             local=frame[parent].inverse()*frame[bone];
         }
-        Vec angle=toward(bone,hold(bone,local));
+        Basis held=hold(bone,local);
+        if(held==local) return;
+        Vec angle=toward(bone,held);
         float size=length(angle);
         if(size<1.e-5f) return;
         Vec axis=angle/size;
@@ -506,6 +510,8 @@ struct Solver {
     void touch(int bone,Vec from,Vec to,float radius,int partner) {
         const Shell &mine=model.shell[bone];
         auto &part=body.part[bone];
+        Vec middle=part.at+frame[bone]*((mine.from+mine.to)*.5f);
+        if(length2(middle-(from+to)*.5f)>sq(.5f*(length(mine.to-mine.from)+length(to-from))+mine.radius+radius+.001f)) return;
         Vec a=part.at+frame[bone]*mine.from,b=part.at+frame[bone]*mine.to;
         auto [s,t]=closestFractions(a,b,from,to);
         Vec point=mix(a,b,s),against=mix(from,to,t),delta=point-against;
