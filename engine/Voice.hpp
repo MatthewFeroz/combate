@@ -21,7 +21,7 @@ struct Voice {
 };
 
 inline bool soundEnabled(const Game& game) {
-    return !game.muted&&game.panel!=Studio&&game.panel!=Title&&game.panel!=Select;
+    return !game.muted&&game.panel!=Studio&&game.panel!=Title&&game.panel!=Select&&game.panel!=Lobby;
 }
 
 struct RingsideMix {

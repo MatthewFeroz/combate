@@ -20,6 +20,7 @@ struct CombatSession {
     void review(Exchange take,std::string name,int index,int total);
     void sample(uint16_t first,uint16_t second);
     void clear();
+    uint16_t take(int slot) {return latch[slot].take(held[slot]&~consumed[slot]);}
     int advance(double seconds,uint16_t first,uint16_t second);
 private:
     struct Finish {

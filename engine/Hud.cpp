@@ -287,8 +287,8 @@ void readout(Canvas &ui,const Game &game) {
     auto key=[&](int player,Command button){return caps(keyName(soloRecording?Single:game.layout(player),button));};
     auto grab=[&](int player){return game.pad[player]?"LB / L1":key(player,Throw);};
     auto guard=[&](int player){return game.pad[player]?"RT / R2":key(player,Guard);};
-    auto steer=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording)?"UP / DOWN":"W / S");};
-    auto sway=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording)?"LEFT / RIGHT":"A / D");};
+    auto steer=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording&&!game.online.playing())?"UP / DOWN":"W / S");};
+    auto sway=[&](int player){return std::string(game.pad[player]||(player&&!soloRecording&&!game.online.playing())?"LEFT / RIGHT":"A / D");};
     std::vector<std::string> head,tail;
     std::vector<Prompt> rows;
     Color accent=bone;
@@ -521,6 +521,10 @@ void title(Canvas &ui,const Game &game,Hud &hud) {
                  selected||item.contains(hud.mouse)?bone:quiet,Normal,0,5);
     }
     if(game.frontEnd) {
+        Widget online{left+336,top,114,44,Menu::Online};
+        hud.widgets.push_back(online);
+        frame(ui,online.left,top,114,44,online.contains(hud.mouse)?bone:quiet);
+        ui.label("ONLINE",online.left+57,top+27,13,bone,Normal,.5f,3);
         Widget saved{center+reach-235,top-118,235,44,Menu::OpenCapture};
         hud.widgets.push_back(saved);
         ui.label("TAB    /    REVIEW CAPTURES",center+reach,top-89,13,saved.contains(hud.mouse)?bone:quiet,Bold,1,2);
@@ -552,10 +556,55 @@ void title(Canvas &ui,const Game &game,Hud &hud) {
         for(int row=0;row<5;row++) ui.label(values[row],x,top+57+row*34,16,bone,Normal,1,1);
     }
     ui.rect(left,top+239,2*reach,1,hair);
-    hints(game,ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER",game.frontEnd&&game.menuRow!=2?"FIGHTERS":"START"}}},quiet,0);
+    hints(game,ui,left,top+284,{-1,{{"A / D","PLAYERS"},{"W / S","CHOOSE"},{"ENTER",game.frontEnd&&game.menuRow!=2?"FIGHTERS":"START"},{game.pad[0]?"Y / TRIANGLE":"O","ONLINE"}}},quiet,0);
     hud.widgets.push_back({center+reach-160,top+255,160,44,Menu::Controls});
     hints(game,ui,center+reach,top+284,{-1,{{"H","ALL MOVES"}}},bone,1);
     ui.label(caps(hud.version),left,ui.height-28,10.5f,ash,Normal,0,1.6f);
+}
+void lobby(Canvas &ui,const Game &game,Hud &hud) {
+    const auto &view=game.online;
+    float center=ui.width*.5f,left=center-reach,top=ui.height*.5f-90;
+    ui.rect(0,0,ui.width,ui.height,opacity(ink,.86f));
+    ui.label("ONLINE",left,top-89,42,bone,Light,0,17);
+    ui.rect(left,top-52,2*reach,1,hair);
+    bool pad=game.pad[0]||game.pad[1];
+    if(view.step!=OnlineView::Choosing) {
+        bool hosting=view.step==OnlineView::Hosting;
+        ui.label(hosting?"WAITING FOR A PLAYER":"CONNECTING",left,top+27,18,bone,Normal,0,5);
+        if(hosting) {
+            ui.label("GIVE THEM THIS ADDRESS",left,top+92,12,quiet,Normal,0,3);
+            ui.label(view.mine.empty()?"NO NETWORK FOUND":view.mine,left,top+140,40,bone,Light,0,4);
+        } else ui.label(view.address,left,top+80,28,quiet,Light,0,3);
+        hints(game,ui,left,top+284,{-1,{{pad?"B / CIRCLE":"ESC","CANCEL"}}},quiet,0);
+        return;
+    }
+    std::string rows[3][2]={{"YOUR FIGHTER",view.fighter?"STRIKER":"GRAPPLER"},{"HOST A MATCH",""},
+        {"JOIN A MATCH",view.address.empty()?"TYPE THE HOST'S ADDRESS":view.address}};
+    constexpr Menu actions[]={Menu::Right,Menu::Host,Menu::Join};
+    for(int row=0;row<3;row++) {
+        float y=top+27+row*62;
+        Widget item{left,y-36,2*reach,56,actions[row]};
+        hud.widgets.push_back(item);
+        bool lit=view.row==row||item.contains(hud.mouse);
+        if(view.row==row) ui.rect(left,y-7,38,1,bone);
+        ui.label(rows[row][0],left+58,y,18,lit?bone:quiet,Normal,0,5);
+        ui.label(rows[row][1],center+reach,y,18,row==2&&view.address.empty()?ash:lit?bone:quiet,Normal,1,row==2&&!view.address.empty()?1:3);
+    }
+    if(!view.notice.empty()) ui.label(caps(view.notice),left,top+226,13,red,Normal,0,2);
+    ui.rect(left,top+239,2*reach,1,hair);
+    hints(game,ui,left,top+284,{-1,{{"UP / DOWN","CHOOSE"},{"LEFT / RIGHT","FIGHTER"},{pad?"A / CROSS":"ENTER","SELECT"},{pad?"B / CIRCLE":"ESC","BACK"}}},quiet,0);
+}
+void onlineStatus(Canvas &ui,const Game &game) {
+    const auto &view=game.online;
+    float center=ui.width*.5f;
+    ui.label(view.waiting?"WAITING FOR THE OTHER PLAYER":text("%d MS",view.ping),center,78,12,view.waiting?bone:quiet,Normal,.5f,2);
+    if(game.complete()&&(view.ready||view.rivalReady))
+        ui.label(view.ready?"WAITING FOR THEM TO ACCEPT":"THEY WANT A REMATCH",center,ui.height-44,12.5f,bone,Normal,.5f,2);
+    if(!view.leaving) return;
+    float mid=ui.height*.5f;
+    ui.rect(center-230,mid-70,460,132,opacity(ink,.94f));
+    ui.label("LEAVE THE MATCH?",center,mid-16,20,bone,Normal,.5f,4);
+    hints(game,ui,center,mid+28,{-1,{{game.pad[view.seat]?"A / CROSS":"ENTER","LEAVE"},{game.pad[view.seat]?"B / CIRCLE":"ESC","KEEP FIGHTING"}}},quiet,.5f);
 }
 void lessonPrompt(Canvas &ui,const Game &game) {
     const auto &fight=game.fight;
@@ -873,6 +922,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
     };
     if(game.panel==Studio) {studioPanel(renderer,game,*this);return;}
     if(game.panel==Title) {title(ui,game,*this);return;}
+    if(game.panel==Lobby) {lobby(ui,game,*this);return;}
     const char *dummy=game.dummy==Manual&&game.twoPlayers?"2P live":dummies[game.dummy];
     if(game.panel==Select) {
         gradient(ui,0,162,rgb(0x04090b,242),rgb(0x04090b,0));
@@ -1002,6 +1052,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
     if(game.frontEnd&&!game.hidden&&game.panel==Play&&!game.countdown&&(!game.practicing()||game.available))
         button(ui.width-345,108,150,"Tab   Capture",Menu::Capture,false,quiet);
     if(game.countdown>0) roundCall(ui,game);
+    if(game.online.playing()) onlineStatus(ui,game);
     if(game.panel==Play||game.panel==Stepping) return;
     widgets.clear();
     ui.rect(0,0,ui.width,ui.height,opacity(ink,game.panel==Pause?.82f:.95f));

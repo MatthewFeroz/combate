@@ -3,6 +3,7 @@
 #include "ExchangeLibrary.h"
 #include "FighterPose.h"
 #include "Hud.hpp"
+#include "OnlineLink.h"
 #include "ProceduralMeshComponent.h"
 
 inline FVector Vector(fl::Vec Value) { return FVector(Value.x,Value.y,Value.z); }
@@ -61,6 +62,7 @@ struct FFightPoseHistory {
 
 struct FRingsideState {
     fl::CombatSession Session;
+    FOnlineLink Link;
     FExchangeLibrary Captures;
     TSharedPtr<struct FStudioInspector> Inspector;
     bool Inspect(const FTransform& Stage,FArchive* Garment=nullptr,int32 First=0,bool StudyRig=false);
@@ -97,6 +99,7 @@ struct FRingsideState {
     uint16 Keys(int32 Slot) const;
     void Dispatch(fl::Menu Action,int32 Back=1);
     bool Input(const FInputKeyEventArgs& Args);
+    bool TypeAddress(const FInputKeyEventArgs& Args);
 #if PLATFORM_MAC && !WITH_EDITOR
     TSharedPtr<struct FMatchPointer> WindowPointer;
 #endif

@@ -90,7 +90,7 @@ Outcome play(const Rig *rigs,uint32_t build,const Line &line,int lineup,int seed
                     truth[i].clear();
                 }
                 result.stalls+=seat.net.waiting();
-                seat.net.advance(span,keys);
+                for(seat.net.pass(span);seat.net.due();) seat.net.step(keys);
                 while(int(truth[i].size())<roll.sent()) truth[i].push_back(roll.input(i,int(truth[i].size())));
                 while(int(seat.marks.size())<std::min(roll.settled()+1,roll.frame)) {
                     auto *fight=roll.before(int(seat.marks.size()));
@@ -137,7 +137,7 @@ bool refusals(const Rig *rigs,uint32_t build) {
     auto run=[](Seat *seats,double from,double to,bool silent=false) {
         for(double now=from;now<to;now+=1./60) for(int i:{0,1}) {
             NetplayPacket packet;
-            seats[i].net.advance(1./60,0);
+            for(seats[i].net.pass(1./60);seats[i].net.due();) seats[i].net.step(0);
             if(seats[i].net.send(packet,now)&&!(silent&&i)) seats[1-i].net.receive(packet.view(),now);
         }
     };

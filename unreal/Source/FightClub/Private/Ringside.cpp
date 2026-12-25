@@ -327,6 +327,19 @@ void ARingsideArena::BeginPlay() {
             UE_LOG(LogTemp,Display,TEXT("Review exchange tick %d/%d, original %d"),Take.position,Take.length(),int(Take.original));
         }
     } else if(FParse::Param(FCommandLine::Get(),TEXT("ReviewCapture"))) State->Captures.Open(Session);
+    FString Rival;
+    FParse::Value(FCommandLine::Get(),TEXT("OnlinePort="),State->Link.Port);
+    FParse::Value(FCommandLine::Get(),TEXT("OnlineFighter="),Session.game.online.fighter);
+    Session.game.online.fighter=FMath::Clamp(Session.game.online.fighter,0,1);
+    State->Link.Bot=FParse::Param(FCommandLine::Get(),TEXT("OnlineBot"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("OnlineHost"))) {
+        State->Dispatch(fl::Menu::Online);
+        State->Dispatch(fl::Menu::Host);
+    } else if(FParse::Value(FCommandLine::Get(),TEXT("OnlineJoin="),Rival)) {
+        State->Dispatch(fl::Menu::Online);
+        Session.game.online.address=TCHAR_TO_UTF8(*Rival);
+        State->Dispatch(fl::Menu::Join);
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("StudioInspect"))&&Session.game.panel==fl::Studio&&!Session.game.studio.inspecting)
         Session.command(fl::Menu::Inspect);
     if(Frames) {
@@ -488,7 +501,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
                 State.ResumeDisplay();
                 DeltaSeconds=0;
             }
-        } else if(State.WasForeground) {
+        } else if(State.WasForeground&&!State.Link.Active()) {
             State.SuspendDisplay();
             return;
         }
@@ -496,6 +509,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
 #endif
     auto& Session=State.Session;
     for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
+    if(Session.game.online.playing()) for(int Slot:{0,1}) Session.game.pad[Slot]=Slot==Session.game.online.seat&&State.Devices[0]>=0;
     State.Pointer(GetWorld()->GetGameViewport());
     if(Session.rehearsing()&&State.DrillWarmup>0) {
         --State.DrillWarmup;
@@ -505,7 +519,8 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     }
     if(DeltaSeconds>.25f&&Session.game.training()&&!Session.game.recording&&Session.game.dummy==fl::Manual&&
        (Session.game.study!=fl::Idle||Session.game.fight.frame<3)) DeltaSeconds=0;
-    int Steps=Session.advance(DeltaSeconds,State.Keys(0),State.Keys(1));
+    int Steps=State.Link.Active()?State.Link.Tick(Session,DeltaSeconds,State.Keys(0)):
+        Session.advance(DeltaSeconds,State.Keys(0),State.Keys(1));
     if(Steps&&Session.rehearsing()&&Session.game.panel==fl::Stepping) {
         const auto& Fight=Session.game.fight;
         UE_LOG(LogTemp,Display,TEXT("Drill paused at tick %d, frame %d, events %d, health %.3f / %.3f"),
