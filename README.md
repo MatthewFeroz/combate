@@ -58,7 +58,7 @@ Press `O` at the title, or Y / Triangle on a pad. Pick a fighter, then host or j
 
 The two computers talk directly over UDP. An address works on the same network or the same Tailscale network, using port 47600. A five-letter code also works across the internet. The [room service](rooms/worker.js) only swaps the two players' network addresses, so each player's game learns the other's. Some strict routers block direct connections. There is no relay for them yet.
 
-Codes appear once `Rooms` under `[Online]` in `unreal/Config/DefaultGame.ini` names a running service. To try them on one Mac, run `bunx wrangler dev` in `rooms` and start both games with `-OnlineRooms=http://127.0.0.1:8787`.
+`Rooms` under `[Online]` in `unreal/Config/DefaultGame.ini` names the service. After changing it, run `bunx wrangler deploy` in `rooms`. To test on one Mac, run `bunx wrangler dev` there and start both games with `-OnlineRooms=http://127.0.0.1:8787`.
 
 `make test-online` plays full matches between two simulated computers over good and bad connections.
 

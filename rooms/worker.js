@@ -26,6 +26,12 @@ export class Room extends DurableObject {
     if ((await this.live())?.token === token) await this.ctx.storage.deleteAll()
   }
 
+  async mayGuess() {
+    const minute = Math.floor(Date.now() / 60_000)
+    if (this.minute !== minute) [this.minute, this.guesses] = [minute, 0]
+    return ++this.guesses <= 20
+  }
+
   async live() {
     const room = await this.ctx.storage.get('room')
     return room?.until > Date.now() ? room : null
@@ -53,8 +59,7 @@ export default {
     const [, root, code, action] = new URL(request.url).pathname.split('/')
     if (request.method !== 'POST' || root !== 'rooms') return reply(404)
     const caller = request.headers.get('CF-Connecting-IP') ?? 'local'
-    const limit = action === 'join' ? env.GUESSES : env.CALLS
-    if (!(await limit.limit({ key: caller })).success) return reply(429)
+    if (!(await env.CALLS.limit({ key: caller })).success) return reply(429)
     const text = await request.text()
     let body
     try { body = JSON.parse(text.slice(0, 2000)) } catch { return reply(400) }
@@ -72,6 +77,8 @@ export default {
     if (code.length !== 5 || [...code].some(letter => !letters.includes(letter))) return reply(404)
     const room = env.ROOMS.getByName(code)
     if (action === 'join') {
+      const home = caller.split(':').slice(0, 4).join(':')
+      if (!await env.ROOMS.getByName(`guesses ${home}`).mayGuess()) return reply(429)
       const host = await room.join(addresses)
       return host ? reply(200, { addresses: host }) : reply(404)
     }
