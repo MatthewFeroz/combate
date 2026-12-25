@@ -135,7 +135,7 @@ def _toolchain(cache: Path, engine: Path, private: Path):
         new_tc = (tc_path, {**tc_cache, probe_key: [version_hex, is_clang]})
     args = [compiler, *flags, *includes]
     tid = _key(platform.system(), platform.machine(), args, version_hex, env)
-    shared_id = _key(platform.system(), platform.machine(), compiler, flags, version_hex, env)
+    shared_id = _key('shared-v1', platform.system(), platform.machine(), compiler, flags, version_hex, env)
     return args, flags, msvc, is_clang, tid, shared_id, new_tc
 
 
@@ -242,6 +242,10 @@ class _Shared:
     def _manifest(self, key):
         return self.folder / (key + '.json')
 
+    def _entries(self, key):
+        found = _read_json(self._manifest(key), [])
+        return [e for e in found if isinstance(e, dict) and {'obj', 'sha256', 'deps'} <= e.keys()] if isinstance(found, list) else []
+
     def _portable(self, name):
         path = Path(name)
         return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else name
@@ -249,17 +253,17 @@ class _Shared:
     def fetch(self, key, hasher, dest: Path):
         if not self.folder:
             return None
-        for entry in _read_json(self._manifest(key), []):
-            deps = [(self.support_hdr if name == self.support_token else self.root / name, want)
-                    for name, want in entry['deps']]
-            if any(not path.is_file() or hasher(path) != want for path, want in deps):
-                continue
+        for entry in self._entries(key):
             try:
+                deps = [(self.support_hdr if name == self.support_token else self.root / name, want)
+                        for name, want in entry['deps']]
+                if any(not path.is_file() or hasher(path) != want for path, want in deps):
+                    continue
                 data = (self.folder / entry['obj']).read_bytes()
                 if hashlib.sha256(data).hexdigest() != entry['sha256']:
                     continue
                 dest.write_bytes(data)
-            except OSError:
+            except (OSError, TypeError, ValueError):
                 continue
             for used in (self.folder / entry['obj'], self._manifest(key)):
                 try:
@@ -281,7 +285,7 @@ class _Shared:
                 staged = Path(tmp) / 'object'
                 staged.write_bytes(data)
                 staged.replace(self.folder / entry['obj'])
-            others = [e for e in _read_json(self._manifest(key), []) if e['obj'] != entry['obj']]
+            others = [e for e in self._entries(key) if e['obj'] != entry['obj']]
             _write_json(self._manifest(key), [entry, *others][:16])
         except (OSError, ValueError):
             pass
@@ -290,7 +294,11 @@ class _Shared:
         if not self.folder:
             return
         oldest = time.time() - self.KEEP_DAYS * 86400
-        for path in self.folder.iterdir():
+        try:
+            stored = list(self.folder.iterdir())
+        except OSError:
+            return
+        for path in stored:
             try:
                 if path.is_file() and path.stat().st_mtime < oldest:
                     path.unlink()
@@ -384,12 +392,13 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
         support_dir, created_support = _ensure_support(cache, support, surfaces, hasher)
         try:
             pch_key = _pch_key(flags, msvc)
-            dsig = _dir_sig(engine, private)
+            dsig = _dir_sig(engine, private, root / 'tools')
             ext = '.obj' if msvc else '.o'
             support_hdr = (support_dir / 'support_mesh.h').resolve()
             support_token = '<support>/support_mesh.h'
 
             listing = _dir_names(engine, private)
+            tool_names = _dir_names(root / 'tools')
             resolved = [None] * len(units)
             misses = []
             for idx, unit in enumerate(units):
@@ -425,7 +434,7 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
                 shared = _Shared(root, shared_id, support_hdr, support_token) if misses else None
 
                 def shared_key(unit, uhash, extra):
-                    return _key(unit.name, uhash, pch_key, listing, extra)
+                    return _key(unit.name, uhash, pch_key, listing, tool_names if unit.parent.name == 'tools' else None, extra)
 
                 remaining = []
                 for item in misses:
