@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 
 import batch
 import native
@@ -30,8 +31,12 @@ def boat(*args, timeout=90):
     exe = shutil.which('boat')
     if not exe:
         raise ValueError('Boat CLI not found. See https://boat.dev/install')
-    proc = subprocess.run([exe, '--no-update', '--json', *args], stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, timeout=timeout)
+    for remaining in range(2 if args[0] == 'files' else 0, -1, -1):
+        proc = subprocess.run([exe, '--no-update', '--json', *args], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=timeout)
+        if not proc.returncode or not remaining:
+            break
+        time.sleep(2)
     if proc.returncode:
         message = proc.stderr.strip()
         try:
