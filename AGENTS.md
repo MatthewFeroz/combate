@@ -8,6 +8,17 @@ Treat Combate as a combat simulation, not an arcade game. Physical credibility t
 2. Once the focused test passes, run `./combate verify-move MOVE --mirrors` in memory. Check both fighters, blocks, misses and interruptions. If the result depends on motion or contact, inspect the relevant saved poses at game speed and around impact and recovery. Reuse matching captures and the installed game for fitted checks.
 3. Report the measured result and remaining gaps as soon as the focused checks finish. Batch full regressions, Unreal builds and frame-guide media updates for the finished change set. Keep Resolve, clip exports and Mac packaging out of routine verification unless Matthew explicitly requests them.
 
+## Small tweaks
+
+When asked to change one number on an existing move, such as its startup, reach or damage, do only this:
+
+1. Run `./combate verify-move MOVE --mirrors --record .build/before --metrics-only`.
+2. Change the value in `engine/Fight.hpp`, then run `make move-data`.
+3. Run `./combate verify-move MOVE --mirrors --record .build/after --metrics-only --before .build/before`.
+4. Report what changed in a fight and stop.
+
+Leave full suites, `make test` and the frame guide for the PR, and say you left them. Go further only if step 3 fails.
+
 ## Parallel by default
 
 - At the start of each task, identify dependencies and launch independent work together. Use as many productive parallel workers as the available CPU, memory, tools and approved budget support. Run independent commands, builds and checks concurrently. Serialize only genuine dependencies or access to a shared resource.
