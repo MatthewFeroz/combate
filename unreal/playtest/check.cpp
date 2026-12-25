@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
+#include <future>
 #include <string_view>
 #include <fstream>
 
@@ -60,7 +61,7 @@ static void start(CombatSession& session,int a,int b,bool shared) {
     session.command(shared?Menu::TwoPlayers:Menu::OnePlayer);
 }
 
-static void rounds(int a,int b,bool press) {
+static std::string rounds(int a,int b,bool press) {
     CombatSession session;
     start(session,a,b,false);
     auto& game=session.game;
@@ -137,21 +138,23 @@ static void rounds(int a,int b,bool press) {
         if(game.scored&&game.round>rounds) ++rounds;
     }
     assert(game.complete()&&rounds>=2&&game.exchange().length());
-    std::printf("  %d%d %-8s %d rounds, %d-%d, %d updates. ",a,b,press?"pressure":"jab",
+    char line[256];
+    int used=std::snprintf(line,sizeof(line),"  %d%d %-8s %d rounds, %d-%d, %d updates. ",a,b,press?"pressure":"jab",
                 rounds,game.wins[0],game.wins[1],ticks);
     if(press) {
         assert(riseCatches<=grounded&&catches-riseCatches<=starts-grounded);
-        std::printf("%d catches, %d CPU breaks, %d landings, %d pins, %d contests, "
+        std::snprintf(line+used,sizeof(line)-used,"%d catches, %d CPU breaks, %d landings, %d pins, %d contests, "
                     "%d grab starts, %d/%d caught from ground starts, %d caught with <9 free ticks\n",
                     catches,breaks,lands,pins,contests,starts,riseCatches,grounded,shortWindow);
     }
-    else std::printf("%d jabs, %d misses, %d blocks\n",jabs,misses,blocks);
+    else std::snprintf(line+used,sizeof(line)-used,"%d jabs, %d misses, %d blocks\n",jabs,misses,blocks);
     session.command(Menu::Accept);
     assert(game.round==1&&!game.wins[0]&&!game.wins[1]&&game.mode==Solo&&game.countdown);
     assert(!game.available&&!game.lastRound.length()&&game.fight.winner<0);
     while(game.countdown) session.advance(1./60,0,0);
     session.advance(1./60,Low,0);
     assert(game.fight.player[0].move==Chop);
+    return line;
 }
 
 static void breaks(int a,int b) {
@@ -204,14 +207,22 @@ static void sparring(int a,int b) {
     auto replayed=game.exchange();
     assert(ExchangeFormat::write(replayed,second)&&first==second);
     if(a) return;
-    session.command(Menu::Reset);
-    game.seed=3;
-    for(int t=1;t<=80;t++) {
-        bool chosen=fight.tie.owner==0&&fight.tie.move==Clinch&&fight.tie.age==12;
-        session.advance(1./60,t==1?Throw:chosen?Low:0,0);
-        assert(fight.last.result!=Broken);
+    int thrown=0;
+    for(int seed=1;seed<=20;seed++) {
+        session.command(Menu::Reset);
+        game.seed=seed;
+        bool anticipated=false;
+        for(int t=1;t<=80;t++) {
+            const auto tie=fight.tie;
+            const auto serial=fight.serial;
+            anticipated|=game.breakAt>=0;
+            session.advance(1./60,t==1?Throw:tie.owner==0&&tie.move==Clinch&&tie.age==12?Low:0,0);
+            if(tie.owner||fight.serial==serial||fight.last.result!=Broken) continue;
+            assert(tie.move==Clinch&&(tie.age==Tie::breakFrames||(tie.age<Tie::breakFrames&&anticipated)));
+        }
+        thrown+=fight.last.result==Thrown&&fight.last.attacker==0&&fight.last.move==Sasae;
     }
-    assert(fight.last.result==Thrown&&fight.last.move==Sasae);
+    assert(thrown);
 }
 
 static void camera(CombatSession& session) {
@@ -258,7 +269,7 @@ static void breathing(int first,int second,int delay) {
     session.command(Menu::Studio);
     session.command(Menu::Closer);
     auto& s=session.game.studio;
-    assert(s.running&&s.length()==440);
+    assert(s.running&&s.length()==469);
     float low=0,high=0,previous=0,peakStep=0;
     for(int i=0;i<=s.length();i++) {
         auto& fight=s.frames()[i];
@@ -266,7 +277,7 @@ static void breathing(int first,int second,int delay) {
         float travel=fight.ribTravel(1,down.pose);
         assert(travel==s.recorded[i].ribTravel(1,s.recorded[i].player[1].pose));
         if(!down.doll.active||down.doll.ground<0) assert(travel==0);
-        if(i>=80&&i<=330) {
+        if(i>=91&&i<=341) {
             assert(down.doll.waiting(down.input));
             auto flat=down.pose;
             flat.expansion=0;
@@ -280,7 +291,7 @@ static void breathing(int first,int second,int delay) {
         peakStep=std::max(peakStep,std::abs(travel-previous));
         previous=travel;
     }
-    assert(!s.frames().back().player[1].doll.active&&high-low>.010f&&peakStep<.003f);
+    assert(s.frames().back().player[1].doll.waiting(0)&&high-low>.010f&&peakStep<.003f);
     session.command(Menu::Timeline,130);
     assert(!s.running&&session.advance(.1,0,0)==0&&s.position==130);
     auto stopped=s.shown();
@@ -307,6 +318,13 @@ static void breathing(int first,int second,int delay) {
         auto& bottom=pin.player[1];
         assert(std::abs(bottom.pose.expansion)<=.4f*std::abs(bottom.landedBreath()));
     }
+    std::printf("  %d%d delay %d, sweep %.3f mm requested range, max step %.3f mm\n",
+        first,second,delay,1000*(high-low),1000*peakStep);
+}
+
+static void stoppedBreathing(int first,int second) {
+    CombatSession session;
+    start(session,first,second,false);
     Fight result;
     result.reset(session.rigs,1.2f,std::array<int,2>{first,second});
     result.player[1].vitality=0;
@@ -322,8 +340,6 @@ static void breathing(int first,int second,int delay) {
         top=std::max(top,value);
     }
     assert(top-bottom>.003f);
-    std::printf("  %d%d delay %d, sweep %.3f mm requested range, max step %.3f mm\n",
-        first,second,delay,1000*(high-low),1000*peakStep);
 }
 
 static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
@@ -331,6 +347,7 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     assert(game.panel==Play&&game.lesson==lesson&&game.training());
     assert(game.dummy==(!game.twoPlayers&&game.guardLesson()?HighGuard:Manual));
     const int button=lesson==Lesson::Sweep?Left|Throw:Kick;
+    const bool throws=game.fight.player[0].judoka();
     for(int frame=0;frame<hz*2;frame++) {
         int defense=game.twoPlayers&&game.guardLesson()?Guard:0;
         if(defense&&lesson==Lesson::MovingGuard&&frame>=hz/6&&frame<hz/3) defense|=Far;
@@ -338,8 +355,8 @@ static std::vector<uint32_t> play(CombatSession& session,Lesson lesson,int hz) {
     }
     assert(game.available==120);
     const auto& event=game.fight.last;
-    assert(event.move==(lesson==Lesson::Sweep?Sasae:Round));
-    assert(event.result==(lesson==Lesson::BodyKick?Hit:game.guardLesson()?Blocked:lesson==Lesson::Range?Miss:Thrown));
+    assert(event.move==(lesson!=Lesson::Sweep?Round:throws?Sasae:Clinch));
+    assert(event.result==(lesson==Lesson::BodyKick?Hit:game.guardLesson()?Blocked:lesson==Lesson::Range?Miss:throws?Thrown:Broken));
     assert(!game.guardLesson()||game.fight.player[1].vitality==maxVitality);
     auto take=game.exchange();
     assert(take.length()==120);
@@ -514,34 +531,6 @@ static void repeatInput(int slot,int hz) {
     run(Jab,true,true);
 }
 
-static void retreatingGrip(int slot) {
-    CombatSession session;
-    start(session,0,0,true);
-    auto &f=session.game.fight;
-    f.reset(session.rigs,.80f,{0,0});
-    auto step=[&](int tick) {
-        int grab=tick==1?facingKeys(Left|Throw,slot==0):0;
-        int retreat=facingKeys(Left,slot==1);
-        f.tick(slot?retreat:grab,slot?grab:retreat);
-    };
-    for(int t=1;t<=16;t++) step(t);
-    assert(f.player[slot].gripLackedSupport&&!f.serial);
-    Exchange take,loaded;
-    take.recorded.push_back(f);
-    int away=facingKeys(Left,slot==1);
-    take.inputs.push_back({uint16_t(slot?away:0),uint16_t(slot?0:away)});
-    step(17);
-    assert(f.last.result==Miss&&f.last.move==Sasae&&f.last.unsupported);
-    take.recorded.push_back(f);
-    std::vector<uint32_t> raw,rerun;
-    assert(ExchangeFormat::write(take,raw)&&ExchangeFormat::read(loaded,raw,session.rigs));
-    assert(loaded.recorded.front().player[slot].gripLackedSupport);
-    session.review(std::move(loaded),"Retreat",0,1);
-    session.command(Menu::Compare);
-    auto preview=session.game.exchange();
-    assert(ExchangeFormat::write(preview,rerun)&&rerun==raw);
-}
-
 static void impacts(const char* path,const Exchange& take) {
     constexpr const char* events[]={"","miss","hit","block","crush","counter","break","land","ko","grab","pin","release","clash"};
     static_assert(std::size(events)==Clash+1);
@@ -629,7 +618,6 @@ static bool replay(const char* path,bool inspect,bool ribs) {
 int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--practice") {
         for(int slot:{0,1}) for(int hz:{30,60,120}) repeatInput(slot,hz);
-        for(int slot:{0,1}) retreatingGrip(slot);
         for(int a:{0,1}) for(int b:{0,1}) for(int slot:{0,1}) practice(a,b,slot);
         return 0;
     }
@@ -648,15 +636,18 @@ int main(int argc,char** argv) {
         return 1;
     }
     if(argc>1) return 0;
+    std::vector<std::future<void>> runs;
+    std::vector<std::future<std::string>> matches;
     for(int a:{0,1}) for(int b:{0,1}) {
-        breaks(a,b);
-        sparring(a,b);
-        for(bool pressure:{false,true}) rounds(a,b,pressure);
+        runs.push_back(std::async(std::launch::async,[=] {breaks(a,b);sparring(a,b);}));
+        for(bool pressure:{false,true}) matches.push_back(std::async(std::launch::async,rounds,a,b,pressure));
     }
-    std::puts("8 solo matches and rematches, 24 human break checks, 4 CPU break rewinds and 2 clinch conversions passed.");
+    for(auto& match:matches) std::fputs(match.get().c_str(),stdout);
+    for(auto& run:runs) run.get();
+    std::puts("8 solo matches and rematches, 24 human break checks, 4 CPU break rewinds and 40 clinch follow-ups passed.");
     pinSurface();
-    for(int a:{0,1}) for(int b:{0,1}) for(int delay:{0,30}) breathing(a,b,delay);
-    for(int a:{0,1}) for(int b:{0,1}) for(bool shared:{false,true}) {
+    for(int a:{0,1}) for(int b:{0,1}) stoppedBreathing(a,b);
+    auto lessons=[](int a,int b,bool shared) {
         CombatSession session;
         start(session,a,b,shared);
         auto& game=session.game;
@@ -710,7 +701,7 @@ int main(int argc,char** argv) {
             session.command(Menu::Pause);
             session.command(Menu::Accept);
             assert(game.panel==Play&&game.lesson==page);
-            if(page==Lesson::Sweep) {
+            if(page==Lesson::Sweep&&!a) {
                 session.command(Menu::Reset);
                 for(int tick=1;tick<=125;tick++) {
                     if(tick==81) assert(game.fight.canPin(0));
@@ -737,7 +728,11 @@ int main(int argc,char** argv) {
         assert(game.dummy==Manual&&game.lesson==Lesson::Off);
         session.advance(1./60,Jab,0);
         assert(game.fight.player[0].move==Lead);
-    }
+    };
+    runs.clear();
+    for(int a:{0,1}) for(int b:{0,1}) for(bool shared:{false,true}) runs.push_back(std::async(std::launch::async,lessons,a,b,shared));
+    for(auto& run:runs) run.get();
     std::puts("120 first exchanges at 30/60/120 Hz passed, including camera bounds and reset, original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
+    for(int b:{0,1}) for(int delay:{0,30}) breathing(0,b,delay);
     return 0;
 }

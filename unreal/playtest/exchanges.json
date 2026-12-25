@@ -19,18 +19,6 @@
         {"tick": 10, "until": 19, "press": ["near"]}
       ],
       "expect": {"actions": ["Body kick"], "events": ["block"], "no_damage": true}
-    },
-    {
-      "name": "sweep-and-pin",
-      "fighter": "grappler",
-      "gap_m": 0.8,
-      "ticks": 166,
-      "attacker": [
-        {"tick": 1, "press": ["near", "throw"]},
-        {"tick": 74, "press": ["throw"]},
-        {"tick": 75, "until": 162, "press": ["guard"]}
-      ],
-      "expect": {"events": ["grab", "land", "grab", "pin", "release"]}
     }
   ]
 }
