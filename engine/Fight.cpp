@@ -1806,7 +1806,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             const Rig &rig=rigs[body.id];
             if(body.ragdoll.live) {
                 body.pose=bodyPose(body.ragdoll,rig,body.id,old[index]);
-                body.pose.expansion=mix(old[index].expansion,body.landedBreath(),.02f);
+                body.pose.expansion=mix(old[index].expansion,body.landedBreath(),mix(.02f,1.f,body.settled()));
                 continue;
             }
             bool leaving=body.doll.active&&body.ragdoll.age<leaveTime;

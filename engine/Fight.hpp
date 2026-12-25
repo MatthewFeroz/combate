@@ -293,12 +293,13 @@ struct Fighter {
     float breath() const {
         return (math::sin(breathPhase)+.16f*math::sin(2*breathPhase))*(1+.48f*body.adrenaline);
     }
-    float landedBreath() const {return breath()*ramp(0,.18f,doll.ground);}
+    float settled() const {return ramp(0,.18f,doll.ground);}
+    float landedBreath() const {return breath()*settled();}
     float ribTravel(const Pose &sample) const {
         if(!doll.active||doll.ground<0) return 0;
         float free=vitality<=0?.85f:1-ramp(.29f,.8f,doll.ground);
         float space=.42f+.58f*ramp(-.55f,.7f,sample.rotation[Waist].z.y);
-        return .007f*sample.expansion*free*space;
+        return .007f*sample.expansion*free*space*settled();
     }
     const Athlete &stats() const { return athletes[id]; }
     bool stomp() const {return move==Round&&lowAngle<0;}
