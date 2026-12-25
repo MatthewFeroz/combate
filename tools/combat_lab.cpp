@@ -69,7 +69,8 @@ std::optional<bool> freshJab(const Fight& fight,int index,int tick) {
     if(fight.freeze||fight.winner>=0||self.move!=Idle||(self.input&Jab)) return false;
     bool down=self.doll.active&&self.doll.ground<riseTime;
     bool held=fight.pin.owner>=0||fight.tie.owner>=0||self.stun||self.guardStun||down;
-    bool clear=!held&&!self.doll.active&&other.move==Idle&&fight.follow.owner<0;
+    bool grabbing=self.buffer&&isGrab(self.pending);
+    bool clear=!held&&!grabbing&&!self.doll.active&&other.move==Idle&&fight.follow.owner<0;
     if((held||clear)&&tick%16) return clear;
     Fight copy=fight;
     copy.tick(index?0:Jab,index?Jab:0);
