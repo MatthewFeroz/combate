@@ -53,6 +53,7 @@ echo "Building Mac package (jobs=$jobs, cook_cores=$cook_cores, flags=${cook_fla
     -archive -archivedirectory="$out" -map=/Engine/Maps/Entry -unattended -utf8output -NoCodeSign \
     -AdditionalCookerOptions="-corelimit=$cook_cores -ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=12 -ansimalloc -NoLLM -notraceserver -NoAnalytics -NoSendUnattendedBugReports -UserDir=$out/user/"
 test -x "$out/Mac/FightClub.app/Contents/MacOS/FightClub"
+rm -rf unreal/Saved/StagedBuilds/Mac
 game_sources | cmp -s "$out/inputs.sha256" - && mv "$out/inputs.sha256" "$out/Mac/studio-sources.sha256" || {
     echo "Game sources changed while packaging. Check the candidate before use." >&2
     exit 1
