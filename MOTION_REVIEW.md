@@ -2,6 +2,38 @@
 
 Keep one current note per move. Use game speed and alternate angles, both physiques and both sides. Check stationary and moving contact, correct guard, duck, whiff, interruption, joint continuity, foot contact and return to neutral. Preserve frame windows. Pause for visual review once all ten moves, pin, roll and get-up pass without material known issues. Builds are local only.
 
+## Jab against a raised arm · December 25, 2026
+
+**Cause.** Nothing kept a jab apart from an idle defender's arms. The forearm went 68 mm into the raised arm on the skin and still hit the face.
+
+**Change.** `meetArms` runs before contact is tested. The jabbing arm and the arm in its way share the push by mass, and the jab carries more. An elbow folded to its limit can only swing about the shoulder, and a hand against its own face holds. The push fades over later slices. Collision and drawing use the same pose. Guards, clinches, pins and two meeting punches keep their own contact.
+
+**Measure.** Deepest arm overlap on the CPU skin, before and after.
+
+| Drill | Before | Now | Jab |
+| --- | --- | --- | --- |
+| `jab-step`, Grappler on Striker | 68 mm | 17 mm | Hit 18, now stopped |
+| `jab-step`, Striker on Grappler | 70 mm | 30 mm | Hit 20, now 21 |
+| `jab-angle`, Grappler on Striker | 67 mm | 20 mm | Hit 18 both |
+
+Single jabs from 0.62 to 1.66 m, both slots, all lineups:
+
+| | Before | Now |
+| --- | --- | --- |
+| Grappler standing | 132/212 | 124/212 |
+| Striker standing | 156/212 | 154/212 |
+| Grappler stepping in | 212/212 | 174/212 |
+| Striker stepping in | 212/212 | 212/212 |
+
+**Remaining.**
+
+- With opposite stances, the second jab of 1-1 and 1-1-2 is stopped near 1.0 to 1.2 m. Their frame cards sample 1.12 m and now find no contact.
+- A stopped jab reports Miss.
+- The gi sleeve is treated as a 55 mm forearm, so loose cloth can still overlap.
+- Only the jab meets the arms. Crosses and hooks are not covered.
+
+Not run in Unreal.
+
 ## Get-up and ground rolls · December 22, 2026
 
 The get-up and both ground rolls are rebuilt in `engine/Rise.cpp`. The positions are authored and estimated by eye. Balance and muscle effort are not solved.
