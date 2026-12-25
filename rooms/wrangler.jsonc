@@ -1,0 +1,10 @@
+{
+  "name": "combate-rooms",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": {"bindings": [{"name": "ROOMS", "class_name": "Room"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Room"]}],
+  "ratelimits": [
+    {"name": "CALLS", "namespace_id": "47601", "simple": {"limit": 120, "period": 60}}
+  ]
+}

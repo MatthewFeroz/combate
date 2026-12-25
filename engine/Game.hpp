@@ -69,8 +69,8 @@ struct OnlineView {
     enum Step { Choosing, Hosting, Joining, Fighting };
     Step step=Choosing;
     int seat=0,row=0,fighter=0,ping=0;
-    bool waiting=false,leaving=false,ready=false,rivalReady=false;
-    std::string address,mine,notice;
+    bool waiting=false,leaving=false,ready=false,rivalReady=false,rooms=false,finding=false;
+    std::string address,mine,code,notice;
     bool playing() const {return step==Fighting;}
 };
 struct FinishPractice {

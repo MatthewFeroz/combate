@@ -20,6 +20,7 @@
 #include "Engine/World.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "UnrealClient.h"
 #if PLATFORM_MAC
 #include <CoreFoundation/CoreFoundation.h>
@@ -331,6 +332,9 @@ void ARingsideArena::BeginPlay() {
     FParse::Value(FCommandLine::Get(),TEXT("OnlinePort="),State->Link.Port);
     FParse::Value(FCommandLine::Get(),TEXT("OnlineFighter="),Session.game.online.fighter);
     Session.game.online.fighter=FMath::Clamp(Session.game.online.fighter,0,1);
+    GConfig->GetString(TEXT("Online"),TEXT("Rooms"),State->Link.Rooms,GGameIni);
+    FParse::Value(FCommandLine::Get(),TEXT("OnlineRooms="),State->Link.Rooms);
+    Session.game.online.rooms=!State->Link.Rooms.IsEmpty();
     State->Link.Bot=FParse::Param(FCommandLine::Get(),TEXT("OnlineBot"));
     if(FParse::Param(FCommandLine::Get(),TEXT("OnlineHost"))) {
         State->Dispatch(fl::Menu::Online);
