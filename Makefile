@@ -11,7 +11,7 @@ MAKEFLAGS += -j$(JOBS)
 SIMULATION := $(shell sed -n 's/^\#include "\(.*\)\.cpp"/\1/p' $(SESSION)/FightSimulation.cpp)
 COMPILE = $(CXX) $(CPPFLAGS) -I$(SESSION) -Iunreal/playtest -Wno-shadow -MMD -MP -c $< -o $@
 
-.PHONY: frame-data check-frame-data publish-frame-data combat-lab debug test move-data
+.PHONY: frame-data check-frame-data publish-frame-data combat-lab debug test test-online move-data
 frame-data: $(BUILD)/frame_data
 	@set -e; out=$$(mktemp frame-data/data.js.XXXXXX); trap 'rm -f "$$out"' EXIT; \
 		$(BUILD)/frame_data > "$$out"; chmod 644 "$$out"; mv "$$out" frame-data/data.js
@@ -46,6 +46,11 @@ $(BUILD)/libcombate.a: $(SIMULATION:%=$(BUILD)/obj/%.o) $(BUILD)/obj/ExchangeFor
 
 $(BUILD)/%: $(BUILD)/obj/%.o $(BUILD)/libcombate.a
 	$(CXX) $^ -lz -o $@
+
+$(BUILD)/net_matches: $(BUILD)/obj/Netplay.o
+
+test-online: $(BUILD)/net_matches
+	$< assets
 
 $(OUTPUT)/combate-debug: $(BUILD)/obj/combate_debug.o $(BUILD)/libcombate.a
 	mkdir -p $(OUTPUT)

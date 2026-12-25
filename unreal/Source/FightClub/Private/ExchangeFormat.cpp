@@ -155,6 +155,19 @@ bool ExchangeFormat::write(Exchange& take,std::vector<uint32_t>& data) {
     return ExchangeCodec{data,false}.transfer(take,nullptr);
 }
 
+uint32_t ExchangeFormat::digest(const Fight& fight) {
+    std::vector<uint32_t> words;
+    words.reserve(sizeof(Fight)/4);
+    Fight copy=fight;
+    ExchangeCodec{words,false}.field(copy);
+    uint64_t hash=0xcbf29ce484222325ull;
+    for(uint32_t word:words) {
+        hash=(hash^word)*0x100000001b3ull;
+        hash^=hash>>29;
+    }
+    return uint32_t(hash^(hash>>32));
+}
+
 bool ExchangeFormat::read(Exchange& take,std::vector<uint32_t>& data,const Rig* rigs,uint32_t revision) {
     Exchange decoded;
     if(!rigs||revision<1||revision>version||!ExchangeCodec{data,true,revision}.transfer(decoded,rigs)) return false;

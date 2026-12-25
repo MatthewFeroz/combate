@@ -9,5 +9,6 @@ struct ExchangeFormat {
 
     static bool write(Exchange& take,std::vector<uint32_t>& data);
     static bool read(Exchange& take,std::vector<uint32_t>& data,const Rig* rigs,uint32_t revision=version);
+    static uint32_t digest(const Fight& fight);
 };
 }
