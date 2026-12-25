@@ -2,6 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import ctypes
 import hashlib
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,10 +133,18 @@ def available(name):
         raise ValueError(f'Workspace or branch already exists for {name}')
 
 
+def clone(source, dest):
+    if sys.platform != 'darwin':
+        return False
+    return ctypes.CDLL(None, use_errno=True).clonefile(os.fsencode(source), os.fsencode(dest), 0) == 0
+
+
 def copy_file(source, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() or dest.is_symlink():
         raise ValueError(f'Refusing to replace {dest}')
+    if not source.is_symlink() and clone(source, dest):
+        return
     if hasattr(source, 'copy'):
         source.copy(dest, preserve_metadata=True)
     else:
