@@ -81,7 +81,7 @@ patched() {
         dd if="$from" bs=65536 skip=$skip count=$count 2>/dev/null
     done > "$3"
     rm -f "$3.new"
-    [[ "$(shasum -a 256 < "$3")" == "${1#*-} "* ]]
+    [[ "$(/usr/bin/openssl dgst -sha256 -r < "$3")" == "${1#*-} "* ]]
 }
 
 update() {
