@@ -260,14 +260,26 @@ Keys properGuard(const StrikePlan &plan,const Script &attack,int patience) {
         if(guarded(exchange(plan.id,plan.gap,attack,guard,plan.move,plan.route,patience,false).result)) return guard;
     return 0;
 }
+std::atomic<int> idle=std::max(1,int(std::thread::hardware_concurrency()/2))-1;
 template<class Make> auto parallel(int count,const Make &make) {
     std::vector<decltype(make(0))> results(count);
+    std::vector<std::thread> helpers;
     std::atomic<int> next=0;
-    std::vector<std::thread> workers(std::max(1u,std::thread::hardware_concurrency()/2));
-    for(std::thread &worker:workers) worker=std::thread([&] {
-        for(int index;(index=next++)<count;) results[index]=make(index);
+    auto claim=[&](const auto &before) {
+        for(int index;(index=next++)<count;) {
+            before();
+            results[index]=make(index);
+        }
+    };
+    claim([&] {
+        while(next<count) {
+            if(idle--<=0) {idle++;return;}
+            helpers.emplace_back([&] {claim([] {});idle++;});
+        }
     });
-    for(std::thread &worker:workers) worker.join();
+    idle++;
+    for(std::thread &helper:helpers) helper.join();
+    idle--;
     return results;
 }
 Sweep sweep(const StrikePlan &plan,Keys guard) {
