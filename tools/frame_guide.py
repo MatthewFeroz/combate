@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -26,13 +27,14 @@ def read_file(name):
 
 
 def check(generator):
-    measured = subprocess.check_output([generator], cwd=ROOT)
+    with ThreadPoolExecutor() as pool:
+        measured, listing = pool.map(lambda options: subprocess.check_output([generator, *options], cwd=ROOT),
+                                     ([], ['--clips']))
     if measured != read_file('data.js'):
         raise ValueError('The guide differs from the simulation. Run make frame-data and review the changes.')
     data = json.loads(measured.decode().removeprefix('window.FRAME_DATA=').removesuffix(';\n'))
-    listing = subprocess.check_output([generator, '--clips'], cwd=ROOT, text=True)
     takes = {}
-    for line in listing.splitlines():
+    for line in listing.decode().splitlines():
         take = line.split()
         if len(take) < 4 or take[0] in takes:
             raise ValueError(f'Invalid or duplicate replay: {line[:40]}')

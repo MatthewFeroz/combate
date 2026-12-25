@@ -207,13 +207,22 @@ void write(Writer &w,const Card &card,int id,const std::string &group) {
                   {"Step far",Far},{"Step near",Near},{"Guard + far",Guard|Far},{"Jab",0,Response::Interrupt}};
         for(int cm:{85,110,140,170}) if(cm!=sample) gaps.push_back(cm);
     }
+    int count=int(branches.size());
+    auto runs=parallel(int(gaps.size())*count,[&](int index) {
+        int cm=gaps[index/count];
+        const Response &defense=branches[index%count];
+        Writer part;
+        writeRun(part,simulate(card,group,first,cm==sample?study:cm*.01f,defense),defense);
+        return part.out;
+    });
+    auto run=runs.begin();
     w.out+=text("         \"p1\":%d,\"exchanges\":[",first+1);
     for(int cm:gaps) {
         if(cm!=sample) w.out+=',';
         w.out+=text("{\"cm\":%d,\"runs\":[\n",cm);
         for(auto &defense:branches) {
             if(&defense!=&branches.front()) w.out+=",\n";
-            writeRun(w,simulate(card,group,first,cm==sample?study:cm*.01f,defense),defense);
+            w.out+=*run++;
         }
         w.out+="]}";
     }

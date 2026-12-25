@@ -1,11 +1,16 @@
 #include "Game.hpp"
 #include "Motion.hpp"
+#include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -27,6 +32,8 @@ std::string text(const char *format,...) {
     return data;
 }
 void problem(const std::string &message) {
+    static std::mutex guard;
+    std::lock_guard lock(guard);
     std::fprintf(stderr,"frame_data: %s\n",message.c_str());
     problems++;
 }
@@ -108,8 +115,8 @@ struct Film {
     std::vector<Keys> keys={};
     std::vector<Report> reports={};
 };
-std::vector<Film> reel;
-Film *filming=nullptr;
+thread_local std::vector<Film> reel;
+thread_local Film *filming=nullptr;
 void shoot(int owner,const std::string &slug) {
     reel.push_back({text("%d-%s",owner+1,slug.c_str())});
     filming=&reel.back();
@@ -219,6 +226,7 @@ struct Range {
 struct Lab {
     Game game;
     int nearest=0,farthest=0;
+    float gaps[MoveCount]={};
     void measure() {
         game.boot(rigs);
         for(Menu direction:{Menu::Closer,Menu::Farther}) {
@@ -229,11 +237,12 @@ struct Lab {
             }
             (direction==Menu::Closer?nearest:farthest)=centimeters(game.spacing);
         }
+        for(size_t move=Idle+1;move<std::size(studyCommands);move++) {
+            game.command(studyCommands[move]);
+            gaps[move]=game.studySpacing;
+        }
     }
-    float studyGap(Move move) {
-        game.command(studyCommands[move]);
-        return game.studySpacing;
-    }
+    float studyGap(Move move) const {return gaps[move];}
 } lab;
 
 struct StrikePlan {
@@ -251,24 +260,43 @@ Keys properGuard(const StrikePlan &plan,const Script &attack,int patience) {
         if(guarded(exchange(plan.id,plan.gap,attack,guard,plan.move,plan.route,patience,false).result)) return guard;
     return 0;
 }
+template<class Make> auto parallel(int count,const Make &make) {
+    std::vector<decltype(make(0))> results(count);
+    std::atomic<int> next=0;
+    std::vector<std::thread> workers(std::max(1u,std::thread::hardware_concurrency()/2));
+    for(std::thread &worker:workers) worker=std::thread([&] {
+        for(int index;(index=next++)<count;) results[index]=make(index);
+    });
+    for(std::thread &worker:workers) worker.join();
+    return results;
+}
 Sweep sweep(const StrikePlan &plan,Keys guard) {
     Sweep result;
     if(clipInputs) return result;
     Script attack=taps(plan.sequence);
     int patience=2*int(plan.sequence.size());
-    for(int gap=lab.nearest;gap<=lab.farthest;gap++) {
-        Outcome clean=exchange(plan.id,gap*.01f,attack,0,plan.move,plan.route,patience,false);
+    auto against=[&](Keys defend,int first,int last) {
+        return parallel(last-first+1,[&](int step) {
+            return exchange(plan.id,(first+step)*.01f,attack,defend,plan.move,plan.route,patience,false);
+        });
+    };
+    int gap=lab.nearest;
+    for(const Outcome &clean:against(0,lab.nearest,lab.farthest)) {
         if(landed(clean.result)) {
             result.hit.add(gap,clean.impact.advantage,clean.impact.damage);
             if(clean.result!=Knockout) result.nonlethal.add(gap,clean.impact.advantage,clean.impact.damage);
         }
-        if(!guard) continue;
-        Outcome covered=exchange(plan.id,gap*.01f,attack,guard,plan.move,plan.route,patience,false);
-        if(guarded(covered.result)) result.block.add(gap,covered.impact.advantage,0);
+        gap++;
     }
-    for(int gap=result.hit.first;result.hit.count&&gap<=result.hit.last;gap++) {
-        Outcome low=exchange(plan.id,gap*.01f,attack,Duck,plan.move,plan.route,patience,false);
+    gap=lab.nearest;
+    if(guard) for(const Outcome &covered:against(guard,lab.nearest,lab.farthest)) {
+        if(guarded(covered.result)) result.block.add(gap,covered.impact.advantage,0);
+        gap++;
+    }
+    gap=result.hit.first;
+    if(result.hit.count) for(const Outcome &low:against(Duck,result.hit.first,result.hit.last)) {
         if(landed(low.result)) result.crouch.add(gap,low.impact.advantage,low.impact.damage);
+        gap++;
     }
     return result;
 }
@@ -406,20 +434,29 @@ Grapple grapple(int id,float gap,Hold hold) {
 }
 struct Window {int before=0,after=0;};
 Window breakWindow(int id,float gap,Hold hold,int anchor) {
+    constexpr int most=40;
     auto breaks=[&](int offset) {
-        hold.tap=anchor+offset;
-        hold.limit=std::max(anchor,anchor+offset)+2;
-        return grapple(id,gap,hold).broken>0;
+        Hold tapped=hold;
+        tapped.tap=anchor+offset;
+        tapped.limit=std::max(anchor,anchor+offset)+2;
+        return int(grapple(id,gap,tapped).broken>0);
     };
+    auto leading=[](const std::vector<int> &broken) {return int(std::find(broken.begin(),broken.end(),0)-broken.begin());};
     Window window;
-    while(window.after<40&&breaks(window.after+1)) window.after++;
-    while(window.before<40&&anchor-window.before>1&&breaks(-window.before)) window.before++;
+    window.after=leading(parallel(most,[&](int step) {return breaks(step+1);}));
+    window.before=leading(parallel(std::clamp(anchor-1,0,most),[&](int step) {return breaks(-step);}));
     return window;
 }
 Range grabReach(int id,Keys entry) {
     Range reach;
     if(clipInputs) return reach;
-    for(int gap=lab.nearest;gap<=lab.farthest;gap++) if(grapple(id,gap*.01f,{.entry=entry,.limit=80}).grip) reach.add(gap,0,0);
+    int gap=lab.nearest;
+    for(const Grapple &held:parallel(lab.farthest-gap+1,[&](int step) {
+        return grapple(id,(lab.nearest+step)*.01f,{.entry=entry,.limit=80});
+    })) {
+        if(held.grip) reach.add(gap,0,0);
+        gap++;
+    }
     return reach;
 }
 void throwRows(Card &card,const Grapple &thrown,int origin) {
@@ -471,7 +508,8 @@ Card grabCard(int id,Move move) {
     card.details.push_back({"Sample",text("%.2f m",gap),"",""});
     return card;
 }
-void finishCards(int id,Group &group,std::array<bool,MoveCount> &covered) {
+using Covered=std::array<std::atomic<bool>,MoveCount>;
+void finishCards(int id,Group &group,Covered &covered) {
     constexpr int settled=20;
     Keys entry=command(Clinch);
     float gap=lab.studyGap(Clinch);
@@ -672,8 +710,8 @@ void extend(Film &take) {
 }
 int clips() {
     std::string out;
+    parallel(int(reel.size()),[&takes=reel](int index) {extend(takes[index]);return 0;});
     for(Film &take:reel) {
-        extend(take);
         out+=text("%s %d %.9g ",take.name.c_str(),take.id,take.gap);
         for(Keys keys:take.keys) out+=text("%04x",keys);
         out+=' ';
@@ -761,24 +799,62 @@ int main(int count,char **arguments) {
     }
     lab.measure();
     std::vector<Group> roster[2];
-    std::array<bool,MoveCount> covered{};
+    Covered covered{};
     for(const Action &move:moves) if(!move.name||!*move.name) {
         problem("every Move needs a named action in moves[]");
         return 2;
     }
-    for(int id:{0,1}) {
-        Group strikes{"strikes","Strikes"},strings{"strings","Linked punches"},grabs{"grabs","Grabs"};
-        Group clinch{"clinch","Clinch finishes"},ground{"ground","Breaks and ground"};
-        for(size_t move=Idle+1;move<std::size(studyCommands);move++) {
-            if(moves[move].afterClinch) continue;
-            if(moves[move].height==Grab) grabs.cards.push_back(grabCard(id,Move(move)));
-            else strikes.cards.push_back(strikeCard(id,Move(move)));
-            covered[move]=true;
+    struct Section {std::vector<Group> groups;std::vector<Film> films;};
+    auto filmed=[](const auto &make) {
+        reel.clear();
+        Section section{make(),{}};
+        section.films=std::move(reel);
+        reel.clear();
+        return section;
+    };
+    auto join=[](Section &whole,std::vector<Section> parts) {
+        for(Section &part:parts) {
+            whole.groups.resize(std::max(whole.groups.size(),part.groups.size()));
+            for(size_t index=0;index<part.groups.size();index++) {
+                Group &into=whole.groups[index],&from=part.groups[index];
+                into.id=from.id;
+                into.title=from.title;
+                std::move(from.cards.begin(),from.cards.end(),std::back_inserter(into.cards));
+            }
+            std::move(part.films.begin(),part.films.end(),std::back_inserter(whole.films));
         }
-        for(size_t route=FirstJab+1;route<std::size(boxing);route++) strings.cards.push_back(stringCard(id,Route(route)));
-        finishCards(id,clinch,covered);
-        groundCards(id,ground);
-        roster[id]={strikes,strings,grabs,clinch,ground};
+    };
+    auto moveCards=[&](int id) {
+        Section whole;
+        join(whole,parallel(int(std::size(studyCommands))-Idle-1,[&](int step) {
+            return filmed([&] {
+                Move move=Move(Idle+1+step);
+                std::vector<Group> groups={{"strikes","Strikes"},{"grabs","Grabs"}};
+                if(moves[move].afterClinch) return groups;
+                bool grab=moves[move].height==Grab;
+                groups[grab].cards.push_back(grab?grabCard(id,move):strikeCard(id,move));
+                covered[move]=true;
+                return groups;
+            });
+        }));
+        return whole;
+    };
+    auto sections=parallel(8,[&](int index) {
+        int id=index/4;
+        if(index%4==0) return moveCards(id);
+        return filmed([&] {
+            Group strings{"strings","Linked punches"},clinch{"clinch","Clinch finishes"},ground{"ground","Breaks and ground"};
+            Group &group=index%4==1?strings:index%4==2?clinch:ground;
+            if(index%4==1) for(size_t route=FirstJab+1;route<std::size(boxing);route++) strings.cards.push_back(stringCard(id,Route(route)));
+            else if(index%4==2) finishCards(id,clinch,covered);
+            else groundCards(id,ground);
+            return std::vector<Group>{group};
+        });
+    });
+    for(int id:{0,1}) {
+        Section *part=&sections[id*4];
+        roster[id]={part[0].groups[0],part[1].groups[0],part[0].groups[1],part[2].groups[0],part[3].groups[0]};
+        for(int index=0;index<4;index++) std::move(part[index].films.begin(),part[index].films.end(),std::back_inserter(reel));
     }
     for(int move=Idle+1;move<MoveCount;move++) if(!covered[move]&&!retired(Move(move)))
         problem(text("no measured frame card for %s",moves[move].name));
