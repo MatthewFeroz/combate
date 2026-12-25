@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 mkdir -p .build
 out="$(mktemp -d "$PWD/.build/package.XXXXXXXX")"
+trap 'test -x "$out/Mac/FightClub.app/Contents/MacOS/FightClub" || rm -rf "$out"' EXIT
 echo "Staging the Mac app in $out"
 mkdir -p "$out/user"
 game_sources() {
@@ -48,7 +49,7 @@ elif [[ "$clean_cook" != "1" ]]; then
     cook_flags=(-cook -iterativecooking)
 fi
 echo "Building Mac package (jobs=$jobs, cook_cores=$cook_cores, flags=${cook_flags[*]})"
-"${nice_prefix[@]+"${nice_prefix[@]}"}" bash "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$PWD/unreal/FightClub.uproject" \
+"${nice_prefix[@]+"${nice_prefix[@]}"}" bash "$engine/Build/BatchFiles/RunUAT.sh" -WaitForUATMutex BuildCookRun -project="$PWD/unreal/FightClub.uproject" \
     -ubtargs="-WaitMutex -MaxParallelActions=$jobs" -noP4 -platform=Mac -clientconfig=Development -build "${cook_flags[@]}" -stage -pak -package \
     -archive -archivedirectory="$out" -map=/Engine/Maps/Entry -unattended -utf8output -NoCodeSign \
     -AdditionalCookerOptions="-corelimit=$cook_cores -ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=12 -ansimalloc -NoLLM -notraceserver -NoAnalytics -NoSendUnattendedBugReports -UserDir=$out/user/"

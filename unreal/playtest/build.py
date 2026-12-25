@@ -93,7 +93,7 @@ def package(folder):
     user.mkdir(exist_ok=True)
     options = ['-NoSplash', '-NoSound', '-corelimit=3', '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=16',
                *FLAGS, f'-UserDir={user}/']
-    command = ['nice', '-n', '15', 'bash', UE / 'Build/BatchFiles/RunUAT.sh', 'BuildCookRun',
+    command = ['nice', '-n', '15', 'bash', UE / 'Build/BatchFiles/RunUAT.sh', '-WaitForUATMutex', 'BuildCookRun',
                f'-project={folder}/unreal/FightClub.uproject', '-ubtargs=-WaitMutex -MaxParallelActions=2',
                '-noP4', '-platform=Mac', '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak',
                '-package', '-archive', f'-archivedirectory={folder}/archive', '-map=/Engine/Maps/Entry',
