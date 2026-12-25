@@ -105,10 +105,20 @@ void Game::command(Menu command,int ticksBack) {
             dummy=Manual;
         }
     }
-    if(command==Menu::Title||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
+    if(command==Menu::Title||(panel==Lobby&&online.step==OnlineView::Choosing&&(command==Menu::Pause||command==Menu::Cancel))||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
         fight.infiniteHealth=false;
         mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
         reset(true);panel=Title;menuRow=0;
+        return;
+    }
+    if(panel==Lobby) {
+        if(online.step!=OnlineView::Choosing) return;
+        if(command==Menu::Up||command==Menu::Down) online.row=(online.row+(command==Menu::Up?2:1))%3;
+        if(command==Menu::Left||command==Menu::Right||(command==Menu::Accept&&online.row==0)) online.fighter^=1;
+        return;
+    }
+    if(panel==Title&&command==Menu::Online) {
+        panel=Lobby;online.step=OnlineView::Choosing;online.notice.clear();
         return;
     }
     if(command==Menu::Roster||(panel==Select&&command!=Menu::Controls)) {

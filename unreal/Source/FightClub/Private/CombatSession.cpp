@@ -413,14 +413,13 @@ void CombatSession::tick(bool step) {
         --game.practice.ready;
         return;
     }
-    auto input=[&](int slot) {return latch[slot].take(held[slot]&~consumed[slot]);};
     if(drill&&repeat&&game.available==drill->duration) game.reset(true);
     if(drill&&game.available<drill->duration) {
         const auto keys=drill->input(game.available+1,attacker);
         game.tick(keys[0],keys[1],step);
         if(game.available==drill->duration&&!repeat) game.panel=Stepping;
-    } else if(finish) practiceTick(input(0));
-    else game.tick(input(0),input(1),step);
+    } else if(finish) practiceTick(take(0));
+    else game.tick(take(0),take(1),step);
     if(!game.muted&&game.cue.effect!=Silence) sounds.push_back(game.cue);
     game.cue={};
     if(game.panel!=Play) ticks=0;

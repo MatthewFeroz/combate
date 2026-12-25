@@ -52,6 +52,14 @@ Forward means toward your opponent, back means away. At reset P1 faces right and
 
 Some keyboards drop simultaneous inputs. You can also use two standard-layout pads. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
 
+## Play online
+
+Press `O` at the title, or Y / Triangle on a pad. Pick a fighter, then host or join. The host reads out the address on their screen and the other player types or pastes it. Both players need the same version of Combate.
+
+This connects the two computers directly over UDP port 47600, so it works on the same network or the same Tailscale network. Playing across the internet without Tailscale needs the host to forward that port. The number under the clock is the connection delay. Joining needs a keyboard to type the address.
+
+`make test-online` plays full matches between two simulated computers over good and bad connections.
+
 ## Boxing and defense
 
 - `1` means jab and `2` means cross. Try `1-1-2` (`U U I`) or `1-2-1` (`U I U`) in solo training. Release each button between taps. Back + jab throws a separate short hook.

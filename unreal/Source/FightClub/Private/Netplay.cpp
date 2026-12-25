@@ -128,7 +128,7 @@ void Netplay::receive(std::span<const uint8_t> data,double now) {
     if(marked>peerCheckFrame) {
         peerCheckFrame=marked;
         peerCheck=mark;
-        check();
+        compareChecks();
     }
     if(wantsRematch&&peerWantsRematch) begin(match+1);
 }
@@ -138,6 +138,7 @@ bool Netplay::send(NetplayPacket &packet,double now) {
     if(state!=Fighting&&sentAt>=0&&now-sentAt<.05) return false;
     if(heardAt<0) heardAt=now;
     if(state==Fighting&&now-heardAt>silence) {end(Lost);return false;}
+    if(state==Connecting&&peer&&now-heardAt>3) {peer=0;heardAt=now;}
     sentAt=now;
     packet.size=0;
     Writer out{packet};
@@ -167,30 +168,29 @@ bool Netplay::send(NetplayPacket &packet,double now) {
     return true;
 }
 
-void Netplay::check() {
+void Netplay::compareChecks() {
     if(!peerCheckFrame||peerCheckFrame>checkFrame||checkFrame-peerCheckFrame>=int(checks.size())*checkEvery) return;
     if(checks[peerCheckFrame/checkEvery%checks.size()]!=peerCheck) end(Desync);
 }
 
-int Netplay::advance(double seconds,uint16_t keys) {
-    if(state!=Fighting) return 0;
+void Netplay::pass(double seconds) {
+    if(state!=Fighting) return;
     double ahead=(lead()-peerLead)*.5;
     ticks+=std::clamp(seconds,0.,.1)*ticksPerSecond*(1-std::clamp(ahead*.02,-.03,.06));
-    int count=0;
-    while(ticks>=1&&state==Fighting) {
-        if(!rollback.canAdvance()) {ticks=std::min(ticks,1.);break;}
-        ticks-=1;
-        rollback.press(wantsInput()?keys:0);
-        rollback.advance();
-        count++;
-        for(int next=checkFrame+checkEvery;next<=rollback.settled()&&next<rollback.frame;next+=checkEvery) {
-            const Fight *fight=rollback.before(next);
-            if(!fight) break;
-            checkFrame=next;
-            checks[next/checkEvery%checks.size()]=ExchangeFormat::digest(*fight);
-        }
-        check();
+    if(!rollback.canAdvance()) ticks=std::min(ticks,1.);
+}
+
+void Netplay::step(uint16_t keys) {
+    if(!due()) return;
+    ticks-=1;
+    rollback.press(wantsInput()?keys:0);
+    rollback.advance();
+    for(int next=checkFrame+checkEvery;next<=rollback.settled()&&next<rollback.frame;next+=checkEvery) {
+        const Fight *fight=rollback.before(next);
+        if(!fight) break;
+        checkFrame=next;
+        checks[next/checkEvery%checks.size()]=ExchangeFormat::digest(*fight);
     }
-    return count;
+    compareChecks();
 }
 }

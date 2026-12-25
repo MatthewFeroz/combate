@@ -8,7 +8,7 @@ public class FightClub : ModuleRules
         PCHUsage = PCHUsageMode.NoPCHs;
         FPSemantics = FPSemanticsMode.Precise;
         bUseUnity = false;
-        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ApplicationCore", "AudioMixer", "ProceduralMeshComponent", "AnimationCore", "RigLogicModule", "HairStrandsCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ApplicationCore", "AudioMixer", "ProceduralMeshComponent", "AnimationCore", "RigLogicModule", "HairStrandsCore", "Sockets" });
         if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("GeometryCore");
         if (Target.Platform == UnrealTargetPlatform.Mac && !Target.bBuildEditor) PrivateDependencyModuleNames.Add("SlateCore");
         string ProjectRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../.."));

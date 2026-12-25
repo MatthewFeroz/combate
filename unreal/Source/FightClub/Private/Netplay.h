@@ -26,7 +26,10 @@ struct Netplay {
     void rematch();
     void receive(std::span<const uint8_t> data,double now);
     bool send(NetplayPacket &out,double now);
-    int advance(double seconds,uint16_t keys);
+    void pass(double seconds);
+    bool due() const {return state==Fighting&&ticks>=1&&rollback.canAdvance();}
+    void step(uint16_t keys);
+    bool hasPeer() const {return peer!=0;}
     bool wantsInput() const;
     bool waiting() const {return state==Fighting&&!rollback.canAdvance();}
     int slot() const {return local;}
@@ -42,7 +45,7 @@ private:
     uint32_t peerCheck=0;
     void begin(int number);
     void end(Reason why);
-    void check();
+    void compareChecks();
     int lead() const;
 };
 }

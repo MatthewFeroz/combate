@@ -1,4 +1,5 @@
 #include "Ringside.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "RingsideState.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -129,6 +130,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
     if(Key==EKeys::Backslash||Key==EKeys::F7) return Menu::OpenCapture;
     if(Panel==fl::Title) {
         if(Key==EKeys::T) return Menu::FirstExchange;
+        if(Key==EKeys::O) return Menu::Online;
         if(Key==EKeys::Left||Key==EKeys::A) return Menu::OnePlayer;
         if(Key==EKeys::Right||Key==EKeys::D) return Menu::TwoPlayers;
         if(Key==EKeys::W) return Menu::Up;
@@ -153,7 +155,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         if(Key==EKeys::N) return Menu::NextEvent;
         if(Key==EKeys::Enter) return Menu::Apply;
     }
-    if(Panel==fl::Pause||Panel==fl::Studio) {
+    if(Panel==fl::Pause||Panel==fl::Studio||Panel==fl::Lobby) {
         if(Key==EKeys::Left) return Menu::Left;
         if(Key==EKeys::Right) return Menu::Right;
     }
@@ -215,7 +217,7 @@ void FRingsideState::Blur() {
     }
     Session.sample(0,0);
     Session.clear();
-    if(Session.game.panel==fl::Play) Dispatch(Menu::Pause);
+    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Pause);
 }
 
 uint16 FRingsideState::Keys(int32 Slot) const {
@@ -228,6 +230,17 @@ uint16 FRingsideState::Keys(int32 Slot) const {
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
     if(Action==Menu::None) return;
     if(Action==Menu::Capture) {Captures.Save(Session.game);return;}
+    if(Link.Active()) {
+        Link.Command(Session,Action);
+        Dirty=true;
+        return;
+    }
+    if(Session.game.panel==fl::Lobby) {
+        auto& View=Session.game.online;
+        const bool Confirm=Action==Menu::Accept&&View.row>0;
+        if(Action==Menu::Host||(Confirm&&View.row==1)) {View.row=1;Link.Host(Session);Dirty=true;return;}
+        if(Action==Menu::Join||(Confirm&&View.row==2)) {View.row=2;Link.Join(Session);Dirty=true;return;}
+    }
     if(Action==Menu::RevealCapture) {
         if(Session.game.panel==fl::Studio&&Session.game.studio.localFile) Captures.Reveal();
         return;
@@ -308,7 +321,39 @@ void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArg
     if(Panning) View.offset=FMath::Clamp(View.offset+Delta*View.range*1.5f,-1.3f,.57f);
 }
 
+bool FRingsideState::TypeAddress(const FInputKeyEventArgs& Args) {
+    auto& View=Session.game.online;
+    if(Session.game.panel!=fl::Lobby||View.step!=fl::OnlineView::Choosing||Args.IsGamepad()||Args.Event==IE_Released) return false;
+    static const FKey Numbers[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+    static const FKey Pad[]={EKeys::NumPadZero,EKeys::NumPadOne,EKeys::NumPadTwo,EKeys::NumPadThree,EKeys::NumPadFour,EKeys::NumPadFive,EKeys::NumPadSix,EKeys::NumPadSeven,EKeys::NumPadEight,EKeys::NumPadNine};
+    const FString Name=Args.Key.ToString();
+    FString Text;
+    if(Args.Key==EKeys::BackSpace) {
+        if(!View.address.empty()) View.address.pop_back();
+        View.row=2;
+        return true;
+    }
+    const bool Shortcut=Args.Viewport&&(Args.Viewport->KeyState(EKeys::LeftCommand)||Args.Viewport->KeyState(EKeys::RightCommand)||
+        Args.Viewport->KeyState(EKeys::LeftControl)||Args.Viewport->KeyState(EKeys::RightControl));
+    if(Shortcut) {
+        if(Args.Key!=EKeys::V) return false;
+        FPlatformApplicationMisc::ClipboardPaste(Text);
+        View.address.clear();
+    } else if(Args.Key==EKeys::Period||Args.Key==EKeys::Decimal) Text=TEXT(".");
+    else if(Args.Key==EKeys::Hyphen) Text=TEXT("-");
+    else if(Args.Key==EKeys::Semicolon) Text=TEXT(":");
+    else if(Name.Len()==1&&FChar::IsAlpha(Name[0])) Text=Name.ToLower();
+    else for(int32 Digit=0;Digit<10;++Digit) if(Args.Key==Numbers[Digit]||Args.Key==Pad[Digit]) Text=FString::FromInt(Digit);
+    if(Text.IsEmpty()) return false;
+    for(TCHAR Letter:Text) if((FChar::IsAlnum(Letter)&&Letter<128)||Letter=='.'||Letter=='-'||Letter==':')
+        if(View.address.size()<64) View.address+=char(Letter);
+    View.row=2;
+    View.notice.clear();
+    return true;
+}
+
 bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
+    if(TypeAddress(Args)) {Dirty=true;return true;}
     auto& Game=Session.game;
     bool Down=Args.Event!=IE_Released;
     bool InMenu=Game.panel!=fl::Play&&Game.panel!=fl::Stepping;
@@ -410,8 +455,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         bool Second=(Slot!=int(Game.padSwap))!=bool(Edge&fl::Throw);
         Action=Second?Menu::SecondFighter:Menu::FirstFighter;
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
-    else if((InMenu||Game.complete()||Game.practiceDone())&&(Edge&fl::Low)) Action=Menu::Accept;
-    else if(InMenu&&(Edge&fl::Kick)) Action=Menu::Cancel;
+    else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
+    else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;
+    else if(Game.panel==fl::Title&&(Edge&fl::Cross)) Action=Menu::Online;
     else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
     else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;
     else if(InMenu&&(Edge&fl::Left)) Action=Menu::Left;
