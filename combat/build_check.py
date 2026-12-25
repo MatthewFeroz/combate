@@ -8,6 +8,7 @@ from pathlib import Path
 
 import batch
 import doctor
+import scenarios
 
 
 def workload():
