@@ -565,6 +565,75 @@ static void yieldJab(Fighter &fighter,const Fighter &target,const Rig &rig) {
     }
     fighter.jabDeflection+=wrist-start;
 }
+static void shiftArm(Fighter &fighter,const Rig &rig,int hand,Vec wrist,Vec elbow) {
+    int side=hand*sideStride;
+    Pose &pose=fighter.pose;
+    Vec root=pose.at[Shoulder+side],bend=pose.at[Elbow+side]+elbow;
+    float span=length(pose.at[Elbow+side]-root)+length(pose.at[Wrist+side]-pose.at[Elbow+side]);
+    placeWrist(pose,rig,side,root+limit(pose.at[Wrist+side]+wrist-root,span-.002f),bend-root);
+}
+static void meetArms(Fight &fight) {
+    constexpr float settle=.965f,looseArm=.022f,slack=.004f;
+    Vec wrists[2][2],elbows[2][2];
+    for(int index:{0,1}) for(int hand:{0,1}) {
+        auto &f=fight.player[index];
+        int side=hand*sideStride;
+        wrists[index][hand]=f.pose.at[Wrist+side];
+        elbows[index][hand]=f.pose.at[Elbow+side];
+        Vec &wrist=f.wristShift[hand],&elbow=f.elbowShift[hand];
+        wrist*=settle;
+        elbow*=settle;
+        if(f.doll.active||length2(wrist)+length2(elbow)<1.e-8f) wrist=elbow={};
+        else shiftArm(f,fight.rigs[f.id],hand,wrist,elbow);
+    }
+    for(int index:{0,1}) {
+        auto &source=fight.player[index],&target=fight.player[1-index];
+        if(source.move!=Lead||source.doll.active||target.doll.active||target.guarding) continue;
+        int fist=source.leadSide()/sideStride;
+        const float give=1/(source.stats().kg*moves[Lead].mass),loose=1/(target.stats().kg*looseArm);
+        Capsule skull{jab::head(target.pose,target.id),jab::head(target.pose,target.id)+target.pose.rotation[Head].y*.06f,.085f};
+        auto links=[](const Fighter &f,int hand) {
+            auto arm=keyed::armLinks(f.pose,f.id,hand);
+            arm[1].radius=std::min(arm[1].radius,.055f);
+            return arm;
+        };
+        for(int pass=0;pass<8;pass++) {
+            auto mine=links(source,fist);
+            Vec push;
+            int from=0,to=0,met=0;
+            for(int hand:{0,1}) {
+                if(isPunch(target.move)&&!target.connected&&target.phase()!=Return&&hand==(leadHand(target.move)?target.leadSide():sideStride-target.leadSide())/sideStride) continue;
+                auto theirs=links(target,hand);
+                for(int a:{1,2}) for(int b:{1,2}) {
+                    Vec next=keyed::apart(mine[a],theirs[b],-source.forward);
+                    if(length2(next)>length2(push)) {push=next;from=a;to=b;met=hand;}
+                }
+            }
+            float depth=length(push);
+            if(depth<slack) break;
+            auto theirs=links(target,met);
+            auto [s,t]=closestFractions(mine[from].from,mine[from].to,theirs[to].from,theirs[to].to);
+            Vec normal=push*(1/depth);
+            bool pinned=dot(normal,source.forward)<0&&length2(keyed::apart(theirs[to],skull,normal))>0;
+            float yield=pinned?0:loose;
+            auto move=[&](Fighter &f,int hand,int link,float u,Vec shift) {
+                float e=link==2?0:1-u,w=1-.5f*e;
+                shift*=1/(sq(w)+.5f*sq(e));
+                shiftArm(f,fight.rigs[f.id],hand,shift*w,shift*e);
+            };
+            Vec clear=normal*(depth-.5f*slack);
+            move(source,fist,from,s,clear*(give/(give+yield)));
+            move(target,met,to,t,clear*(-yield/(give+yield)));
+        }
+    }
+    for(int index:{0,1}) for(int hand:{0,1}) {
+        auto &f=fight.player[index];
+        if(f.doll.active) continue;
+        int side=hand*sideStride;
+        f.wristShift[hand]=f.pose.at[Wrist+side]-wrists[index][hand];
+        f.elbowShift[hand]=f.pose.at[Elbow+side]-elbows[index][hand];
+    }
+}
 static void continueStrike(Fighter &fighter,const Rig &rig,const Pose &before,Vec kneeStart) {
     if(fighter.move==Idle||isGrab(fighter.move)) return;
     Pose &pose=fighter.pose;
@@ -1149,6 +1218,7 @@ static void cancelMove(Fighter &fighter) {
 }
 void Fighter::interrupt() {
     interrupted=pose;reactionAge=0;
+    clearShift();
     interruptedMove=Idle;
     tripTurn=0;
     if(tripFoldTicks<tripFoldFrames) tripFoldTicks=0;
@@ -1230,6 +1300,8 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
     } else source.contactPoint=tip(source,source.pose);
     source.contactAge=source.stateAge+(slice+impact.fraction)/slices;
     if(target.fromClinch&&target.judoka()) fight.guideClinchHand(1-impact.attacker,target.stateAge+(slice+impact.fraction)/slices);
+    source.clearShift();
+    target.clearShift();
     target.interrupted=target.pose;
     target.interruptedMove=target.move;
     target.reactionAge=0;
@@ -1720,6 +1792,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for(int index:{0,1}) clearGroundKick(*this,index,old);
         for(int index:{0,1}) guideReturningLeg(player[index],player[1-index],old[index]);
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
+        if(tie.owner<0&&follow.owner<0&&winner<0) meetArms(*this);
         for(int index:{0,1}) {
             auto &body=player[index];
             const Rig &rig=rigs[body.id];
