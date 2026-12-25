@@ -4,7 +4,7 @@
     "Category": "Games",
     "Description": "Combate combat lab",
     "Modules": [
-        { "Name": "FightClub", "Type": "Runtime", "LoadingPhase": "Default" }
+        { "Name": "Combate", "Type": "Runtime", "LoadingPhase": "Default" }
     ],
     "Plugins": [
         { "Name": "AndroidFileServer", "Enabled": false },

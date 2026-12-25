@@ -1,4 +1,4 @@
-# Fight Club combat lab
+# Combate combat lab
 
 Use one coordinator to turn a specific observation into a playable exchange for the Grappler or Striker. Start independent agents together and share [parallel CPU previews](CLI.md#review-moves-in-parallel) from the same simulation. Keep [the queue](queue.json) and the measured results in Git so the next session can resume with the same inputs.
 
@@ -79,7 +79,7 @@ The [motion log](../MOTION_REVIEW.md#jab--december-17-2026) separates the two ex
 - [Sega's VF5 R.E.V.O. World Stage 1.10 notes](https://virtua-fighter.com/revo/en/update/) describe delaying a hitbox by one frame to match the animation and expanding vulnerability during a missed throw. [Sega's guide](https://virtua-fighter.com/en/guide) distinguishes standing and crouching guard and explains why circular attacks can catch evasion. A [Final Showdown community guide](https://fightinggameguide.com/vf5.html) reports that on a same-frame hit the higher damage attack wins, then the slower attack on equal damage. That describes scoring in an older game. It does not establish how Crossroads resolves touching limbs.
 - [Tekken 8 v3.03.01, November 12, 2026](https://www.bandainamcoent.com/news/tekken-8-patch-notes-v3-03-01) separates hurtbox changes, a downward hitbox extension against crouching opponents and pushbox changes near walls. [Bandai Namco's 2.02 policy](https://www.tekken-official.jp/tekken_news/?p=1365) removes follow-up tracking after certain missed openers. Wavu's community guides describe [simultaneous jabs trading](https://wavu.wiki/t/Frame) and distinguish [geometric evasion from a rule that ignores an attack class](https://wavu.wiki/t/Attack#Crushing_vs._evasion).
 
-**Fight Club reproduction.** Run `python3 unreal/launch.py --drill jab-meet --fighter grappler --slot 1 --orbit -32`. Repeat with `jab-offset`, slot 2 and orbit 32. Both start at 1.20 m. An isolated editor probe compared LOD0 body triangles around each lead wrist at 240 Hz. Slices are numbered 1–4. Gear and shader displacement are excluded.
+**Combate reproduction.** Run `python3 unreal/launch.py --drill jab-meet --fighter grappler --slot 1 --orbit -32`. Repeat with `jab-offset`, slot 2 and orbit 32. Both start at 1.20 m. An isolated editor probe compared LOD0 body triangles around each lead wrist at 240 Hz. Slices are numbered 1–4. Gear and shader displacement are excluded.
 
 | Grappler / Striker jab tick | First sampled hand intersection | Current result in both slots |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ The simulation tests both strikes against eligible targets and stops at the earl
 
 ## What the checks measure
 
-- [Drill definitions](../unreal/Source/FightClub/Private/CombatDrill.h) are shared by the native tool and Unreal training. A row contains name, initial gap in metres, duration, attack and defense. Each input is `{first tick, keys, optional last tick}` with inclusive endpoints. Author the attack from P1 on the left. Moving it to P2 rotates both players' inputs by 180°. Each study must fit the 600-tick training history.
+- [Drill definitions](../unreal/Source/Combate/Private/CombatDrill.h) are shared by the native tool and Unreal training. A row contains name, initial gap in metres, duration, attack and defense. Each input is `{first tick, keys, optional last tick}` with inclusive endpoints. Author the attack from P1 on the left. Moving it to P2 rotates both players' inputs by 180°. Each study must fit the 600-tick training history.
 - `.build/combat/ticks.csv` records both players on every 60 Hz tick. The frame clock pauses in hitstop. Positions and velocities describe the simulation base. Joint movement comes from consecutive display poses before MetaHuman fitting. Elbow and foot rotation use the lead side. Knee and ankle travel use the rear side. The foot planner's grounded flag and estimated ball travel do not establish load or slipping.
 - `.build/combat/summary.csv` compares both rigs and slots with [baseline.csv](baseline.csv). A is the initiating player and D the other player. Events list tick, source, action, outcome, site and freeze. The jab columns give the first standalone jab after the last event, tested on copies of the fight with the other player neutral. They exclude linked punches. Health is final, stamina is the minimum and the motion columns are peaks. A larger peak by over 0.1 mm or degrees, a resource change over 0.02 points, or any changed event or jab tick calls for review. Those tolerances filter numerical noise.
 - `--measure` runs the editor headlessly and writes `.build/combat/contacts.csv`. It measures strikes, blocks and standing catches on the reported tick and prints the largest source and target offsets. Fighter 1 is the Grappler and fighter 2 is the Striker. The slot identifies the player who starts the drill. The source is the player who made contact, which can be the opponent on a counter.
@@ -109,4 +109,4 @@ Create original moves for the game's own fictional fighters. Cite the public obs
 
 Use [the run instructions](RUN.md) in the pinned project thread with Codex GPT-6.3 Astra. The proposed cadence is once daily at 09:00 New York time. It is inactive. Any future T3 trigger belongs in that thread with `bindToCurrentThread=true`, `freshSession=false` and `sendMode=queue`. Allow one pending change. Skip stale deliveries instead of catching up in a burst.
 
-> Continue the Fight Club combat lab in this thread. Read combat/RUN.md and carry out one pass on the current study. Use the existing queue, respect any open review and leave a measured handoff.
+> Continue the Combate combat lab in this thread. Read combat/RUN.md and carry out one pass on the current study. Use the existing queue, respect any open review and leave a measured handoff.

@@ -115,7 +115,7 @@ def checkpoint(snapshot):
 
 
 def branch(name):
-    return 'fight-club/work/' + name
+    return 'combate/work/' + name
 
 
 def target(name):
@@ -163,7 +163,8 @@ def inspect(workspaces):
     roots = [ROOT]
     for name in workspaces:
         path = target(name)
-        if (not (path / STATE).is_file() or git(path, 'branch', '--show-current') != branch(name) or
+        branches = (branch(name), 'fight-club/work/' + name)
+        if (not (path / STATE).is_file() or git(path, 'branch', '--show-current') not in branches or
                 git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir') !=
                 git(ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir')):
             raise ValueError(f'{name} is not an active workspace of this checkout')

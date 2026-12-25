@@ -1,7 +1,11 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
-game="$PWD/dist/Current/FightClub.app/Contents/MacOS/FightClub"
+name=Combate
+if [[ ! -d dist/Current/Combate.app && -d dist/Current/FightClub.app ]]; then
+    name=FightClub
+fi
+game="$PWD/dist/Current/$name.app/Contents/MacOS/$name"
 game="${game:A}"
 tmp="$HOME/Library/Containers/com.YourCompany.FightClub/Data/tmp"
 [[ -d "$tmp" ]] || tmp="${TMPDIR:-/tmp}"

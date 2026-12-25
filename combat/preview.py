@@ -46,6 +46,10 @@ def bundle_files():
 def bundle(path, source=None):
     files = bundle_files()
     base = (source or ROOT).resolve()
+    private = batch.UE.relative_to(ROOT)
+    source_private = base / private
+    if not source_private.is_dir():
+        source_private = base / 'unreal/Source/FightClub/Private'
     for rig in batch.RIGS:
         if rig.read_bytes() != (base / rig.relative_to(ROOT)).read_bytes():
             raise ValueError('The source checkout requires different fighter models')
@@ -53,7 +57,7 @@ def bundle(path, source=None):
         for file in files:
             name = file.relative_to(ROOT)
             if name.parts[0] in ('engine', 'unreal', 'assets') or name.as_posix() in ('tools/combat_lab.cpp', 'tools/support.py'):
-                file = base / name
+                file = source_private / file.name if name.parent == private else base / name
             if not file.is_file() or file.resolve() != file:
                 raise ValueError(f'Expected a regular worker file at {file}')
             archive.add(file, arcname=name, recursive=False)

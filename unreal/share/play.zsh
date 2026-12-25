@@ -2,7 +2,11 @@
 set -u
 url='@URL@'
 home="$HOME/Library/Application Support/Combate"
-app="$home/FightClub.app"
+name=Combate
+if [[ ! -d "$home/Combate.app" && -d "$home/FightClub.app" ]]; then
+    name=FightClub
+fi
+app="$home/$name.app"
 next="$home/next"
 part="$home/part.gz"
 state="$home/progress"
@@ -121,7 +125,18 @@ update() {
         show "$title" $got $total
     done < "$home/manifest.new"
     codesign --verify --deep --strict "$next" || return 1
-    rm -rf "$app" && mv "$next" "$app" && mv "$home/manifest.new" "$home/manifest"
+    local target=Combate
+    [[ -x "$next/Contents/MacOS/Combate" ]] || target=FightClub
+    [[ -x "$next/Contents/MacOS/$target" ]] || return 1
+    if [[ "$target" == "$name" ]]; then
+        rm -rf "$app" && mv "$next" "$app" || return 1
+    else
+        [[ ! -e "$home/$target.app" ]] && mv "$next" "$home/$target.app" || return 1
+        rm -rf "$app"
+        name="$target"
+        app="$home/$name.app"
+    fi
+    mv "$home/manifest.new" "$home/manifest"
 }
 
 self="${0:A}"
@@ -134,7 +149,7 @@ rm -f "$home/play.new"
 touch "$home/manifest"
 if [[ "$answer" != 000 || ! -d "$app" ]] && curl -fsS --connect-timeout 3 --max-time 8 "$url/manifest" -o "$home/manifest.new" 2>/dev/null \
     && ! { [[ -d "$app" ]] && cmp -s "$home/manifest" "$home/manifest.new" }; then
-    pgrep -qf "$app/Contents/MacOS/FightClub" && fail "Close the open game first, then start Combate again to update."
+    pgrep -qf "$app/Contents/MacOS/$name" && fail "Close the open game first, then start Combate again to update."
     update || { rm -rf "$next"; [[ -d "$app" ]] && warn "The update did not finish. Starting the version you have." }
     hide
 fi
@@ -144,9 +159,9 @@ rm -f "$home/manifest.new" "$part"
 
 flags=(-ansimalloc -NoLLM -notraceserver -NoAnalytics -NoSendUnattendedBugReports -windowed -ResX=1440 -ResY=810)
 started=$SECONDS
-"$app/Contents/MacOS/FightClub" $flags "$@"
+"$app/Contents/MacOS/$name" $flags "$@"
 result=$?
 if (( result == 139 && SECONDS - started < 2 )); then
-    exec "$app/Contents/MacOS/FightClub" $flags "$@"
+    exec "$app/Contents/MacOS/$name" $flags "$@"
 fi
 exit $result

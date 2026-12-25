@@ -22,6 +22,13 @@ WINDOWS = os.name == "nt"
 DATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) if WINDOWS else EPIC
 
 
+def game_app(folder=ROOT / 'dist/Current'):
+    suffix = '.exe' if WINDOWS else '.app'
+    app = folder / ('Combate' + suffix)
+    legacy = folder / ('FightClub' + suffix)
+    return legacy if not app.exists() and legacy.exists() else app
+
+
 def packaged_game(path):
     path = path.expanduser().resolve()
     if sys.platform != 'darwin':
@@ -31,7 +38,7 @@ def packaged_game(path):
         return path, SANDBOX
     info = app / 'Contents/Info.plist'
     if not info.is_file():
-        return (app / 'Contents/MacOS/FightClub' if path == app else path), SANDBOX
+        return (app / 'Contents/MacOS' / app.stem if path == app else path), SANDBOX
     data = plistlib.loads(info.read_bytes())
     payload = data.get('CombatePayload') if path == app else None
     if payload in ('com.matthewferoz.combate.playtest', 'com.matthewferoz.combate.playtest.loop1220',
@@ -92,7 +99,7 @@ def sample_binary():
         if "$" in value:
             continue
         path = Path(paths["PWD"]) / Path(value).expanduser()
-        if value.endswith((".app/Contents/MacOS/FightClub", "FightClub.app")):
+        if value.endswith((".app/Contents/MacOS/Combate", "Combate.app", ".app/Contents/MacOS/FightClub", "FightClub.app")):
             return path
         if entry[2] == "cd":
             paths["PWD"] = str(path)
@@ -120,7 +127,7 @@ def lock_instance(directory, stack):
 
 
 def launch(args):
-    game = args.app or ROOT / ("dist/Current/FightClub.exe" if WINDOWS else "dist/Current/FightClub.app")
+    game = args.app or game_app()
     if args.editor:
         engine = Path(os.environ.get("UE_ROOT", "/Users/Shared/Epic Games/UE_5.9")) / "Engine/Binaries"
         game = engine / ("Win64/UnrealEditor.exe" if WINDOWS else "Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor")
@@ -140,7 +147,7 @@ def launch(args):
         raise ValueError(f"no game binary at {game}, use --app")
     command = [str(game)]
     if args.editor:
-        command += [str(ROOT / "unreal/FightClub.uproject"), "-game", "-NoSplash", "-nop4"]
+        command += [str(ROOT / "unreal/Combate.uproject"), "-game", "-NoSplash", "-nop4"]
     if not WINDOWS:
         command += ["-ansimalloc", "-NoLLM"]
     command += ["-notraceserver", "-NoAnalytics", "-NoSendUnattendedBugReports"]

@@ -4,7 +4,7 @@
     "status": "review",
     "fighter": "Striker",
     "goal": "Step off line, jab and give the player a choice of exit.",
-    "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Fight Club experiments.",
+    "reference": "Famitsu's Crossroads interview describes boxing footwork in MMA. The angle, timing and exit are Combate experiments.",
     "drills": ["jab-still", "jab-step", "jab-angle", "jab-guard", "jab-retreat", "jab-interrupt", "jab-interrupt-close", "jab-interrupt-wide", "jab-early", "jab-race", "jab-windup"],
     "next": "From the isolated wrist demo, test a continuous fitted reach correction from the scored jab pose. Compare jab-early at 1.460 m on 19.1 and through recovery to the 30.679 mm fitted step, both entry speeds and slots. Reject a later elbow or wrist jump, loss of support, arm stretch, new cuts, forward knuckle, changed guard, misses, timing, damage, fresh inputs or exits. Recheck 108 angled scores, jab-interrupt and straight counters. Keep the diagnostic bypass out of the game.",
     "accept": "Show the knuckles meeting the intended surface from two angles on each scored hit. Reduce marker offsets on both rigs. Preserve the stationary miss, block, retreat and counter. Exit direction stays under player control."
@@ -14,7 +14,7 @@
     "status": "queued",
     "fighter": "Both",
     "goal": "Keep the lead foot and elbow continuous when a jab interrupts a hook.",
-    "reference": "Fight Club hook-interrupt exposes an abrupt foot rotation on the first tick after the freeze.",
+    "reference": "Combate hook-interrupt exposes an abrupt foot rotation on the first tick after the freeze.",
     "drills": ["hook-hit", "hook-guard", "hook-miss", "hook-interrupt"],
     "next": "Trace the ankle override through the four simulation slices. Test a continuous unwind about the forefoot, and measure the elbow separately.",
     "accept": "Reduce the interruption peak on each rig. Keep clean and blocked timing, guard clearance, segment lengths and first fresh jabs. Inspect the actual heels and sleeves."
@@ -34,7 +34,7 @@
     "status": "queued",
     "fighter": "Both",
     "goal": "Bring the raised leg down under control after an interrupted body kick.",
-    "reference": "Fight Club kick-interrupt exposes a knee jump. Gavagan and Sayers describe clean kick phases only.",
+    "reference": "Combate kick-interrupt exposes a knee jump. Gavagan and Sayers describe clean kick phases only.",
     "drills": ["kick-hit", "kick-guard", "kick-miss", "kick-interrupt"],
     "next": "Check existing local kick work before editing. Compare against the constrained return in the jab review. Carry knee and ankle velocity through interruption while keeping the support foot planted.",
     "accept": "Reduce peak knee travel on both sides without passing through the other fighter, changing contact, floating the support foot or delaying the player's return."

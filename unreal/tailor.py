@@ -7,7 +7,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-folder = Path(__file__).resolve().parent / 'Intermediate' / 'FightClub'
+folder = Path(__file__).resolve().parent / 'Intermediate' / 'Combate'
 cotton = np.array([.52, .508, .475, .86])
 collar = np.array([.65, .647, .61, .82])
 black = np.array([.011, .014, .019, .78])

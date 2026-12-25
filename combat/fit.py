@@ -14,7 +14,7 @@ import tempfile
 import time
 import zlib
 
-from instances import packaged_game, saved_captures
+from instances import game_app, packaged_game, saved_captures
 import inspect_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ def invocation(args):
     if args.editor:
         editor = 'Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor' if MAC else 'Win64/UnrealEditor.exe'
         binary = ENGINE / 'Binaries' / editor
-        command = [binary, ROOT / 'unreal/FightClub.uproject', '-game']
+        command = [binary, ROOT / 'unreal/Combate.uproject', '-game']
     else:
         binary, _ = packaged_game(args.app)
         command = [binary]
@@ -298,7 +298,7 @@ def main():
     cli.add_argument('--loop', action='store_true', help='Start looping playback in Studio')
     exe = cli.add_mutually_exclusive_group()
     exe.add_argument('--editor', action='store_true', help='Use a built Development editor target')
-    exe.add_argument('--app', type=Path, default=ROOT / ('dist/Current/FightClub.app' if MAC else 'dist/Current/FightClub.exe'), help='Mac app or game binary')
+    exe.add_argument('--app', type=Path, default=game_app(), help='Mac app or game binary')
     cli.add_argument('--play', action='store_true', help='Open a single capture in the Studio')
     cli.add_argument('--tick', type=int, help='Pause playback on this capture tick')
     cli.add_argument('--resimulate', action='store_true', help='Use current simulation code with the recorded inputs')

@@ -9,7 +9,7 @@ From the isolated checkout, choose a new scratch directory. Use the installed Py
 ```sh
 work="$(mktemp -d /private/tmp/combate-playtest.XXXXXXXX)"
 export COMBATE_NATIVE_JOBS=1
-dir=unreal/Source/FightClub/Private
+dir=unreal/Source/Combate/Private
 nice -n 17 make .build/support_mesh.h
 nice -n 17 clang++ -std=c++20 -O1 -ffp-contract=off -Iengine -I.build -I"$dir" \
     unreal/playtest/check.cpp "$dir"/{CombatPresentation,CombatSession,ExchangeFormat,FightSimulation}.cpp \
@@ -97,10 +97,10 @@ The editor also measures the shortest distance from the framing hand to the oppo
 
 ## Prepare a separate local copy
 
-Use a new directory for each build, archive and extraction. Run the Mac readiness check first. Keep one low-priority build in flight. Do not regenerate the file lists just to make an audit pass.
+Use a new directory for each build, archive and extraction. For the cooked content comparison, use a development build made with the same Combate project name. Run the Mac readiness check first. Keep one low-priority build in flight. Do not regenerate the file lists just to make an audit pass.
 
 ```sh
-installed=/Users/mattferoz/Developer/Combate-Local/dist/Current/FightClub.app
+installed=/Users/mattferoz/Developer/Combate-Local/dist/Current/Combate.app
 python3.15 unreal/playtest/build.py "$work/shipping"
 nice -n 15 python3.15 unreal/playtest/archive.py "$work/shipping" "$work/private" \
     --installed "$installed" --check "$work/Extracted copy"

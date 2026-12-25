@@ -22,7 +22,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = Path(__file__).resolve().parents[1]
-UE = ROOT / 'unreal/Source/FightClub/Private'
+UE = ROOT / 'unreal/Source/Combate/Private'
 RIGS = [ROOT / 'assets' / (s + '.rig') for s in ('grappler', 'striker')]
 SURFACES = [p.with_suffix('.surface') for p in RIGS]
 SOURCES = [ROOT / 'tools/combat_lab.cpp', UE / 'CombatSession.cpp', UE / 'ExchangeFormat.cpp', UE / 'FightSimulation.cpp']

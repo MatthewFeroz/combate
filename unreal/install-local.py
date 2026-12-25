@@ -8,13 +8,14 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 if len(sys.argv) != 2:
-    raise SystemExit('Pass the tested Mac/FightClub.app path.')
+    raise SystemExit('Pass the tested Mac/Combate.app path.')
 candidate = Path(sys.argv[1]).resolve()
 archive = candidate.parent.parent
 installed = archive == dist / 'builds'
 if not installed and (archive.parent != root / '.build' or not archive.name.startswith('package.') or candidate.parent.name != 'Mac'):
     raise SystemExit('Use the candidate printed by unreal/package-local.sh in this checkout.')
-if candidate.name != 'FightClub.app' or not os.access(candidate / 'Contents/MacOS/FightClub', os.X_OK):
+allowed = ('Combate.app', 'FightClub.app') if installed else ('Combate.app',)
+if candidate.name not in allowed or not os.access(candidate / 'Contents/MacOS' / candidate.stem, os.X_OK):
     raise SystemExit('Expected a packaged Mac game.')
 current = dist / 'Current'
 if current.exists() and not current.is_symlink():

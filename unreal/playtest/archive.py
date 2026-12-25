@@ -13,10 +13,10 @@ import zipfile
 from build import FLAGS, HERE, IDENTITY, UE, roster, sha
 from finish import APP, GAME, HELPER, TITLE, assemble, run
 
-PAKS = Path('Contents/UE/FightClub/Content/Paks')
+PAKS = Path('Contents/UE/Combate/Content/Paks')
 ARCHIVE = 'Combate-Playtest-Mac-LOCAL-ONLY.zip'
-ALLOWED_CHANGES = {'FightClub/Config/DefaultEngine.ini', 'FightClub/Config/DefaultGame.ini',
-                   'FightClub/Plugins/FightClub.upluginmanifest'}
+ALLOWED_CHANGES = {'Combate/Config/DefaultEngine.ini', 'Combate/Config/DefaultGame.ini',
+                   'Combate/Plugins/Combate.upluginmanifest'}
 EXCLUDED = ['fridman', 'lex.jpg', 'kai.mesh', 'rook.mesh', 'combate-local', '.t3/worktrees',
             '/users/' + Path.home().name.lower() + '/']
 
@@ -54,7 +54,7 @@ def unreal(work, *args):
 
 def index(game, work):
     entries = Counter()
-    for container in ['FightClub-Mac.pak', 'FightClub-Mac.utoc', 'global.utoc']:
+    for container in ['Combate-Mac.pak', 'Combate-Mac.utoc', 'global.utoc']:
         path = game / PAKS / container
         args = [f'-ListContainer={path}'] if container == 'global.utoc' else [path, '-List']
         dest = work / (container + '.csv')
@@ -79,7 +79,7 @@ def check_cook(candidate, previous):
     missing = [n for _, n, _ in (previous-candidate).elements() if n not in changes]
     if any(not n.startswith('Engine/') for n in missing):
         raise ValueError('Missing project or global content')
-    prefix = 'FightClub/Content/'
+    prefix = 'Combate/Content/'
     paths = [n[len(prefix):] for _, n, _ in candidate.elements() if n.startswith(prefix)]
     locked = roster()
     if len(set(paths)) != len(paths) or not locked.keys() <= set(paths):
@@ -92,7 +92,7 @@ def check_cook(candidate, previous):
             continue
         raise ValueError('Unreviewed game asset ' + name)
     return dict(entries=sum(candidate.values()), containers=Counter(c for c, _, _ in candidate.elements()),
-                project_entries=sum(n.startswith('FightClub/') for _, n, _ in candidate.elements()),
+                project_entries=sum(n.startswith('Combate/') for _, n, _ in candidate.elements()),
                 locked_assets=len(locked), changed_from_installed=sorted(changes), omitted=sorted(missing))
 
 
@@ -119,11 +119,11 @@ def inspect(directory, installed, review):
         count = 0
         for suffix in ['pak', 'utoc']:
             dest = work / suffix
-            unreal(work, game / PAKS / f'FightClub-Mac.{suffix}', '-Extract', dest)
+            unreal(work, game / PAKS / f'Combate-Mac.{suffix}', '-Extract', dest)
             extracted = [p for p in dest.rglob('*') if p.is_file()]
             expected = set()
             for container, name, _ in entries:
-                if container != f'FightClub-Mac.{suffix}' or name.startswith('<'):
+                if container != f'Combate-Mac.{suffix}' or name.startswith('<'):
                     continue
                 if name.endswith(('.uasset', '.umap')):
                     expected.update(str(Path(name).with_suffix(ext)) for ext in ('.uheader', '.uexp'))
@@ -135,7 +135,7 @@ def inspect(directory, installed, review):
                 scan(path)
             count += len(extracted)
         for name, digest in roster().items():
-            if name.startswith('CombatData/') and sha(work / 'pak/FightClub/Content' / name) != digest:
+            if name.startswith('CombatData/') and sha(work / 'pak/Combate/Content' / name) != digest:
                 raise ValueError('Cooked data mismatch ' + name)
     return dict(cook=report, scanned_extracted_files=count, entitlements=entitlements,
                 excluded_markers=EXCLUDED, encoding_checks=['UTF-8', 'UTF-16LE'])
@@ -162,7 +162,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('stage', type=Path, help='Completed build.py output')
     cli.add_argument('destination', type=Path, help='New local folder for game, ZIP and private evidence')
-    cli.add_argument('--installed', required=True, type=Path, help='Read-only reference FightClub.app')
+    cli.add_argument('--installed', required=True, type=Path, help='Read-only reference Combate.app')
     cli.add_argument('--check', required=True, type=Path, help='New folder for a relocated launch test')
     args = cli.parse_args()
     dest, check = args.destination.absolute(), args.check.absolute()

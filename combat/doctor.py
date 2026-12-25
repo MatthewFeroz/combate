@@ -11,14 +11,15 @@ import struct
 import subprocess
 import sys
 
+from instances import game_app
+
 ROOT = Path(__file__).resolve().parents[1]
-PRIVATE = 'unreal/Source/FightClub/Private'
+PRIVATE = 'unreal/Source/Combate/Private'
 ARENA = 'unreal/Content/Arena'
 GEAR = 'unreal/Content/FightGear'
 TAILORING = ('unreal/tailoring_source.py', 'unreal/tailor.py', 'unreal/gear.py')
 MODELS = 'unreal/Content/CombatData'
-GAME = 'FightClub.app/Contents/MacOS/FightClub'
-GAME_EXECUTABLES = {Path(GAME).name, 'FightClub-Mac-Shipping'}
+GAME_EXECUTABLES = {'Combate', 'Combate-Mac-Shipping', 'FightClub', 'FightClub-Mac-Shipping'}
 RIGS = ('grappler', 'striker')
 MAC = sys.platform == 'darwin'
 
@@ -119,6 +120,11 @@ def unreal():
         return dict(editor=None, build=None, uat=None)
 
 
+def game_binary(folder):
+    app = game_app(folder)
+    return app / 'Contents/MacOS' / app.stem if MAC else app
+
+
 def desktop():
     if not MAC:
         return 'not applicable'
@@ -135,7 +141,7 @@ def desktop():
         label = shortcuts[0].name + ' targets' if len(shortcuts) == 1 else f'{len(shortcuts)} shortcuts target'
         if target == ROOT / 'dist/Combate.app':
             return f'{label} dist/Combate.app'
-        if target == (ROOT / 'dist/Current/FightClub.app').resolve():
+        if target == game_app().resolve():
             return f'{label} the active app directly'
         return 'target outside the active launchers'
     except (OSError, RuntimeError):
@@ -157,15 +163,15 @@ def running_games():
         binary = Path(path)
         if binary.name in GAME_EXECUTABLES:
             app = binary.resolve()
-            kind = 'installed game' if app == (ROOT / 'dist/Current' / GAME).resolve() else 'other game'
+            kind = 'installed game' if app == game_binary(ROOT / 'dist/Current').resolve() else 'other game'
             location = app.parents[2] if app.parent.parts[-2:] == ('Contents', 'MacOS') and app.parents[2].suffix == '.app' else app
         elif binary.name in ('UnrealEditor', 'UnrealEditor-Cmd'):
             cmd = probe(['ps', '-ww', '-p', pid, '-o', 'command=']) or ''
-            match = re.search(r'(?:^|\s|")(/.+?/FightClub\.uproject)(?=$|\s|")', cmd.removeprefix(path).strip())
+            match = re.search(r'(?:^|\s|")(/.+?/(?:Combate|FightClub)\.uproject)(?=$|\s|")', cmd.removeprefix(path).strip())
             if not match:
                 continue
             location = Path(match[1]).resolve()
-            kind = 'editor in this checkout' if location == ROOT / 'unreal/FightClub.uproject' else 'other editor checkout'
+            kind = 'editor in this checkout' if location == ROOT / 'unreal/Combate.uproject' else 'other editor checkout'
         else:
             continue
         games.append(dict(pid=int(pid), kind=kind, path=str(location)))
@@ -185,6 +191,10 @@ def sources(manifest):
             if not entry:
                 raise ValueError
             digest, name = entry.groups()
+            if name.startswith('unreal/Source/FightClub/Private/'):
+                name = PRIVATE + '/' + name.removeprefix('unreal/Source/FightClub/Private/')
+                if name == PRIVATE + '/FightClub.cpp':
+                    name = PRIVATE + '/Combate.cpp'
             path = ROOT / name
             asset = path.parent in (ROOT / ARENA, ROOT / GEAR) and path.suffix == '.uasset'
             fitted = path.parent == ROOT / MODELS and path.suffix in ('.sole', '.rig')
@@ -227,7 +237,7 @@ def studio():
     try:
         active = current.resolve(strict=True)
         info['current'] = 'dist/' + active.relative_to(ROOT / 'dist').as_posix()
-        info['app'] = executable(active / GAME)
+        info['app'] = executable(game_binary(active))
         info['sources'] = sources(active / 'studio-sources.sha256')
     except FileNotFoundError:
         info.update(current='broken link' if current.is_symlink() else 'missing', app=False)

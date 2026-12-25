@@ -1,12 +1,12 @@
 using UnrealBuildTool;
 
-public class FightClubTarget : TargetRules
+public class CombateTarget : TargetRules
 {
-    public FightClubTarget(TargetInfo Target) : base(Target)
+    public CombateTarget(TargetInfo Target) : base(Target)
     {
         Type = TargetType.Game;
         DefaultBuildSettings = BuildSettingsVersion.Latest;
         IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-        ExtraModuleNames.Add("FightClub");
+        ExtraModuleNames.Add("Combate");
     }
 }
