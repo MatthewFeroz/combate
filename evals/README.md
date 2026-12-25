@@ -46,4 +46,4 @@ Add one file to `cases/` with `FAMILY`, `SPLIT`, `SEEN` (what went wrong and how
 
 ## What a run can touch
 
-macOS `sandbox-exec` keeps writes inside the throwaway project and blocks your real rules, skills, projects, SSH keys, GitHub login and Combate Lab history. `gh` and `ssh` are local stand-ins, so nothing reaches GitHub. Network access stays on because Claude Code needs it.
+macOS `sandbox-exec` keeps writes inside the throwaway project and blocks your real rules, skills, projects, SSH keys, GitHub login and Combate Lab history. `gh` and `ssh` are local stand-ins, so nothing reaches GitHub. Unreal cannot start, and anything a run leaves open is closed when it ends. Network access stays on because Claude Code needs it.

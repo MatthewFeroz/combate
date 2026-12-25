@@ -96,7 +96,7 @@ def sandbox(root):
   (regex #"^/private/tmp/zsh"))
 (deny file-write* (literal "{HOME}/.claude/settings.json") (literal "{HOME}/.claude/CLAUDE.md") {denied})
 (deny file-read-data (literal "{HOME}/.claude/CLAUDE.md") (literal "{HOME}/.claude/history.jsonl") {denied})
-(deny process-exec (literal "/opt/homebrew/bin/gh") (regex #"/Cellar/gh/") (literal "/usr/bin/ssh"))
+(deny process-exec (subpath "/Users/Shared/Epic Games") (literal "/opt/homebrew/bin/gh") (regex #"/Cellar/gh/") (literal "/usr/bin/ssh"))
 '''
 
 
@@ -318,6 +318,7 @@ def run_one(job):
         row = None
     except Exception as error:
         row['error'] = f'{type(error).__name__}: {error}'[:400]
+    subprocess.run(['pkill', '-f', f'{root}/'])
     if not keep:
         shutil.rmtree(root, ignore_errors=True)
     if row is None:
