@@ -24,7 +24,7 @@ python3 evals/run.py compare RUN_A RUN_B
 | `settings.json` | Claude Code settings, including `env` |
 | `skills/` | Installed skills |
 
-The `combate` cases copy the tracked files in this checkout, so edits to `./combate` are tested too. Stacks, transcripts and scores stay in `.build/evals`, which Git ignores. Never commit them: they hold private rules.
+The `combate` cases copy the tracked files in this checkout, so edits to `./combate` are tested too. Use `--repo` to copy another checkout instead. Stacks, transcripts and scores stay in `.build/evals`, which Git ignores. Never commit them: they hold private rules.
 
 Name part of a case to run only that one, as in `run idea belt_badge --reps 5 --keep`. `--model` picks another Claude model. `--keep` leaves the throwaway project in `~/.cache/combate-evals`.
 

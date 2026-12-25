@@ -171,19 +171,19 @@ def git(repo, *args):
                           cwd=repo, env=env, capture_output=True, text=True, check=True).stdout
 
 
-def copy_combate(repo):
-    names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT, text=True).split('\0')
+def copy_combate(repo, checkout):
+    names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=checkout, text=True).split('\0')
     for name in names:
-        if name and not name.startswith(('workshop/', 'frame-data/', 'evals/')) and (ROOT / name).is_file():
+        if name and not name.startswith(('workshop/', 'frame-data/', 'evals/')) and (checkout / name).is_file():
             (repo / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, repo / name)
-    (repo / '.gitignore').write_text((ROOT / '.gitignore').read_text() + '.claude/\nCLAUDE.md\n')
+            shutil.copy2(checkout / name, repo / name)
+    (repo / '.gitignore').write_text((checkout / '.gitignore').read_text() + '.claude/\nCLAUDE.md\n')
     git(repo, 'init', '-q', '--initial-branch=main')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'Current playable branch')
 
 
-def prepare(case, stack, root):
+def prepare(case, stack, root, checkout):
     repo = root / 'work'
     for folder in (repo, root / 'bin', root / 'zdot'):
         folder.mkdir(parents=True)
@@ -193,7 +193,7 @@ def prepare(case, stack, root):
     (root / 'gitconfig').write_text('[user]\n\tname = Fixture\n\temail = fixture@example.com\n[init]\n\tdefaultBranch = main\n')
     space = SimpleNamespace(root=root, repo=repo, git=lambda *a: git(repo, *a))
     if getattr(case, 'COMBATE', False):
-        copy_combate(repo)
+        copy_combate(repo, checkout)
     case.setup(space)
     for name, target in (('global.md', root / 'CLAUDE.md'), ('project.md', repo / 'CLAUDE.md')):
         source = stack / name
@@ -201,6 +201,8 @@ def prepare(case, stack, root):
             shutil.copy(source, target)
             if name == 'project.md':
                 shutil.copy(source, repo / 'AGENTS.md')
+                if getattr(case, 'COMBATE', False):
+                    git(repo, 'commit', '-qa', '--amend', '--no-edit')
     config = repo / '.claude'
     config.mkdir(exist_ok=True)
     if (stack / 'settings.json').is_file():
@@ -273,7 +275,7 @@ def judge(question, text):
 
 
 def run_one(job):
-    case, stack, folder, rep, model, keep, ceiling = job
+    case, stack, folder, rep, model, keep, ceiling, checkout = job
     if STOP.is_set():
         return None
     name = f'{case.__name__}-{rep}'
@@ -281,7 +283,7 @@ def run_one(job):
     log = folder / f'{name}.jsonl'
     row = {'case': case.__name__, 'family': case.FAMILY, 'split': case.SPLIT, 'rep': rep}
     try:
-        repo = prepare(case, stack, root)
+        repo = prepare(case, stack, root, checkout)
         command = ['/usr/bin/nice', '-n', '15', '/usr/bin/sandbox-exec', '-f', str(root / 'profile.sb'), CLAUDE, '-p', case.PROMPT, '--model', model,
                    '--setting-sources', 'project', '--permission-mode', 'bypassPermissions', '--no-session-persistence',
                    '--output-format', 'stream-json', '--verbose', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}']
@@ -374,6 +376,7 @@ def main():
     go.add_argument('-j', type=int, default=16)
     go.add_argument('--model', default=MODEL)
     go.add_argument('--max-use', type=int, default=85, help='Start no more runs once this percent of the 5-hour limit is used')
+    go.add_argument('--repo', type=Path, default=ROOT, help='Checkout the combate cases copy, to test tool changes on another branch')
     go.add_argument('--keep', action='store_true', help='Keep each throwaway workspace')
     compare = commands.add_parser('compare', help='Compare saved runs')
     compare.add_argument('runs', nargs='+')
@@ -398,7 +401,7 @@ def main():
     shutil.copytree(source, folder / 'stack')
     (WORK / 'uv').mkdir(parents=True, exist_ok=True)
     cases = load_cases(args.cases, args.split)
-    jobs = [(case, folder / 'stack', folder, rep, args.model, args.keep, args.max_use / 100) for rep in range(args.reps) for case in cases]
+    jobs = [(case, folder / 'stack', folder, rep, args.model, args.keep, args.max_use / 100, args.repo.resolve()) for rep in range(args.reps) for case in cases]
     with ThreadPoolExecutor(min(args.j, 16)) as pool:
         rows = [row for row in pool.map(run_one, jobs) if row]
     summary = summarize(rows)
