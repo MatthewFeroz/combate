@@ -1,6 +1,7 @@
 """Inspect recorded exchanges in the playable Unreal build, or play one take in Studio."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import frames
 import hashlib
@@ -291,6 +292,15 @@ def inspect(args, sources, out):
         return _collect_reports(args, sources, data, out, reports)
 
 
+def inspect_all(args, sources, dest):
+    solo = args.editor or args.frames or inspect_server.is_matching_alive(args.editor, args.app)[0]
+    count = 1 if solo else max(1, min(len(sources) // 4, (os.cpu_count() or 2) // 3))
+    groups = [sources[i::count] for i in range(count)]
+    with ThreadPoolExecutor(count) as pool:
+        results = list(pool.map(lambda group: inspect(argparse.Namespace(**vars(args)), group, dest), groups))
+    return [results[i % count][i // count] for i in range(len(sources))]
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('takes', type=Path, nargs='*', help='Latest save (default), .cmb files, or trial directories')
@@ -347,7 +357,7 @@ def main():
         dest.mkdir(parents=True)
     summaries = []
     for offset in range(0, len(sources), 64):
-        summaries.extend(inspect(args, sources[offset:offset+64], dest))
+        summaries.extend(inspect_all(args, sources[offset:offset+64], dest))
         print(f'Inspected {len(summaries)}/{len(sources)} captures', flush=True)
     with (dest / 'summary.csv').open('x', newline='', encoding='utf-8') as stream:
         writer = csv.DictWriter(stream, summaries[0], lineterminator='\n')
