@@ -572,7 +572,7 @@ static void shiftArm(Fighter &fighter,const Rig &rig,int hand,Vec wrist,Vec elbo
     float span=length(pose.at[Elbow+side]-root)+length(pose.at[Wrist+side]-pose.at[Elbow+side]);
     placeWrist(pose,rig,side,root+limit(pose.at[Wrist+side]+wrist-root,span-.002f),bend-root);
 }
-static void meetArms(Fight &fight) {
+static void meetArms(Fight &fight,const Pose old[2],const Pose initial[2]) {
     constexpr float settle=.965f,looseArm=.022f,slack=.004f;
     Vec wrists[2][2],elbows[2][2];
     for(int index:{0,1}) for(int hand:{0,1}) {
@@ -597,7 +597,8 @@ static void meetArms(Fight &fight) {
             arm[1].radius=std::min(arm[1].radius,.055f);
             return arm;
         };
-        for(int pass=0;pass<8;pass++) {
+        bool held=false;
+        for(int pass=0;pass<16;pass++) {
             auto mine=links(source,fist);
             Vec push;
             int from=0,to=0,met=0;
@@ -610,12 +611,17 @@ static void meetArms(Fight &fight) {
                 }
             }
             float depth=length(push);
-            if(depth<slack) break;
+            if(depth<slack||pass==8) {
+                if(held||!pass) break;
+                held=true;
+                jointLimits(target,fight.rigs[target.id],target.pose,old[1-index],initial[1-index]);
+                continue;
+            }
             auto theirs=links(target,met);
             auto [s,t]=closestFractions(mine[from].from,mine[from].to,theirs[to].from,theirs[to].to);
             Vec normal=push*(1/depth);
             bool pinned=dot(normal,source.forward)<0&&length2(keyed::apart(theirs[to],skull,normal))>0;
-            float yield=pinned?0:loose;
+            float yield=held||pinned?0:loose;
             auto move=[&](Fighter &f,int hand,int link,float u,Vec shift) {
                 float e=link==2?0:1-u,w=1-.5f*e;
                 shift*=1/(sq(w)+.5f*sq(e));
@@ -1792,7 +1798,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
         for(int index:{0,1}) clearGroundKick(*this,index,old);
         for(int index:{0,1}) guideReturningLeg(player[index],player[1-index],old[index]);
         for(int index:{0,1}) if(player[index].move==ShortKnee) clearKneeHands(index,old[1-index]);
-        if(tie.owner<0&&follow.owner<0&&winner<0) meetArms(*this);
+        if(tie.owner<0&&follow.owner<0&&winner<0) meetArms(*this,old,initial);
         for(int index:{0,1}) {
             auto &body=player[index];
             const Rig &rig=rigs[body.id];
