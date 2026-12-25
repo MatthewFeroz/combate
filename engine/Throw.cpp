@@ -270,11 +270,15 @@ float parting(const Pose &pose,int id,const Pose &other,int otherId,Vec away) {
     return std::min(shift,.30f);
 }
 void add(Solids &solids,const Solids &more) {solids.insert(solids.end(),more.begin(),more.end());}
-Solids fittedArm(const Pose &pose,int id,int hand) {
+std::array<Capsule,3> armLinks(const Pose &pose,int id,int hand) {
     int side=hand*sideStride;
     const auto &at=pose.at;
     const Girth &g=girths[id];
-    return {{at[Shoulder+side],at[Elbow+side],g.upper},{at[Elbow+side],at[Wrist+side],g.fore},{at[Wrist+side],pose.fist(side),g.palm}};
+    return {{{at[Shoulder+side],at[Elbow+side],g.upper},{at[Elbow+side],at[Wrist+side],g.fore},{at[Wrist+side],pose.fist(side),g.palm}}};
+}
+Solids fittedArm(const Pose &pose,int id,int hand) {
+    auto links=armLinks(pose,id,hand);
+    return {links.begin(),links.end()};
 }
 Solids fittedRibs(const Pose &pose,int id) {
     const auto &at=pose.at;

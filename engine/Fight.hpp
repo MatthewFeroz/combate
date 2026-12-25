@@ -261,6 +261,8 @@ struct Fighter {
     Vec pos, velocity, forward=right, aim,contactPoint,contactKnee,contactElbow,shinCarry,jabDeflection,rebound;
     Basis contactShoe;
     Vec freeClinchElbow,freeClinchWrist;
+    Vec wristShift[2],elbowShift[2];
+    void clearShift() {for(int hand:{0,1}) wristShift[hand]=elbowShift[hand]={};}
     FootPlant feet[2];
     Footwork footwork;
     float limp=0,weightShift=0;

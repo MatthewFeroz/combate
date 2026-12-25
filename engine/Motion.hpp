@@ -88,6 +88,7 @@ using Solids=std::vector<Capsule>;
 Vec apart(const Capsule &mine,const Capsule &other,Vec fallback);
 Solids fittedTrunk(const Pose &pose,int id);
 Solids fittedLegs(const Pose &pose,int id);
+std::array<Capsule,3> armLinks(const Pose &pose,int id,int hand);
 Solids fittedArm(const Pose &pose,int id,int hand);
 Solids fittedRibs(const Pose &pose,int id);
 }
