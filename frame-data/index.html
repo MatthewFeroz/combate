@@ -88,6 +88,22 @@
             if (!entry.isIntersecting) entry.target.pause();
         });
     });
+    function showPoster(clip) {
+        if (!clip.poster) clip.poster = clip.dataset.poster;
+    }
+    var posters = window.IntersectionObserver && new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (entry.isIntersecting) showPoster(entry.target);
+        });
+    }, {rootMargin: '600px'});
+    function fillPosters() {
+        var clip = document.querySelector('video:not([poster])');
+        if (!clip) return;
+        showPoster(clip);
+        var image = new Image();
+        image.onload = image.onerror = fillPosters;
+        image.src = clip.poster;
+    }
     function card(move, fighter) {
         var node = el('article', 'card');
         node.id = fighter.slug + '-move-' + move.slug;
@@ -113,7 +129,7 @@
             var clip = el('video');
             clip.muted = clip.loop = clip.playsInline = true;
             clip.preload = 'none';
-            clip.poster = move.image;
+            clip.dataset.poster = move.image;
             clip.setAttribute('aria-label', label);
             clip.onerror = function () { clip.remove(); toggle.remove(); still(); };
             var toggle = el('button', 'toggle');
@@ -131,6 +147,8 @@
             shot.appendChild(clip);
             clip.src = move.clip;
             if (watcher) watcher.observe(clip);
+            if (posters) posters.observe(clip);
+            else showPoster(clip);
         } else still();
         node.appendChild(shot);
         node.appendChild(rows(move.timings, 'timings'));
@@ -250,6 +268,9 @@
     if (window.ResizeObserver) new ResizeObserver(measureHeader).observe(top);
     show();
     document.fonts.ready.then(measureHeader);
+    window.addEventListener('load', function () {
+        for (var lane = 0; lane < 3; lane++) fillPosters();
+    });
 })();
 </script>
 </body>
