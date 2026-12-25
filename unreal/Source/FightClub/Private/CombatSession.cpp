@@ -169,7 +169,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.canApply=game.training()&&!finish&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
     s.notice=nullptr;
     s.recenter();
-    simulateTake(s.preview,s.recorded.front(),s,s.draft);
+    s.preview.clear();
     game.panel=Studio;
     studioTicks=0;
 }
@@ -261,7 +261,11 @@ void CombatSession::studioCommand(Menu action,int arg) {
         }
         s.running=false;
     }
-    if(action==Menu::Compare) {s.original=!s.original;s.refresh();}
+    if(action==Menu::Compare) {
+        s.original=!s.original;
+        if(!s.original&&s.preview.empty()) simulateTake(s.preview,s.recorded.front(),s,s.draft);
+        s.refresh();
+    }
     if(s.inspecting&&(action==Menu::Left||action==Menu::Right)) action=action==Menu::Left?Menu::Previous:Menu::Step;
     if(action==Menu::Slow) s.slow=!s.slow;
     if(action==Menu::Volumes) s.guides=!s.guides;
