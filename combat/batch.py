@@ -327,12 +327,24 @@ def commands(trials):
     return ''.join(requests)
 
 
-def scan_trials(binary, source, trials):
+def scan_group(binary, trials):
     output = subprocess.check_output([binary, '--scan'], cwd=ROOT, input=commands(trials), encoding='utf-8')
     lines = iter(output.splitlines())
     rows = [scan_row(t, lines) for t in trials]
-    if next(lines, None) is not None or signature() != source:
-        raise ValueError('Unexpected scan output or changed simulation sources')
+    if next(lines, None) is not None:
+        raise ValueError('Unexpected scan output')
+    return rows
+
+
+def scan_trials(binary, source, trials, workers=None):
+    workers = workers or max(1, int(os.environ.get('COMBATE_NATIVE_JOBS', (os.cpu_count() or 2) // 2)))
+    rows = [None] * len(trials)
+    with ThreadPoolExecutor(workers) as pool:
+        groups = pool.map(lambda n: scan_group(binary, trials[n::workers]), range(min(workers, len(trials))))
+        for n, group in enumerate(groups):
+            rows[n::workers] = group
+    if signature() != source:
+        raise ValueError('Simulation sources changed during the scan')
     return rows
 
 

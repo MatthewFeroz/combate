@@ -4,7 +4,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import hashlib
-import os
 from pathlib import Path
 import plistlib
 import re
@@ -86,10 +85,7 @@ def check():
     source = batch.signature()
     binary = batch.build(source)
     _, trials = batch.select_trials(args, batch.catalog(binary))
-    workers = max(1, (os.cpu_count() or 2) // 2)
-    with ThreadPoolExecutor(workers) as pool:
-        groups = pool.map(lambda n: batch.scan_trials(binary, source, trials[n::workers]), range(workers))
-        rows = [row for group in groups for row in group]
+    rows = batch.scan_trials(binary, source, trials)
     failed = sorted((row['case'], row['errors']) for row in rows if row['errors'])
     print(f'  {len(rows)} checks, {len(failed)} failed')
     for case, problem in failed:

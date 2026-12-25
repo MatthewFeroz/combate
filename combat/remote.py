@@ -183,7 +183,7 @@ def worker():
             batch.check_definition(trial, roster)
         count = min(jobs, max(1, len(selected) // 32))
         chunks = [selected[i::count] for i in range(count)]
-        groups = parallel(chunks, lambda chunk: batch.scan_trials(binary, source, chunk))
+        groups = parallel(chunks, lambda chunk: batch.scan_trials(binary, source, chunk, 1))
         by_case = {row['case']: row for group in groups for row in group}
         rows = [by_case[t['key']] for t in selected]
         batch.write(folder / 'results.json', batch.canonical(dict(part=part, run=run, rows=rows)))
