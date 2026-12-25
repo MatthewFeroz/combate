@@ -1,6 +1,7 @@
 #include "ReadExchange.h"
 #include <algorithm>
 #include <cctype>
+#include <future>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -248,8 +249,8 @@ bool test(const Rig (&rigs)[2]) {
               result==(finished?Knockout:Thrown)&&fight.winner==(finished?0:-1)&&(fight.player[1].vitality<=0)==finished);
     }
     {
-        bool even=true,remembered=true,facing=true;
-        for(int id:{0,1}) for(int slot:{0,1}) for(uint16_t key:{uint16_t(Jab),uint16_t(Cross),uint16_t(Low),uint16_t(Kick)}) {
+        auto getUp=[&rigs](int id,int slot,uint16_t key) {
+            bool facing=true;
             auto stand=[&](int land,int press) {
                 Fight fight;
                 fight.reset(rigs,.72f,slot?std::array{id,0}:std::array{0,id});
@@ -268,8 +269,19 @@ bool test(const Rig (&rigs)[2]) {
                 return -1;
             };
             int land=stand(0,0);
-            even&=stand(land,80)==140&&stand(land,20)==80;
-            remembered&=stand(land,-10)==73&&stand(land,0)==73&&stand(land,-11)==-1;
+            bool even=stand(land,80)==140&&stand(land,20)==80;
+            bool remembered=stand(land,-10)==73&&stand(land,0)==73&&stand(land,-11)==-1;
+            return std::array{even,remembered,facing};
+        };
+        std::vector<std::future<std::array<bool,3>>> runs;
+        for(int id:{0,1}) for(int slot:{0,1}) for(uint16_t key:{uint16_t(Jab),uint16_t(Cross),uint16_t(Low),uint16_t(Kick)})
+            runs.push_back(std::async(std::launch::async,getUp,id,slot,key));
+        bool even=true,remembered=true,facing=true;
+        for(auto& run:runs) {
+            auto result=run.get();
+            even&=result[0];
+            remembered&=result[1];
+            facing&=result[2];
         }
         check("every throw takes the same time to get up from",even);
         check("a press up to ten ticks before landing starts the get-up",remembered);
