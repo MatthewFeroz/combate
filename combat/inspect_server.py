@@ -49,6 +49,14 @@ def pid_alive(pid: int) -> bool:
         return False
 
 
+def owned(pid: int, sdir: Path) -> bool:
+    try:
+        command = subprocess.run(['ps', '-ww', '-p', str(pid), '-o', 'command='], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+    return f' -InspectDaemon={sdir.as_posix()} ' in command
+
+
 def read_meta(kind: str) -> dict | None:
     meta_path = slot_dir(kind) / 'server.json'
     if not meta_path.is_file():
@@ -93,9 +101,9 @@ def stop_kind(kind: str, quiet: bool = False) -> bool:
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline and pid_alive(pid):
             time.sleep(0.05)
-        if pid_alive(pid):
+        if owned(pid, sdir):
             try:
-                os.kill(pid, signal.SIGTERM)
+                os.kill(pid, signal.SIGKILL)
             except OSError:
                 pass
             time.sleep(0.3)
@@ -140,32 +148,33 @@ def start_server(editor: bool, app: Path | None, idle_seconds: int = 900, wait_t
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
-    ready = sdir / 'ready'
-    deadline = started + wait_timeout
-    while time.monotonic() < deadline:
-        if ready.is_file():
-            meta = {
-                'kind': kind,
-                'pid': proc.pid,
-                'sig': binary_sig(sig_path),
-                'started_at': time.time(),
-                'idle_seconds': idle_seconds,
-                'boot_seconds': round(time.monotonic() - started, 2),
-                'dir': str(sdir),
-            }
-            (sdir / 'server.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
-            print(f"Resident inspect server ({kind}) ready in {meta['boot_seconds']:.2f}s (pid {proc.pid}, idle TTL {idle_seconds}s).")
-            return meta
-        if proc.poll() is not None:
-            tail = log_path.read_text(errors='replace')[-1200:] if log_path.is_file() else ''
-            shutil.rmtree(sdir, ignore_errors=True)
-            raise ValueError(f'Inspect server exited ({proc.returncode}) before becoming ready.\n{tail}')
-        time.sleep(0.05)
     try:
-        proc.terminate()
-    except OSError:
-        pass
-    raise ValueError(f'Timed out waiting {wait_timeout:.0f}s for resident inspect server to boot.')
+        ready = sdir / 'ready'
+        deadline = started + wait_timeout
+        while time.monotonic() < deadline:
+            if ready.is_file():
+                meta = {
+                    'kind': kind,
+                    'pid': proc.pid,
+                    'sig': binary_sig(sig_path),
+                    'started_at': time.time(),
+                    'idle_seconds': idle_seconds,
+                    'boot_seconds': round(time.monotonic() - started, 2),
+                    'dir': str(sdir),
+                }
+                (sdir / 'server.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
+                print(f"Resident inspect server ({kind}) ready in {meta['boot_seconds']:.2f}s (pid {proc.pid}, idle TTL {idle_seconds}s).")
+                return meta
+            if proc.poll() is not None:
+                tail = log_path.read_text(errors='replace')[-1200:] if log_path.is_file() else ''
+                shutil.rmtree(sdir, ignore_errors=True)
+                raise ValueError(f'Inspect server exited ({proc.returncode}) before becoming ready.\n{tail}')
+            time.sleep(0.05)
+        raise ValueError(f'Timed out waiting {wait_timeout:.0f}s for resident inspect server to boot.')
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
 
 
 def dispatch(sdir: Path, pid: int, items: list[tuple[Path, Path]], *,
@@ -248,7 +257,7 @@ def main():
         elif args.app:
             stop_kind('app')
         else:
-            stopped = stop_kind('editor', quiet=True) or stop_kind('app', quiet=True)
+            stopped = any([stop_kind(kind, quiet=True) for kind in ('editor', 'app')])
             print('Stopped resident inspect server(s).' if stopped else 'No resident inspect server running.')
     else:
         status_all()
