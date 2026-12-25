@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -43,19 +44,16 @@ def canonical(obj):
 
 
 def simulation_files():
-    engine = ROOT / 'engine'
-    files = SOURCES + RIGS + SURFACES + [SUPPORT, Path(__file__).resolve(), Path(scenarios.__file__).resolve(),
-                                        Path(native.__file__).resolve()]
-    files.extend(UE / p for p in ('CombatDrill.h', 'CombatSession.h', 'ExchangeFormat.h'))
-    files.extend(engine / (p + '.cpp') for p in ('Body', 'Contact', 'Deform', 'Fall', 'Fight', 'Footwork',
-                                                 'Game', 'Impact', 'Motion', 'Pose', 'Ragdoll', 'Rise', 'SupportMesh',
-                                                 'Throw'))
-    files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Deform', 'Fight', 'Fitted', 'Game',
-                                                 'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Ragdoll',
-                                                 'Studio', 'Tuning'))
-    files.append(engine / 'LegProfiles.inl')
-    files.append(engine / 'ThrowKeys.inl')
-    return files
+    found, queue = [], list(SOURCES)
+    for source in queue:
+        if source in found:
+            continue
+        found.append(source)
+        for name in re.findall(r'^\s*#\s*include\s+"([^"]+)"', source.read_text(encoding='utf-8'), re.M):
+            path = next((d / name for d in (source.parent, ROOT / 'engine', UE) if (d / name).is_file()), None)
+            if path:
+                queue.append(path)
+    return found + RIGS + SURFACES + [SUPPORT, *(Path(m).resolve() for m in (__file__, scenarios.__file__, native.__file__))]
 
 
 def signature(models=None):
