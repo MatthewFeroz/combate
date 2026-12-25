@@ -135,7 +135,8 @@ def _toolchain(cache: Path, engine: Path, private: Path):
         new_tc = (tc_path, {**tc_cache, probe_key: [version_hex, is_clang]})
     args = [compiler, *flags, *includes]
     tid = _key(platform.system(), platform.machine(), args, version_hex, env)
-    return args, flags, msvc, is_clang, tid, new_tc
+    shared_id = _key(platform.system(), platform.machine(), compiler, flags, version_hex, env)
+    return args, flags, msvc, is_clang, tid, shared_id, new_tc
 
 
 def _split_sim(sim_cpp: Path, engine: Path):
@@ -179,12 +180,12 @@ def _tracked(root: Path, units, sim: Path, support: Path, surfaces):
     return sorted(files)
 
 
+def _dir_names(*folders: Path):
+    return [sorted(p.name for p in folder.iterdir() if p.is_file()) if folder.is_dir() else None for folder in folders]
+
+
 def _dir_sig(*folders: Path) -> str:
-    listing = []
-    for folder in folders:
-        if folder.is_dir():
-            listing.append([str(folder), sorted(p.name for p in folder.iterdir() if p.is_file())])
-    return _key(listing)
+    return _key([[str(folder), names] for folder, names in zip(folders, _dir_names(*folders)) if names is not None])
 
 
 def _parse_depfile(text: str):
@@ -222,10 +223,89 @@ def _parse_depfile(text: str):
     return deps
 
 
+class _Shared:
+    """Compiled objects common to every worktree of this repository, addressed by content instead of path."""
+    KEEP_DAYS = 30
+
+    def __init__(self, root: Path, shared_id: str, support_hdr: Path, support_token: str):
+        self.root, self.support_hdr, self.support_token = root, support_hdr, support_token
+        self.folder = None
+        try:
+            common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=root,
+                                             stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True).strip()
+            folder = Path(common) / 'combate-objects' / shared_id
+            folder.mkdir(parents=True, exist_ok=True)
+            self.folder = folder
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def _manifest(self, key):
+        return self.folder / (key + '.json')
+
+    def _portable(self, name):
+        path = Path(name)
+        return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else name
+
+    def fetch(self, key, hasher, dest: Path):
+        if not self.folder:
+            return None
+        for entry in _read_json(self._manifest(key), []):
+            deps = [(self.support_hdr if name == self.support_token else self.root / name, want)
+                    for name, want in entry['deps']]
+            if any(not path.is_file() or hasher(path) != want for path, want in deps):
+                continue
+            try:
+                data = (self.folder / entry['obj']).read_bytes()
+                if hashlib.sha256(data).hexdigest() != entry['sha256']:
+                    continue
+                dest.write_bytes(data)
+            except OSError:
+                continue
+            for used in (self.folder / entry['obj'], self._manifest(key)):
+                try:
+                    os.utime(used)
+                except OSError:
+                    pass
+            return [(self.support_token if path == self.support_hdr else str(path), want) for path, want in deps]
+        return None
+
+    def publish(self, key, obj: Path, deps):
+        if not self.folder:
+            return
+        try:
+            named = [[self._portable(name), want] for name, want in deps
+                     if not Path(name).is_relative_to(self.root / '.build')]
+            data = obj.read_bytes()
+            entry = dict(obj=_key(key, named) + obj.suffix, sha256=hashlib.sha256(data).hexdigest(), deps=named)
+            with tempfile.TemporaryDirectory(dir=self.folder) as tmp:
+                staged = Path(tmp) / 'object'
+                staged.write_bytes(data)
+                staged.replace(self.folder / entry['obj'])
+            others = [e for e in _read_json(self._manifest(key), []) if e['obj'] != entry['obj']]
+            _write_json(self._manifest(key), [entry, *others][:16])
+        except (OSError, ValueError):
+            pass
+
+    def prune(self):
+        if not self.folder:
+            return
+        oldest = time.time() - self.KEEP_DAYS * 86400
+        for path in self.folder.iterdir():
+            try:
+                if path.is_file() and path.stat().st_mtime < oldest:
+                    path.unlink()
+            except OSError:
+                pass
+
+
+def _pch_key(flags, msvc: bool):
+    return '' if msvc else _key('std-pch-v1', _STD_HEADER, flags)
+
+
 def _ensure_pch(directory: Path, compiler: str, flags, is_clang: bool, msvc: bool):
     if msvc:
-        return [], ''
-    pch_key = _key('std-pch-v1', _STD_HEADER, flags)
+        return []
+    pch_key = _pch_key(flags, msvc)
     header = directory / f'std-{pch_key}.hpp'
     pch = directory / (f'std-{pch_key}.pch' if is_clang else f'std-{pch_key}.hpp.gch')
     if not pch.is_file() or not header.is_file():
@@ -239,8 +319,7 @@ def _ensure_pch(directory: Path, compiler: str, flags, is_clang: bool, msvc: boo
             subprocess.run([compiler, *flags, '-x', 'c++-header', str(header), '-o', str(staged_pch)],
                            cwd=tmp, check=True)
             staged_pch.replace(pch)
-    use = ['-include-pch', str(pch)] if is_clang else ['-include', str(header)]
-    return use, pch_key
+    return ['-include-pch', str(pch)] if is_clang else ['-include', str(header)]
 
 
 def _ensure_support(cache: Path, support: Path, surfaces, hasher: _Hasher):
@@ -273,7 +352,7 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
     cache = root / '.build/native'
     cache.mkdir(parents=True, exist_ok=True)
 
-    args, flags, msvc, is_clang, tid, new_tc = _toolchain(cache, engine, private)
+    args, flags, msvc, is_clang, tid, shared_id, new_tc = _toolchain(cache, engine, private)
     directory = cache / tid
     units, sim = _units(root, main_file)
     tracked = _tracked(root, units, sim, support, surfaces)
@@ -304,13 +383,13 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
         manifests_dir.mkdir(exist_ok=True)
         support_dir, created_support = _ensure_support(cache, support, surfaces, hasher)
         try:
-            pch_args, pch_key = _ensure_pch(directory, args[0], flags, is_clang, msvc)
-            unit_args = [*args, ('/I' if msvc else '-I') + str(support_dir), *pch_args]
+            pch_key = _pch_key(flags, msvc)
             dsig = _dir_sig(engine, private)
             ext = '.obj' if msvc else '.o'
             support_hdr = (support_dir / 'support_mesh.h').resolve()
             support_token = '<support>/support_mesh.h'
 
+            listing = _dir_names(engine, private)
             resolved = [None] * len(units)
             misses = []
             for idx, unit in enumerate(units):
@@ -342,6 +421,27 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
                 tmp = Path(tmp)
                 pending_objs = []
                 pending_manifests = []
+                compiled = []
+                shared = _Shared(root, shared_id, support_hdr, support_token) if misses else None
+
+                def shared_key(unit, uhash, extra):
+                    return _key(unit.name, uhash, pch_key, listing, extra)
+
+                remaining = []
+                for item in misses:
+                    idx, unit, uhash, extra, mpath, entries = item
+                    dest = tmp / f'{idx}-{unit.stem}{ext}'
+                    deps = shared.fetch(shared_key(unit, uhash, extra), hasher, dest)
+                    if deps is None:
+                        remaining.append(item)
+                        continue
+                    obj_name = f'{unit.stem}-{_key(uhash, pch_key, extra, deps)}{ext}'
+                    resolved[idx] = dest
+                    pending_objs.append((dest, directory / obj_name))
+                    pending_manifests.append((mpath, entries, {'obj': obj_name, 'deps': deps}))
+                misses = remaining
+                pch_args = _ensure_pch(directory, args[0], flags, is_clang, msvc) if misses else []
+                unit_args = [*args, ('/I' if msvc else '-I') + str(support_dir), *pch_args]
 
                 def dep_id(p: Path) -> str:
                     return support_token if p == support_hdr else str(p)
@@ -395,11 +495,13 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
                 else:
                     results = []
 
+                keys = {idx: shared_key(unit, uhash, extra) for idx, unit, uhash, extra, *_ in misses}
                 for idx, dest, obj_path, manifest_update in results:
                     resolved[idx] = dest
                     pending_objs.append((dest, obj_path))
                     if manifest_update:
                         pending_manifests.append(manifest_update)
+                        compiled.append((keys[idx], obj_path, manifest_update[2]['deps']))
 
                 staged = tmp / bin_name
                 link_out = ['/nologo', '/Fe:' + str(staged)] if msvc else ['-o', str(staged)]
@@ -414,6 +516,10 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
 
                 for dest, obj_path in pending_objs:
                     dest.replace(obj_path)
+                for key, obj_path, deps in compiled:
+                    shared.publish(key, obj_path, deps)
+                if compiled:
+                    shared.prune()
                 for mpath, entries, new_entry in pending_manifests:
                     updated = [e for e in entries if e.get('obj') != new_entry['obj']]
                     updated.insert(0, new_entry)
