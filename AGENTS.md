@@ -24,6 +24,8 @@ For larger C++ batches in Matthew’s checkout, use the approved private Boat Li
 
 Use Python 3.15 when available and the selected interpreter for child scripts. Keep simulations and measurement in C++. Use the installed game for short playback and fitted inspection. Check for source differences with `./combate doctor` before treating an installed result as evidence for the checkout.
 
+To keep builds and checks out of the way of other work, use `nice -n 15` alone. Do not wrap them in `taskpolicy -b` or set `COMBATE_NATIVE_JOBS=1`. Together they slowed a cold `./combate verify-move` from 2 to 22 seconds.
+
 Reserve Mac packaging for a batch of changes ready for playtesting or release, or for an explicit request from Matthew. For those builds, proceed without asking when a reproduced gameplay or presentation problem needs new executable code, the relevant Linux replays pass on both fighters, slots and mirrors, and the Mac has spare capacity. Run `./combate build-check --run FOLDER --fix NAME` first. Wait for nominal thermal state, normal memory pressure, light load and no active game or Unreal build. Keep one low-priority two-job package at a time. Skip builds for small tuning, tools or docs. Check the candidate at game speed before switching the shortcuts.
 
 ## CPU previews and Fight Studio
