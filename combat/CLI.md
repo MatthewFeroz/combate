@@ -13,6 +13,8 @@ dist/combate-debug history path/to/take.cmb > .build/input-history.csv
 make test
 ```
 
+`make .build/NAME` builds `tools/NAME.cpp`. A probe kept elsewhere can link `.build/libcombate.a` instead of compiling the simulation again.
+
 The debugger reads the same move definitions as the simulation. `make move-data` refreshes [the JSON export](../assets/moves.json) after a change. Its timings are base values. Fighter delays, injuries and linked punches can change them. Use the [frame guide](../frame-data/index.html) for measured interactions.
 
 History decodes the saved exchange without resimulating it. Each input tick has a row for each player. The raw mask keeps analog pressure. Pressed and released masks contain digital edges, including attack restarts at the training loop boundary. Read them alongside the frame number, move, phase, remaining buffer and footwork burst. During hitstop, input ticks can advance while the fight frame stays fixed. Use the [playtest checker](../unreal/playtest/README.md) for exact replay comparisons.
