@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 USAGE = """usage: combate [--no-upload] COMMAND [options]
 
-Use --no-upload before test, merge, boat test or boat check to keep results out of lab history.
+Add --no-upload to keep results out of lab history. Only test, merge, boat test and boat check upload.
 
 Play and capture
   play        Run the current game or a drill. Use --instance NAME for independent saves.
@@ -129,16 +129,14 @@ def python_script(script, *args):
 def main():
     if sys.version_info < (3, 9):
         raise SystemExit('Combate needs Python 3.9 or newer.')
-    no_upload = sys.argv[1:2] == ['--no-upload']
-    if no_upload:
-        sys.argv.pop(1)
+    no_upload = '--no-upload' in sys.argv
+    sys.argv = [arg for arg in sys.argv if arg != '--no-upload']
     if len(sys.argv) == 1 or sys.argv[1] in ('--help', '-h', 'help'):
         print(USAGE)
         return
     action = sys.argv.pop(1)
-    if no_upload and action not in ('test', 'run', 'merge') and not (
-            action == 'boat' and sys.argv[1:2] in (['test'], ['check'])):
-        raise SystemExit('--no-upload applies to test, merge, boat test or boat check.')
+    if no_upload and action == 'history':
+        raise SystemExit('--no-upload does not apply to history.')
     sys.argv[0] = 'combate ' + action
     if action in ('build', 'drills'):
         return build_or_list(action)
