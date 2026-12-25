@@ -233,7 +233,7 @@ void header() {
               "elbow_turn_deg,wrist_turn_deg,defender_roll_tick,knee_turn_deg,ankle_turn_deg,recovery_over_deg,trunk_turn_deg,throw_press_mm,rear_leg_gap_mm,rear_to_lead_mm");
 }
 
-enum class TrialMode {Scan,Record,Verify};
+enum class TrialMode {Scan,Record,Verify,Exercise};
 bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false) {
     CombatSession session;
     auto& game=session.game;
@@ -298,11 +298,12 @@ bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsig
     take.marker=marker;
     std::vector<uint32_t> raw,replayed;
     if(!ExchangeFormat::write(take,raw)) return false;
-    if(mode==TrialMode::Record) {
+    if(mode==TrialMode::Record||mode==TrialMode::Exercise) {
         FILE* stream=std::fopen(output,"wb");
         if(!stream) return false;
         bool complete=std::fwrite(raw.data(),sizeof(uint32_t),raw.size(),stream)==raw.size();
-        return !std::fclose(stream)&&complete;
+        if(std::fclose(stream)||!complete) return false;
+        if(mode==TrialMode::Record) return true;
     }
     FILE* stream=std::fopen(output,"rb");
     if(!stream) return false;
@@ -354,8 +355,9 @@ int main(int argc,char** argv) {
     bool scan=argc==2&&std::string_view(argv[1])=="--scan";
     bool recordSet=argc==2&&std::string_view(argv[1])=="--record-set";
     bool verifySet=argc==2&&std::string_view(argv[1])=="--verify-set";
+    bool exerciseSet=argc==2&&std::string_view(argv[1])=="--exercise-set";
     bool throws=argc==4&&std::string_view(argv[1])=="--throws";
-    if(!throws&&!scan&&!recordSet&&!verifySet&&!single&&(argc>2||(argc==2&&!findDrill(argv[1])))) {
+    if(!throws&&!scan&&!recordSet&&!verifySet&&!exerciseSet&&!single&&(argc>2||(argc==2&&!findDrill(argv[1])))) {
         std::fprintf(stderr,"Choose a drill or omit the name to run all.\n");
         for(const auto& drill:drills) std::fprintf(stderr,"  %s\n",drill.name);
         for(const auto& drill:movementDrills) std::fprintf(stderr,"  %s\n",drill.name);
@@ -377,8 +379,8 @@ int main(int argc,char** argv) {
         if(!options[1]||options[1]>1024||options[0]>UINT32_MAX-(options[1]-1)) return 1;
         return throwTrials(rigs,options[0],int(options[1]))?0:2;
     }
-    if(scan||recordSet||verifySet) {
-        auto mode=scan?TrialMode::Scan:recordSet?TrialMode::Record:TrialMode::Verify;
+    if(scan||recordSet||verifySet||exerciseSet) {
+        auto mode=scan?TrialMode::Scan:recordSet?TrialMode::Record:verifySet?TrialMode::Verify:TrialMode::Exercise;
         char name[64]{};
         int id,slot,rival;
         unsigned seed;
@@ -387,12 +389,12 @@ int main(int argc,char** argv) {
             if(count==EOF) break;
             char file[48];
             std::snprintf(file,sizeof(file),"take-%d.bin",index);
-            if(verifySet) header();
+            if(verifySet||exerciseSet) header();
             if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true)) {
                 std::fprintf(stderr,"Trial failed for %s at index %d\n",name,index);
                 return 2;
             }
-            if(verifySet) std::putchar(0);
+            if(verifySet||exerciseSet) std::putchar(0);
         }
         return std::ferror(stdin)||std::fflush(stdout)||std::ferror(stdout)?1:0;
     }

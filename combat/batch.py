@@ -378,10 +378,9 @@ def exercise(binary, trials, folder, run, version, models):
         for rig, data in zip(RIGS, models):
             (tmp / 'assets' / rig.name).write_bytes(data)
         requests = commands(trials).encode('ascii')
-        for mode in ('--record-set', '--verify-set'):
-            res = subprocess.run([binary, mode], cwd=tmp, input=requests, capture_output=True, timeout=90)
-            if res.returncode:
-                raise ValueError(f'{mode} exited {res.returncode} {res.stderr.decode(errors="replace")[-500:]}')
+        res = subprocess.run([binary, '--exercise-set'], cwd=tmp, input=requests, capture_output=True, timeout=180)
+        if res.returncode:
+            raise ValueError(f'--exercise-set exited {res.returncode} {res.stderr.decode(errors="replace")[-500:]}')
         traces = res.stdout.replace(b'\r\n', b'\n').split(b'\0')
         if len(traces) != len(trials) + 1 or traces[-1]:
             raise ValueError('Incomplete verification batch')
