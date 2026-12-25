@@ -402,34 +402,46 @@ void guide(Pose &pose,int hand,Reach goal,float weight,const Fighter &fighter,co
         return math::atan2(dot(out,cross(axis,side)),dot(out,side));
     };
     const float spare=mix(startPress,armPress,weight),tucked=mix(startPress,selfPress,weight);
-    auto cost=[&](const Trial &trial) {
+    struct Sphere {Vec center;float radius;};
+    auto enclose=[](const Solids &parts) {
+        std::vector<Sphere> spheres;
+        spheres.reserve(parts.size());
+        for(const auto &part:parts) spheres.push_back({mix(part.from,part.to,.5f),length(part.to-part.from)*.5f+part.radius});
+        return spheres;
+    };
+    const auto near=enclose(solids),grasped=enclose(held),mine=enclose(own);
+    auto cost=[&](const Trial &trial,float limit) {
+        float quick=sq(std::max(0.f,length(trial.hand-last)-armStep))+sq(std::max(0.f,length(trial.bend-hinge)-armStep));
+        float drift=armPull*std::sqrt(length2(trial.hand-wanted)+.0001f)+elbowPull*std::sqrt(length2(trial.bend-bent)+.0004f),push=0;
+        auto total=[&] {return drift+armPush*push+armSpeed*quick;};
+        if(total()>=limit) return limit;
         Vec joint=mix(trial.bend,trial.hand,fore/(fore+palm));
-        float push=0;
-        auto press=[&](Vec from,Vec to,float radius,const Solids &others,float slack) {
-            for(const auto &solid:others) {
+        auto press=[&](Vec from,Vec to,float radius,const Solids &others,const std::vector<Sphere> &spheres,float slack) {
+            Vec center=mix(from,to,.5f);
+            float span=length(to-from)*.5f+radius-slack+.001f;
+            for(size_t i=0;i<others.size();i++) {
+                if(length2(center-spheres[i].center)>sq(span+spheres[i].radius)) continue;
+                const auto &solid=others[i];
                 auto [s,t]=closestFractions(from,to,solid.from,solid.to);
                 float room=radius+solid.radius-slack,near=length2(mix(from,to,s)-mix(solid.from,solid.to,t));
                 if(near<sq(room)) push+=sq(room-std::sqrt(near));
             }
+            return total()>=limit;
         };
-        for(const Solids *others:{&solids,&held}) {
-            press(mix(socket,trial.bend,.4f),trial.bend,g.upper,*others,spare);
-            press(trial.bend,joint,g.fore,*others,spare);
-        }
-        press(joint,trial.hand,g.palm,solids,spare);
-        press(joint,trial.hand,g.palm,held,std::max(spare,gripPress));
-        press(mix(trial.bend,joint,.4f),joint,g.fore,own,tucked);
-        press(joint,trial.hand,g.palm,own,tucked);
+        Vec upperArm=mix(socket,trial.bend,.4f);
+        if(press(upperArm,trial.bend,g.upper,solids,near,spare)||press(trial.bend,joint,g.fore,solids,near,spare)||
+           press(upperArm,trial.bend,g.upper,held,grasped,spare)||press(trial.bend,joint,g.fore,held,grasped,spare)||
+           press(joint,trial.hand,g.palm,solids,near,spare)||press(joint,trial.hand,g.palm,held,grasped,std::max(spare,gripPress))||
+           press(mix(trial.bend,joint,.4f),joint,g.fore,own,mine,tucked)||press(joint,trial.hand,g.palm,own,mine,tucked)) return limit;
         float excess=anatomy::shoulderExcess(pose.rotation[Chest],side?-1.f:1.f,unit(trial.bend-socket),unit(trial.hand-trial.bend));
-        float quick=sq(std::max(0.f,length(trial.hand-last)-armStep))+sq(std::max(0.f,length(trial.bend-hinge)-armStep));
-        return armPull*std::sqrt(length2(trial.hand-wanted)+.0001f)+elbowPull*std::sqrt(length2(trial.bend-bent)+.0004f)+armPush*push+armSpeed*quick+armBend*sq(excess);
+        return total()+armBend*sq(excess);
     };
     Trial best{last,{},turned(last,hinge)};
     place(best);
-    float least=cost(best);
+    float least=cost(best,INFINITY);
     auto attempt=[&](Trial trial) {
         place(trial);
-        float value=cost(trial);
+        float value=cost(trial,least);
         if(value>=least) return false;
         least=value;best=trial;
         return true;
