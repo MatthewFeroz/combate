@@ -572,14 +572,17 @@ void lobby(Canvas &ui,const Game &game,Hud &hud) {
         bool hosting=view.step==OnlineView::Hosting;
         ui.label(hosting?"WAITING FOR A PLAYER":"CONNECTING",left,top+27,18,bone,Normal,0,5);
         if(hosting) {
-            ui.label("GIVE THEM THIS ADDRESS",left,top+92,12,quiet,Normal,0,3);
-            ui.label(view.mine.empty()?"NO NETWORK FOUND":view.mine,left,top+140,40,bone,Light,0,4);
+            bool coded=view.finding||!view.code.empty();
+            ui.label(coded?"GIVE THEM THIS CODE":"GIVE THEM THIS ADDRESS",left,top+92,12,quiet,Normal,0,3);
+            ui.label(view.finding?"GETTING A CODE":coded?view.code:view.mine.empty()?"NO NETWORK FOUND":view.mine,left,top+140,40,view.finding?ash:bone,Light,0,coded&&!view.finding?14:4);
+            if(!view.code.empty()&&!view.mine.empty()) ui.label("ON THE SAME NETWORK, "+view.mine+" ALSO WORKS",left,top+190,12,quiet,Normal,0,2);
+            if(view.rooms&&!coded) ui.label("ROOM CODES ARE NOT WORKING RIGHT NOW",left,top+190,12,quiet,Normal,0,2);
         } else ui.label(view.address,left,top+80,28,quiet,Light,0,3);
         hints(game,ui,left,top+284,{-1,{{pad?"B / CIRCLE":"ESC","CANCEL"}}},quiet,0);
         return;
     }
     std::string rows[3][2]={{"YOUR FIGHTER",view.fighter?"STRIKER":"GRAPPLER"},{"HOST A MATCH",""},
-        {"JOIN A MATCH",view.address.empty()?"TYPE THE HOST'S ADDRESS":view.address}};
+        {"JOIN A MATCH",!view.address.empty()?view.address:view.rooms?"TYPE THE HOST'S CODE":"TYPE THE HOST'S ADDRESS"}};
     constexpr Menu actions[]={Menu::Right,Menu::Host,Menu::Join};
     for(int row=0;row<3;row++) {
         float y=top+27+row*62;

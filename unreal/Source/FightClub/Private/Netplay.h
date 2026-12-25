@@ -9,6 +9,12 @@ struct NetplayPacket {
     std::span<const uint8_t> view() const {return {bytes.data(),size_t(size)};}
 };
 
+struct Stun {
+    std::array<uint8_t,12> id{};
+    NetplayPacket request() const;
+    bool answer(std::span<const uint8_t> data,uint32_t &address,uint16_t &port) const;
+};
+
 struct Netplay {
     enum State { Off, Connecting, Fighting, Ended };
     enum Reason { None, Left, Lost, Version, Desync };
@@ -24,7 +30,7 @@ struct Netplay {
     void open(Game &game,int slot,int fighter,uint32_t session,uint32_t build,int delay=2);
     void leave();
     void rematch();
-    void receive(std::span<const uint8_t> data,double now);
+    bool receive(std::span<const uint8_t> data,double now);
     bool send(NetplayPacket &out,double now);
     void pass(double seconds);
     bool due() const {return state==Fighting&&ticks>=1&&rollback.canAdvance();}

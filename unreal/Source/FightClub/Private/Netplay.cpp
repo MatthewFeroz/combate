@@ -27,6 +27,32 @@ struct Reader {
 uint32_t stamp(double now) {return uint32_t(int64_t(now*1000));}
 }
 
+NetplayPacket Stun::request() const {
+    NetplayPacket packet;
+    packet.bytes={0,1,0,0,0x21,0x12,0xa4,0x42};
+    std::ranges::copy(id,packet.bytes.begin()+8);
+    packet.size=20;
+    return packet;
+}
+
+bool Stun::answer(std::span<const uint8_t> data,uint32_t &address,uint16_t &port) const {
+    constexpr std::array<uint8_t,4> cookie{0x21,0x12,0xa4,0x42};
+    if(data.size()<20||data[0]!=1||data[1]!=1||!std::ranges::equal(data.subspan(4,4),cookie)||!std::ranges::equal(data.subspan(8,12),id)) return false;
+    for(auto rest=data.subspan(20);rest.size()>=4;) {
+        const int kind=rest[0]<<8|rest[1];
+        const size_t size=size_t(rest[2])<<8|rest[3],padded=(size+3)/4*4;
+        if(rest.size()<4+size) return false;
+        if(kind==0x20&&size>=8&&rest[5]==1) {
+            port=uint16_t((rest[6]^cookie[0])<<8|(rest[7]^cookie[1]));
+            address=0;
+            for(int i=0;i<4;i++) address=address<<8|uint8_t(rest[8+i]^cookie[i]);
+            return port&&address;
+        }
+        rest=rest.subspan(std::min(rest.size(),4+padded));
+    }
+    return false;
+}
+
 uint32_t Netplay::fingerprint(const Rig *rigs) {
     uint32_t mark=version;
     for(auto name:{"turn-pin","jab-string","kick-interrupt"}) for(int slot:{0,1}) {
@@ -87,16 +113,16 @@ int Netplay::lead() const {
     return rollback.frame-peerFrame-int(ping*.5*ticksPerSecond+.5);
 }
 
-void Netplay::receive(std::span<const uint8_t> data,double now) {
-    if(state!=Connecting&&state!=Fighting) return;
+bool Netplay::receive(std::span<const uint8_t> data,double now) {
+    if(state!=Connecting&&state!=Fighting) return false;
     Reader in{data};
-    if(in.take(4)!=magic) return;
+    if(in.take(4)!=magic) return false;
     uint32_t protocol=in.take(1),kind=in.take(1),build=in.take(4),from=in.take(4),to=in.take(4);
-    if(!in.valid||kind>Bye||!from||(peer&&from!=peer)||(to&&to!=mine)) return;
-    if(kind!=Hello&&to!=mine) return;
-    if(protocol!=version||build!=buildId) {end(Version);return;}
+    if(!in.valid||kind>Bye||!from||(peer&&from!=peer)||(to&&to!=mine)) return false;
+    if(kind!=Hello&&to!=mine) return false;
+    if(protocol!=version||build!=buildId) {end(Version);return false;}
     uint32_t sent=in.take(4),echo=in.take(4),slot=in.take(1),fighter=in.take(1);
-    if(!in.valid||slot!=uint32_t(1-local)||fighter>1) return;
+    if(!in.valid||slot!=uint32_t(1-local)||fighter>1) return false;
     peer=from;
     heardAt=now;
     peerStamp=sent;
@@ -105,20 +131,20 @@ void Netplay::receive(std::span<const uint8_t> data,double now) {
         double sample=std::clamp(int32_t(stamp(now)-echo)/1000.,0.,2.);
         ping=ping>0?ping+.1*(sample-ping):sample;
     }
-    if(kind==Bye) {end(in.take(1)==Desync?Desync:Left);return;}
+    if(kind==Bye) {end(in.take(1)==Desync?Desync:Left);return true;}
     if(state==Connecting) {
         fighters[1-local]=int(fighter);
         if(to==mine) begin(1);
     }
-    if(kind!=Inputs||state!=Fighting) return;
+    if(kind!=Inputs||state!=Fighting) return true;
     int number=int(in.take(2)),frame=int(in.take(4)),gap=int8_t(in.take(1)),has=int(in.take(4));
     uint32_t again=in.take(1);
     int marked=int(in.take(4));
     uint32_t mark=in.take(4);
     int first=int(in.take(4)),count=int(in.take(1));
-    if(!in.valid||frame<0||has<0||first<0||in.data.size()!=size_t(count)*2) return;
+    if(!in.valid||frame<0||has<0||first<0||in.data.size()!=size_t(count)*2) return true;
     if(number==match+1&&wantsRematch) begin(number);
-    if(number!=match) return;
+    if(number!=match) return true;
     peerWantsRematch|=again!=0;
     if(frame>=peerFrame) {peerFrame=frame;peerLead=gap;}
     peerHas=std::clamp(has,peerHas,rollback.sent());
@@ -131,6 +157,7 @@ void Netplay::receive(std::span<const uint8_t> data,double now) {
         compareChecks();
     }
     if(wantsRematch&&peerWantsRematch) begin(match+1);
+    return true;
 }
 
 bool Netplay::send(NetplayPacket &packet,double now) {

@@ -174,6 +174,14 @@ bool refusals(const Rig *rigs,uint32_t build) {
         fuzz[1].net.receive(packet.view().first(size_t(std::min(packet.size,21))),1);
     }
     expect("damaged packets are survived",fuzz[1].net.state!=Netplay::Connecting);
+    const Stun lookup{{0xb7,0xe7,0xa7,0x01,0xbc,0x34,0xd6,0x86,0xfa,0x87,0xdf,0xae}};
+    const std::array<uint8_t,44> found{1,1,0,24,0x21,0x12,0xa4,0x42,0xb7,0xe7,0xa7,0x01,0xbc,0x34,0xd6,0x86,0xfa,0x87,0xdf,0xae,
+        0x80,0x22,0,5,'t','e','s','t','!',' ',' ',' ',0,0x20,0,8,0,1,0xa1,0x47,0xe1,0x12,0xa6,0x43};
+    uint32_t address=0;
+    uint16_t port=0;
+    bool read=lookup.answer(found,address,port)&&address==0xc0000201&&port==32853;
+    for(size_t size=0;size<found.size();size++) read&=!lookup.answer(std::span(found).first(size),address,port);
+    expect("an internet address is read back",read);
     return passed;
 }
 }

@@ -54,9 +54,11 @@ Some keyboards drop simultaneous inputs. You can also use two standard-layout pa
 
 ## Play online
 
-Press `O` at the title, or Y / Triangle on a pad. Pick a fighter, then host or join. The host reads out the address on their screen and the other player types or pastes it. Both players need the same version of Combate.
+Press `O` at the title, or Y / Triangle on a pad. Pick a fighter, then host or join. The host reads out the code or address on their screen and the other player types or pastes it. Both players need the same version of Combate. The number under the clock is the connection delay. Joining needs a keyboard.
 
-This connects the two computers directly over UDP port 47600, so it works on the same network or the same Tailscale network. Playing across the internet without Tailscale needs the host to forward that port. The number under the clock is the connection delay. Joining needs a keyboard to type the address.
+The two computers talk directly over UDP. An address works on the same network or the same Tailscale network, using port 47600. A five-letter code also works across the internet. The [room service](rooms/worker.js) only swaps the two players' network addresses, so each player's game learns the other's. Some strict routers block direct connections. There is no relay for them yet.
+
+Codes appear once `Rooms` under `[Online]` in `unreal/Config/DefaultGame.ini` names a running service. To try them on one Mac, run `bunx wrangler dev` in `rooms` and start both games with `-OnlineRooms=http://127.0.0.1:8787`.
 
 `make test-online` plays full matches between two simulated computers over good and bad connections.
 
