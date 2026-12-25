@@ -3,6 +3,7 @@
 #include "Motion.hpp"
 #include "Anatomy.hpp"
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <charconv>
 #include "ExchangeFormat.h"
@@ -63,12 +64,19 @@ bool throwTrials(const Rig (&rigs)[2],unsigned seed,int samples) {
     return !std::ferror(stdout);
 }
 
-bool freshJab(const Fight& fight,int index) {
-    if(fight.freeze||fight.winner>=0||fight.player[index].move!=Idle||(fight.player[index].input&Jab)) return false;
+std::optional<bool> freshJab(const Fight& fight,int index,int tick) {
+    const Fighter &self=fight.player[index],&other=fight.player[1-index];
+    if(fight.freeze||fight.winner>=0||self.move!=Idle||(self.input&Jab)) return false;
+    bool down=self.doll.active&&self.doll.ground<riseTime;
+    bool held=fight.pin.owner>=0||fight.tie.owner>=0||self.stun||self.guardStun||down;
+    bool clear=!held&&!self.doll.active&&other.move==Idle&&fight.follow.owner<0;
+    if((held||clear)&&tick%16) return clear;
     Fight copy=fight;
     copy.tick(index?0:Jab,index?Jab:0);
     const Fighter& player=copy.player[index];
-    return player.move==Lead&&player.stateAge==1&&player.punches.route==FirstJab;
+    bool started=player.move==Lead&&player.stateAge==1&&player.punches.route==FirstJab;
+    if((held||clear)&&started!=clear) return std::nullopt;
+    return started;
 }
 
 float degrees(Vec a,Vec b) {
@@ -173,9 +181,14 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
             results[event.result],event.site==SiteCount?"":siteNames[event.site],event.damage);
         return std::isfinite(player.vitality)&&(!reported||std::isfinite(event.damage));
     }
+    auto ready=freshJab(fight,index,tick);
+    if(!ready) {
+        std::fprintf(stderr,"The jab_next shortcut disagrees with a simulated jab at tick %d\n",tick);
+        return false;
+    }
     std::printf("%s,%d,%d,%d,%d,%d,%d,%u,%s,%s,%d,%d,%d,%d,%d,",drill.name,id+1,slot+1,tick,
         fight.frame,fight.freeze,index+1,unsigned(player.input),moves[player.move].name,boxing[player.punches.route].label,
-        player.stateAge,player.stun,player.guardStun,int(freshJab(fight,index)),fight.winner);
+        player.stateAge,player.stun,player.guardStun,int(*ready),fight.winner);
     std::printf("%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,",player.vitality,player.balance,
         player.body.felt(),player.body.adrenaline,fight.separation(),player.pos.x,player.pos.z,player.velocity.x,player.velocity.z);
     std::printf("%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%.4f,%.4f,%.4f,",
