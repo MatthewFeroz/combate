@@ -105,14 +105,14 @@ update() {
 }
 
 self="${0:A}"
-if curl -fsS --connect-timeout 3 --max-time 8 "$url/play" -o "$home/play.new" 2>/dev/null \
+if answer=$(curl -fsS --connect-timeout 3 --max-time 8 -w '%{http_code}' "$url/play" -o "$home/play.new" 2>/dev/null) \
     && ! cmp -s "$home/play.new" "$self" && zsh -n "$home/play.new"; then
     chmod 755 "$home/play.new" && mv "$home/play.new" "$self" && exec "$self" "$@"
 fi
 rm -f "$home/play.new"
 
 touch "$home/manifest"
-if curl -fsS --connect-timeout 3 --max-time 8 "$url/manifest" -o "$home/manifest.new" 2>/dev/null \
+if [[ "$answer" != 000 ]] && curl -fsS --connect-timeout 3 --max-time 8 "$url/manifest" -o "$home/manifest.new" 2>/dev/null \
     && ! { [[ -d "$app" ]] && cmp -s "$home/manifest" "$home/manifest.new" }; then
     pgrep -qf "$app/Contents/MacOS/FightClub" && fail "Close the open game first, then start Combate again to update."
     update || { rm -rf "$next"; [[ -d "$app" ]] && warn "The update did not finish. Starting the version you have." }
