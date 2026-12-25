@@ -21,6 +21,7 @@ args = parser.parse_args()
 files, builds = args.folder / 'files', args.folder / 'builds'
 live = args.folder / 'manifest'
 kept = 3
+block = 1 << 16
 
 
 def place(name, data):
@@ -55,6 +56,38 @@ def pack(item):
         with path.open('rb') as source, gzip.open(partial, 'wb', compresslevel=4) as stream:
             shutil.copyfileobj(source, stream, 1 << 20)
         partial.replace(target)
+
+
+def blocks(stream):
+    return enumerate(hashlib.sha256(data).digest() for data in iter(lambda: stream.read(block), b''))
+
+
+def patch(item):
+    target, (old, path) = item
+    if target.exists():
+        return
+    known, fresh, steps = {}, [], []
+    with gzip.open(files / f'{old}.gz') as stream:
+        for index, name in blocks(stream):
+            known.setdefault(name, index)
+    with path.open('rb') as source:
+        for index, name in blocks(source):
+            origin, start = ('old', known[name]) if name in known else ('new', len(fresh))
+            if origin == 'new':
+                fresh.append(index)
+            if steps and steps[-1][0] == origin and steps[-1][1] + steps[-1][2] == start:
+                steps[-1][2] += 1
+            else:
+                steps.append([origin, start, 1])
+        if len(fresh) * block > path.stat().st_size / 2:
+            return
+        partial = target.with_suffix('.partial')
+        with gzip.open(partial, 'wb', compresslevel=4) as stream:
+            stream.write((' '.join(str(value) for step in steps for value in step) + '\n').encode())
+            for index in fresh:
+                source.seek(index * block)
+                stream.write(source.read(block))
+    partial.replace(target)
 
 
 def show():
@@ -100,6 +133,16 @@ def publish():
     place(f'builds/{version}', manifest)
     history.append([version, info['CombateCommit'], f'{datetime.now():%Y-%m-%dT%H:%M}', hashlib.sha256(manifest).hexdigest()])
     history = sorted(history, key=lambda entry: entry[2], reverse=True)[:kept]
+    names, patches = {path: name for name, _, path in described}, {}
+    for entry in history:
+        for line in (builds / entry[0]).read_text().splitlines():
+            old, _, where = line.split(' ', 2)
+            path = app / where
+            new = names.get(path, old)
+            if path.suffix == '.ucas' and new != old and (files / f'{old}.gz').is_file():
+                patches[files / f'{old}-{new}.gz'] = old, path
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(patch, patches.items()))
     for script, name in (('get.zsh', 'get'), ('play.zsh', 'play')):
         place(name, (root / 'unreal/share' / script).read_text().replace('@URL@', url).encode())
     place('AppIcon.icns', (app / 'Contents/Resources/AppIcon.icns').read_bytes())
@@ -113,7 +156,7 @@ def publish():
     for build in builds.iterdir():
         if build.name not in versions:
             build.unlink()
-    needed = set().union(*(packed(builds / name) for name in versions))
+    needed = set(patches).union(*(packed(builds / name) for name in versions))
     for old in files.iterdir():
         if old not in needed:
             old.unlink()

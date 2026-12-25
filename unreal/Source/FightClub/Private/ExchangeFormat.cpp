@@ -93,6 +93,7 @@ struct ExchangeCodec {
         }
         if(format>=6) field(f.gripLackedSupport);
         if(format>=8) field(f.ragdoll);
+        if(format>=12) fields(f.wristShift,f.elbowShift);
         valid&=f.id>=0&&f.id<2&&f.stateAge>=0&&length2(f.pos)<10000;
     }
     void field(Impact& h) {
