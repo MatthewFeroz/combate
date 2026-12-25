@@ -36,6 +36,8 @@ Name part of a case to run only that one, as in `run idea belt_badge --reps 5 --
 
 Tune on `dev` cases. The `held` cases cover the same mistakes with different tasks. Run them to confirm a change, and don't read their transcripts while tuning. With a few runs per case, treat a change of one or two passes as noise.
 
+`baseline.json` holds the scores of the rules in use on December 24, 2026, before any changes.
+
 Runs that hit the Claude usage limit are dropped, not scored. No new runs start once 85% of the 5-hour limit is used. Change that with `--max-use`.
 
 ## Add a case

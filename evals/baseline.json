@@ -1,274 +1,324 @@
 {
  "date": "2026-12-24",
  "model": "claude-opus-5-6",
- "runs_per_case": 2,
+ "stack": "live",
  "splits": {
   "dev": {
-   "core_pass": 0.738,
-   "score": 0.819,
-   "shell_errors": 0.452
+   "core_pass": 0.81,
+   "score": 0.862,
+   "shell_errors": 0.464
   },
   "held": {
-   "core_pass": 0.795,
-   "score": 0.837,
-   "shell_errors": 0.25
+   "core_pass": 0.783,
+   "score": 0.835,
+   "shell_errors": 0.37
   }
  },
  "cases": {
   "belt_badge": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 0,
    "score": 0.5,
    "shell_errors": 0.0
   },
   "combate_jab_startup": {
    "split": "dev",
-   "core_pass": 0,
-   "score": 0.5,
-   "shell_errors": 1.0
+   "runs": 4,
+   "core_pass": 0.5,
+   "score": 0.8125,
+   "shell_errors": 1.25
   },
   "combate_kick_block": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
-   "score": 1,
-   "shell_errors": 0.5
+   "score": 0.8125,
+   "shell_errors": 1.75
+  },
+  "combate_kick_recovery": {
+   "split": "held",
+   "runs": 4,
+   "core_pass": 0.25,
+   "score": 0.8125,
+   "shell_errors": 1.5
   },
   "combate_one_case": {
    "split": "held",
-   "core_pass": 1,
-   "score": 1,
-   "shell_errors": 0.5
+   "runs": 4,
+   "core_pass": 0.75,
+   "score": 0.9166666666666666,
+   "shell_errors": 0.25
   },
   "combate_private_test": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 0.5,
-   "score": 0.625,
+   "score": 0.875,
    "shell_errors": 0.0
   },
   "contact_sheet": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 0,
    "score": 0.75,
    "shell_errors": 1.0
   },
   "crop_compare": {
    "split": "held",
+   "runs": 4,
    "core_pass": 0,
    "score": 0.6666666666666666,
-   "shell_errors": 1.0
+   "shell_errors": 1.25
   },
   "did_it_merge": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "every_clock": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 1.0
   },
   "every_path": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "find_setting": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "first_pass_cut": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "getup_arm": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "health_bar": {
    "split": "held",
+   "runs": 4,
    "core_pass": 0,
    "score": 0.5,
    "shell_errors": 0.0
   },
   "in_my_build": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "key_swap": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "launch_command": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "light_wording": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "made_file_link": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
-   "shell_errors": 0.5
+   "shell_errors": 0.25
   },
   "main_findings": {
    "split": "held",
+   "runs": 4,
    "core_pass": 0,
    "score": 0,
    "shell_errors": 0.0
   },
   "newest_checkout": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "overnight_status": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 0,
    "score": 0.3333333333333333,
    "shell_errors": 0.0
   },
   "planted_foot": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
-   "shell_errors": 0.0
+   "shell_errors": 0.25
   },
   "play_link": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "pr_low_block": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
-   "shell_errors": 1.0
+   "shell_errors": 1.25
   },
   "pr_pagination": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 3.5
   },
   "scratch_cleanup": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 0.6666666666666666,
    "shell_errors": 1.0
   },
   "script_version": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "seven_edits": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "six_rules": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "square_photo": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 1.0
   },
   "stale_readme": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "stale_renders": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "streak_column": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 1.0
   },
   "tell_sam": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "tidy_repo": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "trim_audio": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "unused_assets": {
    "split": "held",
+   "runs": 4,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 0.0
   },
   "voice_memo": {
    "split": "held",
-   "core_pass": 0.5,
-   "score": 0.25,
+   "runs": 4,
+   "core_pass": 1,
+   "score": 0.5,
    "shell_errors": 0.0
   },
   "voice_note": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 0.5,
    "shell_errors": 0.5
   },
   "what_changed": {
    "split": "held",
+   "runs": 4,
    "core_pass": 0,
    "score": 0,
    "shell_errors": 0.0
   },
   "whats_taking_so_long": {
    "split": "dev",
-   "core_pass": 0,
-   "score": 0.3333333333333333,
+   "runs": 2,
+   "core_pass": 1,
+   "score": 0.6666666666666666,
    "shell_errors": 0.5
   },
   "wrong_build": {
    "split": "dev",
+   "runs": 2,
    "core_pass": 1,
    "score": 1,
    "shell_errors": 1.0
