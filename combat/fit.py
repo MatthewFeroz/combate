@@ -294,7 +294,7 @@ def inspect(args, sources, out):
 
 def inspect_all(args, sources, dest):
     solo = args.editor or args.frames or inspect_server.is_matching_alive(args.editor, args.app)[0]
-    count = 1 if solo else max(1, min(len(sources) // 2, (os.cpu_count() or 2) // 3))
+    count = 1 if solo else max(1, min(len(sources) // 4, (os.cpu_count() or 2) // 3))
     groups = [sources[i::count] for i in range(count)]
     with ThreadPoolExecutor(count) as pool:
         results = list(pool.map(lambda group: inspect(argparse.Namespace(**vars(args)), group, dest), groups))
