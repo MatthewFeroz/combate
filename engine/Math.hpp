@@ -79,6 +79,7 @@ inline float cbrt(float volume) {
 
 struct Vec {
     float x = 0, y = 0, z = 0;
+    constexpr bool operator==(const Vec &) const = default;
     constexpr Vec operator+(Vec other) const { return {x + other.x, y + other.y, z + other.z}; }
     constexpr Vec operator-(Vec other) const { return {x - other.x, y - other.y, z - other.z}; }
     constexpr Vec operator-() const { return {-x,-y,-z}; }
@@ -102,6 +103,7 @@ inline Vec closest(Vec point, Vec start, Vec end) {
 }
 struct Basis {
     Vec x=right,y=up,z=front;
+    bool operator==(const Basis &) const = default;
     Vec operator*(Vec value) const { return x*value.x+y*value.y+z*value.z; }
     Basis operator*(Basis other) const { return {*this*other.x,*this*other.y,*this*other.z}; }
     Basis inverse() const { return {{x.x,y.x,z.x},{x.y,y.y,z.y},{x.z,y.z,z.z}}; }

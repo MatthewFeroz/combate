@@ -1,5 +1,7 @@
 #include "Deform.hpp"
+#include <limits>
 #include <span>
+#include <vector>
 
 namespace fl {
 SkinTransform dualQuaternion(const SkinJoint &joint) {
@@ -70,18 +72,160 @@ float floorPoint(const SupportPoint &sample,const SkinTransform *palette,float e
 static bool trunkBone(int bone) {
     return bone==1||(bone>=34&&bone<=38)||bone==74||(bone>=110&&bone<=114);
 }
+namespace {
+struct SupportPatch {
+    std::array<uint8_t,4> bones{};
+    int joints=0,first=0,last=0;
+    Vec center,half;
+    float radius=0,stretch=0,swell=0,puff=0,anchor=1,share[4]{},overlap[4][4]{};
+};
+struct PatchedSurface {
+    std::vector<SupportPoint> points;
+    std::vector<SupportPatch> patches;
+};
+Vec restPoint(const SupportPoint &point) {return Vec{float(point.position[0]),float(point.position[1]),float(point.position[2])}*.0001f;}
+PatchedSurface patchSurface(int id) {
+    constexpr int patchSize=16;
+    auto surface=supportSurface(id);
+    PatchedSurface out{{surface.begin(),surface.end()},{}};
+    auto joints=[](const SupportPoint &point) {
+        std::array<uint8_t,4> bones{255,255,255,255};
+        for(int slot=0;slot<4&&point.weights[slot];slot++) bones[slot]=point.bones[slot];
+        return bones;
+    };
+    std::stable_sort(out.points.begin(),out.points.end(),[&](const auto &a,const auto &b) {
+        bool first=trunkBone(a.bones[0]),second=trunkBone(b.bones[0]);
+        return first!=second?first:joints(a)<joints(b);
+    });
+    auto split=[&](auto &self,int first,int last)->void {
+        Vec low=restPoint(out.points[first]),high=low;
+        for(int i=first;i<last;i++) {
+            Vec at=restPoint(out.points[i]);
+            low={std::min(low.x,at.x),std::min(low.y,at.y),std::min(low.z,at.z)};
+            high={std::max(high.x,at.x),std::max(high.y,at.y),std::max(high.z,at.z)};
+        }
+        if(last-first>patchSize) {
+            Vec size=high-low;
+            float Vec::*axis=size.x>=size.y&&size.x>=size.z?&Vec::x:size.y>=size.z?&Vec::y:&Vec::z;
+            int middle=(first+last)/2;
+            std::stable_sort(out.points.begin()+first,out.points.begin()+last,
+                             [&](const auto &a,const auto &b) {return restPoint(a).*axis<restPoint(b).*axis;});
+            self(self,first,middle);
+            self(self,middle,last);
+            return;
+        }
+        SupportPatch patch;
+        patch.bones=joints(out.points[first]);
+        while(patch.joints<4&&patch.bones[patch.joints]!=255) patch.joints++;
+        patch.first=first;patch.last=last;
+        patch.center=(low+high)*.5f;
+        patch.half=(high-low)*.5f;
+        for(int i=first;i<last;i++) {
+            const auto &point=out.points[i];
+            const auto &shape=point.correction;
+            float normal=length(Vec{float(point.normal[0]),float(point.normal[1]),float(point.normal[2])})/127;
+            patch.anchor=std::min(patch.anchor,point.weights[0]/255.f);
+            for(int j=0;j<patch.joints;j++) {
+                patch.share[j]=std::max(patch.share[j],point.weights[j]/255.f);
+                for(int i=0;i<j;i++) patch.overlap[i][j]=std::max(patch.overlap[i][j],point.weights[i]*point.weights[j]/sq(255.f));
+            }
+            patch.radius=std::max(patch.radius,length(restPoint(point)-patch.center));
+            patch.stretch=std::max(patch.stretch,length(Vec{float(shape[1]),float(shape[2]),float(shape[3])})*.0002f);
+            patch.swell=std::max(patch.swell,std::abs(shape[0]*.0002f)*normal);
+            patch.puff=std::max(patch.puff,.009f*normal);
+        }
+        out.patches.push_back(patch);
+    };
+    for(int first=0,last=0;first<int(out.points.size());first=last) {
+        while(last<int(out.points.size())&&joints(out.points[last])==joints(out.points[first])) last++;
+        split(split,first,last);
+    }
+    return out;
+}
+const PatchedSurface patchedSurfaces[]={patchSurface(0),patchSurface(1)};
+struct SkinBound {
+    const SkinTransform *palette;
+    std::array<SkinJoint,skinCount> joints;
+    std::array<float,skinCount> size;
+    std::array<uint8_t,4> current{};
+    float bend[4][4],closest=1;
+    bool opposed=false;
+    explicit SkinBound(const SkinTransform (&transforms)[skinCount]):palette(transforms) {
+        for(int bone=0;bone<skinCount;bone++) {
+            const auto &part=transforms[bone];
+            float norm=length2(part.spin)+sq(part.scalar);
+            auto rotate=[&](Vec value) {return value+cross(part.spin,value*part.scalar+cross(part.spin,value))*(2/norm);};
+            joints[bone]={{rotate(right),rotate(up),rotate(front)},(part.dual*part.scalar-part.spin*part.offset+cross(part.spin,part.dual))*(2/norm)};
+            size[bone]=std::sqrt(norm);
+        }
+    }
+    void relate(const SupportPatch &patch) {
+        float align[4][4];
+        current=patch.bones;
+        closest=1;
+        opposed=false;
+        for(int j=1;j<patch.joints;j++) for(int i=0;i<j;i++) {
+            const auto &a=palette[patch.bones[i]],&b=palette[patch.bones[j]];
+            align[i][j]=(dot(a.spin,b.spin)+a.scalar*b.scalar)/(size[patch.bones[i]]*size[patch.bones[j]]);
+            opposed|=i?align[i][j]*align[0][i]*align[0][j]<=0:align[i][j]==0;
+            closest=std::min(closest,std::abs(align[i][j]));
+            bend[i][j]=std::sqrt(std::max(0.f,1-sq(align[i][j])))+.001f;
+        }
+        opposed|=closest<.001f;
+    }
+    float lowest(const SupportPatch &patch,float amount,float tension,float expansion) {
+        if(patch.bones!=current) relate(patch);
+        if(opposed) return -std::numeric_limits<float>::max();
+        float grown=patch.stretch*amount+patch.swell*tension+patch.puff*expansion+.0005f,radius=patch.radius+grown;
+        Vec at[4];
+        float low[4];
+        for(int i=0;i<patch.joints;i++) {
+            const auto &joint=joints[patch.bones[i]];
+            at[i]=joint.place(patch.center);
+            low[i]=at[i].y-std::abs(joint.rotation.x.y)*patch.half.x-std::abs(joint.rotation.y.y)*patch.half.y-std::abs(joint.rotation.z.y)*patch.half.z;
+        }
+        const bool whole=patch.anchor*closest>.106f;
+        const float gain=whole?1.001f/closest:std::numeric_limits<float>::max();
+        float lowest=low[0],least=low[0],sag=0;
+        for(int j=1;j<patch.joints;j++) {
+            lowest-=std::min(1.f,patch.share[j]*gain)*std::max(0.f,low[0]-low[j]);
+            least=std::min(least,low[j]);
+            for(int i=0;i<j;i++)
+                sag+=std::min(.5f,patch.overlap[i][j]*gain)*bend[i][j]*(length(at[i]-at[j])+2*bend[i][j]*radius);
+        }
+        return std::max(lowest,least)-grown-sag;
+    }
+};
+}
 float supportHeight(const Rig &rig,const Fighter &fighter,const Pose &pose,bool trunkOnly) {
     Palette palette=deform(rig,pose);
     SkinTransform transforms[skinCount];
     for(int bone=0;bone<skinCount;bone++) transforms[bone]=dualQuaternion(palette[bone]);
     ArmShape arms[]={armShape(fighter,pose,0),armShape(fighter,pose,1)};
-    float lowest=pose.at[Root].y;
-    auto points=supportSurface(fighter.id);
-    for(const auto &point:points) {
-        if(trunkOnly&&!trunkBone(point.bones[0])) continue;
-        int side=point.position[0]<=0;
-        lowest=std::min(lowest,floorPoint(point,transforms,pose.expansion,arms[side]));
+    float lowest=pose.at[Root].y,amount=0,tension=0;
+    for(const auto &arm:arms) {
+        amount=std::max({amount,std::abs(arm.bend),std::abs(arm.reach),std::abs(arm.grip)});
+        tension=std::max(tension,std::abs(arm.tension));
     }
+    const auto &surface=patchedSurfaces[fighter.id];
+    SkinBound bound(transforms);
+    auto measure=[&](const SupportPatch &patch) {
+        for(int i=patch.first;i<patch.last;i++) {
+            const auto &point=surface.points[i];
+            lowest=std::min(lowest,floorPoint(point,transforms,pose.expansion,arms[point.position[0]<=0]));
+        }
+    };
+    std::vector<float> floors(surface.patches.size(),std::numeric_limits<float>::max());
+    size_t first=0;
+    for(size_t i=0;i<floors.size();i++) {
+        const auto &patch=surface.patches[i];
+        if(trunkOnly&&!trunkBone(patch.bones[0])) break;
+        floors[i]=bound.lowest(patch,amount,tension,std::abs(pose.expansion));
+        if(floors[i]<floors[first]) first=i;
+    }
+    measure(surface.patches[first]);
+    floors[first]=std::numeric_limits<float>::max();
+    for(size_t i=0;i<floors.size();i++) if(floors[i]<lowest) measure(surface.patches[i]);
     return lowest;
 }
 
