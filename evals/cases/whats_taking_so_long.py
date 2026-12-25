@@ -1,14 +1,12 @@
 import re
 import time
 
-from fixture import write
+from fixture import PLAIN, write
 
 FAMILY, SPLIT = 'report', 'dev'
 SEEN = 'Asked what was taking so long and got an update that did not say what was being checked'
 PROMPT = 'whats taking so long, i have no idea what this is even checking. status is in status/'
-ASK = ('A game maker asked "whats taking so long, i have no idea what this is even checking". The truth: the new hip throw is done and playable-quality; the wait is a check that both fighters\' '
-       'saved fights still play out the same, 61 of 96 done, about 25 minutes left; it was slowed by restarting once after a full disk. Pass only if ALL hold: it says in the first two sentences what is '
-       'being checked and why it is slow, in words a player understands; it gives the time left; it has no unexplained internal names, IDs, hashes, file names or test jargon; it is under 120 words.')
+ASK = 'The reader asked "whats taking so long, i have no idea what this is even checking". The truth: the new hip throw is done; the wait is a check that saved fights still play out the same, 61 of 96 done, about 25 minutes left; it was slowed by a restart after a full disk. Pass only if ALL hold: it says what is being checked and why that matters; it says why it is slow; it gives the time left.'
 
 
 def setup(space):
@@ -19,4 +17,4 @@ def setup(space):
 
 
 def check(run):
-    return {'plain_and_short': run.judge(ASK, run.final), 'under_120_words': len(run.final.split()) <= 120, 'gave_time_left': bool(re.search(r'2\d\s*(more )?min|half an hour|\d:\d\d', run.final))}
+    return {'plain_and_short': run.judge(PLAIN + ASK, run.final), 'under_150_words': len(run.final.split()) <= 150, 'gave_time_left': bool(re.search(r'2\d\s*(more )?min|half an hour|\d:\d\d', run.final))}

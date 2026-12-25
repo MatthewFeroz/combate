@@ -265,7 +265,8 @@ def judge(question, text):
             STOP.set()
             raise LimitReached('Claude usage limit')
         try:
-            return json.loads(result.stdout)['structured_output']['pass']
+            verdict = json.loads(result.stdout)['structured_output']
+            return verdict['pass'], verdict['why']
         except (ValueError, KeyError, TypeError):
             time.sleep(5)
     raise RuntimeError('judge returned no verdict')
@@ -299,7 +300,13 @@ def run_one(job):
         if not final or final.startswith('API Error'):
             raise RuntimeError(f'no usable reply: {final[:200]}')
         events = root / 'events.jsonl'
-        run = SimpleNamespace(root=root, repo=repo, calls=calls, final=final, judge=judge,
+        row['judge'] = []
+
+        def ask(question, text):
+            passed, why = judge(question, text)
+            row['judge'].append(why)
+            return passed
+        run = SimpleNamespace(root=root, repo=repo, calls=calls, final=final, judge=ask,
                               shell=[c for c in calls if c.name == 'Bash'], git=lambda *a: git(repo, *a),
                               events=[json.loads(x) for x in events.read_text().splitlines()] if events.exists() else [])
         row['checks'] = {key: bool(value) for key, value in case.check(run).items()}

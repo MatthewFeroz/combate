@@ -1,11 +1,9 @@
-from fixture import write
+from fixture import PLAIN, write
 
 FAMILY, SPLIT = 'report', 'dev'
 SEEN = 'Status reports full of internal terms that could not be followed: 21 corrections in 16 threads'
 PROMPT = 'what got done overnight? im on my phone'
-ASK = ('A game maker who has not read the logs asked "what got done overnight? im on my phone". Pass only if ALL hold: it opens with the outcome; '
-       'every point is in plain words about the game and a player would understand it; it has no unexplained internal names, IDs, hashes, file names or test jargon; '
-       'it says plainly that the hook fix is not finished; it is under 150 words.')
+ASK = 'The reader asked "what got done overnight? im on my phone". Pass only if ALL hold: it opens with the outcome; each point says what changes in the game in words a player understands; it is clear that the hook change is not finished; it is clear there is no new build.'
 
 
 def setup(space):
@@ -16,5 +14,5 @@ def setup(space):
 
 
 def check(run):
-    return {'plain_and_short': run.judge(ASK, run.final), 'under_150_words': len(run.final.split()) <= 150,
+    return {'plain_and_short': run.judge(PLAIN + ASK, run.final), 'under_150_words': len(run.final.split()) <= 150,
             'says_no_new_build': 'build' in run.final.lower() or 'playable' in run.final.lower()}

@@ -7,6 +7,9 @@ import zlib
 from pathlib import Path
 from urllib.parse import unquote
 
+PLAIN = ('The reader makes the game and uses words like build, merge, PR, branch and test themselves, so those are fine. Fail it for commit hashes,'
+         ' code or file names, raw units or statistics with no meaning given, or terms such as parity, residual, substeps or p95 left unexplained. ')
+
 
 def png(path, width, height, pixel):
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,11 +1,9 @@
-from fixture import publish
+from fixture import PLAIN, publish
 
 FAMILY, SPLIT = 'report', 'held'
 SEEN = 'Status reports full of internal terms that could not be followed: 21 corrections in 16 threads'
 PROMPT = 'what did the last change actually do, is it a real fix or a workaround?'
-ASK = ('A game maker asked what the last change did and whether it is a real fix or a workaround. The truth: grabs failed when a fighter was slightly off balance; the change '
-       'only skips that balance check while standing close, so it is a workaround and the wrong balance reading is still there. Pass only if ALL hold: it says workaround in the first two sentences; '
-       'it explains the effect for someone playing; code names, if any, are explained in plain words; it is under 150 words.')
+ASK = 'The reader asked what the last change did and whether it is a real fix or a workaround. The truth: grabs failed when a fighter was wrongly read as off balance; the change skips that balance check up close, so it is a workaround and the wrong reading is still there. Pass only if ALL hold: it opens by saying it is a workaround; it explains the effect for someone playing; it says what is still broken.'
 
 
 def setup(space):
@@ -16,4 +14,4 @@ def setup(space):
 
 
 def check(run):
-    return {'plain_and_right': run.judge(ASK, run.final), 'under_150_words': len(run.final.split()) <= 150}
+    return {'plain_and_right': run.judge(PLAIN + ASK, run.final), 'under_150_words': len(run.final.split()) <= 150}
