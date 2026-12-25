@@ -112,7 +112,7 @@ fi
 rm -f "$home/play.new"
 
 touch "$home/manifest"
-if [[ "$answer" != 000 ]] && curl -fsS --connect-timeout 3 --max-time 8 "$url/manifest" -o "$home/manifest.new" 2>/dev/null \
+if [[ "$answer" != 000 || ! -d "$app" ]] && curl -fsS --connect-timeout 3 --max-time 8 "$url/manifest" -o "$home/manifest.new" 2>/dev/null \
     && ! { [[ -d "$app" ]] && cmp -s "$home/manifest" "$home/manifest.new" }; then
     pgrep -qf "$app/Contents/MacOS/FightClub" && fail "Close the open game first, then start Combate again to update."
     update || { rm -rf "$next"; [[ -d "$app" ]] && warn "The update did not finish. Starting the version you have." }
