@@ -318,7 +318,7 @@ def run_one(job):
         row = None
     except Exception as error:
         row['error'] = f'{type(error).__name__}: {error}'[:400]
-    subprocess.run(['pkill', '-f', f'{root}/'])
+    subprocess.run(['pkill', '-9', '-f', f'{root}/'])
     if not keep:
         shutil.rmtree(root, ignore_errors=True)
     if row is None:
