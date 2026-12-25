@@ -72,9 +72,21 @@ hide() {
 }
 trap 'hide; rm -f "$part"' EXIT
 
+patched() {
+    local steps from skip count
+    fetch "$url/files/$1.gz" -o "$part" || return 1
+    gunzip -c "$part" | { read -r steps; cat > "$3.new" }
+    for from skip count in ${=steps}; do
+        [[ $from == old ]] && from="$2" || from="$3.new"
+        dd if="$from" bs=65536 skip=$skip count=$count 2>/dev/null
+    done > "$3"
+    rm -f "$3.new"
+    [[ "$(shasum -a 256 < "$3")" == "${1#*-} "* ]]
+}
+
 update() {
     local -A have size
-    local sum mode file bytes title
+    local sum mode file bytes title pair
     local -i got=0 total=0
     title='Downloading Combate'
     [[ -d "$app" ]] && title='Downloading update'
@@ -83,7 +95,7 @@ update() {
     while read -r sum bytes; do size[$sum]=$bytes; done < <(fetch --max-time 8 "$url/sizes" 2>/dev/null)
     [[ -d "$app" ]] && while read -r sum mode file; do have[$file]=$sum; done < "$home/manifest"
     while read -r sum mode file; do
-        [[ "${have[$file]:-}" == "$sum" ]] || (( total += ${size[$sum]:-0} ))
+        [[ "${have[$file]:-}" == "$sum" ]] || (( total += ${size[${have[$file]:-}-$sum]:-${size[$sum]:-0}} ))
     done < "$home/manifest.new"
     rm -rf "$next"
     while read -r sum mode file; do
@@ -93,11 +105,18 @@ update() {
         fi
         rm -f "$part"
         show "$title" $got $total
-        fetch "$url/files/$sum.gz" -o "$part" && gunzip -c "$part" > "$next/$file" || return 1
-        [[ "$(shasum -a 256 < "$next/$file")" == "$sum "* ]] || return 1
+        pair="${have[$file]:-}-$sum"
+        bytes=${size[$pair]:-${size[$sum]:-0}}
+        if [[ -z "${size[$pair]:-}" ]] || ! patched "$pair" "$app/$file" "$next/$file"; then
+            (( total += ${size[$sum]:-0} - bytes ))
+            bytes=${size[$sum]:-0}
+            show "$title" $got $total
+            fetch "$url/files/$sum.gz" -o "$part" && gunzip -c "$part" > "$next/$file" || return 1
+            [[ "$(shasum -a 256 < "$next/$file")" == "$sum "* ]] || return 1
+        fi
         chmod "$mode" "$next/$file"
         rm -f "$part"
-        (( got += ${size[$sum]:-0} ))
+        (( got += bytes ))
         show "$title" $got $total
     done < "$home/manifest.new"
     codesign --verify --deep --strict "$next" || return 1
