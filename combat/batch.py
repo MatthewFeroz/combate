@@ -442,8 +442,8 @@ def work(args):
                     return [f'{key} — {exc}']
                 print(f'Retrying {key} after {exc}', file=sys.stderr, flush=True)
 
-    size = min(16, max(1, math.ceil(len(pending) / (2 * args.jobs))))
-    groups = [pending[i:i+size] for i in range(0, len(pending), size)]
+    count = min(len(pending), max(4 * args.jobs, math.ceil(len(pending) / 16)))
+    groups = [pending[i::count] for i in range(count)]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = {pool.submit(process, group): group for group in groups}
         completed = 0
@@ -528,7 +528,7 @@ def main():
         if command in ('scan', 'run', 'plan'):
             selection_options(p)
         if command in ('run', 'work'):
-            p.add_argument('--jobs', '-j', type=int, default=min(4, os.cpu_count() or 1))
+            p.add_argument('--jobs', '-j', type=int, default=max(1, (os.cpu_count() or 2) // 2))
             p.add_argument('--retries', type=int, default=1)
         if command == 'plan':
             p.add_argument('--parts', type=int, default=1)
