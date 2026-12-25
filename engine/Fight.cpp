@@ -621,15 +621,17 @@ static void meetArms(Fight &fight,const Pose old[2],const Pose initial[2]) {
             auto [s,t]=closestFractions(mine[from].from,mine[from].to,theirs[to].from,theirs[to].to);
             Vec normal=push*(1/depth);
             bool pinned=dot(normal,source.forward)<0&&length2(keyed::apart(theirs[to],skull,normal))>0;
-            float yield=held||pinned?0:loose;
+            Vec spoke=unit(target.pose.at[Wrist+met*sideStride]-target.pose.at[Shoulder+met*sideStride]);
+            Vec slide=held?normal-spoke*dot(normal,spoke):normal;
+            float yield=pinned?0:loose*dot(slide,normal);
             auto move=[&](Fighter &f,int hand,int link,float u,Vec shift) {
                 float e=link==2?0:1-u,w=1-.5f*e;
                 shift*=1/(sq(w)+.5f*sq(e));
                 shiftArm(f,fight.rigs[f.id],hand,shift*w,shift*e);
             };
-            Vec clear=normal*(depth-.5f*slack);
-            move(source,fist,from,s,clear*(give/(give+yield)));
-            move(target,met,to,t,clear*(-yield/(give+yield)));
+            float clear=(depth-.5f*slack)/(give+yield);
+            move(source,fist,from,s,normal*(clear*give));
+            if(!pinned) move(target,met,to,t,slide*(-clear*loose));
         }
     }
     for(int index:{0,1}) for(int hand:{0,1}) {
