@@ -1,7 +1,10 @@
 #include "ExchangeFormat.h"
 #include "body_depth.hpp"
+#include <deque>
+#include <future>
 #include <iostream>
 #include <sstream>
+#include <thread>
 
 namespace preview {
 struct Camera {
@@ -130,14 +133,20 @@ void render(int argc,char** argv) {
     for(int tick;selected>>tick;) ticks.push_back(tick);
     std::vector<Camera> cameras;
     for(int i=9;i<argc;i+=2) cameras.emplace_back(take,ticks,std::stof(argv[i]),std::stof(argv[i+1]),w,h);
-    Skin skins[2];
-    surface::Sheet sheets[2][ZoneCount];
-    Shell bodies[2];
     std::ofstream issues("crossings.csv"),frames("frames.csv"),depths("depths.csv");
     depths<<"tick,p1,p2,depth_mm,x_m,y_m,z_m\n";
     issues<<"tick,from,to,material,span_mm,x_m,y_m,z_m,fold\n";
     frames<<"tick,frame,freeze,slot,side,sole_mm,blink,jaw,serial\n";
-    for(int tick:ticks) {
+    struct Page {
+        std::ostringstream frames,depths,issues;
+        std::vector<Canvas> views;
+    };
+    auto draw=[&](int tick) {
+        Page page;
+        auto& [frames,depths,issues,views]=page;
+        Skin skins[2];
+        surface::Sheet sheets[2][ZoneCount];
+        Shell bodies[2];
         auto& fight=take.recorded.at(tick);
         Pose poses[]={fittedPose(fight,0),fittedPose(fight,1)};
         for(int slot:{0,1}) {
@@ -159,15 +168,28 @@ void render(int argc,char** argv) {
             issues<<','<<(m.gear?(m.skin?"skin+kit":"kit"):"skin")<<','<<m.measure<<','<<m.point.x<<','<<m.point.y<<','<<m.point.z<<','<<m.clothFold()<<'\n';
         }
         for(auto& camera:cameras) {
-            Canvas canvas(camera);
+            Canvas& canvas=views.emplace_back(camera);
             for(auto& pose:poses) for(int side:{0,sideStride}) canvas.shadow(pose.at[Ankle+side]);
             for(int slot:{0,1}) canvas.draw(models[fight.player[slot].id],skins[slot]);
             if(!clean) for(auto& m:marks) if(m.first/ZoneCount!=m.second/ZoneCount)
                 for(auto trace:m.traces) canvas.ring(trace.a,2,{255,87,43});
             if(!clean) for(auto hit:{fight.last,fight.trade}) if(hit.result>Miss&&tick&&fight.serial!=take.recorded[tick-1].serial)
                 canvas.ring(hit.point,std::max(7,w/60),{37,238,247});
-            std::cout.write(reinterpret_cast<const char*>(canvas.pixels.data()),w*h*3);
         }
+        return page;
+    };
+    const char* limit=std::getenv("COMBATE_NATIVE_JOBS");
+    size_t jobs=std::max(1u,limit?unsigned(std::stoul(limit)):std::thread::hardware_concurrency()/2);
+    auto policy=jobs==1||calibration.is_open()?std::launch::deferred:std::launch::async;
+    std::deque<std::future<Page>> pending;
+    for(size_t next=0;next<ticks.size()||!pending.empty();) {
+        while(next<ticks.size()&&pending.size()<jobs) pending.push_back(std::async(policy,draw,ticks[next++]));
+        Page page=pending.front().get();
+        pending.pop_front();
+        frames<<page.frames.str();
+        depths<<page.depths.str();
+        issues<<page.issues.str();
+        for(auto& canvas:page.views) std::cout.write(reinterpret_cast<const char*>(canvas.pixels.data()),w*h*3);
     }
     if(!frames.flush()||!issues.flush()||!depths.flush()||!std::cout.flush()) throw std::runtime_error("Cannot write render output");
 }

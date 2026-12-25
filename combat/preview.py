@@ -1,6 +1,8 @@
 """Render recorded Combate exchanges on a CPU without loading Unreal."""
 
 import argparse
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import html
 import json
 import math
@@ -155,7 +157,10 @@ def render(capture, folder, *, all_angles=False, width=768, ticks=None, referenc
                             raise ValueError(f'Missing garment reference at tick {t} for slot {slot}')
                         payload.write(matrices[t, slot])
             payload.seek(0)
-            with subprocess.Popen(command, cwd=stage, stdin=payload, stdout=subprocess.PIPE) as process:
+            workers = max(1, int(os.environ.get('COMBATE_NATIVE_JOBS', (os.cpu_count() or 2) // 2)))
+            writes = deque()
+            with (ThreadPoolExecutor(workers) as pool,
+                  subprocess.Popen(command, cwd=stage, stdin=payload, stdout=subprocess.PIPE) as process):
                 timings = iter(map(int, process.stdout.readline().split()))
                 stops = {tick: freeze for tick, freeze in zip(timings, timings) if tick in selected}
                 events = list(stops)
@@ -177,7 +182,11 @@ def render(capture, folder, *, all_angles=False, width=768, ticks=None, referenc
                             raise ValueError(f'Render stopped at tick {tick}')
                         if tick in keys:
                             images[view].append(frame)
-                        png(stage / view / f'{tick:04}.png', width, height, frame)
+                        writes.append(pool.submit(png, stage / view / f'{tick:04}.png', width, height, frame))
+                        if len(writes) > 2 * workers:
+                            writes.popleft().result()
+                for write in writes:
+                    write.result()
                 if process.stdout.read(1) or process.wait():
                     raise ValueError('Unexpected renderer output')
         if all_angles:
