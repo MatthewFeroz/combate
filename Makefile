@@ -5,7 +5,7 @@ OUTPUT ?= dist
 CPPFLAGS = -std=c++20 -O3 -ffp-contract=off -Iengine -I$(BUILD)
 SOURCES = $(wildcard engine/*.cpp)
 
-.PHONY: frame-data check-frame-data publish-frame-data combat-lab debug test move-data
+.PHONY: frame-data check-frame-data publish-frame-data combat-lab debug test test-online move-data
 frame-data: $(BUILD)/frame_data
 	@set -e; out=$$(mktemp frame-data/data.js.XXXXXX); trap 'rm -f "$$out"' EXIT; \
 		$(BUILD)/frame_data > "$$out"; chmod 644 "$$out"; mv "$$out" frame-data/data.js
@@ -30,6 +30,13 @@ move-data: debug
 $(OUTPUT)/combate-debug: tools/combate_debug.cpp unreal/playtest/ReadExchange.h $(SESSION)/ExchangeFormat.cpp $(SESSION)/ExchangeFormat.h $(SESSION)/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
 	mkdir -p $(OUTPUT)
 	$(CXX) $(CPPFLAGS) -I$(SESSION) -Iunreal/playtest $< $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp -lz -o $@
+
+ONLINE_SOURCES = tools/net_matches.cpp $(SESSION)/Netplay.cpp $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp
+$(BUILD)/net_matches: $(ONLINE_SOURCES) $(SESSION)/Netplay.h $(SESSION)/ExchangeFormat.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
+	$(CXX) $(CPPFLAGS) -I$(SESSION) $(ONLINE_SOURCES) -o $@
+
+test-online: $(BUILD)/net_matches
+	$< assets
 
 LAB_SOURCES = tools/combat_lab.cpp $(SESSION)/CombatSession.cpp $(SESSION)/ExchangeFormat.cpp $(SESSION)/FightSimulation.cpp
 $(BUILD)/combat_lab: $(LAB_SOURCES) $(SESSION)/ExchangeFormat.h $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile

@@ -20,6 +20,7 @@
 #include "Motion.cpp"
 #include "Pose.cpp"
 #include "Ragdoll.cpp"
+#include "Rollback.cpp"
 #include "SupportMesh.cpp"
 #include "Throw.cpp"
 
