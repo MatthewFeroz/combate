@@ -3,6 +3,7 @@
 #include "RingsideState.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GenericPlatform/InputDeviceRegistry.h"
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/FileHelper.h"
@@ -99,21 +100,21 @@ FRingsideState* FindFight(UWorld* World) {
     return Arena?Arena->GetMatch():nullptr;
 }
 
-FString StudioPresetPath() {
-    if(FParse::Param(FCommandLine::Get(),TEXT("IsolatedCaptures"))) return FPaths::ProjectSavedDir()/TEXT("Studio-v1.txt");
-    return FPaths::Combine(FPlatformProcess::UserSettingsDir(),TEXT("Combate/Studio-v1.txt"));
+FString SettingsPath(const TCHAR* Name) {
+    if(FParse::Param(FCommandLine::Get(),TEXT("IsolatedCaptures"))) return FPaths::ProjectSavedDir()/Name;
+    return FPaths::Combine(FPlatformProcess::UserSettingsDir(),TEXT("Combate"),Name);
 }
 
 void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     FString Text;
     if(Save) {
         for(int Value:Studio.draft.value) Text+=FString::FromInt(Value)+TEXT(" ");
-        bool Written=FFileHelper::SaveStringToFile(Text,*StudioPresetPath());
+        bool Written=FFileHelper::SaveStringToFile(Text,*SettingsPath(TEXT("Studio-v1.txt")));
         Studio.notice=Written?"Preset saved on this device":"Could not save preset";
         return;
     }
     Studio.hasPreset=false;
-    if(!FFileHelper::LoadFileToString(Text,*StudioPresetPath())) return;
+    if(!FFileHelper::LoadFileToString(Text,*SettingsPath(TEXT("Studio-v1.txt")))) return;
     TArray<FString> Values;
     if(Text.ParseIntoArrayWS(Values)!=fl::Tuning::Count) return;
     for(int Index=0;Index<fl::Tuning::Count;Index++) {
@@ -125,9 +126,22 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     Studio.hasPreset=true;
 }
 
+TOptional<fl::Brand> ConnectedPad(FInputDeviceId Device) {
+    const auto Known=FInputDeviceRegistry::FindDescriptor(Device);
+    if(!Known) return {};
+    const FString Name=Known->InputDeviceName.ToString()+TEXT(" ")+Known->HardwareDeviceIdentifier.ToString();
+    auto Has=[&](std::initializer_list<const TCHAR*> Words) {
+        for(const TCHAR* Word:Words) if(Name.Contains(Word)) return true;
+        return false;
+    };
+    if(Has({TEXT("KBM"),TEXT("Keyboard"),TEXT("Mouse"),TEXT("SiriRemote")})) return {};
+    return Has({TEXT("PS5"),TEXT("DualSense")})?fl::Brand::DualSense:Has({TEXT("PS4"),TEXT("DualShock"),TEXT("Sony")})?fl::Brand::DualShock:
+        Has({TEXT("Xbox"),TEXT("XInput"),TEXT("XBone")})?fl::Brand::Xbox:fl::Brand::Plain;
+}
+
 Menu Shortcut(FKey Key,fl::Panel Panel) {
-    if(Key==EKeys::Tab||Key==EKeys::F8) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
-    if(Key==EKeys::Backslash||Key==EKeys::F7) return Menu::OpenCapture;
+    if(Panel!=fl::Setup&&(Key==EKeys::Tab||Key==EKeys::F8)) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
+    if(Panel!=fl::Setup&&(Key==EKeys::Backslash||Key==EKeys::F7)) return Menu::OpenCapture;
     if(Panel==fl::Title) {
         if(Key==EKeys::T) return Menu::FirstExchange;
         if(Key==EKeys::O) return Menu::Online;
@@ -136,6 +150,14 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         if(Key==EKeys::W) return Menu::Up;
         if(Key==EKeys::S) return Menu::Down;
     }
+    if(Panel==fl::Setup) {
+        if(Key==EKeys::Left||Key==EKeys::A) return Menu::Left;
+        if(Key==EKeys::Right||Key==EKeys::D) return Menu::Right;
+        if(Key==EKeys::Up||Key==EKeys::W) return Menu::Up;
+        if(Key==EKeys::Down||Key==EKeys::S) return Menu::Down;
+        return Key==EKeys::Enter?Menu::Accept:Key==EKeys::Escape?Menu::Cancel:Menu::None;
+    }
+    if((Panel==fl::Title||Panel==fl::Select)&&Key==EKeys::C) return Menu::Setup;
     if(Panel==fl::Studio) {
         if(Key==EKeys::A) return Menu::OrbitLeft;
         if(Key==EKeys::D) return Menu::OrbitRight;
@@ -197,11 +219,33 @@ void UFightViewport::LostFocus(FViewport* InViewport) {
 }
 
 void ARingsideArena::ConnectionChanged(EInputDeviceConnectionState State,FPlatformUserId User,FInputDeviceId Device) {
-    if(!Match||State!=EInputDeviceConnectionState::Disconnected) return;
-    for(int32 Slot=0;Slot<2;++Slot) if(Match->Devices[Slot]==Device.GetId()) {
-        Match->Devices[Slot]=-1;
-        Match->Blur();
-    }
+    if(!Match) return;
+    if(State==EInputDeviceConnectionState::Connected) Match->PlugIn(Device);
+    else if(State==EInputDeviceConnectionState::Disconnected) Match->Unplug(Device);
+}
+
+void FRingsideState::PlugIn(FInputDeviceId Device) {
+    const auto Brand=ConnectedPad(Device);
+    auto& Controls=Session.game.controls;
+    if(!Brand) return;
+    const bool Known=Controls.find(Device.GetId())!=nullptr;
+    if(auto* Pad=Controls.claim(Device.GetId(),*Brand);Pad&&!Known) Announce(Pad->player,*Brand,"connected");
+}
+
+void FRingsideState::Unplug(FInputDeviceId Device) {
+    auto& Controls=Session.game.controls;
+    const auto* Pad=Controls.find(Device.GetId());
+    if(!Pad) return;
+    Announce(Pad->player,Pad->brand,"disconnected");
+    Controls.unplug(Device.GetId());
+    Blur();
+}
+
+void FRingsideState::Announce(int32 Player,fl::Brand Brand,const char* Change) {
+    PadNotice=std::string(fl::brandNames[int(Brand)])+" "+Change+(Player<0?"":Player?"  /  Player 2":"  /  Player 1");
+    PadNoticeUntil=FPlatformTime::Seconds()+3;
+    Session.game.controls.edit.listening=false;
+    Dirty=true;
 }
 
 void FRingsideState::Blur() {
@@ -210,21 +254,28 @@ void FRingsideState::Blur() {
 #endif
     Dragging=Panning=Seeking=false;
     Hud.mouse={-1,-1};
-    for(int Slot=0;Slot<2;++Slot) {
-        Keyboard[Slot]=Stick[Slot]=Buttons[Slot]=0;
-        TriggerGuard[Slot]=false;
-        Axes[Slot]=FVector2f::ZeroVector;
-    }
+    Session.game.controls.let();
     Session.sample(0,0);
     Session.clear();
     if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Pause);
 }
 
-uint16 FRingsideState::Keys(int32 Slot) const {
-    int32 Pad=Slot^int(Session.game.padSwap);
-    uint16 Digital=Keyboard[Slot]|Buttons[Pad];
-    if(TriggerGuard[Pad]) Digital|=fl::Guard;
-    return Digital|((Digital&fl::directions)?Stick[Pad]&fl::directions:Stick[Pad]);
+void FRingsideState::KeepControls() {
+    const auto& Bindings=Session.game.controls.bindings;
+    if(Bindings==Kept) return;
+    Kept=Bindings;
+    if(!FFileHelper::SaveStringToFile(FString(Bindings.save().c_str()),*SettingsPath(TEXT("Controls-v1.txt"))))
+        Session.game.controls.edit.notice="Could not save these buttons";
+}
+
+void FRingsideState::LoadControls() {
+    TArray<FInputDeviceId> Devices;
+    IPlatformInputDeviceMapper::Get().GetAllConnectedInputDevices(Devices);
+    for(auto Device:Devices) PlugIn(Device);
+    PadNoticeUntil=0;
+    FString Text;
+    if(FFileHelper::LoadFileToString(Text,*SettingsPath(TEXT("Controls-v1.txt")))) Session.game.controls.bindings.load(TCHAR_TO_UTF8(*Text));
+    Kept=Session.game.controls.bindings;
 }
 
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
@@ -266,14 +317,13 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Dragging=Panning=Seeking=false;
     }
     if(Shared!=Session.game.twoPlayers||Session.game.panel==fl::Title) {
-        Keyboard[0]=Keyboard[1]=0;
-        Session.sample(Keys(0),Keys(1));
+        Session.game.controls.keyboard.reset();
+        Session.sample(Session.game.input(0),Session.game.input(1));
         Session.clear();
     }
+    KeepControls();
     if(Action==Menu::PadSide) {
-        Buttons[0]&=~fl::attacks;
-        Buttons[1]&=~fl::attacks;
-        Session.sample(Keys(0),Keys(1));
+        Session.sample(Session.game.input(0),Session.game.input(1));
         Session.clear();
     }
     if(Action==Menu::Previous&&Session.game.available<Available) Display.distance=0;
@@ -387,7 +437,13 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         if(Down&&Game.view.focus) Game.view.zoom(Key==EKeys::MouseScrollUp?.086f:-.086f);
         return true;
     }
-    if(Game.orbitKeys()&&Down) {
+    const int Code=fl::findButton(TCHAR_TO_ANSI(*Key.ToString()));
+    auto Bound=[&](int Button) {
+        for(int Slot=0;Slot<Game.keyboardPlayers();++Slot) if(Game.controls.bindings.owner(Game.layout(Slot),Button)>=0) return true;
+        return false;
+    };
+    const bool Fighting=!InMenu&&Code&&Code<fl::firstPadButton&&Bound(Code);
+    if(Game.orbitKeys()&&Down&&!Fighting) {
         if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Key==EKeys::Left?Menu::OrbitLeft:Menu::OrbitRight);return true;}
         if(Key==EKeys::Up||Key==EKeys::Down) {Dispatch(Key==EKeys::Up?Menu::TiltUp:Menu::TiltDown);return true;}
         if(Key==EKeys::R) {Dispatch(Menu::ResetView);return true;}
@@ -397,74 +453,96 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     if(Args.Event==IE_Repeat&&(Key==EKeys::Tab||Key==EKeys::F8||Key==EKeys::F7||Key==EKeys::Backslash||
        Key==EKeys::Gamepad_LeftThumbstick||Key==EKeys::Gamepad_RightThumbstick)) return true;
     if(Args.Event==IE_Repeat&&!Adjusting&&Key!=EKeys::Period&&Key!=EKeys::Comma) return false;
+    auto& Controls=Game.controls;
+    const bool Editing=Game.panel==fl::Setup;
+    Dirty|=Editing;
     if(!Args.IsGamepad()) {
-        static const auto Mapping=fl::keyboardMap(EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,
-            EKeys::SpaceBar,EKeys::LeftShift,EKeys::RightShift,[](const char *Name){return FKey(FName(ANSI_TO_TCHAR(Name)));});
-        if(Key==EKeys::Semicolon) Key=EKeys::RightShift;
+        if(Down) Controls.type(!InMenu&&Game.keyboardPlayers()>1&&Controls.bindings.owner(fl::SharedRight,Code)>=0);
+        if(Editing&&Down) {
+            if(Controls.edit.testing&&Key!=EKeys::Escape) {
+                if(Code) Controls.keyboard.set(Code);
+                return true;
+            }
+            if(Controls.edit.listening) {
+                if(Key==EKeys::Escape) Dispatch(Menu::Cancel);
+                else if(!fl::isPad(Game.editing())) {
+                    Game.bind(Code);
+                    KeepControls();
+                }
+                return true;
+            }
+            if(!Controls.edit.mapping&&(Key==EKeys::Q||Key==EKeys::E)) {Dispatch(Menu::SetupTab,Key==EKeys::E);return true;}
+        }
         if(Game.panel==fl::Select&&Down) {
             if(Key==EKeys::A||Key==EKeys::D) {Dispatch(Menu::FirstFighter);return true;}
             if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Menu::SecondFighter);return true;}
         }
-        auto Action=Key==EKeys::R&&(Game.canRetryFinish()||(Game.panel==fl::Play&&Game.practicing()))?
+        auto Action=Key==EKeys::R&&(Game.canRetryFinish()||Game.practiceDone()||(Game.panel==fl::Play&&Game.practicing()&&!Fighting))?
             Menu::RetryFinish:Shortcut(Key,Game.panel);
-        if(Down&&Action!=Menu::None) {
+        if(Down&&Action!=Menu::None&&(!Fighting||Action==Menu::RetryFinish)) {
             Dispatch(Action);
             return true;
         }
-        for(int Slot=0;Slot<Game.keyboardPlayers();++Slot) for(int Bit=0;Bit<11;++Bit) if(Key==Mapping[Game.layout(Slot)][Bit]) {
-            if(Down&&InMenu) return true;
-            if(Down) Keyboard[Slot]|=1<<Bit;
-            else Keyboard[Slot]&=~(1<<Bit);
-            Session.sample(Keys(0),Keys(1));
-            return true;
-        }
-        return false;
+        if(!Code||(!Bound(Code)&&!Controls.keyboard[Code])) return false;
+        Controls.keyboard.set(Code,Down&&!InMenu);
+        Session.sample(Game.input(0),Game.input(1));
+        return true;
     }
     int32 Device=Args.InputDevice.GetId();
     if(Device<0) return false;
-    int Slot=Devices[0]==Device?0:Devices[1]==Device?1:-1;
-    if(Slot<0) {
+    auto* Pad=Controls.find(Device);
+    if(!Pad) {
         if(!Down||(Args.Event==IE_Axis&&FMath::Abs(Args.AmountDepressed)<.24f)) return false;
-        Slot=Devices[0]<0?0:Devices[1]<0?1:-1;
-        if(Slot<0) return false;
-        Devices[Slot]=Device;
+        const fl::Brand Brand=ConnectedPad(Args.InputDevice).Get(fl::Brand::Plain);
+        Pad=Controls.claim(Device,Brand);
+        if(!Pad) return false;
+        Announce(Pad->player,Brand,"connected");
     }
-    uint16 Before=Stick[Slot]|Buttons[Slot];
+    if(Down&&(Args.Event!=IE_Axis||FMath::Abs(Args.AmountDepressed)>.24f)) Controls.touch(*Pad);
+    const uint16 Before=Controls.menu(*Pad);
     Menu Action=Menu::None;
     if(Key==EKeys::Gamepad_LeftX||Key==EKeys::Gamepad_LeftY) {
-        auto& Axis=Axes[Slot];
-        (Key==EKeys::Gamepad_LeftX?Axis.X:Axis.Y)=Down?Args.AmountDepressed:0.f;
-        Stick[Slot]=fl::stickCommand(Axis.X,Axis.Y,Stick[Slot]);
-    } else if(Key==EKeys::Gamepad_LeftThumbstick) Action=(Game.panel==fl::Title||Game.panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
-    else if(Key==EKeys::Gamepad_RightThumbstick) Action=Menu::OpenCapture;
-    else if(Key==EKeys::Gamepad_Special_Right) Action=Menu::Pause;
+        (Key==EKeys::Gamepad_LeftX?Pad->x:Pad->y)=Down?Args.AmountDepressed:0.f;
+        Pad->stick=fl::stickCommand(Pad->x,Pad->y,Pad->stick);
+    } else if(Key==EKeys::Gamepad_Special_Right) Action=Menu::Pause;
     else if(Key==EKeys::Gamepad_Special_Left) Action=Menu::Reset;
-    else if(Key==EKeys::Gamepad_RightTrigger) TriggerGuard[Slot]=Down;
-    else {
-        static const FKey Pad[]={EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right,EKeys::Gamepad_DPad_Up,EKeys::Gamepad_DPad_Down,
-            EKeys::Gamepad_RightShoulder,EKeys::Gamepad_LeftTrigger,EKeys::Gamepad_FaceButton_Left,EKeys::Gamepad_FaceButton_Top,
-            EKeys::Gamepad_FaceButton_Bottom,EKeys::Gamepad_FaceButton_Right,EKeys::Gamepad_LeftShoulder};
-        int Bit=0;
-        while(Bit<11&&Pad[Bit]!=Key) ++Bit;
-        if(Bit==11) return false;
-        if(Down) Buttons[Slot]|=1<<Bit;
-        else Buttons[Slot]&=~(1<<Bit);
+    else if(Code>=fl::firstPadButton) Pad->held.set(Code,Down);
+    else return false;
+    if(Editing&&(Controls.edit.testing||Controls.edit.listening)) {
+        if(!Down) return true;
+        if(Action==Menu::Pause) Dispatch(Menu::Cancel);
+        else if(Controls.edit.listening&&Code&&fl::isPad(Game.editing())) {
+            if(Pad->player==Controls.edit.player) Game.bind(Code);
+            else Controls.edit.notice=Controls.edit.player?"That is not Player 2's controller.":"That is not Player 1's controller.";
+            KeepControls();
+        }
+        return true;
     }
-    uint16 Edge=(Buttons[Slot]|Stick[Slot])&~Before;
-    if(Game.panel==fl::Select&&(Edge&(fl::Left|fl::Right|fl::Throw))) {
-        bool Second=(Slot!=int(Game.padSwap))!=bool(Edge&fl::Throw);
+    const auto& Table=Controls.bindings;
+    const fl::Layout Layout=!Game.onePilot()&&Pad->player==1?fl::SecondPad:fl::FirstPad;
+    if(Code&&(InMenu||Table.owner(Layout,Code)<0)) {
+        if(Key==EKeys::Gamepad_LeftThumbstick) Action=(Game.panel==fl::Title||Game.panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
+        if(Key==EKeys::Gamepad_RightThumbstick) Action=Menu::OpenCapture;
+    }
+    const uint16 Edge=Controls.menu(*Pad)&~Before;
+    if(Editing&&(Edge&(fl::Guard|fl::Throw))) {
+        Dispatch(Menu::SetupTab,bool(Edge&fl::Guard));
+        Action=Menu::None;
+    } else if(Game.panel==fl::Select&&(Edge&(fl::Left|fl::Right|fl::Throw))) {
+        bool Second=(Pad->player==1)!=bool(Edge&fl::Throw);
         Action=Second?Menu::SecondFighter:Menu::FirstFighter;
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
     else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
     else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;
     else if(Game.panel==fl::Title&&(Edge&fl::Cross)) Action=Menu::Online;
+    else if((Game.panel==fl::Title||Game.panel==fl::Select)&&(Edge&fl::Jab)) Action=Menu::Setup;
     else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
     else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;
     else if(InMenu&&(Edge&fl::Left)) Action=Menu::Left;
     else if(InMenu&&(Edge&fl::Right)) Action=Menu::Right;
     else if(InMenu&&(Edge&fl::Far)) Action=Menu::Up;
     else if(InMenu&&(Edge&fl::Near)) Action=Menu::Down;
-    Session.sample(Keys(0),Keys(1));
+    Session.sample(Session.game.input(0),Session.game.input(1));
     if(Down) Dispatch(Action);
     return true;
 }

@@ -83,8 +83,81 @@ Site Game::mainInjury(int player) const {
     }
     return worst;
 }
+void Game::seatPads() {
+    int pilot=online.playing()?online.seat:0;
+    for(int slot:{0,1}) {
+        auto seated=controls.seated(slot);
+        pad[slot]=onePilot()?slot==pilot&&controls.plugged()&&!controls.typed[0]:
+            seated&&!controls.typed[slot]&&(!slot||twoPlayers||seated->used);
+    }
+}
+void Game::bind(int code) {
+    auto &edit=controls.edit;
+    Layout layout=editing();
+    auto result=controls.bindings.assign(layout,edit.action,code);
+    edit.listening=result==Assigned::Reserved;
+    edit.notice=result==Assigned::Reserved?isPad(layout)?"The stick and D-pad always move. Press another button.":"The menus need that key. Press another one.":
+        result==Assigned::Taken?std::string(buttons[code].name)+" already belongs to Player "+(edit.player?"1.":"2."):"";
+}
+void Game::setup(Menu command,int choice) {
+    auto &edit=controls.edit;
+    if(panel!=Setup) {
+        underlay=panel;panel=Setup;
+        edit={};edit.split=twoPlayers;
+        return;
+    }
+    bool leave=command==Menu::Pause||command==Menu::Cancel||command==Menu::Setup;
+    if(edit.testing) {edit.testing=!leave;return;}
+    if(edit.listening&&command!=Menu::SetupTab&&command!=Menu::SetupRow&&command!=Menu::Bind) {
+        edit.listening=!leave;
+        edit.notice.clear();
+        return;
+    }
+    edit.listening=false;
+    edit.notice.clear();
+    int first=isPad(editing())?stepCount:0,count=actionCount-first;
+    edit.action=std::max(edit.action,first);
+    int sideways=command==Menu::Left?-1:command==Menu::Right?1:0,vertical=command==Menu::Up?-1:command==Menu::Down?1:0;
+    if(command==Menu::PadSide) {controls.swapPads();return;}
+    if(command==Menu::SetupTab) {
+        edit.player=choice;edit.mapping=false;edit.setting=Controls::Device;
+        return;
+    }
+    if(command==Menu::Bind) {
+        if(choice<first) return;
+        edit.mapping=edit.listening=true;edit.setting=Controls::Mapping;edit.action=choice;
+        return;
+    }
+    if(edit.mapping&&command!=Menu::SetupRow) {
+        if(leave||sideways<0) edit.mapping=false;
+        else if(vertical) edit.action=first+(edit.action-first+vertical+count)%count;
+        else if(command==Menu::Accept) edit.listening=true;
+        return;
+    }
+    if(leave) {panel=underlay;return;}
+    if(vertical) do edit.setting=(edit.setting+vertical+Controls::SettingCount)%Controls::SettingCount; while(!offers(edit.setting));
+    if(command==Menu::SetupRow) {edit.mapping=false;edit.setting=choice/2;sideways=choice%2?-1:1;}
+    else if(command==Menu::Accept) sideways=1;
+    if(!sideways) return;
+    bool chosen=command==Menu::Accept||command==Menu::SetupRow;
+    if(edit.setting==Controls::Device) {
+        if(controls.plugged()) controls.choose(edit.player,sideways);
+        else edit.notice="No controller found. Plug one in or pair it over Bluetooth.";
+    } else if(edit.setting==Controls::Split) edit.split=!edit.split;
+    else if(edit.setting==Controls::Mapping) {if(sideways>0) edit.mapping=true;}
+    else if(!chosen) return;
+    else if(edit.setting==Controls::Restore) {
+        controls.bindings.restore(editing());
+        edit.notice="Back to the original buttons.";
+    } else if(edit.setting==Controls::Test) edit.testing=true;
+    else if(edit.setting==Controls::Copy) {
+        controls.bindings.tables[SecondPad-edit.player]=controls.bindings.tables[FirstPad+edit.player];
+        edit.notice=edit.player?"Player 1 now has the same controller buttons.":"Player 2 now has the same controller buttons.";
+    }
+}
 void Game::command(Menu command,int ticksBack) {
     if(command==Menu::None) return;
+    if(panel==Setup||(command==Menu::Setup&&(panel==Title||panel==Select||panel==Pause))) {setup(command,ticksBack);return;}
     if(frontEnd&&panel==Title&&command==Menu::FirstExchange) {
         lesson=Lesson::BodyKick;
         mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
@@ -142,7 +215,7 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
-    if(command==Menu::PadSide) {padSwap=!padSwap;return;}
+    if(command==Menu::PadSide) {controls.swapPads();return;}
     if(command==Menu::Controls) {
         if(panel==Help) panel=underlay;
         else {underlay=panel;panel=Help;}

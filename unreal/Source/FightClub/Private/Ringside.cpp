@@ -328,6 +328,7 @@ void ARingsideArena::BeginPlay() {
             UE_LOG(LogTemp,Display,TEXT("Review exchange tick %d/%d, original %d"),Take.position,Take.length(),int(Take.original));
         }
     } else if(FParse::Param(FCommandLine::Get(),TEXT("ReviewCapture"))) State->Captures.Open(Session);
+    State->LoadControls();
     FString Rival;
     FParse::Value(FCommandLine::Get(),TEXT("OnlinePort="),State->Link.Port);
     FParse::Value(FCommandLine::Get(),TEXT("OnlineFighter="),Session.game.online.fighter);
@@ -512,8 +513,8 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     }
 #endif
     auto& Session=State.Session;
-    for(int Slot=0;Slot<2;++Slot) Session.game.pad[Slot]=State.Devices[Slot^int(Session.game.padSwap)]>=0;
-    if(Session.game.online.playing()) for(int Slot:{0,1}) Session.game.pad[Slot]=Slot==Session.game.online.seat&&State.Devices[0]>=0;
+    auto& Game=Session.game;
+    Game.seatPads();
     State.Pointer(GetWorld()->GetGameViewport());
     if(Session.rehearsing()&&State.DrillWarmup>0) {
         --State.DrillWarmup;
@@ -523,8 +524,8 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     }
     if(DeltaSeconds>.25f&&Session.game.training()&&!Session.game.recording&&Session.game.dummy==fl::Manual&&
        (Session.game.study!=fl::Idle||Session.game.fight.frame<3)) DeltaSeconds=0;
-    int Steps=State.Link.Active()?State.Link.Tick(Session,DeltaSeconds,State.Keys(0)):
-        Session.advance(DeltaSeconds,State.Keys(0),State.Keys(1));
+    int Steps=State.Link.Active()?State.Link.Tick(Session,DeltaSeconds,Game.input(0)):
+        Session.advance(DeltaSeconds,Game.input(0),Game.input(1));
     if(Steps&&Session.rehearsing()&&Session.game.panel==fl::Stepping) {
         const auto& Fight=Session.game.fight;
         UE_LOG(LogTemp,Display,TEXT("Drill paused at tick %d, frame %d, events %d, health %.3f / %.3f"),
@@ -679,6 +680,7 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
         State.Captures.Update();
         State.Hud.layout(State.Display,Game);
         if(State.Captures.Notice) State.Hud.notification(State.Display,Game,State.Captures.Notice,State.Captures.CanOpen);
+        else if(Game.panel!=fl::Setup&&FPlatformTime::Seconds()<State.PadNoticeUntil) State.Hud.notification(State.Display,Game,State.PadNotice.c_str(),false);
     }
     const auto& Lens=State.Display.lens;
     UpdateMarks(*Marks,Fight,Lens,State.Floor,Game.view.clay);

@@ -28,7 +28,9 @@ Use the [Combate CLI](combat/CLI.md) to launch a drill, reproduce a saved exchan
 
 The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left / right to switch between **1 Player** and **2 Players**. Use `W` / `S` or up / down to choose a fight or **Training**, then press `Enter`. You can also click the toggle and your choice. Training uses the selected keyboard layout. On fighter select, use A or D for the left fighter, the arrow keys for the opponent and Enter to start. Esc returns to the title.
 
-`H` shows the current controls and frame data. `Esc` pauses. Choose **Main menu** to change layouts. During play, the shortcuts `1`, `2` and `3` start training, local versus and a CPU match respectively. Matches are first to two rounds with a 60-second clock. Press `Enter` to rematch.
+Press `C` on the title or fighter select, X / Square on a pad, or choose **Controls** while paused to change buttons. Combate finds connected controllers on its own, shows their brand and draws the buttons on that controller. Up to four can be connected, and **Device** picks which one each player uses. Choose **Edit Control Mapping**, pick an action, then press the new button. If another action already uses it, the two swap. **Test Settings** lights up whatever you press. Your buttons are kept on this computer.
+
+`H` shows the moves and frame data. `Esc` pauses. Choose **Main menu** to change layouts. During play, the shortcuts `1`, `2` and `3` start training, local versus and a CPU match respectively. Matches are first to two rounds with a 60-second clock. Press `Enter` to rematch.
 
 | Action | Solo | Shared P1 | Shared P2 | Xbox / PlayStation |
 | --- | --- | --- | --- | --- |
@@ -50,7 +52,7 @@ The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left
 
 Forward means toward your opponent, back means away. At reset P1 faces right and P2 faces left. Opposing directions cancel. Tap an attack again to repeat it. Standing guard covers highs and mids; crouching avoids highs, and crouch + guard covers lows. Mids can catch a crouching opponent. You can use injured limbs to attack, defend and grab.
 
-Some keyboards drop simultaneous inputs. You can also use two standard-layout pads. Press a button on each pad in the browser. `P` swaps the pad assignments. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
+These are the original buttons. Some keyboards drop simultaneous inputs, so two people do better with at least one controller. `P` swaps the players' controllers. Menus always use the original pad buttons. Start pauses, A / Cross confirms, B / Circle cancels and Select resets in training or while paused. `O` toggles sound and `Z` hides the HUD.
 
 ## Play online
 
