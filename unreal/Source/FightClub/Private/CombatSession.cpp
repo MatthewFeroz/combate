@@ -59,7 +59,7 @@ void CombatSession::retryFinish() {
         game.lineup=result.lineup;
         game.frontEnd=true;
         game.muted=result.muted;
-        game.padSwap=result.padSwap;
+        game.controls=result.controls;
         game.pad[0]=result.pad[0];
         game.trainingTuning=finish->start.tuning;
         game.practice.length=end-start;
@@ -76,7 +76,9 @@ void CombatSession::retryFinish() {
 
 void CombatSession::leavePractice(bool rematch) {
     auto next=game.resets+1;
+    auto controls=game.controls;
     game=std::move(finish->result);
+    game.controls=controls;
     finish.reset();
     game.resets=next;
     if(rematch) game.command(Menu::Accept);

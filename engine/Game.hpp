@@ -1,11 +1,11 @@
 #pragma once
-#include "Keyboard.hpp"
+#include "Controls.hpp"
 #include "Studio.hpp"
 #include <vector>
 
 namespace fl {
 enum Mode { Lab, Versus, Solo };
-enum Panel { Play, Pause, Help, Stepping, Title, Select, Studio, Lobby };
+enum Panel { Play, Pause, Help, Stepping, Title, Select, Studio, Lobby, Setup };
 enum Dummy { Manual, HighGuard, LowGuard, Crouch, GuardJab, RepeatJab, RepeatCross, Spar, Loop };
 enum class Lesson { Off, BodyKick, Guard, MovingGuard, Range, Sweep };
 enum class Menu {
@@ -17,6 +17,7 @@ enum class Menu {
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange, InfiniteHealth, RetryFinish,
     Online, Host, Join,
+    Setup, SetupTab, SetupRow, Bind,
     Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep, StudyOsoto, StudyBodyDrop, StudyHipThrow
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep,Menu::StudyOsoto,Menu::StudyBodyDrop,Menu::StudyHipThrow};
@@ -92,9 +93,31 @@ struct Game {
     bool frontEnd=false,twoPlayers=false;
     OnlineView online;
     int keyboardPlayers() const {return twoPlayers&&!online.playing()?2:1;}
-    KeyboardLayout layout(int player) const {return online.playing()?Single:player?SharedRight:twoPlayers?SharedLeft:Single;}
+    Layout layout(int player) const {return online.playing()?Single:player?SharedRight:twoPlayers?SharedLeft:Single;}
+    bool onePilot() const {return online.playing()||practicing()||mode==Solo;}
+    Layout editing(int player) const {return controls.plugged(player)?Layout(FirstPad+player):player?SharedRight:controls.edit.split?SharedLeft:Single;}
+    Layout editing() const {return editing(controls.edit.player);}
+    bool offers(int setting) const {
+        bool gamepad=isPad(editing());
+        return setting==Controls::Split?!gamepad&&!controls.edit.player:setting==Controls::Copy?gamepad:true;
+    }
+    const Pad *holding(int player) const {return onePilot()?controls.latest():controls.seated(player);}
+    Layout device(int player) const {return !pad[player]?layout(player):player&&!onePilot()?SecondPad:FirstPad;}
+    std::string button(int player,Command action) const {
+        auto held=holding(player);
+        return controls.bindings.name(device(player),action,held&&held->sony());
+    }
+    std::string menuButton(Command action) const {
+        auto held=controls.latest();
+        return Bindings{}.name(FirstPad,action,held&&held->sony());
+    }
+    bool padMenus() const {return controls.plugged()&&!controls.typing;}
+    uint16_t input(int player) const {
+        return controls.read(player,player<keyboardPlayers()?layout(player):LayoutCount,onePilot()&&!player);
+    }
     bool volumes=false,hidden=false,slow=false,muted=false,recording=false;
-    bool pad[2]{},padSwap=false,scored=false;
+    Controls controls;
+    bool pad[2]{},scored=false;
     bool guardLesson() const {return lesson==Lesson::Guard||lesson==Lesson::MovingGuard;}
     int wins[2]{},round=1,timer=3600,countdown=0,menuRow=0;
     int cursor=0,recorded=0,think=0,botKeys=0,breakAt=-1;
@@ -106,13 +129,16 @@ struct Game {
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
-    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
+    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Setup,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
     static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step,Menu::InfiniteHealth};
     int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
     Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
     void boot(const Rig *models);
     void reset(bool all);
     void command(Menu command,int ticksBack=1);
+    void setup(Menu command,int choice);
+    void bind(int code);
+    void seatPads();
     void tick(uint16_t first,uint16_t second,bool step=false);
     void remember();
     Exchange exchange() const;

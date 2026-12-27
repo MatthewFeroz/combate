@@ -87,16 +87,19 @@ struct FRingsideState {
     float ForegroundLimit=0;
     void SuspendDisplay();
     void ResumeDisplay();
-    int32 Devices[2]={-1,-1};
-    uint16 Keyboard[2]{},Buttons[2]{},Stick[2]{};
-    bool TriggerGuard[2]{};
-    FVector2f Axes[2]{};
+    fl::Bindings Kept;
+    void KeepControls();
+    void LoadControls();
+    void PlugIn(FInputDeviceId Device);
+    void Unplug(FInputDeviceId Device);
+    void Announce(int32 Player,fl::Brand Brand,const char* Change);
+    std::string PadNotice;
+    double PadNoticeUntil=0;
 #if WITH_EDITOR
     void MeasureContacts(const FTransform& Stage);
     FString FitFolder;
     void MeasureMovement(const FTransform& Stage);
 #endif
-    uint16 Keys(int32 Slot) const;
     void Dispatch(fl::Menu Action,int32 Back=1);
     bool Input(const FInputKeyEventArgs& Args);
     bool TypeAddress(const FInputKeyEventArgs& Args);
