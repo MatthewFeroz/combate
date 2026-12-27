@@ -50,8 +50,8 @@ def simulation_files():
     files.extend(engine / (p + '.cpp') for p in ('Body', 'Contact', 'Deform', 'Fall', 'Fight', 'Footwork',
                                                  'Game', 'Impact', 'Motion', 'Pose', 'Ragdoll', 'Rise', 'SupportMesh',
                                                  'Throw'))
-    files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Deform', 'Fight', 'Fitted', 'Game',
-                                                 'Inspection', 'JabContact', 'Keyboard', 'Math', 'Motion', 'Ragdoll',
+    files.extend(engine / (p + '.hpp') for p in ('Anatomy', 'Contact', 'Controls', 'Deform', 'Fight', 'Fitted', 'Game',
+                                                 'Inspection', 'JabContact', 'Math', 'Motion', 'Ragdoll',
                                                  'Studio', 'Tuning'))
     files.append(engine / 'LegProfiles.inl')
     files.append(engine / 'ThrowKeys.inl')
