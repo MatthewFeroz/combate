@@ -575,7 +575,6 @@ void lobby(Canvas &ui,const Game &game,Hud &hud) {
             bool coded=view.finding||!view.code.empty();
             ui.label(coded?"GIVE THEM THIS CODE":"GIVE THEM THIS ADDRESS",left,top+92,12,quiet,Normal,0,3);
             ui.label(view.finding?"GETTING A CODE":coded?view.code:view.mine.empty()?"NO NETWORK FOUND":view.mine,left,top+140,40,view.finding?ash:bone,Light,0,coded&&!view.finding?14:4);
-            if(!view.code.empty()&&!view.mine.empty()) ui.label("ON THE SAME NETWORK, "+view.mine+" ALSO WORKS",left,top+190,12,quiet,Normal,0,2);
             if(view.rooms&&!coded) ui.label("ROOM CODES ARE NOT WORKING RIGHT NOW",left,top+190,12,quiet,Normal,0,2);
         } else ui.label(view.address,left,top+80,28,quiet,Light,0,3);
         hints(game,ui,left,top+284,{-1,{{pad?"B / CIRCLE":"ESC","CANCEL"}}},quiet,0);
