@@ -367,7 +367,7 @@ def main():
     cli.add_argument('--related', action='store_true', help='Also include related non-matrix drills (e.g. hook-close)')
     cli.add_argument('--drill', action='append', default=[], help='Add an extra drill by exact name')
     cli.add_argument('--set', nargs='+', action='extend', metavar='PART=N', help='Try startup, active, recovery or power (percent) without changing the source')
-    cli.add_argument('--write', action='store_true', help='Put the --set values in engine/Fight.hpp if every trial passes')
+    cli.add_argument('--write', action='store_true', help='Put the --set values in engine/Fight.hpp if every trial passes, mirrors included')
     cli.add_argument('--record', type=Path, help='Record verified .cmb captures + CSV traces locally into this new folder')
     cli.add_argument('--fit', type=Path, help='Record + run fitted Unreal inspection + keyframe contact sheet into this new folder')
     mode = cli.add_mutually_exclusive_group()
@@ -389,6 +389,9 @@ def main():
 
     if args.write and not args.set:
         cli.error('--write needs --set')
+    if args.write and args.quick:
+        cli.error('--write checks every lineup. Omit --quick.')
+    args.mirrors |= args.write
     if args.set and args.before:
         cli.error('--set already compares with the shipped move. Omit --before.')
     if args.record and args.fit:
@@ -540,6 +543,8 @@ def main():
         if edit:
             print_edit(edit)
     if args.write and not summary['failed']:
+        if batch.signature() != source:
+            raise ValueError('The simulation changed while this ran. Nothing was written.')
         moves.write(text, {strike: numbers})
         print(f'Wrote {moves.SOURCE}. Run make move-data next.', file=sys.stderr)
     elif args.write:

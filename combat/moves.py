@@ -5,10 +5,12 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
 import sys
 import tempfile
 
 import instances
+import native
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'engine/Fight.hpp'
@@ -31,6 +33,10 @@ def read_source():
         return file.read()
 
 
+def single(value):
+    return struct.unpack('f', struct.pack('f', value))[0]
+
+
 def scaled(mass, percent):
     return (mass*percent + 50)//100
 
@@ -46,7 +52,7 @@ def strikes(text):
     ranges, step = limits()
     result = {}
     for index, row in enumerate(rows):
-        mass = round(float(row.group(6).rstrip('f'))*MASS_SCALE)
+        mass = int(single(single(single(float(row.group(6).rstrip('f')))*MASS_SCALE) + .5))
         if not mass:
             continue
         base = (*map(int, row.group(3, 4, 5)), mass)
@@ -101,16 +107,23 @@ def write(text, edits):
             if old != new:
                 literal = str(new) if group != 6 else f'{new/MASS_SCALE:.4f}'.rstrip('0').removeprefix('0') + 'f'
                 updated = updated[:row.start(group)] + literal + updated[row.end(group):]
-    handle, name = tempfile.mkstemp(dir=SOURCE.parent, prefix='.Fight.')
-    try:
-        with open(handle, 'w', encoding='utf-8', newline='') as file:
-            file.write(updated)
-        os.chmod(name, SOURCE.stat().st_mode & 0o777)
-        if read_source() != text:
-            raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
-        os.replace(name, SOURCE)
-    finally:
-        Path(name).unlink(missing_ok=True)
+    target = SOURCE.resolve()
+    if not os.access(target, os.W_OK):
+        raise ValueError(f'{target} is read-only. Nothing was written.')
+    guard = ROOT / '.build/moves.lock'
+    guard.parent.mkdir(exist_ok=True)
+    with guard.open('a+b') as lock:
+        native._lock(lock)
+        handle, name = tempfile.mkstemp(dir=target.parent, prefix='.Fight.')
+        try:
+            with open(handle, 'w', encoding='utf-8', newline='') as file:
+                file.write(updated)
+            os.chmod(name, target.stat().st_mode & 0o777)
+            if read_source() != text:
+                raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
+            os.replace(name, target)
+        finally:
+            Path(name).unlink(missing_ok=True)
 
 
 def described(strike):
@@ -168,7 +181,14 @@ def main():
     path = preset(args.instance, args.app)
     if args.write and not path.is_file():
         raise ValueError(f'No preset at {path}. Choose Save in Fight Studio first.')
-    edits = saved_edits(path, known) if path.is_file() else {}
+    edits = {}
+    if path.is_file():
+        try:
+            edits = saved_edits(path, known)
+        except ValueError as error:
+            if args.write:
+                raise
+            print(error, file=sys.stderr)
     result = {}
     for index, strike in known.items():
         base, reach = described(strike)
