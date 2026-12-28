@@ -169,9 +169,9 @@ struct Pad {
     bool sony() const {return brand>=Brand::DualShock;}
     void let() {held.reset();stick=0;x=y=0;}
     uint16_t push() {
-        const bool held=pushed;
+        const bool before=pushed;
         pushed=stickCommand(x,y,pushed);
-        return held||!pushed?0:std::abs(x)>std::abs(y)?(x<0?Left:Right):(y<0?Near:Far);
+        return before||!pushed?0:std::abs(x)>std::abs(y)?(x<0?Left:Right):(y<0?Near:Far);
     }
 };
 struct Controls {
