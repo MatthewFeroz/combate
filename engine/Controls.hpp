@@ -162,12 +162,17 @@ constexpr const char *brandNames[]={"Controller","Xbox","DualShock 4","DualSense
 struct Pad {
     int device=-1,player=-1;
     Brand brand=Brand::Plain;
-    bool used=false;
+    bool used=false,pushed=false;
     HeldKeys held;
     uint16_t stick=0;
     float x=0,y=0;
     bool sony() const {return brand>=Brand::DualShock;}
     void let() {held.reset();stick=0;x=y=0;}
+    uint16_t push() {
+        const bool fresh=stick&&!pushed;
+        pushed=stick;
+        return !fresh?0:std::abs(x)>std::abs(y)?(x<0?Left:Right):(y<0?Near:Far);
+    }
 };
 struct Controls {
     static constexpr int padCount=4;
