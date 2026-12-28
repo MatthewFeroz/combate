@@ -218,6 +218,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.scene=0;
     s.position=std::clamp(s.marker,0,s.length());
     s.draft=s.recorded[s.position].tuning;
+    for(const auto& strike:moves) if(s.draft.edits[strike.id].changed()) {s.move=strike.id;break;}
     s.original=s.inspecting=s.markers=true;
     s.editing=false;
     s.running=s.slow=s.guides=false;

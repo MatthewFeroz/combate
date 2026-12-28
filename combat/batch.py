@@ -296,13 +296,15 @@ def summarize(trial, trace):
 
 
 def scan_row(trial, lines):
-    events, contacts = [], []
+    events, contacts, hits = [], [], []
     for line in lines:
         fields = line.split('\t')
         if fields[0] == 'E':
-            _, tick, player, action, kind, site, amount = fields
+            _, tick, player, action, kind, site, amount, advantage = fields
             contacts.append((kind, action, site, float(amount), int(player)-1, int(tick)))
             events.append(f'{tick} P{player} {action} {kind} {site}'.strip())
+            hits.append(dict(tick=int(tick), player=int(player), move=action, result=kind,
+                             damage=float(amount), advantage=int(advantage)))
             continue
         tag, name, ticks, marker, p1, p2, *values = fields
         if tag != 'S' or name != trial['name'] or int(ticks) != trial['ticks'] or len(values) != len(PEAKS):
@@ -314,13 +316,15 @@ def scan_row(trial, lines):
         peaks['defender_roll_tick'] = int(roll)
         errors = expectations(trial, contacts, peaks)
         return dict(case=trial['key'], ticks=int(ticks), peak_tick=int(marker), errors=errors,
-                    events=' | '.join(events), p1_hp=float(p1), p2_hp=float(p2), **peaks)
+                    events=' | '.join(events), contacts=hits, p1_hp=float(p1), p2_hp=float(p2), **peaks)
     raise ValueError(f"Incomplete scan for {trial['key']}")
 
 
 def commands(trials):
     requests = []
     for trial in trials:
+        if 'edit' in trial:
+            requests.append('edit ' + ' '.join(map(str, trial['edit'])) + '\n')
         requests.append(' '.join(str(trial[k]) for k in ('name', 'player', 'slot', 'rival', 'seed')) + '\n')
         if 'scenario' in trial:
             requests.append(scenarios.encode(trial['scenario'], trial['slot']))
