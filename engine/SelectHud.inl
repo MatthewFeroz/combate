@@ -7,12 +7,12 @@ void selectScreen(Canvas &ui,const Game &game,Hud &hud) {
     const char *roles[]={pair?"Player 1":"You",pair?"Player 2":game.mode==Solo?"CPU":"Dummy"};
     for(int slot:{0,1}) {
         float x=center+(slot?1:-1)*330;
-        Widget name{x-165,low-160,330,90,slot?Menu::SecondFighter:Menu::FirstFighter};
+        Widget name{x-165,low-154,330,90,slot?Menu::SecondFighter:Menu::FirstFighter};
         hud.widgets.push_back(name);
-        ui.label(roles[slot],x,low-138,18,slot?red:quiet,Bold,.5f);
-        ui.label(game.lineup[slot]?"STRIKER":"GRAPPLER",x,low-86,54,name.contains(hud.mouse)?rgb(0xffffff):bone,Bold,.5f);
+        ui.label(roles[slot],x,low-76,18,slot?red:quiet,Bold,.5f);
+        ui.label(game.lineup[slot]?"STRIKER":"GRAPPLER",x,low-102,54,name.contains(hud.mouse)?rgb(0xffffff):bone,Bold,.5f);
     }
-    Widget start{center-110,low-134,220,54,Menu::Accept};
+    Widget start{center-110,low-140,220,54,Menu::Accept};
     hud.widgets.push_back(start);
     ui.rect(start.left,start.top,start.width,start.height,start.contains(hud.mouse)?rgb(0xffffff):bone);
     ui.label(game.training()?"TRAIN":"FIGHT",center,start.top+38,31,ink,Bold,.5f,1);
