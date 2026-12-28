@@ -107,7 +107,7 @@ template<class Control> void movePanel(Presentation &renderer,const StudioReplay
     result(0,"Lands on frame",show(a.contact,"%d",a.contact),show(b.contact,"%d",b.contact));
     auto lead=[&](int landed,bool out,int frames) {return out?std::string("Knockout"):show(landed,"%+d",frames);};
     result(1,"On hit",lead(a.contact,a.knockout,a.hit),lead(b.contact,b.knockout,b.hit));
-    result(2,"On block",lead(a.guarded,a.blockedOut,a.block),lead(b.guarded,b.blockedOut,b.block));
+    result(2,"On block",a.beaten?"Not blocked":lead(a.guarded,a.blockedOut,a.block),b.beaten?"Not blocked":lead(b.guarded,b.blockedOut,b.block));
     result(3,"Damage",show(a.contact,"%.1f",a.damage),show(b.contact,"%.1f",b.damage));
     result(4,speeds[s.move==ShortKnee?2:isKick(s.move)],text("%.1f m/s",a.speed),text("%.1f m/s",b.speed));
 }

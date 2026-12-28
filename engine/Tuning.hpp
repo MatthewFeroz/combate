@@ -7,7 +7,7 @@ struct MoveEdit {
     enum Part { Startup, Active, Recovery, Power, Count };
     struct Range { const char *name; int low,high,floor,ceiling; };
     static constexpr Range ranges[]={{"Startup",-4,8,6,40},{"Active",-2,3,1,12},{"Recovery",-8,10,8,45},{"Power",-6,6,1,10000}};
-    static constexpr int powerStep=5;
+    static constexpr int powerStep=5,kickStartup=10;
     std::array<int16_t,Count> value{};
     constexpr bool changed() const {return *this!=MoveEdit{};}
     constexpr bool operator==(const MoveEdit &) const =default;

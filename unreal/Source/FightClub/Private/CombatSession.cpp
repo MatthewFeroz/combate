@@ -124,10 +124,10 @@ static void resimulate(StudioReplay& studio) {
     simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft,studio.draft==studio.recorded[studio.marker].tuning);
 }
 
-static void loadDrill(Game& game,const CombatDrill& sequence,const Tuning& tuning) {
+static void loadDrill(Game& game,const CombatDrill& sequence,const Tuning& tuning,std::array<int,2> lineup) {
     auto& studio=game.studio;
     Fight initial;
-    initial.reset(game.fight.rigs,sequence.gap,game.lineup);
+    initial.reset(game.fight.rigs,sequence.gap,lineup);
     for(int t=1;t<=sequence.duration;t++) {
         auto pair=sequence.input(t,0);
         studio.inputs.push_back({pair[0],pair[1]});
@@ -139,12 +139,17 @@ static const CombatDrill& trialOf(Move move,int trial) {
     return exercises[(move-1)*exerciseCount+trial];
 }
 
+static std::array<int,2> matchup(const StudioReplay& studio) {
+    const auto& fighters=studio.recorded.front().player;
+    return {fighters[0].id,fighters[1].id};
+}
+
 static StudioReplay::Reading measure(const Game& game,const Tuning& tuning) {
     StudioReplay::Reading result;
     for(int guarded:{0,1}) {
         const auto& sequence=trialOf(game.studio.move,guarded);
         Fight fight;
-        fight.reset(game.fight.rigs,sequence.gap,game.lineup);
+        fight.reset(game.fight.rigs,sequence.gap,matchup(game.studio));
         fight.tune(tuning);
         for(int t=1;t<=sequence.duration&&!fight.serial;t++) {
             auto prior=fight.player[0].pose;
@@ -155,6 +160,7 @@ static StudioReplay::Reading measure(const Game& game,const Tuning& tuning) {
             if(!fight.serial||fight.last.result==Miss) continue;
             if(guarded) {
                 result.guarded=t;
+                result.beaten=fight.last.result!=Blocked&&fight.last.result!=Crushed;
                 result.block=fight.last.advantage;
                 result.blockedOut=fight.winner>=0;
             } else {
@@ -178,7 +184,7 @@ static void loadTrial(Game& game) {
     studio.inputs.clear();
     auto shipped=studio.draft;
     shipped.edits[studio.move]={};
-    loadDrill(game,trialOf(studio.move,studio.trial),shipped);
+    loadDrill(game,trialOf(studio.move,studio.trial),shipped,matchup(studio));
     simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft);
     studio.before=measure(game,shipped);
     studio.after=measure(game,studio.draft);
@@ -204,7 +210,7 @@ static void loadScene(Game& game,int scene) {
             studio.recorded[i]=game.history[index].fight;
         }
         studio.recorded.back()=game.fight;
-    } else loadDrill(game,*findDrill(studio.scenes[scene].drill),game.trainingTuning);
+    } else loadDrill(game,*findDrill(studio.scenes[scene].drill),game.trainingTuning,game.lineup);
     studio.position=scene?0:studio.length();
     studio.marker=studio.position;
     resimulate(studio);
