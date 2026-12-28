@@ -10,10 +10,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
-#include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
-#include "ImageUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -239,9 +237,7 @@ void ARingsideArena::BeginPlay() {
     Session.game.boot(Session.rigs);
     Overlay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Overlay.M_Overlay"));
     Clay=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Arena/M_Clay.M_Clay"));
-    TArray<uint8> Metrics,Faces;
-    if(FFileHelper::LoadFileToArray(Faces,*FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/portraits.bin")))) Portraits=FImageUtils::ImportBufferAsTexture2D(Faces);
-    if(!Portraits) UE_LOG(LogTemp,Error,TEXT("Combate fighter portraits unavailable"));
+    TArray<uint8> Metrics;
     auto& Glyphs=State->Display.ui.glyphs;
     if(!Overlay||!Clay||!FFileHelper::LoadFileToArray(Metrics,*FPaths::Combine(FPaths::ProjectContentDir(),TEXT("CombatData/type.bin")))||Metrics.Num()!=sizeof(Glyphs)) {
         UE_LOG(LogTemp,Error,TEXT("Combate training materials or font metrics unavailable"));
@@ -679,7 +675,6 @@ void ARingsideArena::Present(float DeltaSeconds,bool Refresh,int32 Steps) {
     bool Studio=Game.panel==fl::Studio&&!State.Reel.Window();
     State.Display.prepare(Fight,State.Elapsed,DeltaSeconds,Game.panel==fl::Play?Game.shake:0,Size.X/Size.Y,Studio?fl::LabView{}:Game.view);
     if(Studio) State.Display.frameStudio(Game.studio);
-    if(Game.panel==fl::Select) State.Display.frameSelect();
     if(State.Reel.Takes.Num()) State.Reel.Follow(State.Display.lens,Fight,DeltaSeconds);
     else if(!State.Reel.Window()) {
         State.Captures.Update();
@@ -716,29 +711,19 @@ void ARingsideHUD::DrawHUD() {
     }
     const auto& Vertices=Arena->GetMatch()->Display.ui.vertices;
     if(Vertices.empty()) return;
+    TArray<FCanvasUVTri> Triangles;
+    Triangles.Reserve(Vertices.size()/3);
     auto Copy=[this](const fl::Stroke& Vertex,FVector2D& Position,FVector2D& UV,FLinearColor& Color) {
         Position={(1.+Vertex.point.x)*Canvas->SizeX*.5,(1.-Vertex.point.y)*Canvas->SizeY*.5};
         UV={Vertex.tex.x,Vertex.tex.y};
         uint32 Fill=Vertex.fill;
         Color=FLinearColor(FColor(uint8(Fill),uint8(Fill>>8),uint8(Fill>>16),uint8(Fill>>24)));
     };
-    size_t Index=0;
-    auto Draw=[&](size_t End) {
-        TArray<FCanvasUVTri> Triangles;
-        Triangles.Reserve((End-Index)/3);
-        for(;Index+2<End;Index+=3) {
-            auto& Tri=Triangles.AddDefaulted_GetRef();
-            Copy(Vertices[Index],Tri.V0_Pos,Tri.V0_UV,Tri.V0_Color);
-            Copy(Vertices[Index+1],Tri.V1_Pos,Tri.V1_UV,Tri.V1_Color);
-            Copy(Vertices[Index+2],Tri.V2_Pos,Tri.V2_UV,Tri.V2_Color);
-        }
-        if(Triangles.Num()) Canvas->K2_DrawMaterialTriangle(Arena->GetOverlay(),MoveTemp(Triangles));
-    };
-    const FVector2D View(Canvas->SizeX,Canvas->SizeY);
-    for(const auto& Picture:Arena->GetMatch()->Display.ui.pictures) {
-        Draw(Picture.after);
-        auto Pair=[](fl::Point Value){return FVector2D(Value.x,Value.y);};
-        if(Arena->GetPortraits()) Canvas->K2_DrawTexture(Arena->GetPortraits(),Pair(Picture.corner)*View,Pair(Picture.size)*View,Pair(Picture.start),Pair(Picture.end)-Pair(Picture.start),FLinearColor::White,BLEND_Opaque);
+    for(size_t Index=0;Index+2<Vertices.size();Index+=3) {
+        auto& Tri=Triangles.AddDefaulted_GetRef();
+        Copy(Vertices[Index],Tri.V0_Pos,Tri.V0_UV,Tri.V0_Color);
+        Copy(Vertices[Index+1],Tri.V1_Pos,Tri.V1_UV,Tri.V1_Color);
+        Copy(Vertices[Index+2],Tri.V2_Pos,Tri.V2_UV,Tri.V2_Color);
     }
-    Draw(Vertices.size());
+    Canvas->K2_DrawMaterialTriangle(Arena->GetOverlay(),MoveTemp(Triangles));
 }

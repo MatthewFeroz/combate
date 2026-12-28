@@ -58,7 +58,6 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     FRingsideState* GetMatch() const { return Match.Get(); }
     UMaterialInterface* GetOverlay() const { return Overlay; }
-    UTexture2D* GetPortraits() const { return Portraits; }
 
 private:
     void Present(float DeltaSeconds,bool Refresh,int32 Steps=1);
@@ -66,7 +65,6 @@ private:
     void ConnectionChanged(EInputDeviceConnectionState State,FPlatformUserId User,FInputDeviceId Device);
     UPROPERTY() TObjectPtr<UFightAudio> Audio;
     UPROPERTY() TObjectPtr<UMaterialInterface> Overlay;
-    UPROPERTY() TObjectPtr<UTexture2D> Portraits;
     UPROPERTY() TObjectPtr<UMaterialInterface> Clay;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Backdrop;

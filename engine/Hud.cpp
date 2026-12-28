@@ -32,13 +32,6 @@ Color injuryColor(float trauma) {return trauma>0?opacity(red,.5f+.5f*sat(trauma/
 void gradient(Canvas &ui,float top,float height,Color start,Color end) {
     ui.quad({0,top},{ui.width,top},{ui.width,top+height},{0,top+height},start,end);
 }
-void gradientBox(Canvas &ui,float left,float top,float wide,float high,Color start,Color end) {
-    ui.quad({left,top},{left+wide,top},{left+wide,top+high},{left,top+high},start,end);
-}
-void outline(Canvas &ui,float left,float top,float wide,float high,float stroke,Color color) {
-    ui.rect(left,top,wide,stroke,color);ui.rect(left,top+high-stroke,wide,stroke,color);
-    ui.rect(left,top+stroke,stroke,high-2*stroke,color);ui.rect(left+wide-stroke,top+stroke,stroke,high-2*stroke,color);
-}
 void frame(Canvas &ui,float left,float top,float wide,float high,Color color) {
     ui.rect(left,top,wide,1,color);ui.rect(left,top+high-1,wide,1,color);
     ui.rect(left,top+1,1,high-2,color);ui.rect(left+wide-1,top+1,1,high-2,color);

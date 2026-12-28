@@ -40,8 +40,6 @@ def needs_update(outputs, inputs):
 
 def prepare_simulation():
     generated.mkdir(parents=True, exist_ok=True)
-    runtime.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source / 'portraits.png', runtime / 'portraits.bin')
     support = project.parent / 'tools/support.py'
     surfaces = [source / f'{name}.surface' for name in roster]
     if needs_update([generated / 'support_mesh.h'], [support, *surfaces]):
@@ -49,6 +47,7 @@ def prepare_simulation():
 
 
 def prepare():
+    runtime.mkdir(parents=True, exist_ok=True)
     prepare_simulation()
     for name in ('type.bin', 'MHR-LICENSE.txt', 'CREDITS.txt', 'OFL.txt'):
         shutil.copy2(source / name, runtime / name)
