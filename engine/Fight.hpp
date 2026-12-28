@@ -123,18 +123,22 @@ constexpr MoveNumbers edited(Move action,const MoveEdit &edit={}) {
 constexpr int powered(Move action,int step) {
     return (shipped(action)[MoveEdit::Power]*(100+step*MoveEdit::powerStep)+50)/100;
 }
+constexpr int lowest(Move action,int part) {
+    bool kick=moves[action].path==MotionPath::Swing||moves[action].path==MotionPath::Thrust;
+    return part==MoveEdit::Startup&&kick?MoveEdit::kickStartup:MoveEdit::ranges[part].floor;
+}
 constexpr std::array<int,2> editRange(Move action,int part) {
     const auto &range=MoveEdit::ranges[part];
     int now=shipped(action)[part];
     if(part==MoveEdit::Power) return {powered(action,range.low),std::min(powered(action,range.high),range.ceiling)};
-    return {now+std::min(0,std::max(range.low,range.floor-now)),std::max(now,std::min(now+range.high,range.ceiling))};
+    return {now+std::min(0,std::max(range.low,lowest(action,part)-now)),std::max(now,std::min(now+range.high,range.ceiling))};
 }
-constexpr bool sound(const MoveNumbers &numbers) {
-    for(int part=0;part<MoveEdit::Count;part++) if(numbers[part]<MoveEdit::ranges[part].floor||numbers[part]>MoveEdit::ranges[part].ceiling) return false;
+constexpr bool sound(Move action,const MoveNumbers &numbers) {
+    for(int part=0;part<MoveEdit::Count;part++) if(numbers[part]<lowest(action,part)||numbers[part]>MoveEdit::ranges[part].ceiling) return false;
     return true;
 }
 static_assert([] {
-    for(const auto &action:moves) if(isStrike(action.id)&&!sound(shipped(action.id))) return false;
+    for(const auto &action:moves) if(isStrike(action.id)&&!sound(action.id,shipped(action.id))) return false;
     return true;
 }(),"Every strike must stay inside the limits that saved exchanges accept");
 constexpr MoveEdit editTo(Move action,const MoveNumbers &wanted) {

@@ -23,7 +23,8 @@ ROW = re.compile(r'\{\s*(\w+)\s*,\s*"([^"]+)"\s*,(?:[^,{}]+,){4}'
 def limits():
     text = (ROOT / 'engine/Tuning.hpp').read_text(encoding='utf-8')
     found = {name.lower(): tuple(map(int, numbers)) for name, *numbers in RANGE.findall(text)}
-    return {part: found[part] for part in FIELDS}, int(re.search(r'powerStep=(\d+)', text).group(1))
+    step, kick = map(int, re.search(r'powerStep=(\d+),kickStartup=(\d+)', text).groups())
+    return {part: found[part] for part in FIELDS}, step, kick
 
 
 def read_source():
@@ -47,19 +48,22 @@ def strikes(text):
     rows = list(ROW.finditer(text, start, end))
     if [row.group(1) for row in rows] != ids[:-1]:
         raise ValueError(f'Could not read every move in {SOURCE}')
-    ranges, step = limits()
+    ranges, step, kick = limits()
     result = {}
     for index, row in enumerate(rows):
         mass = int(single(single(single(float(row.group(6).rstrip('f')))*MASS_SCALE) + .5))
         if not mass:
             continue
         base = (*map(int, row.group(3, 4, 5)), mass)
-        reach = {}
+        reach, limit = {}, {}
         for part, now in zip(FIELDS, base):
             low, high, floor, ceiling = ranges[part]
+            if part == 'startup' and re.search('MotionPath::(Swing|Thrust)', row.group(0)):
+                floor = kick
+            limit[part] = (floor, ceiling)
             reach[part] = ((scaled(mass, 100 + low*step), min(scaled(mass, 100 + high*step), ceiling)) if part == 'power'
                            else (now + min(0, max(low, floor - now)), max(now, min(now + high, ceiling))))
-        result[index] = dict(name=row.group(2), base=base, reach=reach, row=row)
+        result[index] = dict(name=row.group(2), base=base, reach=reach, limit=limit, row=row)
     return result
 
 
@@ -89,9 +93,9 @@ def saved_edits(path, known):
         if index not in known or index in edits:
             raise ValueError(f'{path} has an edit for move {index}, which is not a strike or appears twice')
         for part, value in zip(FIELDS, values):
-            low, high = known[index]['reach'][part]
+            low, high = known[index]['limit'][part]
             if not low <= value <= high:
-                raise ValueError(f"{path} sets {known[index]['name']} {part} to {value}. The editor allows {low} to {high}.")
+                raise ValueError(f"{path} sets {known[index]['name']} {part} to {value}. The game allows {low} to {high}.")
         edits[index] = tuple(values)
     return {index: values for index, values in edits.items() if values != known[index]['base']}
 

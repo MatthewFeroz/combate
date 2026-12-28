@@ -34,7 +34,7 @@ struct StudioReplay : Exchange {
     static constexpr const char* trials[]={"Lands","Blocked","Misses","Interrupted"};
     struct Reading {
         int contact=0,guarded=0,hit=0,block=0;
-        bool knockout=false,blockedOut=false;
+        bool knockout=false,blockedOut=false,beaten=false;
         float damage=0,speed=0;
     };
     Move move=Lead;

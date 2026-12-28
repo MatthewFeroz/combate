@@ -129,9 +129,9 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
         fl::MoveNumbers Numbers;
         for(int32 Part=0;Part<fl::MoveEdit::Count;++Part) {
             Numbers[Part]=FCString::Atoi(*Values[At+1+Part]);
-            const auto Limit=fl::editRange(fl::Move(Id),Part);
-            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<Limit[0]||Numbers[Part]>Limit[1]) return;
+            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]) return;
         }
+        if(!fl::sound(fl::Move(Id),Numbers)) return;
         Studio.preset.edits[Id]=fl::editTo(fl::Move(Id),Numbers);
     }
     for(int Index=0;Index<fl::Tuning::Count;Index++) {
