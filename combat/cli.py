@@ -13,7 +13,7 @@ Use --no-upload before test, merge, boat test or boat check to keep results out 
 
 Play and capture
   play        Run the current game or a drill. Use --instance NAME for independent saves.
-  studio      Start in Fight Studio. Press Tab or F8 in a match to save the last exchange.
+  studio      Start in Fight Studio. Press Tab in a match to save the last exchange.
   captures    List saved exchanges, newest first. Add --instance NAME or --json.
   replay      Open the latest exchange or a .cmb in Studio. Add --tick N or --resimulate.
 

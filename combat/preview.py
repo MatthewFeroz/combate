@@ -39,7 +39,7 @@ def bundle_files():
     files = [*batch.simulation_files(), *models(), ROOT / 'combate', ROOT / 'tools/preview.cpp',
              ROOT / 'tools/preview_mesh.hpp', ROOT / 'tools/body_depth.hpp', batch.UE / 'SurfaceCheck.h', ROOT / 'combat/player.html']
     files += [ROOT / 'combat' / (name + '.py') for name in
-              ('cli', 'preview', 'preview_pool', 'remote', 'fit', 'verify_move', 'instances', 'inspect_server', 'frames', 'triage')]
+              ('cli', 'preview', 'preview_pool', 'remote', 'fit', 'verify_move', 'moves', 'instances', 'inspect_server', 'frames', 'triage')]
     return files
 
 

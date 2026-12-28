@@ -826,9 +826,11 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
         if(row>ShortKnee) continue;
         const Action &action=moves[row==ShortKnee?Clinch:Move(row+1)];
         ui.label(heights[action.height],left+offsets[4],baseline,15,ash);
-        ui.label(text("%d / %d",action.startup+game.fight.player[0].stats().delay,action.startup+game.fight.player[1].stats().delay),left+offsets[5],baseline,15,bone);
-        ui.label(text("%d",action.active),left+offsets[6],baseline,15,bone);
-        ui.label(text("%d",action.recovery),left+offsets[7],baseline,15,bone);
+        const auto numbers=edited(action.id,game.fight.player[0].edits[action.id]);
+        auto start=[&](int slot) {return numbers[MoveEdit::Startup]+game.fight.player[slot].stats().delay;};
+        ui.label(text("%d / %d",start(0),start(1)),left+offsets[5],baseline,15,bone);
+        ui.label(text("%d",numbers[MoveEdit::Active]),left+offsets[6],baseline,15,bone);
+        ui.label(text("%d",numbers[MoveEdit::Recovery]),left+offsets[7],baseline,15,bone);
     }
     ui.label("Startup left / right. Fwd means toward your rival.",left+625,top+324,14,bone);
     ui.label("In the clinch",left+625,top+350,14,bone);

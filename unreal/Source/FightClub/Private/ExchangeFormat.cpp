@@ -43,14 +43,13 @@ struct ExchangeCodec {
             auto r=Tuning::ranges[i];
             valid&=t.value[i]>=r.low&&t.value[i]<=r.high&&(t.value[i]-r.low)%r.step==0;
         }
-        if(format>=13) for(int i=0;i<MoveCount;i++) {
-            auto& edit=t.edits[i];
-            edit.value=std::bit_cast<decltype(edit.value)>(word(std::bit_cast<uint32_t>(edit.value)));
-            for(int part=0;part<MoveEdit::Count;part++) {
-                auto r=MoveEdit::ranges[part];
-                valid&=edit.value[part]>=r.low&&edit.value[part]<=r.high;
-            }
-            valid&=isStrike(Move(i))||!edit.changed();
+        if(format>=13) for(const auto& action:moves) if(isStrike(action.id)) {
+            auto& edit=t.edits[action.id];
+            MoveNumbers numbers=edit.changed()?edited(action.id,edit):MoveNumbers{};
+            field(numbers);
+            if(!loading||numbers==MoveNumbers{}) continue;
+            for(int part=0;part<MoveEdit::Count;part++) valid&=numbers[part]>=std::max(1,MoveEdit::ranges[part].floor)&&numbers[part]<=massScale;
+            if(valid) edit=editTo(action.id,numbers);
         }
     }
     void field(Pose& p) {fields(p.at,p.rotation,p.expansion,p.grip,p.fingerLoss,p.forefoot,p.post,p.knuckles);}

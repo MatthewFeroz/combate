@@ -84,6 +84,7 @@ struct FRingsideState {
     float Elapsed=0;
     bool Capture=false,Ready=false,Dirty=true,Dragging=false,Panning=false,Seeking=false;
     int32 Shaping=-1;
+    float ShapeGrip=0;
     bool WasForeground=false,DrawingSuspended=false;
     float ForegroundLimit=0;
     void SuspendDisplay();

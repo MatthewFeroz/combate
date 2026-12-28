@@ -300,11 +300,11 @@ def scan_row(trial, lines):
     for line in lines:
         fields = line.split('\t')
         if fields[0] == 'E':
-            _, tick, player, action, kind, site, amount, advantage = fields
+            _, tick, player, action, kind, site, amount, *advantage = fields
             contacts.append((kind, action, site, float(amount), int(player)-1, int(tick)))
             events.append(f'{tick} P{player} {action} {kind} {site}'.strip())
             hits.append(dict(tick=int(tick), player=int(player), move=action, result=kind,
-                             damage=float(amount), advantage=int(advantage)))
+                             damage=float(amount), advantage=int(advantage[0]) if advantage else None))
             continue
         tag, name, ticks, marker, p1, p2, *values = fields
         if tag != 'S' or name != trial['name'] or int(ticks) != trial['ticks'] or len(values) != len(PEAKS):

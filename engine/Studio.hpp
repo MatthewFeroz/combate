@@ -34,6 +34,7 @@ struct StudioReplay : Exchange {
     static constexpr const char* trials[]={"Lands","Blocked","Misses","Interrupted"};
     struct Reading {
         int contact=0,guarded=0,hit=0,block=0;
+        bool knockout=false,blockedOut=false;
         float damage=0,speed=0;
     };
     Move move=Lead;
@@ -42,13 +43,17 @@ struct StudioReplay : Exchange {
     Reading before,after;
     MoveEdit& edit() {return draft.edits[move];}
     void reshape(int part,int value) {
-        const auto& range=MoveEdit::ranges[part];
-        edit().value[part]=int8_t(std::clamp(value,range.low,range.high));
+        edit().value[part]=allowed(move,part,value);
     }
     std::array<int,3> phases(const MoveEdit& change) const {
-        const auto& action=moves[move];
-        return {action.startup+athletes[recorded.front().player[0].id].delay+change.value[MoveEdit::Startup],
-            action.active+change.value[MoveEdit::Active],action.recovery+change.value[MoveEdit::Recovery]};
+        const auto numbers=edited(move,change);
+        return {numbers[0]+athletes[recorded.front().player[0].id].delay,numbers[1],numbers[2]};
+    }
+    float edge(int part) const {
+        const auto now=phases(draft.edits[move]);
+        float ticks=0;
+        for(int i=0;i<=part;i++) ticks+=now[i];
+        return 24+ticks*tickWidth();
     }
     float tickWidth() const {
         int longest=0;

@@ -394,7 +394,7 @@ int main(int argc,char** argv) {
                     if(parts[part]<range.low||parts[part]>range.high) return 1;
                     tuning.edits[move].value[part]=int8_t(parts[part]);
                 }
-                count=std::scanf("%63s",name);
+                if(std::scanf("%63s",name)!=1) return 1;
             }
             if(count==EOF) break;
             count+=std::scanf("%d %d %d %u",&id,&slot,&rival,&seed);

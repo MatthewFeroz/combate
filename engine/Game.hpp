@@ -13,7 +13,7 @@ enum class Menu {
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, Left, Right,
     Accept, Cancel, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
-    Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    Capture, OpenCapture, WatchCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
     MovePage, Shape,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange, InfiniteHealth, RetryFinish,
@@ -64,7 +64,7 @@ struct LabFrame {
     Dummy dummy;
     int cursor,recorded,think,botKeys,breakAt;
     uint32_t seed;
-    bool recording;
+    bool recording,twoPlayers;
     ReplayInput keys{};
 };
 struct OnlineView {
@@ -131,7 +131,7 @@ struct Game {
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
     static constexpr Menu titleItems[]={Menu::Cpu,Menu::Local,Menu::Online,Menu::Training,Menu::FirstExchange,Menu::OpenCapture,Menu::Setup};
-    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Setup,Menu::OpenCapture,Menu::Mute,Menu::Roster,Menu::Title};
+    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Setup,Menu::WatchCapture,Menu::Mute,Menu::Roster,Menu::Title};
     static constexpr Menu trainingItems[]={Menu::Dummy,Menu::Record,Menu::InfiniteHealth,Menu::Farther,Menu::Slow,Menu::Orbit,Menu::Meter,Menu::Volumes,Menu::Catch,Menu::Study,Menu::Clay,Menu::Hud,Menu::Studio};
     static constexpr int pauseCount=int(std::size(pauseItems));
     Menu choice() const {return panel==Title?titleItems[menuRow]:menuRow<pauseCount?pauseItems[menuRow]:trainingItems[menuRow-pauseCount];}

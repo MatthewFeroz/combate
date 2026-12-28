@@ -611,6 +611,7 @@ static bool replay(const char* path,bool inspect,bool ribs) {
     Exchange take;
     if(!readExchange(path,session.rigs,take,raw)) return false;
     if(inspect) {impacts(path,take);return true;}
+    if(!ExchangeFormat::write(take,raw)) return false;
     session.review(std::move(take),"Playtest",0,1);
     session.command(Menu::Compare);
     auto preview=session.game.exchange();

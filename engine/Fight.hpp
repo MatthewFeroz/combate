@@ -110,6 +110,30 @@ static_assert([] {
     }
     return true;
 }(),"Move definitions must have a unique input, valid range, contact type and timing");
+constexpr int massScale=10000;
+using MoveNumbers=std::array<int,MoveEdit::Count>;
+constexpr MoveNumbers edited(Move action,const MoveEdit &edit={}) {
+    const auto &base=moves[action];
+    int mass=int(base.mass*massScale+.5f);
+    return {base.startup+edit.value[MoveEdit::Startup],base.active+edit.value[MoveEdit::Active],base.recovery+edit.value[MoveEdit::Recovery],
+        (mass*(100+edit.value[MoveEdit::Power]*MoveEdit::powerStep)+50)/100};
+}
+constexpr int8_t allowed(Move action,int part,int change) {
+    const auto &range=MoveEdit::ranges[part];
+    int low=part==MoveEdit::Power?range.low:std::min(0,std::max(range.low,range.floor-edited(action)[part]));
+    return int8_t(std::clamp(change,low,range.high));
+}
+constexpr MoveEdit editTo(Move action,const MoveNumbers &wanted) {
+    MoveEdit edit;
+    for(int part=0;part<MoveEdit::Power;part++) edit.value[part]=allowed(action,part,wanted[part]-edited(action)[part]);
+    auto miss=[&](int step) {
+        int gap=edited(action,{{0,0,0,int8_t(step)}})[MoveEdit::Power]-wanted[MoveEdit::Power];
+        return gap<0?-gap:gap;
+    };
+    const auto &range=MoveEdit::ranges[MoveEdit::Power];
+    for(int step=range.low;step<=range.high;step++) if(miss(step)<miss(edit.value[MoveEdit::Power])) edit.value[MoveEdit::Power]=int8_t(step);
+    return edit;
+}
 enum Route { Unlinked, FirstJab, DoubleJab, OneTwo, OneOneTwo, OneTwoOne };
 struct PunchStep {
     const char *label;
@@ -315,7 +339,7 @@ struct Fighter {
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
     std::array<MoveEdit,MoveCount> edits{};
     int active(Move action) const {return moves[action].active+edits[action].value[MoveEdit::Active];}
-    float mass(Move action) const {return stats().kg*moves[action].mass*edits[action].power();}
+    float mass(Move action) const {return stats().kg*(float(edited(action,edits[action])[MoveEdit::Power])/massScale);}
     int start(Move action) const {
         const auto &step=boxing[punches.route];
         bool linked=step.move==action&&punches.route>FirstJab;
@@ -427,6 +451,8 @@ struct Fight {
     void reset(const Rig *models, float distance=1.57f, bool swapped=false);
     void reset(const Rig *models,float distance,std::array<int,2> lineup);
     void tune(const Tuning &settings) {
+        bool striking=player[0].move!=Idle||player[1].move!=Idle;
+        if(striking&&tuning.edits!=settings.edits) return;
         tuning=settings;
         for(auto &fighter:player) fighter.edits=settings.edits;
     }

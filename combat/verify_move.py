@@ -244,19 +244,22 @@ def record_local(binary: Path, source: str, version: int, trials: list[dict], ou
     return rows
 
 
-def outcomes(rows, trials):
+def outcomes(rows, trials, move):
     """What the first contact did, keyed by matchup and whether the opponent guarded."""
+    cases = {f'move-{move}-{case}': case for case in ('open', 'defend')}
     result = {}
     for row, trial in zip(rows, trials):
-        case = trial['name'].rsplit('-', 1)[-1]
-        if trial['name'].startswith('move-') and case in ('open', 'defend'):
+        case = cases.get(trial['name'])
+        if case:
             hit = next((c for c in row['contacts'] if c['player'] == trial['slot'] + 1 and c['result'] != 'miss'), None)
+            if case == 'defend' and hit and hit['result'] not in ('block', 'crush'):
+                hit = None
             result[trial['player'], trial['rival'], trial['slot'], case] = hit
     return result
 
 
-def compare_edit(shipped, edited, trials):
-    old, new = outcomes(shipped, trials), outcomes(edited, trials)
+def compare_edit(shipped, edited, trials, move):
+    old, new = outcomes(shipped, trials, move), outcomes(edited, trials, move)
     fighters = ('grappler', 'striker')
     table = []
     for player, rival, slot in dict.fromkeys(key[:3] for key in old):
@@ -274,7 +277,8 @@ def print_edit(edit):
     for row in edit['results']:
         cells = ''
         for field, form in (('lands', '{:d}'), ('on_hit', '{:+d}'), ('on_block', '{:+d}'), ('damage', '{:.0f}')):
-            a, b = ('miss' if v is None else form.format(round(v)) for v in row[field])
+            nothing = 'none' if field == 'on_block' else 'miss'
+            a, b = (nothing if v is None else form.format(round(v)) for v in row[field])
             cells += f"{a if a == b else a + ' -> ' + b:>16}"
         print(f"{row['fighter']} v {row['rival']} P{row['slot']}".ljust(28) + cells)
 
@@ -362,7 +366,7 @@ def main():
     cli.add_argument('--quick', action='store_true', help='Minimal 2-lineup sanity check (<0.5s)')
     cli.add_argument('--related', action='store_true', help='Also include related non-matrix drills (e.g. hook-close)')
     cli.add_argument('--drill', action='append', default=[], help='Add an extra drill by exact name')
-    cli.add_argument('--set', nargs='+', metavar='PART=N', help='Try startup, active, recovery or power (percent) without changing the source')
+    cli.add_argument('--set', nargs='+', action='extend', metavar='PART=N', help='Try startup, active, recovery or power (percent) without changing the source')
     cli.add_argument('--write', action='store_true', help='Put the --set values in engine/Fight.hpp if every trial passes')
     cli.add_argument('--record', type=Path, help='Record verified .cmb captures + CSV traces locally into this new folder')
     cli.add_argument('--fit', type=Path, help='Record + run fitted Unreal inspection + keyframe contact sheet into this new folder')
@@ -413,7 +417,8 @@ def main():
             parent.mkdir(parents=True, exist_ok=True)
             out_dir = parent / str(time.time_ns())
     slug = MOVE_ALIASES.get(args.move.lower(), args.move.lower())
-    values = moves.parse(slug, args.set) if args.set else None
+    text = moves.read_source() if args.set else None
+    strike, base, values, numbers = moves.parse(text, slug, args.set) if args.set else [None]*4
     t0 = time.monotonic()
     source = batch.signature()
     binary = batch.build(source)
@@ -423,12 +428,11 @@ def main():
 
     edit = shipped = None
     if values:
-        base = moves.strikes()[slug]['base']
         shipped = batch.scan_trials(binary, source, trials)
-        trials = [dict(t, edit=moves.request(slug, values)) for t in trials]
+        trials = [dict(t, edit=moves.request(strike, base, values)) for t in trials]
         tried = batch.scan_trials(binary, source, trials)
         edit = dict(changes={part: [base[part], values[part]] for part in base if base[part] != values[part]},
-                    results=compare_edit(shipped, tried, trials))
+                    results=compare_edit(shipped, tried, trials, slug))
     if out_dir:
         rows = record_local(binary, source, version, trials, out_dir)
         jumps = locate_worst_jumps(out_dir, rows, threshold_mm=args.jump_threshold)
@@ -536,7 +540,8 @@ def main():
         if edit:
             print_edit(edit)
     if args.write and not summary['failed']:
-        moves.write({slug: values})
+        moves.write(text, {strike: numbers})
+        print(f'Wrote {moves.SOURCE}. Run make move-data next.', file=sys.stderr)
     elif args.write:
         print('Not written because some trials failed.', file=sys.stderr)
     return int(summary['failed'] > 0)

@@ -2,109 +2,158 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 import instances
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'engine/Fight.hpp'
 SETTINGS = 8
-PARTS = ('startup', 'active', 'recovery', 'power')
-ROW = re.compile(r'(?m)^(    \{\w+,"([^"]+)",MotionPath::\w+,\w+,[^,]+,[^,]+,)(\d+),(\d+),(\d+),([^,]+),([^,]+),')
-RANGE = re.compile(r'\{"(\w+)",(-?\d+),(-?\d+)\}')
+MASS_SCALE = 10000
+FIELDS = ('startup', 'active', 'recovery', 'power')
+RANGE = re.compile(r'\{"(\w+)",(-?\d+),(-?\d+),(\d+)\}')
+ROW = re.compile(r'\{\s*(\w+)\s*,\s*"([^"]+)"\s*,(?:[^,{}]+,){4}'
+                 r'\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,[^,{}]+,\s*([\d.]+f?)\s*,[^{}]*\}')
 
 
 def limits():
     text = (ROOT / 'engine/Tuning.hpp').read_text(encoding='utf-8')
-    found = {name.lower(): (int(low), int(high)) for name, low, high in RANGE.findall(text)}
-    step = int(re.search(r'powerStep=(\d+)', text).group(1))
-    return {part: found[part] for part in PARTS}, step
+    found = {name.lower(): tuple(map(int, numbers)) for name, *numbers in RANGE.findall(text)}
+    return {part: found[part] for part in FIELDS}, int(re.search(r'powerStep=(\d+)', text).group(1))
 
 
-def strikes(text=None):
-    """Read each editable strike from the source, keyed by its command line name."""
-    text = text or SOURCE.read_text(encoding='utf-8')
+def read_source():
+    with SOURCE.open(encoding='utf-8', newline='') as file:
+        return file.read()
+
+
+def scaled(mass, percent):
+    return (mass*percent + 50)//100
+
+
+def strikes(text):
+    """Read each strike from the move table by its id. Mass is in ten-thousandths of body weight."""
+    ids = re.search(r'enum Move \{([^}]+)\}', text).group(1).replace(' ', '').split(',')
     start = text.index('constexpr Action moves[]')
+    end = text.index('};', start)
+    rows = list(ROW.finditer(text, start, end))
+    if [row.group(1) for row in rows] != ids[:-1]:
+        raise ValueError(f'Could not read every move in {SOURCE}')
     ranges, step = limits()
     result = {}
-    for index, row in enumerate(ROW.finditer(text, start, text.index('};', start))):
-        mass = float(row.group(7).rstrip('f'))
+    for index, row in enumerate(rows):
+        mass = round(float(row.group(6).rstrip('f'))*MASS_SCALE)
         if not mass:
             continue
-        base = dict(zip(PARTS, (*map(int, row.group(3, 4, 5)), 100)))
-        result[row.group(2).lower().replace(' ', '-')] = dict(
-            id=index, base=base, mass=mass, row=row,
-            range={part: [base[part] + n*(step if part == 'power' else 1) for n in ranges[part]] for part in PARTS})
+        base = (*map(int, row.group(3, 4, 5)), mass)
+        reach = {}
+        for part, now in zip(FIELDS, base):
+            low, high, floor = ranges[part]
+            reach[part] = ((scaled(mass, 100 + low*step), scaled(mass, 100 + high*step)) if part == 'power'
+                           else (now + min(0, max(low, floor - now)), now + high))
+        result[index] = dict(name=row.group(2), base=base, reach=reach, row=row)
     return result
-
-
-def parse(move, words):
-    """Turn startup=13 power=110 into full values for one strike."""
-    known = strikes()
-    if move not in known:
-        raise ValueError(f"{move} cannot be edited. Choose from: {', '.join(known)}")
-    values = dict(known[move]['base'])
-    for word in words:
-        part, _, amount = word.partition('=')
-        if part not in PARTS or not re.fullmatch(r'\d+', amount):
-            raise ValueError(f"Use {', '.join(p + '=N' for p in PARTS)}, not {word!r}")
-        low, high = known[move]['range'][part]
-        step = limits()[1] if part == 'power' else 1
-        if not low <= int(amount) <= high or (int(amount) - low) % step:
-            by = f' in steps of {step}' if step > 1 else ''
-            raise ValueError(f'{move} {part} goes from {low} to {high}{by}')
-        values[part] = int(amount)
-    return values
-
-
-def request(move, values):
-    """The id and offsets that the native tools read."""
-    strike = strikes()[move]
-    step = limits()[1]
-    return [strike['id'], *((values[p] - strike['base'][p]) // (step if p == 'power' else 1) for p in PARTS)]
-
-
-def write(edits):
-    text = SOURCE.read_text(encoding='utf-8')
-    for name, values in edits.items():
-        strike = strikes(text)[name]
-        row = strike['row']
-        mass = row.group(7)
-        if values['power'] != 100:
-            mass = f"{strike['mass']*values['power']/100:.4f}".rstrip('0').lstrip('0') + 'f'
-        text = (f"{text[:row.start()]}{row.group(1)}{values['startup']},{values['active']},{values['recovery']},"
-                f'{row.group(6)},{mass},{text[row.end():]}')
-    SOURCE.write_text(text, encoding='utf-8')
-    print(f'Wrote {SOURCE}. Run make move-data next.', file=sys.stderr)
 
 
 def preset(instance, app):
+    data = instances.SANDBOX
     if app:
-        data = instances.packaged_game(app)[1] / 'Library/Application Support/Epic/Settings/Combate'
-    else:
-        data = instances.capture_folder(instance).parent
-    return data / 'Studio-v1.txt'
+        data = instances.packaged_game(app)[1]
+        if instance and data != instances.SANDBOX:
+            raise ValueError('Omit --instance to read this app’s separate preset.')
+    if app and data != instances.SANDBOX:
+        return data / 'Library/Application Support/Epic/Settings/Combate/Studio-v1.txt'
+    return instances.capture_folder(instance).parent / 'Studio-v1.txt'
 
 
 def saved_edits(path, known):
-    if not path.is_file():
-        return {}
-    words = [int(word) for word in path.read_text(encoding='utf-8').split()]
+    """The saved values that differ from the source, checked against what the editor allows."""
+    try:
+        words = [int(word) for word in path.read_text(encoding='utf-8').split()]
+    except ValueError:
+        words = []
     if len(words) < SETTINGS or (len(words) - SETTINGS) % 5:
         raise ValueError(f'{path} is not a Fight Studio preset')
-    names = {strike['id']: name for name, strike in known.items()}
-    step = limits()[1]
-    result = {}
+    edits = {}
     for i in range(SETTINGS, len(words), 5):
-        index, startup, active, recovery, mass = words[i:i + 5]
-        name = names[index]
-        power = round((mass/10000/known[name]['mass']*100 - 100)/step)*step + 100
-        values = dict(zip(PARTS, (startup, active, recovery, power)))
-        if values != known[name]['base']:
-            result[name] = values
-    return result
+        index, *values = words[i:i + 5]
+        if index not in known or index in edits:
+            raise ValueError(f'{path} has an edit for move {index}, which is not a strike or appears twice')
+        for part, value in zip(FIELDS, values):
+            low, high = known[index]['reach'][part]
+            if not low <= value <= high:
+                raise ValueError(f"{path} sets {known[index]['name']} {part} to {value}. The editor allows {low} to {high}.")
+        edits[index] = tuple(values)
+    return {index: values for index, values in edits.items() if values != known[index]['base']}
+
+
+def write(text, edits):
+    """Replace the numbers in place, unless the source changed after it was read."""
+    known = strikes(text)
+    updated = text
+    for index, values in sorted(edits.items(), reverse=True):
+        row = known[index]['row']
+        for group, old, new in reversed(list(zip((3, 4, 5, 6), known[index]['base'], values))):
+            if old != new:
+                literal = str(new) if group != 6 else f'{new/MASS_SCALE:.4f}'.rstrip('0').removeprefix('0') + 'f'
+                updated = updated[:row.start(group)] + literal + updated[row.end(group):]
+    handle, name = tempfile.mkstemp(dir=SOURCE.parent, prefix='.Fight.')
+    try:
+        with open(handle, 'w', encoding='utf-8', newline='') as file:
+            file.write(updated)
+        os.chmod(name, SOURCE.stat().st_mode & 0o777)
+        if read_source() != text:
+            raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
+        os.replace(name, SOURCE)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def described(strike):
+    """The frames and percent that --set takes, with every value it allows."""
+    ranges, step = limits()
+    base = (*strike['base'][:3], 100)
+    low, high, _ = ranges['power']
+    reach = {part: list(range(strike['reach'][part][0], strike['reach'][part][1] + 1)) for part in FIELDS[:3]}
+    reach['power'] = list(range(100 + low*step, 101 + high*step, step))
+    return dict(zip(FIELDS, base)), reach
+
+
+def slug(strike):
+    return strike['name'].lower().replace(' ', '-')
+
+
+def parse(text, move, words):
+    """Turn startup=13 power=110 into the strike's id, its values before and after, and the source numbers."""
+    known = {slug(strike): (index, strike) for index, strike in strikes(text).items()}
+    if move not in known:
+        raise ValueError(f"{move} cannot be edited. Choose from: {', '.join(known)}")
+    index, strike = known[move]
+    base, reach = described(strike)
+    chosen = {}
+    for word in words:
+        part, _, amount = word.partition('=')
+        if part not in FIELDS or not re.fullmatch(r'[0-9]+', amount):
+            raise ValueError(f"Use {', '.join(p + '=N' for p in FIELDS)}, not {word!r}")
+        if part in chosen:
+            raise ValueError(f'{part} is set twice')
+        if int(amount) not in reach[part]:
+            by = f' in steps of {limits()[1]}' if part == 'power' else ''
+            raise ValueError(f'{move} {part} goes from {reach[part][0]} to {reach[part][-1]}{by}')
+        chosen[part] = int(amount)
+    values = base | chosen
+    numbers = (*(values[part] for part in FIELDS[:3]), scaled(strike['base'][3], values['power']))
+    return index, base, values, numbers
+
+
+def request(index, base, values):
+    """The id and offsets that the native tools read."""
+    step = limits()[1]
+    return [index, *((values[part] - base[part])//(step if part == 'power' else 1) for part in FIELDS)]
 
 
 def main():
@@ -114,19 +163,31 @@ def main():
     parser.add_argument('--write', action='store_true', help='Put the saved edits in engine/Fight.hpp')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
-    known = strikes()
+    text = read_source()
+    known = strikes(text)
     path = preset(args.instance, args.app)
-    saved = saved_edits(path, known)
-    if args.write:
-        if not saved:
-            raise ValueError(f'No edits saved in {path}. Choose Save in Fight Studio first.')
-        return write(saved)
+    if args.write and not path.is_file():
+        raise ValueError(f'No preset at {path}. Choose Save in Fight Studio first.')
+    edits = saved_edits(path, known) if path.is_file() else {}
+    result = {}
+    for index, strike in known.items():
+        base, reach = described(strike)
+        saved = None
+        if index in edits:
+            power = round(100*edits[index][3]/strike['base'][3], 1)
+            saved = dict(zip(FIELDS, (*edits[index][:3], int(power) if power.is_integer() else power)))
+        result[slug(strike)] = dict(base=base, range={part: [allowed[0], allowed[-1]] for part, allowed in reach.items()}, saved=saved)
+    if args.write and edits:
+        write(text, edits)
+        print(f'Wrote {SOURCE}. Run make move-data next.', file=sys.stderr)
+    elif args.write:
+        print('The saved moves match the source.', file=sys.stderr)
     if args.json:
-        print(json.dumps({name: dict(base=s['base'], range=s['range'], saved=saved.get(name)) for name, s in known.items()}))
+        print(json.dumps(result))
         return
-    print('Strike       ' + ''.join(f'{part:>18}' for part in PARTS))
-    for name, strike in known.items():
-        print(f'{name:13}' + ''.join(f"{'{} ({}-{})'.format(strike['base'][p], *strike['range'][p]):>18}" for p in PARTS))
-        if name in saved:
-            print('  saved      ' + ''.join(f'{saved[name][p]:>18}' for p in PARTS))
+    print('Strike       ' + ''.join(f'{part:>18}' for part in FIELDS))
+    for name, strike in result.items():
+        print(f'{name:13}' + ''.join(f"{'{} ({}-{})'.format(strike['base'][p], *strike['range'][p]):>18}" for p in FIELDS))
+        if strike['saved']:
+            print('  saved      ' + ''.join(f"{strike['saved'][p]:>18}" for p in FIELDS))
     print('\nTry one with ./combate verify-move MOVE --set startup=N. Frames are for the grappler.')

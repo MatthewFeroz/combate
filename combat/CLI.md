@@ -27,7 +27,7 @@ Try a strike edit without changing the source:
 ./combate verify-move jab --mirrors --set startup=13 --write
 ```
 
-`moves` lists the values and ranges `--set` accepts. Values are the grappler's frames and a percent for power. The result compares the shipped move with the edit for each matchup. In JSON, `edit.results` holds `[shipped, edited]` pairs, with `null` when nothing lands. `shipped` and `summary` hold the joint measurements. The command exits with 1 if the edit breaks an expected outcome, and `--write` then leaves the source alone. After a write, run `make move-data`.
+`moves` lists the values and ranges `--set` accepts. Values are the grappler's frames and a percent of the current power, so writing `power=110` twice raises it twice. The result compares the shipped move with the edit for each matchup. In JSON, `edit.results` holds `[shipped, edited]` pairs, with `null` when nothing lands or a guard fails to block. `shipped` and `summary` hold the joint measurements. The command exits with 1 if the edit breaks an expected outcome, and `--write` then leaves the source alone. After a write, run `make move-data`.
 
 Recorded edits open in the Fight Studio move editor with `./combate replay FILE`, then **T**. To go the other way, choose **Save** in the editor. `./combate moves` shows the saved edits and `./combate moves --write` puts them in the source. Use `--instance NAME` or `--app PATH` for another copy of the game.
 
