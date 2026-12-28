@@ -4,20 +4,23 @@ void selectScreen(Canvas &ui,const Game &game,Hud &hud) {
     bool pad=game.padMenus(),pair=game.twoPlayers;
     gradient(ui,low-290,190,opacity(night,0),opacity(night,.94f));
     ui.rect(0,low-100,ui.width,100,opacity(night,.94f));
-    const char *roles[]={pair?"Player 1":"You",pair?"Player 2":game.mode==Solo?"CPU":"Dummy"};
+    const Pad *held=game.controls.latest();
+    const int mine=pad&&!pair&&!game.onePilot()&&held&&held->player==1;
+    const char *rival=game.mode==Solo?"CPU":"Dummy";
+    const char *roles[]={pair?"Player 1":mine?rival:"You",pair?"Player 2":mine?"You":rival};
     for(int slot:{0,1}) {
         float x=center+(slot?1:-1)*330;
         Widget name{x-165,low-154,330,90,slot?Menu::SecondFighter:Menu::FirstFighter};
         hud.widgets.push_back(name);
-        ui.label(roles[slot],x,low-76,18,slot?red:quiet,Bold,.5f);
-        ui.label(game.lineup[slot]?"STRIKER":"GRAPPLER",x,low-102,54,name.contains(hud.mouse)?rgb(0xffffff):bone,Bold,.5f);
+        ui.label(roles[slot],x,low-68,18,slot?red:quiet,Bold,.5f);
+        ui.label(game.lineup[slot]?"STRIKER":"GRAPPLER",x,low-90,44,name.contains(hud.mouse)?rgb(0xffffff):bone,Bold,.5f);
     }
     Widget start{center-110,low-140,220,54,Menu::Accept};
     hud.widgets.push_back(start);
     ui.rect(start.left,start.top,start.width,start.height,start.contains(hud.mouse)?rgb(0xffffff):bone);
     ui.label(game.training()?"TRAIN":"FIGHT",center,start.top+38,31,ink,Bold,.5f,1);
     std::vector<Hint> legend=pair?std::vector<Hint>{{pad?"@LEFT / @RIGHT":"A / D",pad?"Your fighter":"Player 1"},{pad?"":"LEFT / RIGHT",pad?"":"Player 2"}}:
-        std::vector<Hint>{{pad?"@LEFT / @RIGHT":"LEFT / RIGHT","You"},{pad?"@UP / @DOWN":"UP / DOWN",roles[1]}};
+        std::vector<Hint>{{pad?"@LEFT / @RIGHT":"LEFT / RIGHT","You"},{pad?"@UP / @DOWN":"UP / DOWN",rival}};
     legend.push_back({cancelKey(game),"Back"});
     std::erase_if(legend,[](const Hint &item){return item.key.empty();});
     auto row=[&](float x,bool draw) {
