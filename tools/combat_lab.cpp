@@ -390,7 +390,7 @@ int main(int argc,char** argv) {
                 int move=0;
                 MoveNumbers parts{};
                 if(std::scanf("%d %d %d %d %d",&move,&parts[0],&parts[1],&parts[2],&parts[3])!=5||move<=Idle||move>=MoveCount||!isStrike(Move(move))) return 1;
-                if(!sound(parts)) return 1;
+                if(!sound(Move(move),parts)) return 1;
                 tuning.edits[move]=editTo(Move(move),parts);
                 if(std::scanf("%63s",name)!=1) return 1;
             }
