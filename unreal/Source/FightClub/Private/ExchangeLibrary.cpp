@@ -137,8 +137,9 @@ bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction,const FSt
     TArray<FString> Names;
     IFileManager::Get().FindFiles(Names,*(Folder()/TEXT("*.cmb")),true,false);
     Names.Sort([](const FString& A,const FString& B){return A>B;});
-    if(Names.IsEmpty()) {Notify("No saves yet. Press Tab in a fight.");return false;}
+    if(Names.IsEmpty()&&Wanted.IsEmpty()) {Notify("No saves yet. Press Tab in a fight.");return false;}
     int32 Index=Direction?Names.IndexOfByKey(Selected):Wanted.IsEmpty()?0:Names.IndexOfByKey(Wanted);
+    if(Index<0&&!Wanted.IsEmpty()) {Notify("Could not open the saved exchange");return false;}
     if(Index<0) Index=0;
     else Index=(Index+Names.Num()+Direction)%Names.Num();
     const char* Failure=nullptr;
@@ -147,6 +148,7 @@ bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction,const FSt
         const FString& Name=Names[Index];
         if(auto* Problem=Restore(Folder()/Name,Take,Session.rigs)) {
             Failure=Problem;
+            if(!Wanted.IsEmpty()) break;
             Index=(Index+Names.Num()+(Direction<0?-1:1))%Names.Num();
             continue;
         }
