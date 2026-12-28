@@ -21,7 +21,7 @@ Try a strike edit without changing the source:
 
 ```sh
 ./combate moves
-./combate verify-move jab --mirrors --set startup=13 recovery=6 power=105
+./combate verify-move jab --mirrors --set startup=13 recovery=8 power=105
 ./combate verify-move jab --mirrors --set startup=13 --json
 ./combate verify-move jab --mirrors --set startup=13 --record .build/slower-jab
 ./combate verify-move jab --mirrors --set startup=13 --write

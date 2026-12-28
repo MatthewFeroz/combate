@@ -543,9 +543,7 @@ def main():
         if edit:
             print_edit(edit)
     if args.write and not summary['failed']:
-        if batch.signature() != source:
-            raise ValueError('The simulation changed while this ran. Nothing was written.')
-        moves.write(text, {strike: numbers})
+        moves.write(text, {strike: numbers}, source)
         print(f'Wrote {moves.SOURCE}. Run make move-data next.', file=sys.stderr)
     elif args.write:
         print('Not written because some trials failed.', file=sys.stderr)

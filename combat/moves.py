@@ -9,6 +9,7 @@ import struct
 import sys
 import tempfile
 
+import batch
 import instances
 import native
 
@@ -102,8 +103,8 @@ def saved_edits(path, known):
     return {index: values for index, values in edits.items() if values != known[index]['base']}
 
 
-def write(text, edits):
-    """Replace the numbers in place, unless the source changed after it was read."""
+def write(text, edits, source=None):
+    """Replace the numbers in place, unless the source changed after it was read or tested."""
     known = strikes(text)
     updated = text
     for index, values in sorted(edits.items(), reverse=True):
@@ -126,6 +127,8 @@ def write(text, edits):
             os.chmod(name, target.stat().st_mode & 0o777)
             if read_source() != text:
                 raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
+            if source and batch.signature() != source:
+                raise ValueError('The simulation changed while this ran. Nothing was written.')
             os.replace(name, target)
         finally:
             Path(name).unlink(missing_ok=True)
@@ -133,7 +136,7 @@ def write(text, edits):
 
 def described(strike):
     """The frames and percent that --set takes, with every value it allows."""
-    ranges, step = limits()
+    ranges, step, _ = limits()
     base = (*strike['base'][:3], 100)
     low, high, _, ceiling = ranges['power']
     reach = {part: list(range(strike['reach'][part][0], strike['reach'][part][1] + 1)) for part in FIELDS[:3]}
