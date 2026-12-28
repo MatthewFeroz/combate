@@ -220,7 +220,7 @@ void FRingsideState::Blur() {
     Session.game.controls.let();
     Session.sample(0,0);
     Session.clear();
-    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Pause);
+    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Cancel);
 }
 
 void FRingsideState::KeepControls() {
@@ -269,9 +269,8 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Back=Action==Menu::Closer?1:-1;
         Action=Menu::BrowseCapture;
     }
-    if(Action==Menu::OpenCapture||Action==Menu::BrowseCapture) {
-        if(Session.game.panel==fl::Pause&&Session.game.exchange().length()) Captures.Save(Session.game);
-        if(!Captures.Open(Session,Action==Menu::OpenCapture?0:Back)) return;
+    if(Action==Menu::OpenCapture||Action==Menu::WatchCapture||Action==Menu::BrowseCapture) {
+        if(!(Action==Menu::WatchCapture?Captures.Watch(Session):Captures.Open(Session,Action==Menu::OpenCapture?0:Back))) return;
         Floor.Frame=-1;
         Display.distance=0;
         Dragging=Panning=Seeking=false;
@@ -433,8 +432,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             if(Letters||Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Letters||!Game.twoPlayers?Menu::FirstFighter:Menu::SecondFighter);return true;}
             if(!Game.twoPlayers&&(Key==EKeys::W||Key==EKeys::S||Key==EKeys::Up||Key==EKeys::Down)) {Dispatch(Menu::SecondFighter);return true;}
         }
-        const auto Action=Key==EKeys::T&&Game.canRetryFinish()?Menu::RetryFinish:Shortcut(Key,Game.panel);
-        if(Down&&Action!=Menu::None&&(!Fighting||Action==Menu::RetryFinish)) {
+        const bool Stepping=(Game.panel==fl::Pause||Game.panel==fl::Stepping)&&Game.training()&&(Key==EKeys::Comma||Key==EKeys::Period);
+        const auto Action=Key==EKeys::T&&(Game.canRetryFinish()||Game.practiceDone())?Menu::RetryFinish:Shortcut(Key,Stepping?fl::Stepping:Game.panel);
+        if(Down&&Action!=Menu::None&&(!Fighting||Stepping||Action==Menu::RetryFinish)) {
             Dispatch(Action);
             return true;
         }

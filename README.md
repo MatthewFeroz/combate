@@ -26,7 +26,7 @@ Use the [Combate CLI](combat/CLI.md) to launch a drill, reproduce a saved exchan
 
 ## Keyboard and gamepad
 
-Every menu works the same way: move with the arrows, WASD, stick or D-pad, press `Enter` or A / Cross to choose, and `Esc` or B / Circle to go back. You can also click. On fighter select, left and right pick your fighter and up and down pick the opponent. In **Versus**, `A` / `D` pick for Player 1 and the left and right arrows for Player 2, or each controller picks its own.
+Every menu works the same way: move with the arrows, WASD, stick or D-pad, press `Enter` or A / Cross to choose, and `Esc` or B / Circle to go back. You can also click. On the Online screen, letters type a code or address, so move with the arrows. On fighter select, left and right pick your fighter and up and down pick the opponent. In **Versus**, `A` / `D` pick for Player 1 and the left and right arrows for Player 2, or each controller picks its own.
 
 These are the only keys that do anything during a fight besides your fighter's buttons:
 
@@ -85,7 +85,7 @@ In Training turn on **Move study**, then press `Y` solo or `R` on a shared keybo
 
 Once the grip holds, the Grappler has four throws: Jab for the body drop, Cross for the hip throw, Low Kick for [sasae](combat/SASAE.md) and Kick for Osoto-gari. Press the button with Throw or during the grip and the throw starts the moment the grip can no longer be broken. A direction still works: forward for Osoto-gari, back for sasae. The defender gets one guess: hold a punch to stop the body drop and hip throw, or a kick to stop the rest.
 
-The Striker has no throws. He clasps both hands behind the head and picks Low Kick for a knee or Jab for a hook. Standing guard stops the knee and ducking slips the hook. The grip lasts 46 frames, then both players separate. These choices follow the fighter when you swap with `Q`.
+The Striker has no throws. He clasps both hands behind the head and picks Low Kick for a knee or Jab for a hook. Standing guard stops the knee and ducking slips the hook. The grip lasts 46 frames, then both players separate. These choices follow the fighter, whichever side it starts on.
 
 | Situation | What to do |
 | --- | --- |
@@ -108,7 +108,7 @@ Injuries last for the round. A hurt knee changes your gait. Low kicks injure the
 
 The HUD shows the most affected area in training and highlights major injuries in matches. Adrenaline temporarily reduces pain while injuries remain.
 
-In the Unreal playtest, **F6** starts a fresh training exchange with Infinite HP on or off. While on, both fighters recover health and injuries immediately. Hits still interrupt, move the opponent and cost stamina. **T** preserves the choice. Leaving practice clears it. In the pause menu, go right and then up to select Infinite HP.
+In Training, press **Esc**, go right and set **Infinite health**. This starts a fresh exchange. While on, both fighters recover health and injuries immediately. Hits still interrupt, move the opponent and cost stamina. **T** preserves the choice. Leaving practice clears it.
 
 **DMG** shows the last hit. **COMBO** adds hits during uninterrupted stun. **STRING** includes linked attacks even when the defender had time to respond. **F WINDOW** counts the frames they had to act. **STAMINA** measures the defender’s immediate loss from the thin bar.
 
@@ -118,7 +118,7 @@ Try `python3 unreal/launch.py --drill leg-reply --loop` and `python3 unreal/laun
 
 ## Fight studio
 
-**Save a bug without leaving the match.** Tap **Tab**, **F8** or click the **left stick**. A save includes the last 600 input ticks at most, both fighters and the original poses. The finishing exchange stays available on the result screen and during the next countdown. Choose **F7**, **backslash** or the **right stick** to review. At the title or fighter select, **Tab** opens the latest capture. In a saved replay, **[** and **]** browse the other captures.
+**Save a bug without leaving the match.** Tap **Tab**. A save includes the last 600 input ticks at most, both fighters and the original poses. The finishing exchange stays available on the result screen and during the next countdown. To review the last exchange, press **Esc** and choose **Watch replay**, which works with a controller too. **Replays** on the title opens the latest save. In a saved replay, **[** and **]** browse the other captures.
 
 Press **I** to inspect both fitted fighters. **F** jumps to the next issue, **V** switches markers, **C** includes clothing folds and **M** returns to the bookmark. **R** resets the camera. The inspector checks joint bends, sudden local rotations, mat contact and intersections. A crossing span measures the extent of the intersection trace. A long trace can come from shallow contact. Review it from another angle before changing the move.
 

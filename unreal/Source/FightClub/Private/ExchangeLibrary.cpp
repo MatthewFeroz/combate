@@ -89,18 +89,26 @@ void FExchangeLibrary::Finish() {
 }
 FExchangeLibrary::~FExchangeLibrary() {Finish();}
 
-void FExchangeLibrary::Save(const fl::Game& Game) {
+FString FExchangeLibrary::Save(const fl::Game& Game) {
     Update();
-    if(Pending.Num()>=3) {Notify("Still saving three exchanges");return;}
+    if(Pending.Num()>=3) {Notify("Still saving three exchanges");return {};}
     auto Take=Game.exchange();
-    if(!Take.length()) {Notify("Play an exchange first");return;}
+    if(!Take.length()) {Notify("Play an exchange first");return {};}
     const FString Stamp=FDateTime::Now().ToString(TEXT("%Y-%m-%d_%H-%M-%S-%s"));
-    const FString Path=Folder()/(Stamp+TEXT("_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".cmb"));
+    const FString Name=Stamp+TEXT("_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".cmb"),Path=Folder()/Name;
     uint32 Models=ModelHash(Game.fight.rigs);
     Pending.Add(Async(EAsyncExecution::ThreadPool,[Path,Models,Take=MoveTemp(Take)]() mutable {
         return Store(Take,Models,Path);
     }));
     Notify("Saving exchange");
+    return Name;
+}
+
+bool FExchangeLibrary::Watch(fl::CombatSession& Session) {
+    Finish();
+    const FString Name=Save(Session.game);
+    Finish();
+    return !Name.IsEmpty()&&CanOpen&&Open(Session,0,Name);
 }
 
 bool FExchangeLibrary::Load(fl::CombatSession& Session,const FString& Path,const char* Label) {
@@ -124,13 +132,13 @@ void FExchangeLibrary::Reveal() {
     FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(Path));
 }
 
-bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction) {
+bool FExchangeLibrary::Open(fl::CombatSession& Session,int32 Direction,const FString& Wanted) {
     Finish();
     TArray<FString> Names;
     IFileManager::Get().FindFiles(Names,*(Folder()/TEXT("*.cmb")),true,false);
     Names.Sort([](const FString& A,const FString& B){return A>B;});
     if(Names.IsEmpty()) {Notify("No saves yet. Press Tab in a fight.");return false;}
-    int32 Index=Direction?Names.IndexOfByKey(Selected):0;
+    int32 Index=Direction?Names.IndexOfByKey(Selected):Wanted.IsEmpty()?0:Names.IndexOfByKey(Wanted);
     if(Index<0) Index=0;
     else Index=(Index+Names.Num()+Direction)%Names.Num();
     const char* Failure=nullptr;

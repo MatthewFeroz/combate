@@ -447,7 +447,7 @@ int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     }
     if(game.panel!=Play) return 0;
     if(seconds>.25) {
-        command(Menu::Pause);
+        command(Menu::Cancel);
         return 0;
     }
     ticks+=std::max(seconds,0.)*ticksPerSecond*(game.slow?.25:1.);

@@ -8,7 +8,7 @@ On a Mac with the packaged game, run `./Play.command` from the project root. For
 
 Choose a mode at the title, then press Enter. Left and right change your fighter, up and down change the opponent. In Versus, A / D change Player 1 and the left and right arrows change Player 2, or each controller changes its own fighter with left and right. Press Enter or A / Cross to start. You can also click the fighter names and the start button.
 
-Both sides can choose the same fighter. The second Grappler wears a blue gi and the second Striker wears ivory and teal. Outfits stay with their fighter when the camera turns and remain colored in Clay view. Control columns, training prompts and results use each outfit’s primary color. Escape or the controller menu button opens pause. Choose Fighter select to start over with a new matchup. In training, move right in pause to reach the training tools. The numbered shortcuts still work during play. Command-line studies, drills and clip captures bypass fighter select.
+Both sides can choose the same fighter. The second Grappler wears a blue gi and the second Striker wears ivory and teal. Outfits stay with their fighter when the camera turns and remain colored in Clay view. Control columns, training prompts and results use each outfit’s primary color. Escape or the controller menu button opens pause. Choose Fighter select to start over with a new matchup. In training, move right in pause to reach the training tools. Command-line studies, drills and clip captures bypass fighter select.
 
 ## First build
 
@@ -58,7 +58,7 @@ Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. The paus
 
 ## Controls
 
-Choose one or two players at the title. In a match, `1` selects training, `2` local versus, `3` CPU. `Esc` pauses and resumes. `H` shows controls, `P` swaps pad assignments, `O` toggles sound and `C` starts or ends P2 recording. In training, `T` resets, `Q` swaps fighters, `9` changes the dummy, `[` and `]` change the starting distance and `X` toggles slow motion. `Z` toggles the HUD.
+Choose a mode in the title list. `Esc` pauses and resumes. Everything else is in the pause menu, with the training tools to the right. During a fight only five keys do more than fight: `Esc`, `T` to reset or retry, `,` and `.` to step in Training, and `Tab` to save a replay. Paused, `,` and `.` step even if you gave those keys to your fighter.
 
 | Action | Solo | Shared P1 | Shared P2 |
 | --- | --- | --- | --- |
