@@ -88,6 +88,10 @@ float hintRow(const Game &game,Canvas &ui,float left,float baseline,const Prompt
 void hints(const Game &game,Canvas &ui,float x,float baseline,const Prompt &row,Color tint,float anchor) {
     hintRow(game,ui,x-hintRow(game,ui,0,baseline,row,tint,false)*anchor,baseline,row,tint,true);
 }
+bool resetKey(const Game &game) {
+    for(int slot=0;slot<game.keyboardPlayers();slot++) if(game.controls.bindings.owner(game.layout(slot),findButton("T"))>=0) return false;
+    return true;
+}
 constexpr Color startup=rgb(0xffb962),active=rgb(0x97df91),recovery=rgb(0x657ab3),clinch=rgb(0xcb9dea),guard=rgb(0x51818b),cover=rgb(0x9bcbd7);
 Phase displayPhase(const Fight &fight,int index) {
     if(fight.tie.owner>=0||fight.pin.owner>=0) return Held;
@@ -303,7 +307,8 @@ void readout(Canvas &ui,const Game &game) {
         head={fight.winner==2?"DRAW":playerLabel(game,fight.winner),fight.visionStop()?"VISION STOPPAGE":"STOPPAGE"};
         if(stopped&&hit.hits>1) tail={caps(boxing[hit.route].label),text("%d HITS",hit.hits),text("%.0f DMG",hit.totalDamage)};
         else if(stopped) tail={caps(moves[hit.move].name),hit.site==SiteCount?"CONTACT":siteLabel(hit.site),impactLabel(hit)};
-        rows.push_back({-1,{{"T","RESET"}}});
+        if(game.padMenus()) rows.push_back({-1,{{"SELECT","RESET"}}});
+        else rows.push_back({-1,{resetKey(game)?Hint{"T","RESET"}:Hint{"ESC","TOOLS"}}});
     } else if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         int owner=pin.owner,defender=1-owner;
@@ -840,7 +845,7 @@ void manual(Canvas &ui,const Game &game,const Hud &hud) {
     ui.label("Pinned? Hold a sidestep and tap grab to bridge.",left+625,top+424,13,ash);
     ui.rect(left,top+432,1012,1,hair);
     ui.label("TRAINING",left,top+470,10.5f,ash,Normal,0,2.2f);
-    ui.label("T   Reset      ,  .   Back / forward one frame      Tab   Save replay      Esc   Pause and training tools",left+134,top+470,15,bone);
+    ui.label(std::string(resetKey(game)?"T   Reset      ":"")+",  .   Back / forward one frame      Tab   Save replay      Esc   Pause and training tools",left+134,top+470,15,bone);
 }
 }
 Widget Hud::pick(Point point) const {
@@ -899,8 +904,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         else readout(ui,game);
         vitals(ui,game,*this,wake(game));
         float baseline=ui.height-16;
-        bool resets=true;
-        for(int slot=0;slot<game.keyboardPlayers();slot++) resets&=game.controls.bindings.owner(game.layout(slot),findButton("T"))<0;
+        const bool resets=resetKey(game);
         if(game.practicing()) {
             bool pad=game.pad[0];
             button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):game.practiceDone()||resets?"T   Retry":"Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
