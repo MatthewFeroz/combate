@@ -308,7 +308,7 @@ void readout(Canvas &ui,const Game &game) {
         if(stopped&&hit.hits>1) tail={caps(boxing[hit.route].label),text("%d HITS",hit.hits),text("%.0f DMG",hit.totalDamage)};
         else if(stopped) tail={caps(moves[hit.move].name),hit.site==SiteCount?"CONTACT":siteLabel(hit.site),impactLabel(hit)};
         if(game.padMenus()) rows.push_back({-1,{{"SELECT","RESET"}}});
-        else rows.push_back({-1,{resetKey(game)?Hint{"T","RESET"}:Hint{"ESC","TOOLS"}}});
+        else if(resetKey(game)) rows.push_back({-1,{{"T","RESET"}}});
     } else if(fight.pin.owner>=0) {
         const auto &pin=fight.pin;
         int owner=pin.owner,defender=1-owner;
