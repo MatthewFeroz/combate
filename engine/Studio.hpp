@@ -45,7 +45,7 @@ struct StudioReplay : Exchange {
     void reshape(int part,int value) {
         auto numbers=edited(move,edit());
         const auto limit=editRange(move,part);
-        numbers[part]=std::clamp(value,limit[0],limit[1]);
+        numbers[part]=std::clamp(value,std::min(limit[0],numbers[part]),std::max(limit[1],numbers[part]));
         edit()=editTo(move,numbers);
     }
     void nudge(int part,int direction) {
@@ -54,7 +54,7 @@ struct StudioReplay : Exchange {
         const auto& range=MoveEdit::ranges[part];
         int step=direction>0?range.low:range.high;
         while(step>range.low-1&&step<range.high+1&&(powered(move,step)-now)*direction<=0) step+=direction;
-        reshape(part,powered(move,step));
+        reshape(part,direction>0?std::max(now,powered(move,step)):std::min(now,powered(move,step)));
     }
     std::array<int,3> phases(const MoveEdit& change) const {
         const auto numbers=edited(move,change);
