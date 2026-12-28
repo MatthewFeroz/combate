@@ -432,7 +432,7 @@ def main():
     edit = shipped = None
     if values:
         shipped = batch.scan_trials(binary, source, trials)
-        trials = [dict(t, edit=moves.request(strike, base, values)) for t in trials]
+        trials = [dict(t, edit=[strike, *numbers]) for t in trials]
         tried = batch.scan_trials(binary, source, trials)
         edit = dict(changes={part: [base[part], values[part]] for part in base if base[part] != values[part]},
                     results=compare_edit(shipped, tried, trials, slug))

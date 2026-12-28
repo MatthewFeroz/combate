@@ -387,13 +387,11 @@ int main(int argc,char** argv) {
             Tuning tuning;
             int count=std::scanf("%63s",name);
             if(count==1&&std::string_view(name)=="edit") {
-                int move=0,parts[MoveEdit::Count]{};
+                int move=0;
+                MoveNumbers parts{};
                 if(std::scanf("%d %d %d %d %d",&move,&parts[0],&parts[1],&parts[2],&parts[3])!=5||move<=Idle||move>=MoveCount||!isStrike(Move(move))) return 1;
-                for(int part=0;part<MoveEdit::Count;part++) {
-                    auto range=MoveEdit::ranges[part];
-                    if(parts[part]<range.low||parts[part]>range.high) return 1;
-                    tuning.edits[move].value[part]=int8_t(parts[part]);
-                }
+                if(!sound(parts)) return 1;
+                tuning.edits[move]=editTo(Move(move),parts);
                 if(std::scanf("%63s",name)!=1) return 1;
             }
             if(count==EOF) break;

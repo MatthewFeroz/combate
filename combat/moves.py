@@ -131,9 +131,9 @@ def described(strike):
     """The frames and percent that --set takes, with every value it allows."""
     ranges, step = limits()
     base = (*strike['base'][:3], 100)
-    low, high, _ = ranges['power']
+    low, high, _, ceiling = ranges['power']
     reach = {part: list(range(strike['reach'][part][0], strike['reach'][part][1] + 1)) for part in FIELDS[:3]}
-    reach['power'] = list(range(100 + low*step, 101 + high*step, step))
+    reach['power'] = [p for p in range(100 + low*step, 101 + high*step, step) if scaled(strike['base'][3], p) <= ceiling]
     return dict(zip(FIELDS, base)), reach
 
 
@@ -162,12 +162,6 @@ def parse(text, move, words):
     values = base | chosen
     numbers = (*(values[part] for part in FIELDS[:3]), scaled(strike['base'][3], values['power']))
     return index, base, values, numbers
-
-
-def request(index, base, values):
-    """The id and offsets that the native tools read."""
-    step = limits()[1]
-    return [index, *((values[part] - base[part])//(step if part == 'power' else 1) for part in FIELDS)]
 
 
 def main():
