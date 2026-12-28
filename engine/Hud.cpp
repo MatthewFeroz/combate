@@ -32,6 +32,13 @@ Color injuryColor(float trauma) {return trauma>0?opacity(red,.5f+.5f*sat(trauma/
 void gradient(Canvas &ui,float top,float height,Color start,Color end) {
     ui.quad({0,top},{ui.width,top},{ui.width,top+height},{0,top+height},start,end);
 }
+void gradientBox(Canvas &ui,float left,float top,float wide,float high,Color start,Color end) {
+    ui.quad({left,top},{left+wide,top},{left+wide,top+high},{left,top+high},start,end);
+}
+void outline(Canvas &ui,float left,float top,float wide,float high,float stroke,Color color) {
+    ui.rect(left,top,wide,stroke,color);ui.rect(left,top+high-stroke,wide,stroke,color);
+    ui.rect(left,top+stroke,stroke,high-2*stroke,color);ui.rect(left+wide-stroke,top+stroke,stroke,high-2*stroke,color);
+}
 void frame(Canvas &ui,float left,float top,float wide,float high,Color color) {
     ui.rect(left,top,wide,1,color);ui.rect(left,top+high-1,wide,1,color);
     ui.rect(left,top+1,1,high-2,color);ui.rect(left+wide-1,top+1,1,high-2,color);
@@ -846,6 +853,7 @@ void guides(Presentation &renderer,const Game &game) {
 }
 #include "StudioHud.inl"
 #include "SetupHud.inl"
+#include "SelectHud.inl"
 void manual(Canvas &ui,const Game &game,const Hud &hud) {
     float left=ui.width*.5f-506,top=ui.height*.5f-301;
     ui.label("MOVES",left,top+39,28,bone,Light,0,8);
@@ -934,44 +942,8 @@ void Hud::layout(Presentation &renderer,const Game &game) {
     if(game.panel==Title) {title(ui,game,*this);return;}
     if(game.panel==Lobby) {lobby(ui,game,*this);return;}
     if(game.panel==Setup) {setup(ui,game,*this);return;}
+    if(game.panel==Select) {selectScreen(ui,game,*this);return;}
     const char *dummy=game.dummy==Manual&&game.twoPlayers?"2P live":dummies[game.dummy];
-    if(game.panel==Select) {
-        gradient(ui,0,162,rgb(0x04090b,242),rgb(0x04090b,0));
-        ui.label("COMBATE",45,47,15,bone,Bold,0,7);
-        button(center-214,47,144,"TRAINING",Menu::Training,game.mode==Lab);
-        button(center-70,47,148,"LOCAL VERSUS",Menu::Local,game.mode==Versus);
-        button(center+78,47,136,"VS CPU",Menu::Cpu,game.mode==Solo);
-        ui.label("FIGHTER SELECT",ui.width-46,47,15,bone,Bold,1,2);
-        ui.label("VS",center,mid,64,bone,Bold,.5f);
-        float bottom=ui.height-150;
-        gradient(ui,bottom-18,38,rgb(0x050b0e,0),rgb(0x050b0e,245));
-        ui.rect(0,bottom+20,ui.width,130,rgb(0x050b0e,245));
-        for(int slot:{0,1}) {
-            const auto& fighter=game.fight.player[slot];
-            float x=center+(slot?1:-1)*310;
-            Color tint=slot?red:bone;
-            Widget chobone{x-165,bottom,330,105,slot?Menu::SecondFighter:Menu::FirstFighter};
-            widgets.push_back(chobone);
-            ui.label(kitName(game,slot),x,bottom+23,14,tint,Bold,.5f,2);
-            ui.label(fighter.id?"STRIKER":"GRAPPLER",x,bottom+65,39,bone,Bold,.5f);
-            for(int sign:{-1,1}) {
-                float arrow=x+sign*138;
-                Color arrowColor=chobone.contains(mouse)?bone:tint;
-                for(int dir:{-1,1}) ui.line({arrow,bottom+51},{arrow-sign*9,bottom+51+dir*10},4,arrowColor);
-            }
-            const auto& stats=fighter.stats();
-            ui.label(text("%s    /    %.0f CM    /    %.0f KG",fighter.id?"MMA":"JIU-JITSU",stats.height*100,stats.kg),x,bottom+91,14,ash,Bold,.5f,.6f);
-        }
-        Widget start{center-109,bottom+23,218,64,Menu::Accept};
-        widgets.push_back(start);
-        ui.rect(start.left,start.top,start.width,start.height,start.contains(mouse)?bone:red,8);
-        ui.label(game.training()?"TRAIN":"FIGHT",center+4,bottom+66,29,rgb(0x091015),Bold,.5f,1);
-        ui.rect(0,ui.height-37,ui.width,1,hair);
-        bool pad=game.padMenus();
-        hints(game,ui,center,ui.height-13,pad?Prompt{-1,{{"@LEFT / @RIGHT","FIGHTER"},{caps(game.menuButton(Throw)),"OTHER FIGHTER"},{"@UP / @DOWN","MODE"},{caps(game.menuButton(Jab)),"CONTROLS"},{confirmKey(game),"START"}}}:
-            Prompt{-1,{{"A / D","FIGHTER"},{"LEFT / RIGHT","OPPONENT"},{"UP / DOWN","MODE"},{"C","CONTROLS"},{"ENTER","START"}}},quiet,.5f);
-        return;
-    }
     if(game.training()&&game.volumes) guides(renderer,game);
     bool over=fight.winner>=0;
     if(!game.hidden||(!game.training()&&over)) {

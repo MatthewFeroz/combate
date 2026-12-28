@@ -476,6 +476,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         if(Game.panel==fl::Select&&Down) {
             if(Key==EKeys::A||Key==EKeys::D) {Dispatch(Menu::FirstFighter);return true;}
             if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Menu::SecondFighter);return true;}
+            if(Key==EKeys::Q||Key==EKeys::E) {Dispatch(Key==EKeys::Q?Menu::Up:Menu::Down);return true;}
         }
         auto Action=Key==EKeys::R&&(Game.canRetryFinish()||Game.practiceDone()||(Game.panel==fl::Play&&Game.practicing()&&!Fighting))?
             Menu::RetryFinish:Shortcut(Key,Game.panel);

@@ -10,6 +10,9 @@ void Canvas::quad(Point first,Point second,Point third,Point fourth,Color color,
 void Canvas::rect(float left,float top,float wide,float high,Color color,float shear) {
     quad({left+shear,top},{left+wide+shear,top},{left+wide,top+high},{left,top+high},color,color);
 }
+void Canvas::picture(float left,float top,float wide,float high,Point start,Point end) {
+    pictures.push_back({vertices.size(),{left/width,top/height},{wide/width,high/height},start,end});
+}
 void Canvas::line(Point start,Point end,float stroke,Color color) {
     float dx=end.x-start.x,dy=end.y-start.y;
     float scale=.5f*stroke/std::max(.001f,std::sqrt(dx*dx+dy*dy));
@@ -66,8 +69,12 @@ void Presentation::frameStudio(const StudioReplay &studio) {
     lens.eye-=lens.axis*(depth*StudioReplay::sidebar/(ui.width*lens.zoomX));
     lens.eye-=lens.vertical*(depth*vertical);
 }
+void Presentation::frameSelect() {
+    lens.zoomX*=1.35f;lens.zoomY*=1.35f;
+    lens.eye+=up*.24f;lens.center+=up*.24f;
+}
 void Presentation::prepare(const Fight &fight,float time,float dt,float shake,float aspect,const LabView &lab) {
-    ui.vertices.clear();
+    ui.vertices.clear();ui.pictures.clear();
     clay=lab.clay;
     ui.width=std::max(1280.f,720*aspect);ui.height=ui.width/aspect;
     float easeIn=distance==0?1.f:1-std::exp(-dt*9.0f);

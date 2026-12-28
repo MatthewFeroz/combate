@@ -26,7 +26,7 @@ Use the [Combate CLI](combat/CLI.md) to launch a drill, reproduce a saved exchan
 
 ## Keyboard and gamepad
 
-The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left / right to switch between **1 Player** and **2 Players**. Use `W` / `S` or up / down to choose a fight or **Training**, then press `Enter`. You can also click the toggle and your choice. Training uses the selected keyboard layout. On fighter select, use A or D for the left fighter, the arrow keys for the opponent and Enter to start. Esc returns to the title.
+The title screen defaults to **1 Player** against the CPU. Use `A` / `D` or left / right to switch between **1 Player** and **2 Players**. Use `W` / `S` or up / down to choose a fight or **Training**, then press `Enter`. You can also click the toggle and your choice. Training uses the selected keyboard layout. On fighter select, use A or D for the left fighter, the left and right arrows for the opponent, Q or E for the mode and Enter to start. Esc returns to the title.
 
 Press `C` on the title or fighter select, X / Square on a pad, or choose **Controls** while paused to change buttons. Combate finds connected controllers on its own, shows their brand and draws the buttons on that controller. Up to four can be connected, and **Device** picks which one each player uses. Choose **Edit Control Mapping**, pick an action, then press the new button. If another action already uses it, the two swap. **Test Settings** lights up whatever you press. Your buttons are kept on this computer.
 
