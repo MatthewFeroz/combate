@@ -129,7 +129,8 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
         fl::MoveNumbers Numbers;
         for(int32 Part=0;Part<fl::MoveEdit::Count;++Part) {
             Numbers[Part]=FCString::Atoi(*Values[At+1+Part]);
-            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<FMath::Max(1,fl::MoveEdit::ranges[Part].floor)) return;
+            const auto Limit=fl::editRange(fl::Move(Id),Part);
+            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<Limit[0]||Numbers[Part]>Limit[1]) return;
         }
         Studio.preset.edits[Id]=fl::editTo(fl::Move(Id),Numbers);
     }

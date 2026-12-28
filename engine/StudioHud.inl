@@ -59,6 +59,7 @@ template<class Control> void movePanel(Presentation &renderer,const StudioReplay
     constexpr Color subtle=rgb(0xa7aeaa),gold=rgb(0xf7bf73),row=rgb(0x1d2324);
     const auto& change=s.draft.edits[s.move];
     auto now=s.phases(change),shipped=s.phases({});
+    const auto numbers=edited(s.move,change),base=fl::shipped(s.move);
     if(!s.row) ui.rect(0,137,StudioReplay::sidebar-1,46,row);
     control(24,144,32,32,"<",Menu::Tune,-1,false);
     ui.label(moves[s.move].name,166,168,22,bone,Normal,.5f);
@@ -88,7 +89,7 @@ template<class Control> void movePanel(Presentation &renderer,const StudioReplay
             ui.rect(0,top-2,3,31,gold);
         }
         ui.label(MoveEdit::ranges[part].name,24,top+19,16,bone);
-        ui.label(power?text("%.0f%%",change.power()*100):text("%d",now[part]),252,top+19,15,change.value[part]?gold:bone,Bold,.5f);
+        ui.label(power?text("%.0f%%",100.f*numbers[part]/base[part]):text("%d",now[part]),252,top+19,15,numbers[part]!=base[part]?gold:bone,Bold,.5f);
         control(196,top,28,27,"-",Menu::Tune,-2-part,false);
         control(280,top,28,27,"+",Menu::Tune,part+2,false);
     }

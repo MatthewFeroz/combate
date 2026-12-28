@@ -103,20 +103,25 @@ void CombatSession::practiceTick(uint16_t first) {
     }
 }
 
-static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning) {
+static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning,bool asRecorded=false) {
     out.resize(studio.inputs.size()+1);
     out.front()=initial;
-    out.front().tune(tuning);
+    auto settings=[&](int tick) -> const Tuning& {return asRecorded?studio.recorded[tick].tuning:tuning;};
+    out.front().tune(settings(0));
     for(int i=0;i<studio.length();i++) {
         const auto &keys=studio.inputs[i];
         auto &next=out[i+1];
         next=out[i];
-        next.tune(tuning);
         if(keys.restartLoop) next.player[1].input&=~attacks;
         next.tick(keys.first,keys.second);
         if(keys.timeout&&next.winner<0) next.timeout();
         if(keys.clearFootwork) for(auto &f:next.player) f.footwork={};
+        next.tune(settings(i+1));
     }
+}
+
+static void resimulate(StudioReplay& studio) {
+    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft,studio.draft==studio.recorded[studio.marker].tuning);
 }
 
 static void loadDrill(Game& game,const CombatDrill& sequence,const Tuning& tuning) {
@@ -200,9 +205,9 @@ static void loadScene(Game& game,int scene) {
         }
         studio.recorded.back()=game.fight;
     } else loadDrill(game,*findDrill(studio.scenes[scene].drill),game.trainingTuning);
-    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft);
     studio.position=scene?0:studio.length();
     studio.marker=studio.position;
+    resimulate(studio);
     studio.running=scene!=0;
     studio.original=!scene;
 }
@@ -227,7 +232,7 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.canApply=game.training()&&!finish&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
     s.notice=nullptr;
     s.recenter();
-    simulateTake(s.preview,s.recorded.front(),s,s.draft);
+    resimulate(s);
     game.panel=Studio;
     studioTicks=0;
 }
@@ -391,21 +396,21 @@ void CombatSession::studioCommand(Menu action,int arg) {
             loadTrial(game);
             studioTicks=0;
             return;
-        } else s.reshape(s.row-1,s.edit().value[s.row-1]+direction);
+        } else s.nudge(s.row-1,direction);
     }
     if(action==Menu::Shape) {
         int part=std::clamp(arg/1000,0,2),end=arg%1000;
         auto now=s.phases(s.edit());
         for(int earlier=0;earlier<part;earlier++) end-=now[earlier];
         s.row=part+1;
-        s.reshape(part,end-s.phases({})[part]);
+        s.reshape(part,end-s.phases({})[part]+shipped(s.move)[part]);
     }
     if(prior!=s.draft||action==Menu::Defaults||action==Menu::LoadPreset) {
         s.original=false;
         s.refresh();
         s.notice=action==Menu::LoadPreset?"Preset loaded":nullptr;
         if(s.editing&&action==Menu::LoadPreset) loadTrial(game);
-        else simulateTake(s.preview,s.recorded.front(),s,s.draft);
+        else resimulate(s);
         if(s.editing) s.after=measure(game,s.draft);
     }
 }
