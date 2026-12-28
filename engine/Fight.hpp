@@ -71,6 +71,7 @@ constexpr bool leadHand(Move action) {return moves[action].path==MotionPath::Str
 constexpr bool isPunch(Move action) {return leadHand(action)||isCross(action);}
 constexpr bool linearKick(Move action) {return moves[action].path==MotionPath::Thrust||moves[action].path==MotionPath::Knee;}
 constexpr bool isKick(Move action) {return moves[action].path==MotionPath::Swing||linearKick(action);}
+constexpr bool isStrike(Move action) {return moves[action].mass>0;}
 constexpr uint16_t facingKeys(uint16_t keys,bool facesRight) {
     int direction=keys&(Left|Right);
     return !facesRight&&(direction==Left||direction==Right)?keys^(Left|Right):keys;
@@ -95,7 +96,7 @@ constexpr Move throwToward(int lean,bool facesRight) {
     for(const auto &action:moves) if(!retired(action.id)&&action.afterClinch&&action.afterClinch==lean) return action.id;
     return Idle;
 }
-static_assert(std::size(moves)==MoveCount);
+static_assert(std::size(moves)==MoveCount&&Tuning::moveCount==MoveCount);
 static_assert([] {
     for(int i=1;i<MoveCount;i++) {
         const auto& action=moves[i];
@@ -312,12 +313,16 @@ struct Fighter {
     }
     bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
+    std::array<MoveEdit,MoveCount> edits{};
+    int active(Move action) const {return moves[action].active+edits[action].value[MoveEdit::Active];}
+    float mass(Move action) const {return stats().kg*moves[action].mass*edits[action].power();}
     int start(Move action) const {
         const auto &step=boxing[punches.route];
+        bool linked=step.move==action&&punches.route>FirstJab;
         int penalty=action==move?injuryDelay:body.delay(action,leadSide());
-        return (step.move==action?step.startup:moves[action].startup)+stats().delay+penalty;
+        return (linked?step.startup:moves[action].startup+edits[action].value[MoveEdit::Startup])+stats().delay+penalty;
     }
-    int duration(Move action) const { return start(action)+moves[action].active+moves[action].recovery; }
+    int duration(Move action) const { return start(action)+active(action)+moves[action].recovery+edits[action].value[MoveEdit::Recovery]; }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
     Phase phaseAt(int age) const;
     Phase phase() const { return phaseAt(stateAge); }
@@ -421,6 +426,10 @@ struct Fight {
     Vec axis=right;
     void reset(const Rig *models, float distance=1.57f, bool swapped=false);
     void reset(const Rig *models,float distance,std::array<int,2> lineup);
+    void tune(const Tuning &settings) {
+        tuning=settings;
+        for(auto &fighter:player) fighter.edits=settings.edits;
+    }
     void tick(uint16_t first,uint16_t second);
     void timeout();
     float separation() const { return length(player[0].pos-player[1].pos); }

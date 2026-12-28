@@ -129,6 +129,10 @@ On Mac, open [Fight Studio.command](Fight%20Studio.command) for an example. Or e
 3. Adjust the selected row with the arrow keys or click **-** and **+**. The small vertical marks indicate defaults. Preview settings affect both fighters. **Save** replaces one local preset and **Load** recalls it for preview. **Defaults** restores standard values in the preview.
 4. **Enter** applies the settings to future Training inputs and resumes your actual fight where you left it. **Esc** discards the preview. Neither command rewinds the live fight to the preview cursor. Applied settings survive Training resets in this session. CPU and versus always use the standard rules. A new launch starts with defaults.
 
+**Edit a move.** Press **T** in Fight Studio. The bar shows the startup, active and recovery frames of one strike, with the shipped timing underneath. Drag an edge or use the arrow keys, and the strike plays again with the new timing while the numbers show what changed. The body moves on the new timing too, so a strike that is too fast to reach will miss. **Power** changes how much body weight is behind it. The arrows beside the scene name switch between landing, blocked, missing and interrupted. **B** plays the shipped move, **Reset** restores it and **Enter** takes your version into Training. Edits apply to both fighters. In a punch string, startup changes only the first punch.
+
+Choose **Save**, then run `./combate moves` to list your edits or `./combate moves --write` to make them the game's real numbers.
+
 Walk speed and acceleration affect movement on foot. Strike damage scales lost health, while Strike injuries scales trauma from contact, including recoil to the attacker. Neither slider changes the reach test. Attack cost controls stamina spent on moves. Stamina recovery changes the rate between efforts. Gray health sets the recoverable portion of each new loss, capped at 24 HP. Healing per second changes how quickly that portion returns once recovery is allowed.
 
 ## Demo and lab

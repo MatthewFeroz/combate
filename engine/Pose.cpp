@@ -899,7 +899,7 @@ void Fight::fitGrip(int index,const Pose &prior,float time) {
     Pose &pose=owner.pose;
     bool caught=tie.owner==index;
     float age=(caught?tie.age:owner.stateAge-owner.start(owner.move))+time-1;
-    float release=caught?(tie.move==Sasae?21.f:float(tie.duration()-4)):float(moves[owner.move].active);
+    float release=caught?(tie.move==Sasae?21.f:float(tie.duration()-4)):float(owner.active(owner.move));
     float load=caught?1-ramp(release,tie.duration(),age):ramp(-6,-1,age)*(1-ramp(release,release+5,age));
     auto zones=gripClothing(other,other.pose);
     if(load>0) for(int side:{0,sideStride}) {
@@ -1180,7 +1180,7 @@ void Fight::plumArms(int index,const Pose &prior,float age) {
 void Fight::updateTripTurn(int index) {
     Fighter &fighter=player[index];
     const Fighter &other=player[1-index];
-    int recovery=fighter.stateAge-fighter.start(Push)-moves[Push].active;
+    int recovery=fighter.stateAge-fighter.start(Push)-fighter.active(Push);
     int recoveryAtGrab=recovery+other.start(Trip)-other.stateAge;
     bool withdrawing=other.move==Trip&&other.phase()!=Return&&fighter.move==Push&&!fighter.connected
         &&recovery>1&&recoveryAtGrab<8;
@@ -1737,7 +1737,7 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
             if(action==Round&&fighter.connected&&!downward&&lastContact.attacker==index&&lastContact.result==Blocked&&
                lastContact.move==Round&&lastContact.site==sideSite(LElbow,fighter.leadSide())&&motion.fold<1) {
                 float elapsed=std::max(0.f,age-fighter.contactAge)/ticksPerSecond;
-                float speed=lastContact.impulse/(stats.kg*moves[Round].mass);
+                float speed=lastContact.impulse/fighter.mass(Round);
                 float recoil=std::min(3.4f,speed*.75f)*elapsed*math::exp(-14*elapsed)*(1-motion.fold);
                 Basis response=align(fighter.contactKnee,fighter.contactKnee-lastContact.travel*recoil);
                 foot=joint[hip]+response*(foot-joint[hip]);

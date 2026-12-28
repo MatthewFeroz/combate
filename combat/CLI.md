@@ -17,6 +17,8 @@ make test
 
 The debugger reads the same move definitions as the simulation. `make move-data` refreshes [the JSON export](../assets/moves.json) after a change. Its timings are base values. Fighter delays, injuries and linked punches can change them. Use the [frame guide](../frame-data/index.html) for measured interactions.
 
+`./combate moves` lists the strike edits saved from the **Moves** page in Fight Studio. Add `--write` to put them in `engine/Fight.hpp`, then run `make move-data` and `./combate verify-move MOVE --mirrors`. Use `--instance NAME` or `--app PATH` for the preset of another copy of the game.
+
 History decodes the saved exchange without resimulating it. Each input tick has a row for each player. The raw mask keeps analog pressure. Pressed and released masks contain digital edges, including attack restarts at the training loop boundary. Read them alongside the frame number, move, phase, remaining buffer and footwork burst. During hitstop, input ticks can advance while the fight frame stays fixed. Use the [playtest checker](../unreal/playtest/README.md) for exact replay comparisons.
 
 ## Save what went wrong

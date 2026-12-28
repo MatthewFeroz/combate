@@ -34,6 +34,7 @@ Measure and review
   inspect     Measure fitted bodies for the latest capture, a file, or a trial directory.
   triage      Rank related findings from an inspection and locate the worst frame.
   compare     Compare two trial or inspection reports.
+  moves       List the move edits saved in Fight Studio. Add --write to put them in the source.
   movement    Measure fitted motion or run the native movement probe.
   measure     Measure contact markers using the Unreal editor.
 
@@ -193,7 +194,7 @@ def main():
     if action == 'render':
         import preview
         return preview.main()
-    if action in ('triage', 'compare', 'workspace'):
+    if action in ('triage', 'compare', 'workspace', 'moves'):
         return __import__(action).main()
     if action == 'movement':
         return python_script('unreal/movement.py', *sys.argv[1:])

@@ -36,7 +36,7 @@ StrikeMotion strikeMotion(const Fighter &fighter,float age) {
     if(action==Idle) return motion;
     bool kick=isKick(action);
     float start=fighter.start(action),end=fighter.duration(action);
-    float contact=fighter.contactAge>=0?fighter.contactAge:start+moves[action].active;
+    float contact=fighter.contactAge>=0?fighter.contactAge:start+fighter.active(action);
     motion.load=ramp(0,start*.38f,age)*(1-ramp(start*.38f,start,age));
     motion.recoil=ramp(contact+.15f,mix(contact,end,.72f),age);
     motion.shift=ramp(0,start+.5f,age)*(1-ramp(contact+1,end-1,age));

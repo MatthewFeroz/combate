@@ -14,6 +14,7 @@ enum class Menu {
     Accept, Cancel, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
+    MovePage, Shape,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange, InfiniteHealth, RetryFinish,
     Online, Host, Join,

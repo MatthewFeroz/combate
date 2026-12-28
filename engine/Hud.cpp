@@ -687,7 +687,7 @@ static void studyPanel(Canvas &ui,const Game &game) {
     float span=186.f/duration;
     ui.rect(left,top+71,186,1,hair);
     ui.rect(left,top+70,span*active,3,ash);
-    ui.rect(left+span*active,top+70,span*(grapple?hold+1:moves[grab?Clinch:game.study].active),3,bone);
+    ui.rect(left+span*active,top+70,span*(grapple?hold+1:source.active(grab?Clinch:game.study)),3,bone);
     ui.rect(left+std::min(duration,float(fight.frame))*span-.5f,top+65,1,13,bone);
     auto stat=[&](int row,const char *label,std::string value){
         ui.label(label,left,top+98+22*row,13,ash);

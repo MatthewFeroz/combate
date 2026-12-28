@@ -31,6 +31,30 @@ struct StudioReplay : Exchange {
         {"Roll on impact","turn-roll-tap"},{"Push versus body kick","push-vs-round"},
         {"Breathing on the mat","rest-on-mat"}
     };
+    static constexpr const char* trials[]={"Lands","Blocked","Misses","Interrupted"};
+    struct Reading {
+        int contact=0,guarded=0,hit=0,block=0;
+        float damage=0,speed=0;
+    };
+    Move move=Lead;
+    int trial=0;
+    bool editing=false;
+    Reading before,after;
+    MoveEdit& edit() {return draft.edits[move];}
+    void reshape(int part,int value) {
+        const auto& range=MoveEdit::ranges[part];
+        edit().value[part]=int8_t(std::clamp(value,range.low,range.high));
+    }
+    std::array<int,3> phases(const MoveEdit& change) const {
+        const auto& action=moves[move];
+        return {action.startup+athletes[recorded.front().player[0].id].delay+change.value[MoveEdit::Startup],
+            action.active+change.value[MoveEdit::Active],action.recovery+change.value[MoveEdit::Recovery]};
+    }
+    float tickWidth() const {
+        int longest=0;
+        for(int part=0;part<3;part++) longest+=phases({})[part]+MoveEdit::ranges[part].high;
+        return (sidebar-48)/longest;
+    }
     Tuning draft,preset;
     float angle=0,zoom=1,tilt=0,lift=0;
     bool hasPreset=false;
