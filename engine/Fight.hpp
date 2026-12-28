@@ -112,26 +112,34 @@ static_assert([] {
 }(),"Move definitions must have a unique input, valid range, contact type and timing");
 constexpr int massScale=10000;
 using MoveNumbers=std::array<int,MoveEdit::Count>;
-constexpr MoveNumbers edited(Move action,const MoveEdit &edit={}) {
+constexpr MoveNumbers shipped(Move action) {
     const auto &base=moves[action];
-    int mass=int(base.mass*massScale+.5f);
-    return {base.startup+edit.value[MoveEdit::Startup],base.active+edit.value[MoveEdit::Active],base.recovery+edit.value[MoveEdit::Recovery],
-        (mass*(100+edit.value[MoveEdit::Power]*MoveEdit::powerStep)+50)/100};
+    return {base.startup,base.active,base.recovery,int(base.mass*massScale+.5f)};
 }
-constexpr int8_t allowed(Move action,int part,int change) {
+constexpr MoveNumbers edited(Move action,const MoveEdit &edit={}) {
+    if(!edit.changed()) return shipped(action);
+    return {edit.value[MoveEdit::Startup],edit.value[MoveEdit::Active],edit.value[MoveEdit::Recovery],edit.value[MoveEdit::Power]};
+}
+constexpr int powered(Move action,int step) {
+    return (shipped(action)[MoveEdit::Power]*(100+step*MoveEdit::powerStep)+50)/100;
+}
+constexpr std::array<int,2> editRange(Move action,int part) {
     const auto &range=MoveEdit::ranges[part];
-    int low=part==MoveEdit::Power?range.low:std::min(0,std::max(range.low,range.floor-edited(action)[part]));
-    return int8_t(std::clamp(change,low,range.high));
+    int now=shipped(action)[part];
+    if(part==MoveEdit::Power) return {powered(action,range.low),std::min(powered(action,range.high),range.ceiling)};
+    return {now+std::min(0,std::max(range.low,range.floor-now)),std::max(now,std::min(now+range.high,range.ceiling))};
 }
+constexpr bool sound(const MoveNumbers &numbers) {
+    for(int part=0;part<MoveEdit::Count;part++) if(numbers[part]<MoveEdit::ranges[part].floor||numbers[part]>MoveEdit::ranges[part].ceiling) return false;
+    return true;
+}
+static_assert([] {
+    for(const auto &action:moves) if(isStrike(action.id)&&!sound(shipped(action.id))) return false;
+    return true;
+}(),"Every strike must stay inside the limits that saved exchanges accept");
 constexpr MoveEdit editTo(Move action,const MoveNumbers &wanted) {
     MoveEdit edit;
-    for(int part=0;part<MoveEdit::Power;part++) edit.value[part]=allowed(action,part,wanted[part]-edited(action)[part]);
-    auto miss=[&](int step) {
-        int gap=edited(action,{{0,0,0,int8_t(step)}})[MoveEdit::Power]-wanted[MoveEdit::Power];
-        return gap<0?-gap:gap;
-    };
-    const auto &range=MoveEdit::ranges[MoveEdit::Power];
-    for(int step=range.low;step<=range.high;step++) if(miss(step)<miss(edit.value[MoveEdit::Power])) edit.value[MoveEdit::Power]=int8_t(step);
+    if(wanted!=shipped(action)) for(int part=0;part<MoveEdit::Count;part++) edit.value[part]=int16_t(wanted[part]);
     return edit;
 }
 enum Route { Unlinked, FirstJab, DoubleJab, OneTwo, OneOneTwo, OneTwoOne };
@@ -338,15 +346,15 @@ struct Fighter {
     bool judoka() const {return id==0;}
     int leadSide() const { return stats().lead>0 ? 0 : sideStride; }
     std::array<MoveEdit,MoveCount> edits{};
-    int active(Move action) const {return moves[action].active+edits[action].value[MoveEdit::Active];}
+    int active(Move action) const {return edited(action,edits[action])[MoveEdit::Active];}
     float mass(Move action) const {return stats().kg*(float(edited(action,edits[action])[MoveEdit::Power])/massScale);}
     int start(Move action) const {
         const auto &step=boxing[punches.route];
         bool linked=step.move==action&&punches.route>FirstJab;
         int penalty=action==move?injuryDelay:body.delay(action,leadSide());
-        return (linked?step.startup:moves[action].startup+edits[action].value[MoveEdit::Startup])+stats().delay+penalty;
+        return (linked?step.startup:edited(action,edits[action])[MoveEdit::Startup])+stats().delay+penalty;
     }
-    int duration(Move action) const { return start(action)+active(action)+moves[action].recovery+edits[action].value[MoveEdit::Recovery]; }
+    int duration(Move action) const { return start(action)+active(action)+edited(action,edits[action])[MoveEdit::Recovery]; }
     int remaining() const { return move==Idle ? std::max(stun,guardStun) : duration(move)-stateAge; }
     Phase phaseAt(int age) const;
     Phase phase() const { return phaseAt(stateAge); }
@@ -452,8 +460,9 @@ struct Fight {
     void reset(const Rig *models,float distance,std::array<int,2> lineup);
     void tune(const Tuning &settings) {
         bool striking=player[0].move!=Idle||player[1].move!=Idle;
+        tuning.value=settings.value;
         if(striking&&tuning.edits!=settings.edits) return;
-        tuning=settings;
+        tuning.edits=settings.edits;
         for(auto &fighter:player) fighter.edits=settings.edits;
     }
     void tick(uint16_t first,uint16_t second);

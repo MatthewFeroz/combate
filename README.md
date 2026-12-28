@@ -32,8 +32,9 @@ These are the only keys that do anything during a fight besides your fighter's b
 
 | Key | Controller | What it does |
 | --- | --- | --- |
-| `Esc` | Start | Pause. Stops and loops a recording in Training |
-| `T` | Select | Reset in Training. Retry the finish after a CPU match (X / Square) |
+| `Esc` | Start | Pause. Stops and loops a recording in Training. On a stopped frame it opens the pause menu, where **Record opponent** ends the recording on that frame |
+| `T` | Select | Reset in Training |
+| `T` | X / Square | Retry the finish after a CPU match |
 | `,` `.` | | Step back and forward one frame in Training |
 | `Tab` | | Save a replay |
 
@@ -129,7 +130,7 @@ On Mac, open [Fight Studio.command](Fight%20Studio.command) for an example. Or e
 3. Adjust the selected row with the arrow keys or click **-** and **+**. The small vertical marks indicate defaults. Preview settings affect both fighters. **Save** replaces one local preset and **Load** recalls it for preview. **Defaults** restores standard values in the preview.
 4. **Enter** applies the settings to future Training inputs and resumes your actual fight where you left it. **Esc** discards the preview. Neither command rewinds the live fight to the preview cursor. Applied settings survive Training resets in this session. CPU and versus always use the standard rules. A new launch starts with defaults.
 
-**Edit a move.** Press **T** in Fight Studio. The bar shows the startup, active and recovery frames of one strike, with the shipped timing underneath. Drag an edge or use the arrow keys, and the strike plays again with the new timing while the numbers show what changed. The body moves on the new timing too, so a strike that is too fast to reach will miss. **Power** changes how much body weight is behind it. The arrows beside the scene name switch between landing, blocked, missing and interrupted. **B** plays the shipped move, **Reset** restores it and **Enter** takes your version into Training. Edits apply to both fighters. In a punch string, startup changes only the first punch.
+**Edit a move.** Press **T** in Fight Studio. The bar shows the startup, active and recovery frames of one strike, with the shipped timing underneath. Drag an edge or use the arrow keys, and the preview uses the new timing while the numbers show what changed. Press **Space** to play it. The body moves on the new timing too, so a strike that is too fast to reach will miss. **Power** changes how much body weight is behind it. The arrows beside the scene name switch between landing, blocked, missing and interrupted. **B** plays the shipped move, **Reset** restores it and **Enter** takes your version into Training. Edits apply to both fighters. In a punch string, startup changes only the first punch.
 
 Choose **Save**, then run `./combate moves` to list your edits or `./combate moves --write` to make them the game's real numbers.
 

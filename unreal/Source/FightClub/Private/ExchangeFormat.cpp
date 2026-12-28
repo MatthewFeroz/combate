@@ -48,7 +48,7 @@ struct ExchangeCodec {
             MoveNumbers numbers=edit.changed()?edited(action.id,edit):MoveNumbers{};
             field(numbers);
             if(!loading||numbers==MoveNumbers{}) continue;
-            for(int part=0;part<MoveEdit::Count;part++) valid&=numbers[part]>=std::max(1,MoveEdit::ranges[part].floor)&&numbers[part]<=massScale;
+            valid&=sound(numbers);
             if(valid) edit=editTo(action.id,numbers);
         }
     }

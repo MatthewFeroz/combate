@@ -14,10 +14,10 @@ import native
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'engine/Fight.hpp'
-SETTINGS = 8
 MASS_SCALE = 10000
 FIELDS = ('startup', 'active', 'recovery', 'power')
-RANGE = re.compile(r'\{"(\w+)",(-?\d+),(-?\d+),(\d+)\}')
+RANGE = re.compile(r'\{"(\w+)",(-?\d+),(-?\d+),(\d+),(\d+)\}')
+SETTING = re.compile(r'\{"([\w ]+)",(\d+),(\d+),(\d+),(\d+)\}')
 ROW = re.compile(r'\{\s*(\w+)\s*,\s*"([^"]+)"\s*,(?:[^,{}]+,){4}'
                  r'\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,[^,{}]+,\s*([\d.]+f?)\s*,[^{}]*\}')
 
@@ -58,9 +58,9 @@ def strikes(text):
         base = (*map(int, row.group(3, 4, 5)), mass)
         reach = {}
         for part, now in zip(FIELDS, base):
-            low, high, floor = ranges[part]
-            reach[part] = ((scaled(mass, 100 + low*step), scaled(mass, 100 + high*step)) if part == 'power'
-                           else (now + min(0, max(low, floor - now)), now + high))
+            low, high, floor, ceiling = ranges[part]
+            reach[part] = ((scaled(mass, 100 + low*step), min(scaled(mass, 100 + high*step), ceiling)) if part == 'power'
+                           else (now + min(0, max(low, floor - now)), max(now, min(now + high, ceiling))))
         result[index] = dict(name=row.group(2), base=base, reach=reach, row=row)
     return result
 
@@ -78,14 +78,15 @@ def preset(instance, app):
 
 def saved_edits(path, known):
     """The saved values that differ from the source, checked against what the editor allows."""
-    try:
-        words = [int(word) for word in path.read_text(encoding='utf-8').split()]
-    except ValueError:
-        words = []
-    if len(words) < SETTINGS or (len(words) - SETTINGS) % 5:
+    words = path.read_text(encoding='utf-8', errors='replace').split()
+    tuning = (ROOT / 'engine/Tuning.hpp').read_text(encoding='utf-8')
+    allowed = [range(int(low), int(high) + 1, int(step)) for _, low, high, step, _ in SETTING.findall(tuning.split('struct Tuning')[1])]
+    if (len(words) < len(allowed) or (len(words) - len(allowed)) % 5 or not all(re.fullmatch(r'0|[1-9][0-9]{0,8}', word) for word in words)
+            or any(int(word) not in values for word, values in zip(words, allowed))):
         raise ValueError(f'{path} is not a Fight Studio preset')
+    words = [int(word) for word in words]
     edits = {}
-    for i in range(SETTINGS, len(words), 5):
+    for i in range(len(allowed), len(words), 5):
         index, *values = words[i:i + 5]
         if index not in known or index in edits:
             raise ValueError(f'{path} has an edit for move {index}, which is not a strike or appears twice')

@@ -234,6 +234,7 @@ void Game::command(Menu command,int ticksBack) {
         }
     }
     if(command==Menu::Pause&&recording&&panel==Play) command=Menu::Record;
+    if(command==Menu::Pause&&recording&&panel==Stepping) {panel=Pause;menuRow=0;return;}
     if(command==Menu::Pause||command==Menu::Cancel) {panel=panel==Play?Pause:Play;menuRow=0;return;}
     if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu) {
         mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;

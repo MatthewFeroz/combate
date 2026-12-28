@@ -129,7 +129,8 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
         fl::MoveNumbers Numbers;
         for(int32 Part=0;Part<fl::MoveEdit::Count;++Part) {
             Numbers[Part]=FCString::Atoi(*Values[At+1+Part]);
-            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<FMath::Max(1,fl::MoveEdit::ranges[Part].floor)) return;
+            const auto Limit=fl::editRange(fl::Move(Id),Part);
+            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<Limit[0]||Numbers[Part]>Limit[1]) return;
         }
         Studio.preset.edits[Id]=fl::editTo(fl::Move(Id),Numbers);
     }
@@ -386,6 +387,23 @@ bool FRingsideState::TypeAddress(const FInputKeyEventArgs& Args) {
     return true;
 }
 
+Menu FRingsideState::Selection(const fl::Pad& Pad,uint16 Push) const {
+    const auto& Game=Session.game;
+    const bool Sideways=Push&(fl::Left|fl::Right);
+    if(!Push||(!Sideways&&Game.twoPlayers)) return Menu::None;
+    return (Pad.player==1&&!Game.onePilot())==Sideways?Menu::SecondFighter:Menu::FirstFighter;
+}
+
+void FRingsideState::Sticks() {
+    auto& Controls=Session.game.controls;
+    for(auto& Pad:Controls.pads) {
+        const uint16 Push=Pad.push();
+        if(!Push||Session.game.panel!=fl::Select) continue;
+        Controls.touch(Pad);
+        Dispatch(Selection(Pad,Push));
+    }
+}
+
 bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     if(TypeAddress(Args)) {Dirty=true;return true;}
     auto& Game=Session.game;
@@ -504,11 +522,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         Dispatch(Menu::SetupTab,bool(Edge&fl::Guard));
         Action=Menu::None;
     } else if(Game.panel==fl::Select&&(Edge&fl::directions)) {
-        const bool Stick=Key==EKeys::Gamepad_LeftX||Key==EKeys::Gamepad_LeftY;
-        const bool Sideways=Stick?FMath::Abs(Pad->x)>FMath::Abs(Pad->y):bool(Edge&(fl::Left|fl::Right));
-        const bool Fresh=!Stick||!(Before&fl::directions);
-        const bool Second=(Pad->player==1&&!Game.onePilot())==Sideways;
-        if(Fresh&&(Sideways||!Game.twoPlayers)) Action=Second?Menu::SecondFighter:Menu::FirstFighter;
+        if(Code>=fl::firstPadButton) Action=Selection(*Pad,Edge);
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
     else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
     else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;
