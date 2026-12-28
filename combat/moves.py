@@ -1,35 +1,114 @@
 """List the move edits saved in Fight Studio, or write them into the simulation source."""
 
 import argparse
+import os
 from pathlib import Path
 import re
+import tempfile
 
 import instances
 
-SOURCE = Path(__file__).resolve().parents[1] / 'engine/Fight.hpp'
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / 'engine/Fight.hpp'
 SETTINGS = 8
-FIELDS = ('startup', 'active', 'recovery', 'mass')
-ROW = re.compile(r'(?m)^(    \{\w+,"([^"]+)",MotionPath::\w+,\w+,[^,]+,[^,]+,)(\d+),(\d+),(\d+),([^,]+),([^,]+),')
+MASS_SCALE = 10000
+FIELDS = ('startup', 'active', 'recovery', 'power')
+RANGE = re.compile(r'\{"(\w+)",(-?\d+),(-?\d+),(\d+)\}')
+ROW = re.compile(r'\{\s*(\w+)\s*,\s*"([^"]+)"\s*,(?:[^,{}]+,){4}'
+                 r'\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,[^,{}]+,\s*([\d.]+f?)\s*,[^{}]*\}')
+
+
+def limits():
+    text = (ROOT / 'engine/Tuning.hpp').read_text(encoding='utf-8')
+    found = {name.lower(): tuple(map(int, numbers)) for name, *numbers in RANGE.findall(text)}
+    return {part: found[part] for part in FIELDS}, int(re.search(r'powerStep=(\d+)', text).group(1))
+
+
+def read_source():
+    with SOURCE.open(encoding='utf-8', newline='') as file:
+        return file.read()
+
+
+def scaled(mass, percent):
+    return (mass*percent + 50)//100
+
+
+def strikes(text):
+    """Read each strike from the move table by its id. Mass is in ten-thousandths of body weight."""
+    ids = re.search(r'enum Move \{([^}]+)\}', text).group(1).replace(' ', '').split(',')
+    start = text.index('constexpr Action moves[]')
+    end = text.index('};', start)
+    rows = list(ROW.finditer(text, start, end))
+    if [row.group(1) for row in rows] != ids[:-1]:
+        raise ValueError(f'Could not read every move in {SOURCE}')
+    ranges, step = limits()
+    result = {}
+    for index, row in enumerate(rows):
+        mass = round(float(row.group(6).rstrip('f'))*MASS_SCALE)
+        if not mass:
+            continue
+        base = (*map(int, row.group(3, 4, 5)), mass)
+        reach = {}
+        for part, now in zip(FIELDS, base):
+            low, high, floor = ranges[part]
+            reach[part] = ((scaled(mass, 100 + low*step), scaled(mass, 100 + high*step)) if part == 'power'
+                           else (now + min(0, max(low, floor - now)), now + high))
+        result[index] = dict(name=row.group(2), base=base, reach=reach, row=row)
+    return result
 
 
 def preset(instance, app):
+    data = instances.SANDBOX
     if app:
-        data = instances.packaged_game(app)[1] / 'Library/Application Support/Epic/Settings/Combate'
-    else:
-        data = instances.capture_folder(instance).parent
-    return data / 'Studio-v1.txt'
+        data = instances.packaged_game(app)[1]
+        if instance and data != instances.SANDBOX:
+            raise ValueError('Omit --instance to read this app’s separate preset.')
+    if app and data != instances.SANDBOX:
+        return data / 'Library/Application Support/Epic/Settings/Combate/Studio-v1.txt'
+    return instances.capture_folder(instance).parent / 'Studio-v1.txt'
 
 
-def saved_edits(path):
-    words = [int(word) for word in path.read_text(encoding='utf-8').split()]
+def saved_edits(path, known):
+    """The saved values that differ from the source, checked against what the editor allows."""
+    try:
+        words = [int(word) for word in path.read_text(encoding='utf-8').split()]
+    except ValueError:
+        words = []
     if len(words) < SETTINGS or (len(words) - SETTINGS) % 5:
         raise ValueError(f'{path} is not a Fight Studio preset')
-    rows = [words[i:i + 5] for i in range(SETTINGS, len(words), 5)]
-    return {row[0]: (*row[1:4], row[4] / 10000) for row in rows}
+    edits = {}
+    for i in range(SETTINGS, len(words), 5):
+        index, *values = words[i:i + 5]
+        if index not in known or index in edits:
+            raise ValueError(f'{path} has an edit for move {index}, which is not a strike or appears twice')
+        for part, value in zip(FIELDS, values):
+            low, high = known[index]['reach'][part]
+            if not low <= value <= high:
+                raise ValueError(f"{path} sets {known[index]['name']} {part} to {value}. The editor allows {low} to {high}.")
+        edits[index] = tuple(values)
+    return {index: values for index, values in edits.items() if values != known[index]['base']}
 
 
-def number(value):
-    return f'{value:.4f}'.rstrip('0').lstrip('0') + 'f'
+def write(text, edits):
+    """Replace the numbers in place, unless the source changed after it was read."""
+    known = strikes(text)
+    updated = text
+    for index, values in sorted(edits.items(), reverse=True):
+        row = known[index]['row']
+        for group, old, new in reversed(list(zip((3, 4, 5, 6), known[index]['base'], values))):
+            if old != new:
+                literal = str(new) if group != 6 else f'{new/MASS_SCALE:.4f}'.rstrip('0').removeprefix('0') + 'f'
+                updated = updated[:row.start(group)] + literal + updated[row.end(group):]
+    handle, name = tempfile.mkstemp(dir=SOURCE.parent, prefix='.Fight.')
+    try:
+        with open(handle, 'w', encoding='utf-8', newline='') as file:
+            file.write(updated)
+        os.chmod(name, SOURCE.stat().st_mode & 0o777)
+        if read_source() != text:
+            raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
+        os.replace(name, SOURCE)
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 def main():
@@ -41,24 +120,17 @@ def main():
     path = preset(args.instance, args.app)
     if not path.is_file():
         raise ValueError(f'No preset at {path}. Choose Save in Fight Studio first.')
-    edits = saved_edits(path)
-    text = SOURCE.read_text(encoding='utf-8')
-    start = text.index('constexpr Action moves[]')
-    end = text.index('};', start)
-    rows = list(ROW.finditer(text, start, end))
-    changed = 0
-    for index, new in sorted(edits.items(), reverse=True):
-        row = rows[index]
-        old = (*map(int, row.group(3, 4, 5)), float(row.group(7).rstrip('f')))
-        differences = [f'{name} {a:g} -> {b:g}' for name, a, b in zip(FIELDS, old, new) if a != b]
-        if not differences:
-            continue
-        changed += 1
-        print(f"{row.group(2):12} {', '.join(differences)}")
-        mass = number(new[3]) if new[3] != old[3] else row.group(7)
-        text = f'{text[:row.start()]}{row.group(1)}{new[0]},{new[1]},{new[2]},{row.group(6)},{mass},{text[row.end():]}'
-    if not changed:
+    text = read_source()
+    known = strikes(text)
+    edits = saved_edits(path, known)
+    for index, new in edits.items():
+        old = known[index]['base']
+        changes = [f'{part} {a} -> {b}' for part, a, b in zip(FIELDS[:3], old, new) if a != b]
+        if new[3] != old[3]:
+            changes.append(f'mass {old[3]/MASS_SCALE:g} -> {new[3]/MASS_SCALE:g}')
+        print(f"{known[index]['name']:12} {', '.join(changes)}")
+    if not edits:
         print('The saved moves match the source.')
     elif args.write:
-        SOURCE.write_text(text, encoding='utf-8')
+        write(text, edits)
         print(f'Wrote {SOURCE}. Run make move-data, then ./combate verify-move MOVE --mirrors for each one.')

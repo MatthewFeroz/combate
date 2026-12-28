@@ -5,8 +5,8 @@
 namespace fl {
 struct MoveEdit {
     enum Part { Startup, Active, Recovery, Power, Count };
-    struct Range { const char *name; int low,high; };
-    static constexpr Range ranges[]={{"Startup",-4,8},{"Active",-2,3},{"Recovery",-8,10},{"Power",-6,6}};
+    struct Range { const char *name; int low,high,floor; };
+    static constexpr Range ranges[]={{"Startup",-4,8,5},{"Active",-2,3,1},{"Recovery",-8,10,4},{"Power",-6,6,0}};
     static constexpr int powerStep=5;
     std::array<int8_t,Count> value{};
     constexpr float power() const {return 1+value[Power]*powerStep/100.f;}

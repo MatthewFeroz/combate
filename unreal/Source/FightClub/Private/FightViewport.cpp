@@ -109,9 +109,10 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     FString Text;
     if(Save) {
         for(int Value:Studio.draft.value) Text+=FString::FromInt(Value)+TEXT(" ");
-        for(const auto& Move:fl::moves) if(const auto& Edit=Studio.draft.edits[Move.id];Edit.changed())
-            Text+=FString::Printf(TEXT("\n%d %d %d %d %d"),int(Move.id),Move.startup+Edit.value[0],Move.active+Edit.value[1],
-                Move.recovery+Edit.value[2],FMath::RoundToInt(Move.mass*Edit.power()*10000));
+        for(const auto& Move:fl::moves) if(const auto& Edit=Studio.draft.edits[Move.id];Edit.changed()) {
+            const auto Numbers=fl::edited(Move.id,Edit);
+            Text+=FString::Printf(TEXT("\n%d %d %d %d %d"),int(Move.id),Numbers[0],Numbers[1],Numbers[2],Numbers[3]);
+        }
         bool Written=FFileHelper::SaveStringToFile(Text,*SettingsPath(TEXT("Studio-v1.txt")));
         Studio.notice=Written?"Preset saved on this device":"Could not save preset";
         return;
@@ -125,15 +126,12 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     for(int32 At=fl::Tuning::Count;At<Count;At+=5) {
         const int32 Id=FCString::Atoi(*Values[At]);
         if(Id<=0||Id>=fl::MoveCount||!fl::isStrike(fl::Move(Id))) return;
-        const auto& Move=fl::moves[Id];
-        const float Power=FCString::Atoi(*Values[At+4])/(Move.mass*10000)-1;
-        const int32 Parts[]={FCString::Atoi(*Values[At+1])-Move.startup,FCString::Atoi(*Values[At+2])-Move.active,
-            FCString::Atoi(*Values[At+3])-Move.recovery,FMath::RoundToInt(Power*100/fl::MoveEdit::powerStep)};
+        fl::MoveNumbers Numbers;
         for(int32 Part=0;Part<fl::MoveEdit::Count;++Part) {
-            const auto& Range=fl::MoveEdit::ranges[Part];
-            if(Parts[Part]<Range.low||Parts[Part]>Range.high) return;
-            Studio.preset.edits[Id].value[Part]=int8(Parts[Part]);
+            Numbers[Part]=FCString::Atoi(*Values[At+1+Part]);
+            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]||Numbers[Part]<FMath::Max(1,fl::MoveEdit::ranges[Part].floor)) return;
         }
+        Studio.preset.edits[Id]=fl::editTo(fl::Move(Id),Numbers);
     }
     for(int Index=0;Index<fl::Tuning::Count;Index++) {
         int Value=FCString::Atoi(*Values[Index]);
@@ -239,7 +237,7 @@ void FRingsideState::Blur() {
     Session.game.controls.let();
     Session.sample(0,0);
     Session.clear();
-    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Pause);
+    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Cancel);
 }
 
 void FRingsideState::KeepControls() {
@@ -288,9 +286,8 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Back=Action==Menu::Closer?1:-1;
         Action=Menu::BrowseCapture;
     }
-    if(Action==Menu::OpenCapture||Action==Menu::BrowseCapture) {
-        if(Session.game.panel==fl::Pause&&Session.game.exchange().length()) Captures.Save(Session.game);
-        if(!Captures.Open(Session,Action==Menu::OpenCapture?0:Back)) return;
+    if(Action==Menu::OpenCapture||Action==Menu::WatchCapture||Action==Menu::BrowseCapture) {
+        if(!(Action==Menu::WatchCapture?Captures.Watch(Session):Captures.Open(Session,Action==Menu::OpenCapture?0:Back))) return;
         Floor.Frame=-1;
         Display.distance=0;
         Dragging=Panning=Seeking=false;
@@ -343,7 +340,7 @@ void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArg
             if(Tick!=Studio.position) Dispatch(Menu::Timeline,Tick);
         }
         if(Shaping>=0) {
-            const int32 End=FMath::Max(0,FMath::RoundToInt((Hud.mouse.x-24)/Studio.tickWidth()));
+            const int32 End=FMath::Max(0,FMath::RoundToInt((Hud.mouse.x-ShapeGrip-24)/Studio.tickWidth()));
             Dispatch(Menu::Shape,Shaping*1000+End);
         }
         float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
@@ -407,6 +404,7 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             Seeking=Down&&Item.action==Menu::Timeline;
             Dragging=Down&&Item.action==Menu::None&&Hud.mouse.x>fl::StudioReplay::sidebar;
             Shaping=Down&&Item.action==Menu::Shape?Item.ticksBack:-1;
+            if(Shaping>=0) ShapeGrip=Hud.mouse.x-Game.studio.edge(Shaping);
             if(Down&&Shaping<0) Dispatch(Item.action,Item.ticksBack);
             return true;
         }
@@ -460,8 +458,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             if(Letters||Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Letters||!Game.twoPlayers?Menu::FirstFighter:Menu::SecondFighter);return true;}
             if(!Game.twoPlayers&&(Key==EKeys::W||Key==EKeys::S||Key==EKeys::Up||Key==EKeys::Down)) {Dispatch(Menu::SecondFighter);return true;}
         }
-        const auto Action=Key==EKeys::T&&Game.canRetryFinish()?Menu::RetryFinish:Shortcut(Key,Game.panel);
-        if(Down&&Action!=Menu::None&&(!Fighting||Action==Menu::RetryFinish)) {
+        const bool Stepping=(Game.panel==fl::Pause||Game.panel==fl::Stepping)&&Game.training()&&(Key==EKeys::Comma||Key==EKeys::Period);
+        const auto Action=Key==EKeys::T&&(Game.canRetryFinish()||Game.practiceDone())?Menu::RetryFinish:Shortcut(Key,Stepping?fl::Stepping:Game.panel);
+        if(Down&&Action!=Menu::None&&(!Fighting||Stepping||Action==Menu::RetryFinish)) {
             Dispatch(Action);
             return true;
         }
@@ -505,9 +504,11 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         Dispatch(Menu::SetupTab,bool(Edge&fl::Guard));
         Action=Menu::None;
     } else if(Game.panel==fl::Select&&(Edge&fl::directions)) {
-        const bool Sideways=Edge&(fl::Left|fl::Right);
-        if(!Game.twoPlayers) Action=Sideways?Menu::FirstFighter:Menu::SecondFighter;
-        else if(Sideways) Action=Pad->player==1?Menu::SecondFighter:Menu::FirstFighter;
+        const bool Stick=Key==EKeys::Gamepad_LeftX||Key==EKeys::Gamepad_LeftY;
+        const bool Sideways=Stick?FMath::Abs(Pad->x)>FMath::Abs(Pad->y):bool(Edge&(fl::Left|fl::Right));
+        const bool Fresh=!Stick||!(Before&fl::directions);
+        const bool Second=(Pad->player==1&&!Game.onePilot())==Sideways;
+        if(Fresh&&(Sideways||!Game.twoPlayers)) Action=Second?Menu::SecondFighter:Menu::FirstFighter;
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
     else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
     else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;

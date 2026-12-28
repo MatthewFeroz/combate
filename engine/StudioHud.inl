@@ -73,7 +73,8 @@ template<class Control> void movePanel(Presentation &renderer,const StudioReplay
         if(now[part]*unit>15) ui.label(text("%d",now[part]),pen+now[part]*unit*.5f-.5f,216,14,ink,Bold,.5f);
         pen+=now[part]*unit;
         old+=shipped[part]*unit;
-        Widget edge{pen-7,190,14,42,Menu::Shape,part};
+        float before=std::min(7.f,now[part]*unit*.5f),after=part<2?std::min(7.f,now[part+1]*unit*.5f):7;
+        Widget edge{pen-before,190,before+after,42,Menu::Shape,part};
         hud.widgets.push_back(edge);
         ui.rect(pen-2,191,3,40,edge.contains(hud.mouse)||s.row==part+1?bone:fade(bone,.55f));
     }
@@ -103,8 +104,9 @@ template<class Control> void movePanel(Presentation &renderer,const StudioReplay
     const auto& b=s.after;
     auto show=[](int landed,const char* format,auto value) {return landed?text(format,value):std::string("Misses");};
     result(0,"Lands on frame",show(a.contact,"%d",a.contact),show(b.contact,"%d",b.contact));
-    result(1,"On hit",show(a.contact,"%+d",a.hit),show(b.contact,"%+d",b.hit));
-    result(2,"On block",show(a.guarded,"%+d",a.block),show(b.guarded,"%+d",b.block));
+    auto lead=[&](int landed,bool out,int frames) {return out?std::string("Knockout"):show(landed,"%+d",frames);};
+    result(1,"On hit",lead(a.contact,a.knockout,a.hit),lead(b.contact,b.knockout,b.hit));
+    result(2,"On block",lead(a.guarded,a.blockedOut,a.block),lead(b.guarded,b.blockedOut,b.block));
     result(3,"Damage",show(a.contact,"%.1f",a.damage),show(b.contact,"%.1f",b.damage));
     result(4,speeds[s.move==ShortKnee?2:isKick(s.move)],text("%.1f m/s",a.speed),text("%.1f m/s",b.speed));
 }

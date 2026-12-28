@@ -111,6 +111,7 @@ static void simulateTake(std::vector<Fight>& out,const Fight& initial,const Stud
         const auto &keys=studio.inputs[i];
         auto &next=out[i+1];
         next=out[i];
+        next.tune(tuning);
         if(keys.restartLoop) next.player[1].input&=~attacks;
         next.tick(keys.first,keys.second);
         if(keys.timeout&&next.winner<0) next.timeout();
@@ -145,15 +146,17 @@ static StudioReplay::Reading measure(const Game& game,const Tuning& tuning) {
             auto keys=sequence.input(t,0);
             fight.tick(keys[0],keys[1]);
             const auto& fighter=fight.player[0];
-            if(!guarded&&!fight.serial) result.speed=std::max(result.speed,length(tip(fighter,fighter.pose)-tip(fighter,prior))*ticksPerSecond);
+            if(!guarded) result.speed=std::max(result.speed,length(tip(fighter,fighter.pose)-tip(fighter,prior))*ticksPerSecond);
             if(!fight.serial||fight.last.result==Miss) continue;
             if(guarded) {
                 result.guarded=t;
                 result.block=fight.last.advantage;
+                result.blockedOut=fight.winner>=0;
             } else {
                 result.contact=t;
                 result.hit=fight.last.advantage;
                 result.damage=fight.last.damage;
+                result.knockout=fight.winner>=0;
             }
         }
     }
@@ -271,7 +274,7 @@ void CombatSession::studioCommand(Menu action,int arg) {
         return;
     }
     if(action==Menu::MovePage) {
-        bool open=!s.editing||s.inspecting;
+        bool open=arg&&(!s.editing||s.inspecting);
         s.inspecting=s.closeUp=false;
         s.notice=nullptr;
         s.row=0;
@@ -542,7 +545,7 @@ int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     }
     if(game.panel!=Play) return 0;
     if(seconds>.25) {
-        command(Menu::Pause);
+        command(Menu::Cancel);
         return 0;
     }
     ticks+=std::max(seconds,0.)*ticksPerSecond*(game.slow?.25:1.);

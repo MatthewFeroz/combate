@@ -27,7 +27,7 @@ void Game::reset(bool all) {
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
-    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,breakAt,seed,recording};
+    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,breakAt,seed,recording,twoPlayers};
     if(head==int(history.size())) history.push_back(sample);
     else history[head]=sample;
     head=(head+1)%int(tape.size());
@@ -68,7 +68,7 @@ void Game::rewind(int ticksBack) {
     available-=ticksBack;
     const LabFrame &prior=history[head];
     fight=prior.fight;fight.tune(trainingTuning);dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
-    think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;
+    think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;twoPlayers=prior.twoPlayers;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
 Site Game::mainInjury(int player) const {
@@ -287,7 +287,7 @@ void Game::command(Menu command,int ticksBack) {
         bool paused=panel==Pause;
         float &distance=study==Idle?spacing:studySpacing;
         float next=distance+(command==Menu::Closer?-.10f:paused?.20f:.10f);
-        distance=paused&&next>3.02f?.62f:std::clamp(next,.62f,3.02f);reset(true);
+        distance=paused&&next>3.03f?.62f:std::clamp(next,.62f,3.02f);reset(true);
         if(paused) panel=Pause;
     }
     if(command==Menu::Record) {
@@ -454,6 +454,7 @@ uint16_t Game::opponent(int slot) {
 void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
     else if(panel!=Play) return;
+    if(training()) fight.tune(trainingTuning);
     if(study!=Idle) {
         const auto& action=moves[study];
         int period=isGrab(study)?192:fight.winner>=0?140:fight.player[0].duration(study)+42;

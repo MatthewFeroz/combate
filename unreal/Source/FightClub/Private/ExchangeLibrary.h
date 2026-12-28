@@ -5,8 +5,9 @@
 
 struct FExchangeLibrary {
     ~FExchangeLibrary();
-    void Save(const fl::Game& Game);
-    bool Open(fl::CombatSession& Session,int32 Direction=0);
+    FString Save(const fl::Game& Game);
+    bool Watch(fl::CombatSession& Session);
+    bool Open(fl::CombatSession& Session,int32 Direction=0,const FString& Wanted={});
     void Reveal();
     bool Load(fl::CombatSession& Session,const FString& Path,const char* Label);
     void Update();
