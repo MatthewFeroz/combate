@@ -137,7 +137,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
         }
         desired[index]=pos+(across*(hand*width)+forward*depth)*scale;
         heading[index]=yaw(hand*(index==lead?mix(.06f,id?.26f:-.18f,split):id?.49f:.76f))*forward;
-        if(reset||(kick&&index!=lead&&stateAge>=start(move)-2&&stateAge<=start(move)+moves[move].active)) {
+        if(reset||(kick&&index!=lead&&stateAge>=start(move)-2&&stateAge<=start(move)+active(move))) {
             foot={};foot.position=desired[index];foot.heading=heading[index];
             continue;
         }
@@ -186,7 +186,7 @@ void Fighter::plant(float gap,bool reset,bool holdLead,float turnRate,const Foot
         foot.rise=scale*(foot.walking?std::clamp(.014f+span*.073f,.018f,.048f):std::clamp(.022f+span*.135f,.025f,.086f));
         if(foot.walking) foot.rise*=1-.49f*std::max(0.f,index?-limp:limp);
     };
-    if(move!=Idle&&!pivot&&stateAge<start(move)+moves[move].active) {
+    if(move!=Idle&&!pivot&&stateAge<start(move)+active(move)) {
         float progress=ramp(1,start(move)+1,stateAge);
         Vec shift=forward*(stepDistance*(1-progress))+velocity*.049f;
         int rear=1-lead;

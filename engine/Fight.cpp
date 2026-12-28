@@ -12,7 +12,7 @@ Phase Fighter::phaseAt(int age) const {
     if (guardStun) return Shield;
     if (move!=Idle) {
         if (age<start(move)) return Windup;
-        return age<start(move)+moves[move].active ? Live : Return;
+        return age<start(move)+active(move) ? Live : Return;
     }
     return guarding ? Shield : duck>.5f ? Crouched : Free;
 }
@@ -590,7 +590,7 @@ static void meetArms(Fight &fight,const Pose old[2],const Pose initial[2]) {
         auto &source=fight.player[index],&target=fight.player[1-index];
         if(source.move!=Lead||source.doll.active||target.doll.active||target.guarding) continue;
         int fist=source.leadSide()/sideStride;
-        const float give=1/(source.stats().kg*moves[Lead].mass),loose=1/(target.stats().kg*looseArm);
+        const float give=1/source.mass(Lead),loose=1/(target.stats().kg*looseArm);
         Capsule skull{jab::head(target.pose,target.id),jab::head(target.pose,target.id)+target.pose.rotation[Head].y*.06f,.085f};
         auto links=[](const Fighter &f,int hand) {
             auto arm=keyed::armLinks(f.pose,f.id,hand);
@@ -928,7 +928,7 @@ static void meetStrike(Fight &fight,const Pose (&prior)[2],Contact contact,int s
             float t=sat(dot(contact.point-f.pose.at[middle],leg)/length2(leg));
             velocity[i]=mix(f.pose.at[middle]-prior[i].at[middle],f.pose.at[middle+1]-prior[i].at[middle+1],t)/stepTime;
         }
-        mass[i]=f.stats().kg*moves[f.move].mass;
+        mass[i]=f.mass(f.move);
         drive[i]=mass[i]*std::max(0.f,dot(velocity[i],f.forward));
         if(contact.thighWeight>0) {
             auto thigh=[&](const Pose &pose){return mix(pose.at[middle],pose.at[Hip+side],contact.thighShare[i]);};
@@ -991,7 +991,7 @@ static float jamPush(Fight &fight,const Pose (&prior)[2],int index,Contact check
         relative=check.relativeStep/stepTime;
     }
     float speed=std::max(.0f,-dot(away,relative));
-    float impulse=f.stats().kg*moves[Push].mass*speed;
+    float impulse=f.mass(Push)*speed;
     stopAt(pose,prior[index],check.fraction);
     f.connected=true;
     f.contactAge=f.stateAge+(slice+check.fraction)/slices;
@@ -1149,7 +1149,7 @@ static Impact testContact(const Fight &fight,int index,const Pose (&old)[2],int 
             relative=dot(source.velocity-receiving,approach);
         }
         float speed=std::clamp(.86f*drive+2.58f,minimumStrikeSpeed,move==Lead?8.5f:10.5f);
-        float effective=source.stats().kg*action.mass;
+        float effective=source.mass(move);
         float support=target.stats().kg*(line==0||(move==Push&&part==0)?.27f:.48f);
         Vec relativeStep=strikeStep-targetStep;
         float incident=std::max(2.5f,speed+relative);
@@ -1297,7 +1297,7 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         if(impact.move==Push) source.contactShoe=source.pose.rotation[Ankle+rear];
         if(impact.move==Chop&&!target.doll.active) {
             Vec away=unit(source.pose.at[Knee+rear]-impact.point,-source.forward);
-            float speed=impact.impulse/(source.stats().kg*moves[impact.move].mass);
+            float speed=impact.impulse/source.mass(impact.move);
             source.rebound=unit(away*.8f-impact.travel)*std::min(speed*.75f,3.4f);
         }
     } else if(impact.move==Hook) {
@@ -1356,7 +1356,7 @@ static void applyHit(Fight &fight,Impact impact,int slice) {
         }
         if(source.downKick()) {
             Vec away=unit(source.pose.at[Hip+sideStride-source.leadSide()]-impact.point,-source.forward);
-            float speed=impact.impulse/(source.stats().kg*moves[impact.move].mass);
+            float speed=impact.impulse/source.mass(impact.move);
             source.rebound=unit(away*.4f-impact.travel)*std::min(speed*.63f,3.4f);
         }
         int remaining=(down.recoverySlices()+slices-1)/slices;
@@ -1933,7 +1933,7 @@ void Fight::tick(uint16_t first,uint16_t second) {
             if(fighter.downKick()&&target.ragdoll.live&&fighter.stateAge<fighter.start(fighter.move)-3)
                 fighter.aim+=limit(downedTarget(fighter,target)-fighter.aim,.02f);
             if(fighter.fromClinch&&fighter.judoka()) guideClinchHand(index,fighter.stateAge);
-            if (!fighter.connected && fighter.stateAge==fighter.start(fighter.move)+moves[fighter.move].active) {
+            if (!fighter.connected && fighter.stateAge==fighter.start(fighter.move)+fighter.active(fighter.move)) {
                 if(fighter.downKick()) {
                     int rear=sideStride-fighter.leadSide();
                     fighter.contactPoint=fighter.pose.at[Ankle+rear]-fighter.pose.at[Hip+rear];

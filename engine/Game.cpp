@@ -23,7 +23,7 @@ void Game::reset(bool all) {
     fight.reset(fight.rigs,training()?gap:1.68f,lineup);
     fight.infiniteHealth=infinite;
     if(!all) for(int index:{0,1}) fight.player[index].sweat=sweat[index];
-    if(training()) fight.tuning=trainingTuning;
+    if(training()) fight.tune(trainingTuning);
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
@@ -67,7 +67,7 @@ void Game::rewind(int ticksBack) {
     head=(head+int(tape.size())-ticksBack)%int(tape.size());
     available-=ticksBack;
     const LabFrame &prior=history[head];
-    fight=prior.fight;fight.tuning=trainingTuning;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
+    fight=prior.fight;fight.tune(trainingTuning);dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
     think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;twoPlayers=prior.twoPlayers;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
@@ -455,6 +455,7 @@ uint16_t Game::opponent(int slot) {
 void Game::tick(uint16_t first,uint16_t second,bool step) {
     if(step && training() && (panel==Play||panel==Pause||panel==Stepping)) {panel=Stepping;menuRow=0;}
     else if(panel!=Play) return;
+    if(training()) fight.tune(trainingTuning);
     if(study!=Idle) {
         const auto& action=moves[study];
         int period=isGrab(study)?192:fight.winner>=0?140:fight.player[0].duration(study)+42;

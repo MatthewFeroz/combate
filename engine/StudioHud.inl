@@ -54,6 +54,64 @@ void highlight(Presentation& renderer,const StudioReplay& s,Hud& hud) {
 
 }
 
+template<class Control> void movePanel(Presentation &renderer,const StudioReplay &s,Hud &hud,Control control) {
+    auto &ui=renderer.ui;
+    constexpr Color subtle=rgb(0xa7aeaa),gold=rgb(0xf7bf73),row=rgb(0x1d2324);
+    const auto& change=s.draft.edits[s.move];
+    auto now=s.phases(change),shipped=s.phases({});
+    const auto numbers=edited(s.move,change),base=fl::shipped(s.move);
+    if(!s.row) ui.rect(0,137,StudioReplay::sidebar-1,46,row);
+    control(24,144,32,32,"<",Menu::Tune,-1,false);
+    ui.label(moves[s.move].name,166,168,22,bone,Normal,.5f);
+    control(276,144,32,32,">",Menu::Tune,1,false);
+    const float unit=s.tickWidth();
+    const Color tints[]={startup,active,recovery};
+    float pen=24,old=24;
+    ui.rect(24,196,StudioReplay::sidebar-48,30,row);
+    for(int part=0;part<3;part++) {
+        ui.rect(pen,196,now[part]*unit-1,30,tints[part]);
+        ui.rect(old,230,shipped[part]*unit-1,3,fade(tints[part],.55f));
+        if(now[part]*unit>15) ui.label(text("%d",now[part]),pen+now[part]*unit*.5f-.5f,216,14,ink,Bold,.5f);
+        pen+=now[part]*unit;
+        old+=shipped[part]*unit;
+        float before=std::min(7.f,now[part]*unit*.5f),after=part<2?std::min(7.f,now[part+1]*unit*.5f):7;
+        Widget edge{pen-before,190,before+after,42,Menu::Shape,part};
+        hud.widgets.push_back(edge);
+        ui.rect(pen-2,191,3,40,edge.contains(hud.mouse)||s.row==part+1?bone:fade(bone,.55f));
+    }
+    const auto& fighter=s.shown().player[0];
+    if(fighter.move==s.move) ui.rect(24+std::min(float(fighter.stateAge)*unit,StudioReplay::sidebar-48),187,1,46,bone);
+    for(int part=0;part<MoveEdit::Count;part++) {
+        float top=241+32*part;
+        bool power=part==MoveEdit::Power;
+        if(s.row==part+1) {
+            ui.rect(0,top-2,StudioReplay::sidebar-1,31,row);
+            ui.rect(0,top-2,3,31,gold);
+        }
+        ui.label(MoveEdit::ranges[part].name,24,top+19,16,bone);
+        ui.label(power?text("%.0f%%",100.f*numbers[part]/base[part]):text("%d",now[part]),252,top+19,15,numbers[part]!=base[part]?gold:bone,Bold,.5f);
+        control(196,top,28,27,"-",Menu::Tune,-2-part,false);
+        control(280,top,28,27,"+",Menu::Tune,part+2,false);
+    }
+    ui.rect(24,377,284,1,rgb(0x343b3c));
+    const char* speeds[]={"Fist speed","Foot speed","Knee speed"};
+    auto result=[&](int line,const char* name,std::string from,std::string to) {
+        float base=400+22*line;
+        ui.label(name,24,base,15,subtle);
+        if(from!=to) ui.label(from,228,base,15,subtle,Normal,1);
+        ui.label(to,308,base,15,from!=to?gold:bone,Bold,1);
+    };
+    const auto& a=s.before;
+    const auto& b=s.after;
+    auto show=[](int landed,const char* format,auto value) {return landed?text(format,value):std::string("Misses");};
+    result(0,"Lands on frame",show(a.contact,"%d",a.contact),show(b.contact,"%d",b.contact));
+    auto lead=[&](int landed,bool out,int frames) {return out?std::string("Knockout"):show(landed,"%+d",frames);};
+    result(1,"On hit",lead(a.contact,a.knockout,a.hit),lead(b.contact,b.knockout,b.hit));
+    result(2,"On block",a.beaten?"Hits":lead(a.guarded,a.blockedOut,a.block),b.beaten?"Hits":lead(b.guarded,b.blockedOut,b.block));
+    result(3,"Damage",show(a.contact,"%.1f",a.damage),show(b.contact,"%.1f",b.damage));
+    result(4,speeds[s.move==ShortKnee?2:isKick(s.move)],text("%.1f m/s",a.speed),text("%.1f m/s",b.speed));
+}
+
 void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     auto &ui=renderer.ui;
     const auto &s=game.studio;
@@ -78,9 +136,11 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     ui.rect(x-1,0,1,h,track);
     ui.rect(24,20,4,12,gold);
     label("COMBATE   /   FIGHT STUDIO",39,31,gold);
-    ui.label(s.inspecting?"Anatomy inspector":"Fighter tuning",23,73,29,bone,Normal);
-    control(24,91,135,32,"Tuning",s.inspecting?Menu::Inspect:Menu::None,1,!s.inspecting);
-    control(165,91,143,32,"I   Inspector",s.inspecting?Menu::None:Menu::Inspect,1,s.inspecting);
+    ui.label(s.inspecting?"Anatomy inspector":s.editing?"Move editor":"Fighter tuning",23,73,29,bone,Normal);
+    const bool shaping=s.editing&&!s.inspecting,tuning=!s.editing&&!s.inspecting;
+    control(24,91,78,32,"Tuning",tuning?Menu::None:s.editing?Menu::MovePage:Menu::Inspect,0,tuning);
+    control(108,91,88,32,"T   Moves",shaping?Menu::None:Menu::MovePage,1,shaping);
+    control(202,91,106,32,"I   Inspector",s.inspecting?Menu::None:Menu::Inspect,1,s.inspecting);
     if(s.inspecting) {
         auto& scan=s.audit;
         auto* report=scan.at(s.position);
@@ -145,7 +205,8 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
             control(203,583,105,26,text("M   Mark %d",s.marker),Menu::Bookmark);
         } else ui.label("Red   Surface      Gold   Joint      Blue   Floor",24,601,13,subtle);
     } else {
-        for(int i=0;i<Tuning::Count;i++) {
+        if(shaping) movePanel(renderer,s,hud,control);
+        else for(int i=0;i<Tuning::Count;i++) {
             float top=144+44*i;
             auto range=Tuning::ranges[i];
             int value=s.draft.value[i];
@@ -164,10 +225,10 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
             ui.rect(24,top+33,scale*(value-range.low),2,selected?gold:subtle);
             ui.rect(24+scale*(range.base-range.low),top+31,1,6,bone);
         }
-        control(24,508,86,31,"Defaults",Menu::Defaults);
+        control(24,508,86,31,shaping?"Reset":"Defaults",Menu::Defaults);
         control(116,508,92,31,"Save",Menu::SavePreset);
         control(214,508,94,31,"Load",Menu::LoadPreset);
-        ui.label(s.notice?s.notice:"Arrow keys select and adjust",24,565,14,s.notice?gold:subtle);
+        ui.label(s.notice?s.notice:shaping?"Drag an edge or use the arrow keys":"Arrow keys select and adjust",24,565,14,s.notice?gold:subtle);
         if(s.canApply) control(24,580,284,35,"Apply to Training",Menu::Apply,1,true);
         else ui.label("Preview only outside Training",24,600,15,gold);
     }
@@ -199,7 +260,7 @@ void studioPanel(Presentation &renderer,const Game &game,Hud &hud) {
     float left=x+24,right=w-24;
     bool saved=!s.saved.empty();
     control(left,bar+12,32,29,"<",saved?Menu::BrowseCapture:Menu::Scene,saved?1:-1);
-    ui.label(saved?text("Capture  %d / %d",s.clips-s.clip,s.clips):s.scenes[s.scene].title,left+138,bar+33,17,bone,Bold,.5f);
+    ui.label(saved?text("Capture  %d / %d",s.clips-s.clip,s.clips):s.editing?s.trials[s.trial]:s.scenes[s.scene].title,left+138,bar+33,17,bone,Bold,.5f);
     control(left+244,bar+12,32,29,">",saved?Menu::BrowseCapture:Menu::Scene,saved?-1:1);
     const auto &hit=fight.last;
     if(hit.result!=Quiet) {

@@ -103,10 +103,11 @@ void CombatSession::practiceTick(uint16_t first) {
     }
 }
 
-static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning) {
+static void simulateTake(std::vector<Fight>& out,const Fight& initial,const StudioReplay& studio,const Tuning& tuning,bool asRecorded=false) {
     out.resize(studio.inputs.size()+1);
     out.front()=initial;
-    out.front().tuning=tuning;
+    auto settings=[&](int tick) -> const Tuning& {return asRecorded?studio.recorded[tick].tuning:tuning;};
+    out.front().tune(settings(0));
     for(int i=0;i<studio.length();i++) {
         const auto &keys=studio.inputs[i];
         auto &next=out[i+1];
@@ -115,7 +116,81 @@ static void simulateTake(std::vector<Fight>& out,const Fight& initial,const Stud
         next.tick(keys.first,keys.second);
         if(keys.timeout&&next.winner<0) next.timeout();
         if(keys.clearFootwork) for(auto &f:next.player) f.footwork={};
+        next.tune(settings(i+1));
     }
+}
+
+static void resimulate(StudioReplay& studio) {
+    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft,studio.draft==studio.recorded[studio.marker].tuning);
+}
+
+static void loadDrill(Game& game,const CombatDrill& sequence,const Tuning& tuning,std::array<int,2> lineup) {
+    auto& studio=game.studio;
+    Fight initial;
+    initial.reset(game.fight.rigs,sequence.gap,lineup);
+    for(int t=1;t<=sequence.duration;t++) {
+        auto pair=sequence.input(t,0);
+        studio.inputs.push_back({pair[0],pair[1]});
+    }
+    simulateTake(studio.recorded,initial,studio,tuning);
+}
+
+static const CombatDrill& trialOf(Move move,int trial) {
+    return exercises[(move-1)*exerciseCount+trial];
+}
+
+static std::array<int,2> matchup(const StudioReplay& studio) {
+    const auto& fighters=studio.recorded.front().player;
+    return {fighters[0].id,fighters[1].id};
+}
+
+static StudioReplay::Reading measure(const Game& game,const Tuning& tuning) {
+    StudioReplay::Reading result;
+    for(int guarded:{0,1}) {
+        const auto& sequence=trialOf(game.studio.move,guarded);
+        Fight fight;
+        fight.reset(game.fight.rigs,sequence.gap,matchup(game.studio));
+        fight.tune(tuning);
+        for(int t=1;t<=sequence.duration&&!fight.serial;t++) {
+            auto prior=fight.player[0].pose;
+            auto keys=sequence.input(t,0);
+            fight.tick(keys[0],keys[1]);
+            const auto& fighter=fight.player[0];
+            if(!guarded) result.speed=std::max(result.speed,length(tip(fighter,fighter.pose)-tip(fighter,prior))*ticksPerSecond);
+            if(!fight.serial||fight.last.result==Miss) continue;
+            if(guarded) {
+                result.guarded=t;
+                result.beaten=fight.last.result!=Blocked&&fight.last.result!=Crushed;
+                result.block=fight.last.advantage;
+                result.blockedOut=fight.winner>=0;
+            } else {
+                result.contact=t;
+                result.hit=fight.last.advantage;
+                result.damage=fight.last.damage;
+                result.knockout=fight.winner>=0;
+            }
+        }
+    }
+    return result;
+}
+
+static void loadTrial(Game& game) {
+    auto& studio=game.studio;
+    studio.refresh();
+    studio.saved.clear();
+    studio.localFile=false;
+    studio.mode=game.mode;
+    studio.round=game.round;
+    studio.inputs.clear();
+    auto shipped=studio.draft;
+    shipped.edits[studio.move]={};
+    loadDrill(game,trialOf(studio.move,studio.trial),shipped,matchup(studio));
+    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft);
+    studio.before=measure(game,shipped);
+    studio.after=measure(game,studio.draft);
+    studio.position=studio.marker=0;
+    studio.running=true;
+    studio.original=false;
 }
 
 static void loadScene(Game& game,int scene) {
@@ -135,19 +210,10 @@ static void loadScene(Game& game,int scene) {
             studio.recorded[i]=game.history[index].fight;
         }
         studio.recorded.back()=game.fight;
-    } else {
-        auto& sequence=*findDrill(studio.scenes[scene].drill);
-        Fight initial;
-        initial.reset(game.fight.rigs,sequence.gap,game.lineup);
-        for(int t=1;t<=sequence.duration;t++) {
-            auto pair=sequence.input(t,0);
-            studio.inputs.push_back({pair[0],pair[1]});
-        }
-        simulateTake(studio.recorded,initial,studio,game.trainingTuning);
-    }
-    simulateTake(studio.preview,studio.recorded.front(),studio,studio.draft);
+    } else loadDrill(game,*findDrill(studio.scenes[scene].drill),game.trainingTuning,game.lineup);
     studio.position=scene?0:studio.length();
     studio.marker=studio.position;
+    resimulate(studio);
     studio.running=scene!=0;
     studio.original=!scene;
 }
@@ -167,11 +233,12 @@ void CombatSession::review(Exchange take,std::string name,int index,int total) {
     s.position=std::clamp(s.marker,0,s.length());
     s.draft=s.recorded[s.position].tuning;
     s.original=s.inspecting=s.markers=true;
+    s.editing=false;
     s.running=s.slow=s.guides=false;
     s.canApply=game.training()&&!finish&&(priorPanel==Play||priorPanel==Pause||priorPanel==Stepping);
     s.notice=nullptr;
     s.recenter();
-    simulateTake(s.preview,s.recorded.front(),s,s.draft);
+    resimulate(s);
     game.panel=Studio;
     studioTicks=0;
 }
@@ -185,7 +252,7 @@ void CombatSession::studioCommand(Menu action,int arg) {
         game.panel=Studio;
         s.draft=game.trainingTuning;
         s.canApply=true;
-        s.inspecting=s.original=s.slow=s.guides=false;
+        s.inspecting=s.editing=s.original=s.slow=s.guides=false;
         s.row=0;
         s.notice=nullptr;
         loadScene(game,game.available?0:1);
@@ -194,7 +261,7 @@ void CombatSession::studioCommand(Menu action,int arg) {
     }
     if(action==Menu::Apply||action==Menu::Pause||action==Menu::Cancel||action==Menu::Studio) {
         if(action==Menu::Apply&&!s.canApply) {s.notice="Apply is available in Training";return;}
-        if(action==Menu::Apply) game.fight.tuning=game.trainingTuning=s.draft;
+        if(action==Menu::Apply) game.fight.tune(game.trainingTuning=s.draft);
         game.panel=action==Menu::Apply?Play:priorPanel;
         clear();
         s.running=false;
@@ -205,9 +272,27 @@ void CombatSession::studioCommand(Menu action,int arg) {
     if(action==Menu::Scene||action==Menu::Closer||action==Menu::Farther) {
         int count=int(std::size(s.scenes));
         int direction=action==Menu::Closer?-1:action==Menu::Farther?1:arg;
+        if(s.editing) {
+            s.trial=(s.trial+exerciseCount+direction)%exerciseCount;
+            loadTrial(game);
+            studioTicks=0;
+            return;
+        }
         int scene=(s.scene+count+direction)%count;
         if(!game.available&&!scene) scene=direction<0?count-1:1;
         loadScene(game,scene);
+        studioTicks=0;
+        return;
+    }
+    if(action==Menu::MovePage) {
+        bool open=arg&&(!s.editing||s.inspecting);
+        s.inspecting=s.closeUp=false;
+        s.notice=nullptr;
+        s.row=0;
+        if(open==s.editing) return;
+        s.editing=open;
+        if(open) loadTrial(game);
+        else loadScene(game,s.scene||game.available?s.scene:1);
         studioTicks=0;
         return;
     }
@@ -290,25 +375,49 @@ void CombatSession::studioCommand(Menu action,int arg) {
         s.position=std::clamp(action==Menu::Timeline?arg:s.position+(action==Menu::Step?1:-1),0,s.length());
         s.running=false;
     }
+    const int rows=s.editing?MoveEdit::Count+1:Tuning::Count;
     if(action==Menu::Up||action==Menu::Down)
-        s.row=(s.row+Tuning::Count+(action==Menu::Up?-1:1))%Tuning::Count;
+        s.row=(s.row+rows+(action==Menu::Up?-1:1))%rows;
     Tuning prior=s.draft;
-    if(action==Menu::Defaults) s.draft=Tuning{};
+    if(action==Menu::Defaults) {
+        if(s.editing) s.edit()={};
+        else {
+            s.draft=Tuning{};
+            s.draft.edits=prior.edits;
+        }
+    }
     if(action==Menu::LoadPreset) {
         if(!s.hasPreset) {s.notice="Save a preset first";return;}
         s.draft=s.preset;
     }
     if(action==Menu::Tune||action==Menu::Left||action==Menu::Right) {
-        if(action==Menu::Tune) s.row=std::clamp(std::abs(arg)-1,0,int(Tuning::Count)-1);
-        const auto &r=Tuning::ranges[s.row];
-        int &value=s.draft.value[s.row];
-        value=std::clamp(value+((action==Menu::Left||(action==Menu::Tune&&arg<0))?-r.step:r.step),r.low,r.high);
+        if(action==Menu::Tune) s.row=std::clamp(std::abs(arg)-1,0,rows-1);
+        int direction=action==Menu::Left||(action==Menu::Tune&&arg<0)?-1:1;
+        if(!s.editing) {
+            const auto &r=Tuning::ranges[s.row];
+            int &value=s.draft.value[s.row];
+            value=std::clamp(value+direction*r.step,r.low,r.high);
+        } else if(!s.row) {
+            s.move=Move((s.move-1+direction+ShortKnee)%ShortKnee+1);
+            loadTrial(game);
+            studioTicks=0;
+            return;
+        } else s.nudge(s.row-1,direction);
+    }
+    if(action==Menu::Shape) {
+        int part=std::clamp(arg/1000,0,2),end=arg%1000;
+        auto now=s.phases(s.edit());
+        for(int earlier=0;earlier<part;earlier++) end-=now[earlier];
+        s.row=part+1;
+        s.reshape(part,end-s.phases({})[part]+shipped(s.move)[part]);
     }
     if(prior!=s.draft||action==Menu::Defaults||action==Menu::LoadPreset) {
         s.original=false;
         s.refresh();
         s.notice=action==Menu::LoadPreset?"Preset loaded":nullptr;
-        simulateTake(s.preview,s.recorded.front(),s,s.draft);
+        if(s.editing&&action==Menu::LoadPreset) loadTrial(game);
+        else resimulate(s);
+        if(s.editing) s.after=measure(game,s.draft);
     }
 }
 

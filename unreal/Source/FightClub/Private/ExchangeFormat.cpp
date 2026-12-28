@@ -43,6 +43,14 @@ struct ExchangeCodec {
             auto r=Tuning::ranges[i];
             valid&=t.value[i]>=r.low&&t.value[i]<=r.high&&(t.value[i]-r.low)%r.step==0;
         }
+        if(format>=13) for(const auto& action:moves) if(isStrike(action.id)) {
+            auto& edit=t.edits[action.id];
+            MoveNumbers numbers=edit.changed()?edited(action.id,edit):MoveNumbers{};
+            field(numbers);
+            if(!loading||numbers==MoveNumbers{}) continue;
+            valid&=sound(action.id,numbers);
+            if(valid) edit=editTo(action.id,numbers);
+        }
     }
     void field(Pose& p) {fields(p.at,p.rotation,p.expansion,p.grip,p.fingerLoss,p.forefoot,p.post,p.knuckles);}
     void field(Footwork& f) {fields(f.direction,f.held,f.window,f.burst,f.firm);}
@@ -142,7 +150,10 @@ struct ExchangeCodec {
         for(auto& fight:take.recorded) {
             field(fight);
             if(!valid||(fight.infiniteHealth&&take.mode!=0)||fight.infiniteHealth!=take.recorded.front().infiniteHealth) return false;
-            if(loading) fight.rigs=rigs;
+            if(loading) {
+                fight.rigs=rigs;
+                fight.tune(fight.tuning);
+            }
             for(int i:{0,1}) if(fight.player[i].id!=take.recorded.front().player[i].id) return false;
         }
         return cursor==words.size()&&words.size()*sizeof(uint32_t)<=ExchangeFormat::maxBytes;

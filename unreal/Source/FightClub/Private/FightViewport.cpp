@@ -109,6 +109,10 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     FString Text;
     if(Save) {
         for(int Value:Studio.draft.value) Text+=FString::FromInt(Value)+TEXT(" ");
+        for(const auto& Move:fl::moves) if(const auto& Edit=Studio.draft.edits[Move.id];Edit.changed()) {
+            const auto Numbers=fl::edited(Move.id,Edit);
+            Text+=FString::Printf(TEXT("\n%d %d %d %d %d"),int(Move.id),Numbers[0],Numbers[1],Numbers[2],Numbers[3]);
+        }
         bool Written=FFileHelper::SaveStringToFile(Text,*SettingsPath(TEXT("Studio-v1.txt")));
         Studio.notice=Written?"Preset saved on this device":"Could not save preset";
         return;
@@ -116,7 +120,20 @@ void StudioPreset(fl::StudioReplay& Studio,bool Save) {
     Studio.hasPreset=false;
     if(!FFileHelper::LoadFileToString(Text,*SettingsPath(TEXT("Studio-v1.txt")))) return;
     TArray<FString> Values;
-    if(Text.ParseIntoArrayWS(Values)!=fl::Tuning::Count) return;
+    const int32 Count=Text.ParseIntoArrayWS(Values),Edited=Count-fl::Tuning::Count;
+    if(Edited<0||Edited%5) return;
+    Studio.preset.edits={};
+    for(int32 At=fl::Tuning::Count;At<Count;At+=5) {
+        const int32 Id=FCString::Atoi(*Values[At]);
+        if(Id<=0||Id>=fl::MoveCount||!fl::isStrike(fl::Move(Id))) return;
+        fl::MoveNumbers Numbers;
+        for(int32 Part=0;Part<fl::MoveEdit::Count;++Part) {
+            Numbers[Part]=FCString::Atoi(*Values[At+1+Part]);
+            if(FString::FromInt(Numbers[Part])!=Values[At+1+Part]) return;
+        }
+        if(!fl::sound(fl::Move(Id),Numbers)) return;
+        Studio.preset.edits[Id]=fl::editTo(fl::Move(Id),Numbers);
+    }
     for(int Index=0;Index<fl::Tuning::Count;Index++) {
         int Value=FCString::Atoi(*Values[Index]);
         const auto& Range=fl::Tuning::ranges[Index];
@@ -153,7 +170,7 @@ Menu Shortcut(FKey Key,fl::Panel Panel) {
         {EKeys::Q,Menu::RaiseView},{EKeys::Z,Menu::LowerView},{EKeys::Equals,Menu::ZoomIn},{EKeys::Hyphen,Menu::ZoomOut},
         {EKeys::SpaceBar,Menu::Accept},{EKeys::Enter,Menu::Apply},{EKeys::Comma,Menu::Previous},{EKeys::Period,Menu::Step},
         {EKeys::N,Menu::NextEvent},{EKeys::X,Menu::Slow},{EKeys::B,Menu::Compare},{EKeys::E,Menu::Volumes},{EKeys::R,Menu::ResetView},
-        {EKeys::I,Menu::Inspect},{EKeys::F,Menu::NextIssue},{EKeys::C,Menu::Fabric},{EKeys::V,Menu::Markers},{EKeys::M,Menu::Bookmark},
+        {EKeys::T,Menu::MovePage},{EKeys::I,Menu::Inspect},{EKeys::F,Menu::NextIssue},{EKeys::C,Menu::Fabric},{EKeys::V,Menu::Markers},{EKeys::M,Menu::Bookmark},
         {EKeys::LeftBracket,Menu::Closer},{EKeys::RightBracket,Menu::Farther},{EKeys::Tab,Menu::Capture},{EKeys::F7,Menu::OpenCapture},{EKeys::G,Menu::RevealCapture}
     };
     auto Find=[&](const auto& Bindings) {
@@ -216,6 +233,7 @@ void FRingsideState::Blur() {
     if(WindowPointer) WindowPointer->Clear();
 #endif
     Dragging=Panning=Seeking=false;
+    Shaping=-1;
     Hud.mouse={-1,-1};
     Session.game.controls.let();
     Session.sample(0,0);
@@ -274,11 +292,13 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Floor.Frame=-1;
         Display.distance=0;
         Dragging=Panning=Seeking=false;
+        Shaping=-1;
     } else Session.command(Action,Back);
     if(InStudio!=(Session.game.panel==fl::Studio)) {
         Display.distance=0;
         Floor.Frame=-1;
         Dragging=Panning=Seeking=false;
+        Shaping=-1;
     }
     if(Shared!=Session.game.twoPlayers||Session.game.panel==fl::Title) {
         Session.game.controls.keyboard.reset();
@@ -300,7 +320,7 @@ void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArg
             if(void* Handle=Native->GetOSWindowHandle()) WindowPointer=MakeShared<FMatchPointer>(Handle);
     }
     FVector2D Unit;
-    if(WindowPointer&&WindowPointer->Position(Button,Dragging||Panning||Seeking,Unit)) {
+    if(WindowPointer&&WindowPointer->Position(Button,Dragging||Panning||Seeking||Shaping>=0,Unit)) {
         Mouse=Unit*Size;
         Valid=true;
     }
@@ -308,6 +328,7 @@ void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArg
     if(!Valid||Size.X<=0||Size.Y<=0||Mouse.X<0||Mouse.Y<0||Mouse.X>=Size.X||Mouse.Y>=Size.Y) {
         Hud.mouse={-1,-1};
         Dragging=Panning=Seeking=false;
+        Shaping=-1;
         return;
     }
     auto Previous=Hud.mouse;
@@ -318,6 +339,10 @@ void FRingsideState::Pointer(UGameViewportClient* Client,const FInputKeyEventArg
             float X=(Hud.mouse.x-fl::StudioReplay::sidebar-24)/(Display.ui.width-fl::StudioReplay::sidebar-48);
             int Tick=FMath::RoundToInt(FMath::Clamp(X,0.f,1.f)*Studio.length());
             if(Tick!=Studio.position) Dispatch(Menu::Timeline,Tick);
+        }
+        if(Shaping>=0) {
+            const int32 End=FMath::Max(0,FMath::RoundToInt((Hud.mouse.x-ShapeGrip-24)/Studio.tickWidth()));
+            Dispatch(Menu::Shape,Shaping*1000+End);
         }
         float Delta=(Hud.mouse.y-Previous.y)/Display.ui.height;
         if(Dragging) Studio.orbit(-(Hud.mouse.x-Previous.x)/Display.ui.height*4.6f,Delta*3.f);
@@ -396,7 +421,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         if(Game.panel==fl::Studio&&Left) {
             Seeking=Down&&Item.action==Menu::Timeline;
             Dragging=Down&&Item.action==Menu::None&&Hud.mouse.x>fl::StudioReplay::sidebar;
-            if(Down) Dispatch(Item.action,Item.ticksBack);
+            Shaping=Down&&Item.action==Menu::Shape?Item.ticksBack:-1;
+            if(Shaping>=0) ShapeGrip=Hud.mouse.x-Game.studio.edge(Shaping);
+            if(Down&&Shaping<0) Dispatch(Item.action,Item.ticksBack);
             return true;
         }
         bool Orbit=Game.view.focus&&(!InMenu||Game.panel==fl::Pause)&&Item.action==Menu::None;

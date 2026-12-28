@@ -31,6 +31,47 @@ struct StudioReplay : Exchange {
         {"Roll on impact","turn-roll-tap"},{"Push versus body kick","push-vs-round"},
         {"Breathing on the mat","rest-on-mat"}
     };
+    static constexpr const char* trials[]={"Lands","Blocked","Misses","Interrupted"};
+    struct Reading {
+        int contact=0,guarded=0,hit=0,block=0;
+        bool knockout=false,blockedOut=false,beaten=false;
+        float damage=0,speed=0;
+    };
+    Move move=Lead;
+    int trial=0;
+    bool editing=false;
+    Reading before,after;
+    MoveEdit& edit() {return draft.edits[move];}
+    void reshape(int part,int value) {
+        auto numbers=edited(move,edit());
+        const auto limit=editRange(move,part);
+        numbers[part]=std::clamp(value,std::min(limit[0],numbers[part]),std::max(limit[1],numbers[part]));
+        edit()=editTo(move,numbers);
+    }
+    void nudge(int part,int direction) {
+        const int now=edited(move,edit())[part];
+        if(part<MoveEdit::Power) {reshape(part,now+direction);return;}
+        const auto& range=MoveEdit::ranges[part];
+        int step=direction>0?range.low:range.high;
+        while(step>range.low-1&&step<range.high+1&&(powered(move,step)-now)*direction<=0) step+=direction;
+        reshape(part,direction>0?std::max(now,powered(move,step)):std::min(now,powered(move,step)));
+    }
+    std::array<int,3> phases(const MoveEdit& change) const {
+        const auto numbers=edited(move,change);
+        return {numbers[0]+athletes[recorded.front().player[0].id].delay,numbers[1],numbers[2]};
+    }
+    float edge(int part) const {
+        const auto now=phases(draft.edits[move]);
+        float ticks=0;
+        for(int i=0;i<=part;i++) ticks+=now[i];
+        return 24+ticks*tickWidth();
+    }
+    float tickWidth() const {
+        int longest=0;
+        for(int part=0;part<3;part++) longest+=phases({})[part]+MoveEdit::ranges[part].high;
+        const auto now=phases(draft.edits[move]);
+        return (sidebar-48)/std::max(longest,now[0]+now[1]+now[2]);
+    }
     Tuning draft,preset;
     float angle=0,zoom=1,tilt=0,lift=0;
     bool hasPreset=false;
