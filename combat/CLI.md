@@ -17,7 +17,19 @@ make test
 
 The debugger reads the same move definitions as the simulation. `make move-data` refreshes [the JSON export](../assets/moves.json) after a change. Its timings are base values. Fighter delays, injuries and linked punches can change them. Use the [frame guide](../frame-data/index.html) for measured interactions.
 
-`./combate moves` lists the strike edits saved from the **Moves** page in Fight Studio. Add `--write` to put them in `engine/Fight.hpp`, then run `make move-data` and `./combate verify-move MOVE --mirrors`. Use `--instance NAME` or `--app PATH` for the preset of another copy of the game.
+Try a strike edit without changing the source:
+
+```sh
+./combate moves
+./combate verify-move jab --mirrors --set startup=13 recovery=8 power=105
+./combate verify-move jab --mirrors --set startup=13 --json
+./combate verify-move jab --mirrors --set startup=13 --record .build/slower-jab
+./combate verify-move jab --mirrors --set startup=13 --write
+```
+
+`moves` lists the values and ranges `--set` accepts. Values are the grappler's frames and a percent of the current power, so writing `power=110` twice raises it twice. The result compares the shipped move with the edit for each matchup. In JSON, `edit.results` holds `[shipped, edited]` pairs, with `null` when nothing lands or a guard fails to block. `shipped` and `summary` hold the joint measurements. The command exits with 1 if the edit breaks an expected outcome, and `--write` then leaves the source alone. `--write` always includes the mirror matchups, and refuses if the simulation changed during the run. After a write, run `make move-data`.
+
+Recorded edits open in the Fight Studio move editor with `./combate replay FILE`, then **T**. To go the other way, choose **Save** in the editor. `./combate moves` shows the saved edits and `./combate moves --write` puts them in the source. Use `--instance NAME` or `--app PATH` for another copy of the game.
 
 History decodes the saved exchange without resimulating it. Each input tick has a row for each player. The raw mask keeps analog pressure. Pressed and released masks contain digital edges, including attack restarts at the training loop boundary. Read them alongside the frame number, move, phase, remaining buffer and footwork burst. During hitstop, input ticks can advance while the fight frame stays fixed. Use the [playtest checker](../unreal/playtest/README.md) for exact replay comparisons.
 

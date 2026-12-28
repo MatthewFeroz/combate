@@ -1,12 +1,15 @@
-"""List the move edits saved in Fight Studio, or write them into the simulation source."""
+"""List the strikes, their editable ranges and any edits saved in Fight Studio."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
 import struct
+import sys
 import tempfile
 
+import batch
 import instances
 import native
 
@@ -100,8 +103,8 @@ def saved_edits(path, known):
     return {index: values for index, values in edits.items() if values != known[index]['base']}
 
 
-def write(text, edits):
-    """Replace the numbers in place, unless the source changed after it was read."""
+def write(text, edits, source=None):
+    """Replace the numbers in place, unless the source changed after it was read or tested."""
     known = strikes(text)
     updated = text
     for index, values in sorted(edits.items(), reverse=True):
@@ -124,31 +127,89 @@ def write(text, edits):
             os.chmod(name, target.stat().st_mode & 0o777)
             if read_source() != text:
                 raise ValueError(f'{SOURCE} changed while this ran. Nothing was written.')
+            if source and batch.signature() != source:
+                raise ValueError('The simulation changed while this ran. Nothing was written.')
             os.replace(name, target)
         finally:
             Path(name).unlink(missing_ok=True)
+
+
+def described(strike):
+    """The frames and percent that --set takes, with every value it allows."""
+    ranges, step, _ = limits()
+    base = (*strike['base'][:3], 100)
+    low, high, _, ceiling = ranges['power']
+    reach = {part: list(range(strike['reach'][part][0], strike['reach'][part][1] + 1)) for part in FIELDS[:3]}
+    reach['power'] = [p for p in range(100 + low*step, 101 + high*step, step) if scaled(strike['base'][3], p) <= ceiling]
+    return dict(zip(FIELDS, base)), reach
+
+
+def slug(strike):
+    return strike['name'].lower().replace(' ', '-')
+
+
+def parse(text, move, words):
+    """Turn startup=13 power=110 into the strike's id, its values before and after, and the source numbers."""
+    known = {slug(strike): (index, strike) for index, strike in strikes(text).items()}
+    if move not in known:
+        raise ValueError(f"{move} cannot be edited. Choose from: {', '.join(known)}")
+    index, strike = known[move]
+    base, reach = described(strike)
+    chosen = {}
+    for word in words:
+        part, _, amount = word.partition('=')
+        if part not in FIELDS or not re.fullmatch(r'[0-9]+', amount):
+            raise ValueError(f"Use {', '.join(p + '=N' for p in FIELDS)}, not {word!r}")
+        if part in chosen:
+            raise ValueError(f'{part} is set twice')
+        if int(amount) not in reach[part]:
+            by = f' in steps of {limits()[1]}' if part == 'power' else ''
+            raise ValueError(f'{move} {part} goes from {reach[part][0]} to {reach[part][-1]}{by}')
+        chosen[part] = int(amount)
+    values = base | chosen
+    numbers = (*(values[part] for part in FIELDS[:3]), scaled(strike['base'][3], values['power']))
+    return index, base, values, numbers
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--instance', metavar='NAME', help='Read the preset of a separate game instance')
     parser.add_argument('--app', type=Path, help='Read the preset of a specific Mac app')
-    parser.add_argument('--write', action='store_true', help='Change these moves in engine/Fight.hpp')
+    parser.add_argument('--write', action='store_true', help='Put the saved edits in engine/Fight.hpp')
+    parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
-    path = preset(args.instance, args.app)
-    if not path.is_file():
-        raise ValueError(f'No preset at {path}. Choose Save in Fight Studio first.')
     text = read_source()
     known = strikes(text)
-    edits = saved_edits(path, known)
-    for index, new in edits.items():
-        old = known[index]['base']
-        changes = [f'{part} {a} -> {b}' for part, a, b in zip(FIELDS[:3], old, new) if a != b]
-        if new[3] != old[3]:
-            changes.append(f'mass {old[3]/MASS_SCALE:g} -> {new[3]/MASS_SCALE:g}')
-        print(f"{known[index]['name']:12} {', '.join(changes)}")
-    if not edits:
-        print('The saved moves match the source.')
-    elif args.write:
+    path = preset(args.instance, args.app)
+    if args.write and not path.is_file():
+        raise ValueError(f'No preset at {path}. Choose Save in Fight Studio first.')
+    edits = {}
+    if path.is_file():
+        try:
+            edits = saved_edits(path, known)
+        except ValueError as error:
+            if args.write:
+                raise
+            print(error, file=sys.stderr)
+    result = {}
+    for index, strike in known.items():
+        base, reach = described(strike)
+        saved = None
+        if index in edits:
+            power = round(100*edits[index][3]/strike['base'][3], 1)
+            saved = dict(zip(FIELDS, (*edits[index][:3], int(power) if power.is_integer() else power)))
+        result[slug(strike)] = dict(base=base, range={part: [allowed[0], allowed[-1]] for part, allowed in reach.items()}, saved=saved)
+    if args.write and edits:
         write(text, edits)
-        print(f'Wrote {SOURCE}. Run make move-data, then ./combate verify-move MOVE --mirrors for each one.')
+        print(f'Wrote {SOURCE}. Run make move-data next.', file=sys.stderr)
+    elif args.write:
+        print('The saved moves match the source.', file=sys.stderr)
+    if args.json:
+        print(json.dumps(result))
+        return
+    print('Strike       ' + ''.join(f'{part:>18}' for part in FIELDS))
+    for name, strike in result.items():
+        print(f'{name:13}' + ''.join(f"{'{} ({}-{})'.format(strike['base'][p], *strike['range'][p]):>18}" for p in FIELDS))
+        if strike['saved']:
+            print('  saved      ' + ''.join(f"{strike['saved'][p]:>18}" for p in FIELDS))
+    print('\nTry one with ./combate verify-move MOVE --set startup=N. Frames are for the grappler.')

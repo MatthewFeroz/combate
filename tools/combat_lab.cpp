@@ -169,8 +169,8 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
             if(i>=values.size()-2) (*peaks)[i]=tick==1?values[i]:std::min((*peaks)[i],values[i]);
             else (*peaks)[i]=std::max((*peaks)[i],values[i]);
         }
-        if(reported) std::printf("E\t%d\t%d\t%s\t%s\t%s\t%.4f\n",tick,index+1,moves[event.move].name,
-            results[event.result],event.site==SiteCount?"":siteNames[event.site],event.damage);
+        if(reported) std::printf("E\t%d\t%d\t%s\t%s\t%s\t%.4f\t%d\n",tick,index+1,moves[event.move].name,
+            results[event.result],event.site==SiteCount?"":siteNames[event.site],event.damage,event.advantage);
         return std::isfinite(player.vitality)&&(!reported||std::isfinite(event.damage));
     }
     std::printf("%s,%d,%d,%d,%d,%d,%d,%u,%s,%s,%d,%d,%d,%d,%d,",drill.name,id+1,slot+1,tick,
@@ -234,11 +234,12 @@ void header() {
 }
 
 enum class TrialMode {Scan,Record,Verify};
-bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false) {
+bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false,const Tuning& tuning={}) {
     CombatSession session;
     auto& game=session.game;
     std::copy_n(rigs,2,session.rigs);
     game.boot(session.rigs);
+    game.trainingTuning=tuning;
     CombatDrill generated{name,1.68f,Exchange::capacity,{},{}};
     bool bots=std::string_view(name)=="bots",scripted=std::string_view(name).starts_with("pack-");
     Script keys{};
@@ -383,12 +384,22 @@ int main(int argc,char** argv) {
         int id,slot,rival;
         unsigned seed;
         for(int index=0;;++index) {
-            int count=std::scanf("%63s %d %d %d %u",name,&id,&slot,&rival,&seed);
+            Tuning tuning;
+            int count=std::scanf("%63s",name);
+            if(count==1&&std::string_view(name)=="edit") {
+                int move=0;
+                MoveNumbers parts{};
+                if(std::scanf("%d %d %d %d %d",&move,&parts[0],&parts[1],&parts[2],&parts[3])!=5||move<=Idle||move>=MoveCount||!isStrike(Move(move))) return 1;
+                if(!sound(Move(move),parts)) return 1;
+                tuning.edits[move]=editTo(Move(move),parts);
+                if(std::scanf("%63s",name)!=1) return 1;
+            }
             if(count==EOF) break;
+            count+=std::scanf("%d %d %d %u",&id,&slot,&rival,&seed);
             char file[48];
             std::snprintf(file,sizeof(file),"take-%d.bin",index);
             if(verifySet) header();
-            if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true)) {
+            if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true,tuning)) {
                 std::fprintf(stderr,"Trial failed for %s at index %d\n",name,index);
                 return 2;
             }
