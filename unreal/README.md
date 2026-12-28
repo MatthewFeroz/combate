@@ -6,7 +6,7 @@ On a Mac with the packaged game, run `./Play.command` from the project root. For
 
 ## Fighter select
 
-Choose the keyboard layout and mode at the title, then press Enter. Left and right change your fighter, up and down change the opponent. With 2 Players, A / D change Player 1 and the left and right arrows change Player 2, or each controller changes its own fighter with left and right. Press Enter or A / Cross to start. You can also click the fighter names and the start button.
+Choose a mode at the title, then press Enter. Left and right change your fighter, up and down change the opponent. In Versus, A / D change Player 1 and the left and right arrows change Player 2, or each controller changes its own fighter with left and right. Press Enter or A / Cross to start. You can also click the fighter names and the start button.
 
 Both sides can choose the same fighter. The second Grappler wears a blue gi and the second Striker wears ivory and teal. Outfits stay with their fighter when the camera turns and remain colored in Clay view. Control columns, training prompts and results use each outfit’s primary color. Escape or the controller menu button opens pause. Choose Fighter select to start over with a new matchup. In training, move right in pause to reach the training tools. The numbered shortcuts still work during play. Command-line studies, drills and clip captures bypass fighter select.
 
@@ -54,7 +54,7 @@ The pads follow the circular movement limit with 39 cm of clearance for the body
 
 Run `python3 unreal/launch.py --study 6 --capture` to stop at the body kick's first impact and save a PNG in Unreal's screenshot directory. Use `--stop` to pause without saving. The packaged executable takes `-FightStudy=6 -FightStop -FightCapture`. Study IDs follow the rows of the controls panel from 1 to 11.
 
-Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. Use `4` to cycle camera targets, drag to rotate, right-drag to pan and scroll to zoom. Toggle clay with `5`, impact stop with `6`, Move Study with `7`, the frame meter with `8` and collision guides with `E`. Click an earlier meter column to branch from that tick.
+Press `,` to rewind and `.` to advance one tick. Press `Esc` to resume. The pause menu has the camera, clay, stop on impact, Move study, frame meter and contact shapes. With a fighter camera, drag to rotate, right-drag to pan and scroll to zoom. Click an earlier meter column to branch from that tick.
 
 ## Controls
 
@@ -70,7 +70,7 @@ Choose one or two players at the title. In a match, `1` selects training, `2` lo
 
 At close range, press Throw to take a grip. The Grappler then picks a throw: Jab for the body drop, Cross for the hip throw, Low for sasae or Kick for Osoto-gari. The Striker clasps behind the head and picks Low for a knee or Jab for a hook. A direction pressed with Throw is remembered.
 
-Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. In shared training press `7`, then `S + R` for a sweep. P2 can hold `L` to brace, tap a sidestep near landing to roll, hold Duck to stay down or press left or right to rise faster. A standing fighter can kick a grounded opponent within reach. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
+Forward plus Body Kick selects a push kick. Back plus Low selects a short knee. In shared training turn on Move study, then press `S + R` for a sweep. P2 can hold `L` to brace, tap a sidestep near landing to roll, hold Duck to stay down or press left or right to rise faster. A standing fighter can kick a grounded opponent within reach. P1 can tap `R` again when prompted, hold `Space` for pressure and match one bridge direction. P2 can tap `U` early or use `↑` or `↓` with `U` for a bridge. See [ground options](../README.md#close-range-play) and the [offline frame guide](../frame-data/index.html).
 
 ## Release the Mac app
 

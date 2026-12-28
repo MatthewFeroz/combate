@@ -11,14 +11,14 @@ enum class Lesson { Off, BodyKick, Guard, MovingGuard, Range, Sweep };
 enum class Menu {
     None, Training, Local, Cpu, Pause, Controls, Reset, Swap, Dummy, Record,
     Step, Slow, Volumes, Closer, Farther, Hud, Mute, Up, Down, Left, Right,
-    Accept, Cancel, PadSide, Orbit, Clay, Catch, ZoomIn, ZoomOut,
+    Accept, Cancel, Orbit, Clay, Catch, ZoomIn, ZoomOut,
     Studio, Tune, Timeline, Compare, Scene, Defaults, Apply, NextEvent, SavePreset, LoadPreset,
     Capture, OpenCapture, BrowseCapture, RevealCapture, Inspect, NextIssue, FocusIssue, PageIssue, Markers, Fabric, Bookmark, ResetView,
     OrbitLeft, OrbitRight, TiltUp, TiltDown, RaiseView, LowerView,
     FirstExchange, InfiniteHealth, RetryFinish,
     Online, Host, Join,
     Setup, SetupTab, SetupRow, Bind,
-    Title, OnePlayer, TwoPlayers, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep, StudyOsoto, StudyBodyDrop, StudyHipThrow
+    Title, Roster, FirstFighter, SecondFighter, Previous, Meter, Study, StudyLead, StudyDrive, StudyBodyCross, StudyHook, StudyChop, StudyRound, StudyPush, StudyKnee, StudyTrip, StudyTurn, StudyClinch, StudySweep, StudyOsoto, StudyBodyDrop, StudyHipThrow
 };
 constexpr Menu studyCommands[]={Menu::None,Menu::StudyLead,Menu::StudyDrive,Menu::StudyBodyCross,Menu::StudyHook,Menu::StudyChop,Menu::StudyRound,Menu::StudyPush,Menu::StudyKnee,Menu::StudyTrip,Menu::StudyTurn,Menu::StudyClinch,Menu::StudySweep,Menu::StudyOsoto,Menu::StudyBodyDrop,Menu::StudyHipThrow};
 static_assert(std::size(studyCommands)==MoveCount);
@@ -129,10 +129,11 @@ struct Game {
     int head=0,available=0;
     float spacing=1.22f,studySpacing=1.22f,shake=0;
     Cue cue;
-    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Setup,Menu::Controls,Menu::Training,Menu::Local,Menu::Cpu,Menu::Swap,Menu::Title,Menu::Roster};
-    static constexpr Menu trainingItems[]={Menu::Studio,Menu::Orbit,Menu::Clay,Menu::Catch,Menu::Study,Menu::Meter,Menu::Dummy,Menu::Volumes,Menu::Record,Menu::Slow,Menu::Previous,Menu::Step,Menu::InfiniteHealth};
-    int pauseCount() const {return int(std::size(pauseItems))-int(!frontEnd);}
-    Menu pauseChoice() const {return menuRow<pauseCount()?pauseItems[menuRow]:trainingItems[menuRow-pauseCount()];}
+    static constexpr Menu titleItems[]={Menu::Cpu,Menu::Local,Menu::Online,Menu::Training,Menu::FirstExchange,Menu::OpenCapture,Menu::Setup};
+    static constexpr Menu pauseItems[]={Menu::Pause,Menu::Reset,Menu::Controls,Menu::Setup,Menu::OpenCapture,Menu::Mute,Menu::Roster,Menu::Title};
+    static constexpr Menu trainingItems[]={Menu::Dummy,Menu::Record,Menu::InfiniteHealth,Menu::Farther,Menu::Slow,Menu::Orbit,Menu::Meter,Menu::Volumes,Menu::Catch,Menu::Study,Menu::Clay,Menu::Hud,Menu::Studio};
+    static constexpr int pauseCount=int(std::size(pauseItems));
+    Menu choice() const {return panel==Title?titleItems[menuRow]:menuRow<pauseCount?pauseItems[menuRow]:trainingItems[menuRow-pauseCount];}
     void boot(const Rig *models);
     void reset(bool all);
     void command(Menu command,int ticksBack=1);
@@ -151,9 +152,6 @@ struct Game {
     bool practiceDone() const {return practicing()&&(fight.winner>=0||available>=practice.length);}
     bool live() const {return panel==Play&&!countdown&&fight.winner<0;}
     bool training() const {return mode==Lab;}
-    bool orbitKeys() const {
-        return training()&&!twoPlayers&&view.focus&&(panel==Play||panel==Stepping);
-    }
     bool followUp(int keys) const {
         if(fight.pin.owner>=0||fight.player[1].doll.active) return true;
         int choices=Low|Jab|(fight.player[0].judoka()?Cross|Kick|directions:0);

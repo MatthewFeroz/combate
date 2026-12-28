@@ -43,9 +43,9 @@ Use a capture containing a pin for the rib report. Its hand gap is a proxy. The 
 
 ## Retry a finish
 
-On the solo result screen, choose **Retry finish** or press R. The matching pad button is X on Xbox or Square on PlayStation. Play the last exchange against the opponent's recorded inputs. The opponent can land a different hit or miss entirely if you move. The score remains final. The two columns show the health of both fighters at the end of the original exchange and the retry.
+On the solo result screen, choose **Retry finish** or press T. The matching pad button is X on Xbox or Square on PlayStation. Play the last exchange against the opponent's recorded inputs. The opponent can land a different hit or miss entirely if you move. The score remains final. The two columns show the health of both fighters at the end of the original exchange and the retry.
 
-Hold Space to guard or tap Y as the opponent reaches for a grip. During the one-second countdown the latest attack or grab tap queues for the first live tick with its original direction. Press R or T to start that exchange again, Esc to restore the original result or Return to rematch. On the pad use Select to retry during play, Start to return to the result, or X/Square to retry and A/Cross to rematch once the attempt ends. Tab can save an attempt. A replay opened with F7 stays separate from the result and cannot apply a tuning change to the attempt.
+Hold Space to guard or tap Y as the opponent reaches for a grip. During the one-second countdown the latest attack or grab tap queues for the first live tick with its original direction. Press T to start that exchange again, Esc to restore the original result or Return to rematch. On the pad use Select to retry during play, Start to return to the result, or X/Square to retry and A/Cross to rematch once the attempt ends. Tab can save an attempt. A replay opened later stays separate from the result and cannot apply a tuning change to the attempt.
 
 The start looks back 90 ticks and can move up to 60 ticks earlier for an opening. A timeout can select the most recent event and up to one second afterward. Short rounds start at the earliest retained tick. When the original finish was a stoppage, surviving the clip ends the exercise.
 
@@ -61,7 +61,7 @@ nice -n 17 clang++ -std=c++20 -O1 -ffp-contract=off -Iengine -I.build -I"$dir" \
 
 ## Review a landing
 
-From the title, press T followed by 0 and the left bracket key. The last built-in Fight Studio scene loops a foot sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.
+From the title, choose Lessons, press Esc, choose Fight studio and press the left bracket key. The last built-in Fight Studio scene loops a foot sweep, a held grounded recovery and the stand-up. The scene works with or without a previous exchange. W and S tilt, A and D orbit, Q and Z adjust height, minus and equals control zoom, and R resets. Check an angle near the floor as well as an overhead view. Camera changes should leave the replay tick, mode, inputs and tuning alone.
 
 ```sh
 ./combate --no-upload test "$work/ground" --suite none --pack unreal/playtest/ground.json --mirrors -j 1
@@ -128,6 +128,6 @@ This launches three separate game processes using one temporary save folder. Eac
 
 The optional `--evidence` flag creates a new folder for the three final frames and `report.json`. Check that the last two runs show the same pose and duration. Small rendering variations can change the PNG hashes.
 
-Double-click the extracted app in Finder. Follow Start Here. Check both keyboard layouts, save with Tab, quit and reopen. Tab at the title opens the latest save. Brackets browse and G reveals the selected file. Check a saved exchange in the matching standalone checker and run the fitted inspection with and without `--resimulate`. Compare frame, rig and issue reports. Avoid concurrent runs in the same sandbox.
+Double-click the extracted app in Finder. Follow Start Here. Check both keyboard layouts, save with Tab, quit and reopen. Replays on the title opens the latest save. Brackets browse and G reveals the selected file. Check a saved exchange in the matching standalone checker and run the fitted inspection with and without `--resimulate`. Compare frame, rig and issue reports. Avoid concurrent runs in the same sandbox.
 
 A local digest or signature check does not establish rights, privacy compliance or permission to distribute. Keep this archive private. External distribution needs owner review of licenses, credits, entitlements, privacy declarations, Developer ID signing, hardened runtime, notarization and fresh-machine launch. Never bypass a macOS warning.

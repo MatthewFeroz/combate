@@ -21,8 +21,8 @@ History decodes the saved exchange without resimulating it. Each input tick has 
 
 ## Save what went wrong
 
-1. Press **Tab**, **F8** or the left stick during play. The game keeps up to 600 ticks, including hitstop, inputs and both fighters’ original states. The last completed round is available through the result and countdown.
-2. Press **F7**, backslash or the right stick to open it. **[** and **]** browse saves. Use **I** for the fitted inspector, **F** for the next issue, **N** for the next combat event and **M** to return to the bookmark.
+1. Press **Tab** during play, or pause and choose **Watch replay** to save and open it together. The game keeps up to 600 ticks, including hitstop, inputs and both fighters’ original states. The last completed round is available through the result and countdown.
+2. Choose **Replays** on the title, or press **F7** in Fight Studio, to open the latest one. **[** and **]** browse saves. Use **I** for the fitted inspector, **F** for the next issue, **N** for the next combat event and **M** to return to the bookmark.
 3. Play at normal speed first. **Space** pauses, **X** toggles quarter speed, comma and period step. Use **A/D** to orbit, **W/S** to tilt, **Q/Z** for camera height and **−/=** for zoom. Mouse bindings are drag to orbit, right-drag to pan and scroll to zoom. **V** hides marks, **C** includes clothing folds, **R** resets the view. **B** switches between the original and the same inputs run again under the current settings.
 
 ```sh

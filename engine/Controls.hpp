@@ -251,11 +251,6 @@ struct Controls {
         keysOnly[0]|=player&&!plugged(0);
         for(int slot:{0,1}) typed[slot]=!plugged(slot);
     }
-    void swapPads() {
-        for(auto &pad:pads) if(pad.player>=0) pad.player^=1;
-        std::swap(keysOnly[0],keysOnly[1]);
-        std::swap(typed[0],typed[1]);
-    }
     void let() {
         keyboard.reset();
         for(auto &pad:pads) pad.let();
