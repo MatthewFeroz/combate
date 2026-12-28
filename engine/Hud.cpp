@@ -391,7 +391,7 @@ void readout(Canvas &ui,const Game &game) {
         } else return;
     } else if(game.recording) {
         head={"REC",game.twoPlayers?playerLabel(game,1):"RIVAL WITH SOLO KEYS",text("%03d / 600",game.recorded)};
-        rows.push_back({-1,{{game.padMenus()?"START":"ESC","STOP AND LOOP"}}});
+        if(game.panel==Play) rows.push_back({-1,{{game.padMenus()?"START":"ESC","STOP AND LOOP"}}});
     } else if(fight.trade.hits>0&&hit.hits>0) {
         head={"TRADE",caps(moves[hit.move].name),caps(moves[fight.trade.move].name)};
         tail={text("%s   %s   %+d F",playerLabel(game,hit.attacker),impactLabel(hit).c_str(),hit.advantage),text("%s   %s   %+d F",playerLabel(game,fight.trade.attacker),impactLabel(fight.trade).c_str(),fight.trade.advantage)};
@@ -901,7 +901,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         float baseline=ui.height-16;
         if(game.practicing()) {
             bool pad=game.pad[0];
-            button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):"T   Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
+            button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):game.practiceDone()||game.controls.bindings.owner(game.layout(0),findButton("T"))<0?"T   Retry":"Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
             button(center-100,baseline-6,200,pad?"Start   Result":"Esc   Result",Menu::Cancel,false,bone);
             if(!pad||game.practiceDone())
                 button(center+reach-205,baseline-6,205,pad?"A / Cross   Rematch":"Enter   Rematch",Menu::Accept,false,bone);
@@ -938,7 +938,7 @@ void Hud::layout(Presentation &renderer,const Game &game) {
                 button(130,362,110,"Volumes",Menu::Volumes,game.volumes);
                 button(center+373,baseline,90,"Exit study",Menu::Study);
             } else if(game.panel==Stepping)
-                hints(game,ui,center,baseline,{-1,{{",","BACK"},{".","FORWARD"},{pad?"START":"ESC","RESUME"}}},bone,.5f);
+                hints(game,ui,center,baseline,{-1,{{",","BACK"},{".","FORWARD"},{pad?"START":"ESC",game.recording?"MENU":"RESUME"}}},bone,.5f);
         }
         if(game.muted) ui.label("MUTED",ui.width-40,44,10.5f,ash,Normal,1,2.2f);
     }

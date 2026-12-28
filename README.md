@@ -32,8 +32,9 @@ These are the only keys that do anything during a fight besides your fighter's b
 
 | Key | Controller | What it does |
 | --- | --- | --- |
-| `Esc` | Start | Pause. Stops and loops a recording in Training |
-| `T` | Select | Reset in Training. Retry the finish after a CPU match (X / Square) |
+| `Esc` | Start | Pause. Stops and loops a recording in Training. On a stopped frame it opens the pause menu, where **Record opponent** ends the recording on that frame |
+| `T` | Select | Reset in Training |
+| `T` | X / Square | Retry the finish after a CPU match |
 | `,` `.` | | Step back and forward one frame in Training |
 | `Tab` | | Save a replay |
 

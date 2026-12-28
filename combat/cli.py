@@ -63,7 +63,7 @@ def captures():
     elif saved:
         print(*saved, sep='\n')
     else:
-        print('No exchanges saved here yet. Press Tab or F8 during a match.')
+        print('No exchanges saved here yet. Press Tab during a match.')
 
 
 def build_or_list(command):

@@ -104,6 +104,8 @@ struct FRingsideState {
 #endif
     void Dispatch(fl::Menu Action,int32 Back=1);
     bool Input(const FInputKeyEventArgs& Args);
+    fl::Menu Selection(const fl::Pad& Pad,uint16 Push) const;
+    void Sticks();
     bool TypeAddress(const FInputKeyEventArgs& Args);
 #if PLATFORM_MAC && !WITH_EDITOR
     TSharedPtr<struct FMatchPointer> WindowPointer;
