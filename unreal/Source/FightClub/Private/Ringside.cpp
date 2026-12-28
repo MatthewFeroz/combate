@@ -515,6 +515,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     auto& Session=State.Session;
     auto& Game=Session.game;
     Game.seatPads();
+    State.Sticks();
     State.Pointer(GetWorld()->GetGameViewport());
     if(Session.rehearsing()&&State.DrillWarmup>0) {
         --State.DrillWarmup;

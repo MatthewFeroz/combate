@@ -200,7 +200,6 @@ void Game::command(Menu command,int ticksBack) {
             this->command(mode==Solo?Menu::Cpu:mode==Lab?Menu::Training:Menu::Local);
             return;
         }
-        if(command==Menu::Up||command==Menu::Down) mode=Mode((mode+(command==Menu::Up?2:1))%3);
         if(command==Menu::Training) mode=Lab;
         if(command==Menu::Local) mode=Versus;
         if(command==Menu::Cpu) mode=Solo;
