@@ -328,7 +328,7 @@ def main():
     if not args.takes or args.takes == [Path('latest')]:
         args.takes = saved_captures(args.instance, None if args.editor else args.app)[:1]
         if not args.takes:
-            cli.error('No saved exchanges here. Press Tab or F8 during a match first.')
+            cli.error('No saved exchanges here. Press Tab during a match first.')
     elif args.instance is not None:
         cli.error('--instance is only for the latest exchange')
     sources = []

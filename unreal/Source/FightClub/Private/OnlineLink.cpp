@@ -219,7 +219,6 @@ void FOnlineLink::End(fl::CombatSession& Session,std::string Notice) {
 void FOnlineLink::Command(fl::CombatSession& Session,fl::Menu Action) {
     auto& View=Session.game.online;
     const bool Back=Action==fl::Menu::Pause||Action==fl::Menu::Cancel;
-    if(Action==fl::Menu::Mute||Action==fl::Menu::Hud) Session.game.command(Action);
     if(Back&&!View.playing()) End(Session);
     else if(Back) View.leaving=!View.leaving;
     else if(Action==fl::Menu::Accept&&View.leaving) {

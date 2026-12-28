@@ -140,65 +140,28 @@ TOptional<fl::Brand> ConnectedPad(FInputDeviceId Device) {
 }
 
 Menu Shortcut(FKey Key,fl::Panel Panel) {
-    if(Panel!=fl::Setup&&(Key==EKeys::Tab||Key==EKeys::F8)) return (Panel==fl::Title||Panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
-    if(Panel!=fl::Setup&&(Key==EKeys::Backslash||Key==EKeys::F7)) return Menu::OpenCapture;
-    if(Panel==fl::Title) {
-        if(Key==EKeys::T) return Menu::FirstExchange;
-        if(Key==EKeys::O) return Menu::Online;
-        if(Key==EKeys::Left||Key==EKeys::A) return Menu::OnePlayer;
-        if(Key==EKeys::Right||Key==EKeys::D) return Menu::TwoPlayers;
-        if(Key==EKeys::W) return Menu::Up;
-        if(Key==EKeys::S) return Menu::Down;
-    }
-    if(Panel==fl::Setup) {
-        if(Key==EKeys::Left||Key==EKeys::A) return Menu::Left;
-        if(Key==EKeys::Right||Key==EKeys::D) return Menu::Right;
-        if(Key==EKeys::Up||Key==EKeys::W) return Menu::Up;
-        if(Key==EKeys::Down||Key==EKeys::S) return Menu::Down;
-        return Key==EKeys::Enter?Menu::Accept:Key==EKeys::Escape?Menu::Cancel:Menu::None;
-    }
-    if(Panel==fl::Title&&Key==EKeys::C) return Menu::Setup;
-    if(Panel==fl::Studio) {
-        if(Key==EKeys::A) return Menu::OrbitLeft;
-        if(Key==EKeys::D) return Menu::OrbitRight;
-        if(Key==EKeys::W) return Menu::TiltUp;
-        if(Key==EKeys::S) return Menu::TiltDown;
-        if(Key==EKeys::Q) return Menu::RaiseView;
-        if(Key==EKeys::Z) return Menu::LowerView;
-        if(Key==EKeys::G) return Menu::RevealCapture;
-        if(Key==EKeys::SpaceBar) return Menu::Accept;
-        if(Key==EKeys::I) return Menu::Inspect;
-        if(Key==EKeys::C) return Menu::Fabric;
-        if(Key==EKeys::V) return Menu::Markers;
-        if(Key==EKeys::F) return Menu::NextIssue;
-        if(Key==EKeys::Home||Key==EKeys::M) return Menu::Bookmark;
-        if(Key==EKeys::R) return Menu::ResetView;
-        if(Key==EKeys::B) return Menu::Compare;
-        if(Key==EKeys::N) return Menu::NextEvent;
-        if(Key==EKeys::Enter) return Menu::Apply;
-    }
-    if(Panel==fl::Pause||Panel==fl::Studio||Panel==fl::Lobby) {
-        if(Key==EKeys::Left) return Menu::Left;
-        if(Key==EKeys::Right) return Menu::Right;
-    }
-    if(Panel!=fl::Play&&Panel!=fl::Stepping) {
-        if(Key==EKeys::Up) return Menu::Up;
-        if(Key==EKeys::Down) return Menu::Down;
-    }
-    static const TPair<FKey,Menu> Commands[]={
-        {EKeys::Zero,Menu::Studio},{EKeys::One,Menu::Training},{EKeys::Two,Menu::Local},{EKeys::Three,Menu::Cpu},
-        {EKeys::Four,Menu::Orbit},{EKeys::Five,Menu::Clay},{EKeys::Six,Menu::Catch},
-        {EKeys::Seven,Menu::Study},{EKeys::Eight,Menu::Meter},{EKeys::Equals,Menu::ZoomIn},
-        {EKeys::Hyphen,Menu::ZoomOut},{EKeys::H,Menu::Controls},{EKeys::Slash,Menu::Controls},
-        {EKeys::Escape,Menu::Pause},{EKeys::Enter,Menu::Accept},{EKeys::T,Menu::Reset},
-        {EKeys::Q,Menu::Swap},{EKeys::Nine,Menu::Dummy},
-        {EKeys::C,Menu::Record},{EKeys::X,Menu::Slow},{EKeys::Period,Menu::Step},
-        {EKeys::Comma,Menu::Previous},{EKeys::E,Menu::Volumes},{EKeys::P,Menu::PadSide},
-        {EKeys::Z,Menu::Hud},{EKeys::O,Menu::Mute},{EKeys::LeftBracket,Menu::Closer},
-        {EKeys::RightBracket,Menu::Farther},{EKeys::F6,Menu::InfiniteHealth}
+    using FBinding=TPair<FKey,Menu>;
+    static const FBinding Everywhere[]={{EKeys::Escape,Menu::Pause},{EKeys::Enter,Menu::Accept}};
+    static const FBinding Fight[]={{EKeys::T,Menu::Reset},{EKeys::Comma,Menu::Previous},{EKeys::Period,Menu::Step},{EKeys::Tab,Menu::Capture}};
+    static const FBinding Lists[]={
+        {EKeys::Up,Menu::Up},{EKeys::Down,Menu::Down},{EKeys::Left,Menu::Left},{EKeys::Right,Menu::Right},
+        {EKeys::W,Menu::Up},{EKeys::S,Menu::Down},{EKeys::A,Menu::Left},{EKeys::D,Menu::Right}
     };
-    for(auto& Binding:Commands) if(Key==Binding.Key) return Binding.Value;
-    return Menu::None;
+    static const FBinding Studio[]={
+        {EKeys::Up,Menu::Up},{EKeys::Down,Menu::Down},{EKeys::Left,Menu::Left},{EKeys::Right,Menu::Right},
+        {EKeys::A,Menu::OrbitLeft},{EKeys::D,Menu::OrbitRight},{EKeys::W,Menu::TiltUp},{EKeys::S,Menu::TiltDown},
+        {EKeys::Q,Menu::RaiseView},{EKeys::Z,Menu::LowerView},{EKeys::Equals,Menu::ZoomIn},{EKeys::Hyphen,Menu::ZoomOut},
+        {EKeys::SpaceBar,Menu::Accept},{EKeys::Enter,Menu::Apply},{EKeys::Comma,Menu::Previous},{EKeys::Period,Menu::Step},
+        {EKeys::N,Menu::NextEvent},{EKeys::X,Menu::Slow},{EKeys::B,Menu::Compare},{EKeys::E,Menu::Volumes},{EKeys::R,Menu::ResetView},
+        {EKeys::I,Menu::Inspect},{EKeys::F,Menu::NextIssue},{EKeys::C,Menu::Fabric},{EKeys::V,Menu::Markers},{EKeys::M,Menu::Bookmark},
+        {EKeys::LeftBracket,Menu::Closer},{EKeys::RightBracket,Menu::Farther},{EKeys::Tab,Menu::Capture},{EKeys::F7,Menu::OpenCapture},{EKeys::G,Menu::RevealCapture}
+    };
+    auto Find=[&](const auto& Bindings) {
+        for(const auto& Binding:Bindings) if(Key==Binding.Key) return Binding.Value;
+        return Menu::None;
+    };
+    const Menu Found=Panel==fl::Studio?Find(Studio):Panel==fl::Play||Panel==fl::Stepping?Find(Fight):Find(Lists);
+    return Found!=Menu::None?Found:Find(Everywhere);
 }
 }
 
@@ -257,7 +220,7 @@ void FRingsideState::Blur() {
     Session.game.controls.let();
     Session.sample(0,0);
     Session.clear();
-    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Pause);
+    if(Session.game.panel==fl::Play&&!Link.Active()) Dispatch(Menu::Cancel);
 }
 
 void FRingsideState::KeepControls() {
@@ -279,6 +242,7 @@ void FRingsideState::LoadControls() {
 }
 
 void FRingsideState::Dispatch(Menu Action,int32 Back) {
+    if(Action==Menu::Accept&&(Session.game.panel==fl::Title||Session.game.panel==fl::Pause)) Action=Session.game.choice();
     if(Action==Menu::None) return;
     if(Action==Menu::Capture) {Captures.Save(Session.game);return;}
     if(Link.Active()) {
@@ -305,8 +269,8 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Back=Action==Menu::Closer?1:-1;
         Action=Menu::BrowseCapture;
     }
-    if(Action==Menu::OpenCapture||Action==Menu::BrowseCapture) {
-        if(!Captures.Open(Session,Action==Menu::OpenCapture?0:Back)) return;
+    if(Action==Menu::OpenCapture||Action==Menu::WatchCapture||Action==Menu::BrowseCapture) {
+        if(!(Action==Menu::WatchCapture?Captures.Watch(Session):Captures.Open(Session,Action==Menu::OpenCapture?0:Back))) return;
         Floor.Frame=-1;
         Display.distance=0;
         Dragging=Panning=Seeking=false;
@@ -322,10 +286,6 @@ void FRingsideState::Dispatch(Menu Action,int32 Back) {
         Session.clear();
     }
     KeepControls();
-    if(Action==Menu::PadSide) {
-        Session.sample(Session.game.input(0),Session.game.input(1));
-        Session.clear();
-    }
     if(Action==Menu::Previous&&Session.game.available<Available) Display.distance=0;
     Dirty=true;
 }
@@ -460,15 +420,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         return false;
     };
     const bool Fighting=!InMenu&&Code&&Code<fl::firstPadButton&&Bound(Code);
-    if(Game.orbitKeys()&&Down&&!Fighting) {
-        if(Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Key==EKeys::Left?Menu::OrbitLeft:Menu::OrbitRight);return true;}
-        if(Key==EKeys::Up||Key==EKeys::Down) {Dispatch(Key==EKeys::Up?Menu::TiltUp:Menu::TiltDown);return true;}
-        if(Key==EKeys::R) {Dispatch(Menu::ResetView);return true;}
-    }
     bool Adjusting=Game.panel==fl::Studio&&(Key==EKeys::Left||Key==EKeys::Right||Key==EKeys::W||Key==EKeys::A||
         Key==EKeys::S||Key==EKeys::D||Key==EKeys::Q||Key==EKeys::Z||Key==EKeys::Equals||Key==EKeys::Hyphen);
-    if(Args.Event==IE_Repeat&&(Key==EKeys::Tab||Key==EKeys::F8||Key==EKeys::F7||Key==EKeys::Backslash||
-       Key==EKeys::Gamepad_LeftThumbstick||Key==EKeys::Gamepad_RightThumbstick)) return true;
+    if(Args.Event==IE_Repeat&&(Key==EKeys::Tab||Key==EKeys::F7)) return true;
     if(Args.Event==IE_Repeat&&!Adjusting&&Key!=EKeys::Period&&Key!=EKeys::Comma) return false;
     auto& Controls=Game.controls;
     const bool Editing=Game.panel==fl::Setup;
@@ -495,9 +449,9 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
             if(Letters||Key==EKeys::Left||Key==EKeys::Right) {Dispatch(Letters||!Game.twoPlayers?Menu::FirstFighter:Menu::SecondFighter);return true;}
             if(!Game.twoPlayers&&(Key==EKeys::W||Key==EKeys::S||Key==EKeys::Up||Key==EKeys::Down)) {Dispatch(Menu::SecondFighter);return true;}
         }
-        auto Action=Key==EKeys::R&&(Game.canRetryFinish()||Game.practiceDone()||(Game.panel==fl::Play&&Game.practicing()&&!Fighting))?
-            Menu::RetryFinish:Shortcut(Key,Game.panel);
-        if(Down&&Action!=Menu::None&&(!Fighting||Action==Menu::RetryFinish)) {
+        const bool Stepping=(Game.panel==fl::Pause||Game.panel==fl::Stepping)&&Game.training()&&(Key==EKeys::Comma||Key==EKeys::Period);
+        const auto Action=Key==EKeys::T&&(Game.canRetryFinish()||Game.practiceDone())?Menu::RetryFinish:Shortcut(Key,Stepping?fl::Stepping:Game.panel);
+        if(Down&&Action!=Menu::None&&(!Fighting||Stepping||Action==Menu::RetryFinish)) {
             Dispatch(Action);
             return true;
         }
@@ -536,12 +490,6 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         }
         return true;
     }
-    const auto& Table=Controls.bindings;
-    const fl::Layout Layout=!Game.onePilot()&&Pad->player==1?fl::SecondPad:fl::FirstPad;
-    if(Code&&(InMenu||Table.owner(Layout,Code)<0)) {
-        if(Key==EKeys::Gamepad_LeftThumbstick) Action=(Game.panel==fl::Title||Game.panel==fl::Select)?Menu::OpenCapture:Menu::Capture;
-        if(Key==EKeys::Gamepad_RightThumbstick) Action=Menu::OpenCapture;
-    }
     const uint16 Edge=Controls.menu(*Pad)&~Before;
     if(Editing&&(Edge&(fl::Guard|fl::Throw))) {
         Dispatch(Menu::SetupTab,bool(Edge&fl::Guard));
@@ -551,10 +499,6 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
     else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
     else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;
-    else if(Game.panel==fl::Title&&(Edge&fl::Cross)) Action=Menu::Online;
-    else if(Game.panel==fl::Title&&(Edge&fl::Jab)) Action=Menu::Setup;
-    else if(Game.panel==fl::Title&&(Edge&fl::Left)) Action=Menu::OnePlayer;
-    else if(Game.panel==fl::Title&&(Edge&fl::Right)) Action=Menu::TwoPlayers;
     else if(InMenu&&(Edge&fl::Left)) Action=Menu::Left;
     else if(InMenu&&(Edge&fl::Right)) Action=Menu::Right;
     else if(InMenu&&(Edge&fl::Far)) Action=Menu::Up;

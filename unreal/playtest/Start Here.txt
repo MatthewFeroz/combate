@@ -8,34 +8,31 @@ YOUR FIRST MINUTE
 
 For a CPU fight, press Return twice. Win two rounds, then press Return
 to rematch. Use A and D to move, U and I to punch, J and K to kick,
-Space to guard, left Shift to crouch and Y to grab. H shows controls.
-Esc opens the menu. Choose Main menu to return to the title.
+Space to guard, left Shift to crouch and Y to grab. Esc opens the menu,
+which has the moves, the controls and the way back to the title.
 
-After a CPU match, press R to retry the finish. Watch for your kit.
+After a CPU match, press T to retry the finish. Watch for your kit.
 The CPU repeats its last inputs. Try a different defense. You can
 tap an attack or grab during the countdown to queue your first move.
-R retries, Esc returns to the result and Return starts a rematch.
+T retries, Esc returns to the result and Return starts a rematch.
 The score stays the same. Tab saves your attempt once play resumes.
 
-For practice, press T at the title. Play each setup as often as you
-like. T tries it again, Return moves on and 1 switches to free training.
+For practice, choose Lessons at the title. Play each setup as often as
+you like. T tries it again and Return moves on.
 
-In training, press F6 to turn on Infinite HP and start a fresh drill with
-both fighters at full health. Damage and injury numbers show each hit.
+In training, press Esc and go right to the training tools. Turn on
+Infinite health to start a fresh drill with both fighters at full health. Damage and injury numbers show each hit.
 Health and injuries reset immediately. Stamina, hit stun and guard breaks
-still apply. T keeps the choice. F6 turns it off with a fresh drill.
-On a pad, pause and go right to Training Tools, then up to Infinite HP.
-Press A on Xbox or Cross on PlayStation to confirm.
+still apply. T keeps the choice.
 Leaving training for fighter select, the title or a match turns it off.
 
-In solo training, 4 cycles through a close view of the pair, each fighter
-and the match view. In a close view use the arrow keys to turn and tilt,
-- and = or the wheel to zoom and R to recenter. Fights track automatically.
+Camera cycles through a close view of the pair, each fighter and the
+match view. In a close view, drag to turn and tilt and scroll to zoom.
 
   1   Stand still and tap K. Watch where the body kick lands.
   2   Tap K again against a high guard. Compare the two health bars.
   3   Kick against a moving guard. Watch the defender's feet and check
-      which part of the arm took the blow. Q swaps the two fighters.
+      which part of the arm took the blow.
   4   Try K from farther out. Walk in with D, let go, then kick again.
   5   Tap Y to take a grip, then J for a Sasae. Tap Y when PIN appears,
       then hold Space to keep pressure. T sets up another try.
@@ -79,15 +76,15 @@ Back plus U throws a hook. Release back for a jab after recovery.
 
 WATCH A LANDING
 
-Press T at the title, then 0 and the left bracket key [ in order.
+Choose Lessons, press Esc, choose Fight studio and press [.
 “Breathing on the mat” loops through a Sasae, a few seconds on the
 floor and a stand-up. Watch the lower ribs and belt line. Use Space
 to pause and R to reset the view. Esc takes you back to training.
 
 TWO PLAYERS ON ONE KEYBOARD
 
-At the title, press D for two players. Press Return twice to fight or T
-to try the guided setups together. Player two guards manually with L.
+Choose Versus at the title. To train together, choose Training, press Esc
+and set Opponent to Player 2.
 
                  Move     Punch   Kick    Grab   Guard    Crouch
   Player one     WASD     F G     V B     R      Space    Left Shift
@@ -95,8 +92,8 @@ to try the guided setups together. Player two guards manually with L.
 
 WHEN SOMETHING LOOKS WRONG
 
-Press Tab during play to save the last exchange locally. Press F7 or
-backslash to review it, or Tab at the title. In Fight Studio use the
+Press Tab during play to save the last exchange locally, or press Esc
+and choose Watch replay. Replays on the title opens the latest one. In Fight Studio use the
 comma and period to step, Space to play and N for the next event.
 A and D turn the camera. W and S tilt it. Use Q and Z to raise and
 lower the view, - and = to zoom, and R to recenter. Press G to show

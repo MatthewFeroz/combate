@@ -27,7 +27,7 @@ void Game::reset(bool all) {
 }
 void Game::remember() {
     if(history.empty()) history.reserve(tape.size());
-    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,breakAt,seed,recording};
+    LabFrame sample{fight,dummy,cursor,recorded,think,botKeys,breakAt,seed,recording,twoPlayers};
     if(head==int(history.size())) history.push_back(sample);
     else history[head]=sample;
     head=(head+1)%int(tape.size());
@@ -68,7 +68,7 @@ void Game::rewind(int ticksBack) {
     available-=ticksBack;
     const LabFrame &prior=history[head];
     fight=prior.fight;fight.tuning=trainingTuning;dummy=prior.dummy;cursor=prior.cursor;recorded=prior.recorded;
-    think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;
+    think=prior.think;botKeys=prior.botKeys;breakAt=prior.breakAt;seed=prior.seed;recording=prior.recording;twoPlayers=prior.twoPlayers;
     shake=0;cue={};panel=Stepping;menuRow=0;
 }
 Site Game::mainInjury(int player) const {
@@ -118,7 +118,6 @@ void Game::setup(Menu command,int choice) {
     int first=isPad(editing())?stepCount:0,count=actionCount-first;
     edit.action=std::max(edit.action,first);
     int sideways=command==Menu::Left?-1:command==Menu::Right?1:0,vertical=command==Menu::Up?-1:command==Menu::Down?1:0;
-    if(command==Menu::PadSide) {controls.swapPads();return;}
     if(command==Menu::SetupTab) {
         edit.player=choice;edit.mapping=false;edit.setting=Controls::Device;
         return;
@@ -180,7 +179,7 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Title||(panel==Lobby&&online.step==OnlineView::Choosing&&(command==Menu::Pause||command==Menu::Cancel))||(panel==Select&&(command==Menu::Pause||command==Menu::Cancel))) {
         fight.infiniteHealth=false;
-        mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=false;
+        mode=Lab;view={};study=Idle;dummy=Manual;slow=volumes=hidden=twoPlayers=false;
         reset(true);panel=Title;menuRow=0;
         return;
     }
@@ -214,7 +213,6 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(command==Menu::Mute) {muted=!muted;return;}
     if(command==Menu::Hud) {hidden=!hidden;return;}
-    if(command==Menu::PadSide) {controls.swapPads();return;}
     if(command==Menu::Controls) {
         if(panel==Help) panel=underlay;
         else {underlay=panel;panel=Help;}
@@ -222,20 +220,21 @@ void Game::command(Menu command,int ticksBack) {
     }
     if(panel==Help&&(command==Menu::Pause||command==Menu::Cancel||command==Menu::Accept)) {panel=underlay;return;}
     if(panel==Title) {
-        if(command==Menu::OnePlayer||command==Menu::TwoPlayers) twoPlayers=command==Menu::TwoPlayers;
         if(command==Menu::Up||command==Menu::Down) {
-            int rows=frontEnd?3:2;
+            constexpr int rows=int(std::size(titleItems));
             menuRow=(menuRow+(command==Menu::Up?rows-1:1))%rows;
         }
-        if(command==Menu::Accept&&menuRow==2) {this->command(Menu::FirstExchange);return;}
-        if(command==Menu::Accept) command=menuRow?Menu::Training:twoPlayers?Menu::Local:Menu::Cpu;
+        if(command==Menu::Accept) {this->command(choice());return;}
         if(command!=Menu::Training&&command!=Menu::Local&&command!=Menu::Cpu) return;
         if(frontEnd) {
             mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
+            if(mode!=Lab) twoPlayers=mode==Versus;
             this->command(Menu::Roster);
             return;
         }
     }
+    if(command==Menu::Pause&&recording&&panel==Play) command=Menu::Record;
+    if(command==Menu::Pause&&recording&&panel==Stepping) {panel=Pause;menuRow=0;return;}
     if(command==Menu::Pause||command==Menu::Cancel) {panel=panel==Play?Pause:Play;menuRow=0;return;}
     if(command==Menu::Training||command==Menu::Local||command==Menu::Cpu) {
         mode=command==Menu::Training?Lab:command==Menu::Local?Versus:Solo;
@@ -246,13 +245,13 @@ void Game::command(Menu command,int ticksBack) {
     if(command==Menu::Reset && (training()||complete()||panel==Pause)) {reset(true);return;}
     if(panel==Help) return;
     if(panel==Pause) {
-        int base=menuRow<pauseCount()?0:pauseCount();
-        int count=base?int(std::size(trainingItems)):pauseCount();
+        int base=menuRow<pauseCount?0:pauseCount;
+        int count=base?int(std::size(trainingItems)):pauseCount;
         if(command==Menu::Up) menuRow=base+(menuRow-base+count-1)%count;
         if(command==Menu::Down) menuRow=base+(menuRow-base+1)%count;
         if(frontEnd&&training()&&(command==Menu::Left||command==Menu::Right))
-            menuRow=(base?0:pauseCount())+std::min(menuRow-base,pauseCount()-1);
-        if(command==Menu::Accept) {this->command(pauseChoice());return;}
+            menuRow=(base?0:pauseCount)+std::min(menuRow-base,pauseCount-1);
+        if(command==Menu::Accept) {this->command(choice());return;}
     }
     if(command==Menu::Swap&&(training()||panel==Pause||complete())) {std::swap(lineup[0],lineup[1]);reset(true);return;}
     if(command==Menu::Accept && complete()) {reset(true);return;}
@@ -275,23 +274,22 @@ void Game::command(Menu command,int ticksBack) {
         reset(true);return;
     }
     if(command==Menu::Orbit) view.center((view.focus+1)%4);
-    if(orbitKeys()) {
-        if(command==Menu::OrbitLeft||command==Menu::OrbitRight) view.rotate(command==Menu::OrbitLeft?-pi/15:pi/15,0);
-        if(command==Menu::TiltUp||command==Menu::TiltDown) view.rotate(0,command==Menu::TiltUp?pi/30:-pi/30);
-        if(command==Menu::ResetView) view.center(view.focus);
-    }
     if(command==Menu::Clay) view.clay=!view.clay;
     if(command==Menu::Catch) view.catchHit=!view.catchHit;
-    if(command==Menu::ZoomIn||command==Menu::ZoomOut) view.zoom(command==Menu::ZoomIn?.12f:-.12f);
     if(command==Menu::Dummy) {
-        recording=false;dummy=Dummy((dummy+1)%(study!=Idle?Crouch+1:recorded?Loop+1:Spar+1));cursor=think=botKeys=0;breakAt=-1;
+        int choices=study!=Idle?Crouch+1:recorded?Loop+1:Spar+1;
+        recording=false;dummy=twoPlayers?Manual:Dummy((dummy+1)%choices);
+        twoPlayers=!twoPlayers&&dummy==Manual;cursor=think=botKeys=0;breakAt=-1;
         if(study!=Idle) reset(true);
     }
     if(command==Menu::Volumes) volumes=!volumes;
     if(command==Menu::Slow) slow=!slow;
     if(command==Menu::Closer||command==Menu::Farther) {
+        bool paused=panel==Pause;
         float &distance=study==Idle?spacing:studySpacing;
-        distance=std::clamp(distance+(command==Menu::Closer?-.10f:.10f),.62f,3.02f);reset(true);
+        float next=distance+(command==Menu::Closer?-.10f:paused?.20f:.10f);
+        distance=paused&&next>3.03f?.62f:std::clamp(next,.62f,3.02f);reset(true);
+        if(paused) panel=Pause;
     }
     if(command==Menu::Record) {
         study=Idle;

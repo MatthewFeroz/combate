@@ -322,7 +322,7 @@ void CombatSession::command(Menu action,int ticksBack) {
             return;
         }
     }
-    if(game.panel==Pause&&action==Menu::Accept) action=game.pauseChoice();
+    if(game.panel==Pause&&action==Menu::Accept) action=game.choice();
     if(game.panel==Studio||action==Menu::Studio) {studioCommand(action,ticksBack);return;}
     if(action==Menu::Step) {
         if(game.training()) tick(true);
@@ -332,13 +332,13 @@ void CombatSession::command(Menu action,int ticksBack) {
     auto resets=game.resets;
     int history=game.available;
     game.command(action,ticksBack);
-    if(action==Menu::PadSide||game.panel==Pause) {
+    if(game.panel==Pause) {
         for(auto& fighter:game.fight.player) fighter.footwork={};
         if(game.available) game.history[(game.head+Exchange::capacity-1)%Exchange::capacity].keys.clearFootwork=true;
     }
     if(game.resets!=resets&&action!=Menu::Reset&&!(repeat&&action==Menu::Swap)) drill=nullptr;
     if(game.dummy!=Manual||game.recording) drill=nullptr;
-    if(game.panel!=panel||game.resets!=resets||action==Menu::PadSide||
+    if(game.panel!=panel||game.resets!=resets||
        (action==Menu::Previous&&game.available<history)) clear();
 }
 
@@ -447,7 +447,7 @@ int CombatSession::advance(double seconds,uint16_t first,uint16_t second) {
     }
     if(game.panel!=Play) return 0;
     if(seconds>.25) {
-        command(Menu::Pause);
+        command(Menu::Cancel);
         return 0;
     }
     ticks+=std::max(seconds,0.)*ticksPerSecond*(game.slow?.25:1.);

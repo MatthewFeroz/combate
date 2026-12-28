@@ -57,7 +57,7 @@ static void start(CombatSession& session,int a,int b,bool shared) {
     game.frontEnd=true;
     game.lineup={a,b};
     session.command(Menu::Title);
-    session.command(shared?Menu::TwoPlayers:Menu::OnePlayer);
+    game.twoPlayers=game.menuRow=shared;
 }
 
 static void rounds(int a,int b,bool press) {
@@ -376,7 +376,9 @@ static void practice(int a,int b,int slot) {
     Hud hud;
     assert(std::ifstream("assets/type.bin",std::ios::binary).read((char*)display.ui.glyphs,sizeof(display.ui.glyphs)));
     auto toggle=[&](bool visible){
-        hud.layout(display,game);
+        Game shown=game;
+        if(shown.panel==Play) shown.panel=Pause;
+        hud.layout(display,shown);
         int found=0;
         for(const auto& w:hud.widgets) if(w.action==Menu::InfiniteHealth) {
             assert(hud.pick({w.left+w.width*.5f,w.top+w.height*.5f}).action==w.action);
@@ -439,8 +441,9 @@ static void practice(int a,int b,int slot) {
     session.command(Menu::Cancel);
     session.command(Menu::Pause);
     session.command(Menu::Right);
-    session.command(Menu::Up);
-    assert(game.panel==Pause&&game.pauseChoice()==Menu::InfiniteHealth);
+    session.command(Menu::Down);
+    session.command(Menu::Down);
+    assert(game.panel==Pause&&game.choice()==Menu::InfiniteHealth);
     toggle(true);
     session.command(Menu::Accept);
     assert(game.panel==Pause&&!fight.infiniteHealth&&!game.available);
@@ -665,40 +668,24 @@ int main(int argc,char** argv) {
         session.command(Menu::Accept);
         assert(game.mode==(shared?Versus:Solo)&&game.lesson==Lesson::Off);
         session.command(Menu::Orbit);
-        session.command(Menu::OrbitRight);
-        assert(!game.view.focus&&!game.orbitKeys());
+        assert(!game.view.focus);
         session.command(Menu::Title);
+        game.twoPlayers=shared;
         Presentation renderer;
         Hud hud;
         hud.names[0]="Grappler";hud.names[1]="Striker";
         assert(std::ifstream("assets/type.bin",std::ios::binary).read((char*)renderer.ui.glyphs,sizeof(renderer.ui.glyphs)));
         hud.layout(renderer,game);
-        auto first=hud.pick({300,478});
+        auto first=hud.pick({200,444});
         assert(first.action==Menu::FirstExchange);
         session.command(first.action);
         assert(game.twoPlayers==shared);
         for(int target:{1,2,3}) {
             session.command(Menu::Orbit);
-            assert(game.view.focus==target&&game.orbitKeys()!=shared);
-            auto view=game.view;
-            session.command(Menu::OrbitRight);
-            session.command(Menu::TiltUp);
-            if(shared) assert(game.view.azimuth==view.azimuth&&game.view.elevation==view.elevation);
-            else {
-                assert(game.view.azimuth>view.azimuth&&game.view.elevation>view.elevation);
-                for(int i=0;i<50;i++) session.command(Menu::TiltUp);
-                assert(game.view.elevation==1.32f);
-                session.command(Menu::ZoomIn);
-                assert(game.view.range<1);
-                session.command(Menu::ResetView);
-                assert(game.view.azimuth==view.azimuth&&game.view.elevation==view.elevation&&game.view.range==1);
-            }
-            session.command(Menu::Pause);
-            assert(!game.orbitKeys());
-            session.command(Menu::Pause);
+            assert(game.view.focus==target);
         }
         session.command(Menu::Orbit);
-        assert(!game.view.focus&&!game.orbitKeys());
+        assert(!game.view.focus);
         for(auto page:{Lesson::BodyKick,Lesson::Guard,Lesson::MovingGuard,Lesson::Range,Lesson::Sweep}) {
             hud.layout(renderer,game);
             assert(hud.pick({1110,698}).action==Menu::Accept);
@@ -722,7 +709,8 @@ int main(int argc,char** argv) {
         }
         assert(game.panel==Play&&game.training()&&game.dummy==Manual&&game.lesson==Lesson::Off);
         session.command(Menu::Title);
-        session.command(Menu::Up);
+        game.twoPlayers=shared;
+        for(int row=0;row<4;row++) session.command(Menu::Down);
         session.command(Menu::Accept);
         assert(game.lesson==Lesson::BodyKick);
         session.command(Menu::Accept);
@@ -738,6 +726,6 @@ int main(int argc,char** argv) {
         session.advance(1./60,Jab,0);
         assert(game.fight.player[0].move==Lead);
     }
-    std::puts("120 first exchanges at 30/60/120 Hz passed, including camera bounds and reset, original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
+    std::puts("120 first exchanges at 30/60/120 Hz passed, including camera targets, original/preview parity, guard timing, pin follow-up, retry, pause, skip and free input.");
     return 0;
 }
