@@ -530,9 +530,11 @@ bool FRingsideState::Input(const FInputKeyEventArgs& Args) {
         Dispatch(Menu::SetupTab,bool(Edge&fl::Guard));
         Action=Menu::None;
     } else if(Game.panel==fl::Select&&(Edge&fl::directions)) {
-        const bool Sideways=Edge&(fl::Left|fl::Right);
-        if(!Game.twoPlayers) Action=Sideways?Menu::FirstFighter:Menu::SecondFighter;
-        else if(Sideways) Action=Pad->player==1?Menu::SecondFighter:Menu::FirstFighter;
+        const bool Stick=Key==EKeys::Gamepad_LeftX||Key==EKeys::Gamepad_LeftY;
+        const bool Sideways=Stick?FMath::Abs(Pad->x)>FMath::Abs(Pad->y):bool(Edge&(fl::Left|fl::Right));
+        const bool Fresh=!Stick||!(Before&fl::directions);
+        const bool Second=(Pad->player==1&&!Game.onePilot())==Sideways;
+        if(Fresh&&(Sideways||!Game.twoPlayers)) Action=Second?Menu::SecondFighter:Menu::FirstFighter;
     } else if((Game.canRetryFinish()||(!InMenu&&Game.practiceDone()))&&(Edge&fl::Jab)) Action=Menu::RetryFinish;
     else if((InMenu||Game.complete()||Game.practiceDone()||Game.online.leaving)&&(Edge&fl::Low)) Action=Menu::Accept;
     else if((InMenu||Game.online.leaving)&&(Edge&fl::Kick)) Action=Menu::Cancel;
