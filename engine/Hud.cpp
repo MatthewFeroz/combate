@@ -899,19 +899,24 @@ void Hud::layout(Presentation &renderer,const Game &game) {
         else readout(ui,game);
         vitals(ui,game,*this,wake(game));
         float baseline=ui.height-16;
+        bool resets=true;
+        for(int slot=0;slot<game.keyboardPlayers();slot++) resets&=game.controls.bindings.owner(game.layout(slot),findButton("T"))<0;
         if(game.practicing()) {
             bool pad=game.pad[0];
-            button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):game.practiceDone()||game.controls.bindings.owner(game.layout(0),findButton("T"))<0?"T   Retry":"Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
+            button(center-reach,baseline-6,205,pad?(game.practiceDone()?"X / Square   Retry":"Select   Retry"):game.practiceDone()||resets?"T   Retry":"Retry",Menu::RetryFinish,false,rgb(0xf7bf73));
             button(center-100,baseline-6,200,pad?"Start   Result":"Esc   Result",Menu::Cancel,false,bone);
             if(!pad||game.practiceDone())
                 button(center+reach-205,baseline-6,205,pad?"A / Cross   Rematch":"Enter   Rematch",Menu::Accept,false,bone);
         } else if(game.training()) {
             bool pad=game.padMenus();
-            if(game.lesson==Lesson::Off&&game.panel==Play&&!game.recording)
-                hints(game,ui,ui.width-40,112,{-1,{{pad?"SELECT":"T","RESET"},{pad?"START":"ESC","TOOLS"}}},quiet,1);
+            if(game.lesson==Lesson::Off&&game.panel==Play&&!game.recording) {
+                Prompt tools{-1,{{pad?"START":"ESC","TOOLS"}}};
+                if(pad||resets) tools.hints.insert(tools.hints.begin(),{pad?"SELECT":"T","RESET"});
+                hints(game,ui,ui.width-40,112,tools,quiet,1);
+            }
             if(game.lesson!=Lesson::Off&&game.panel==Play&&!game.view.meter&&!game.slow) {
                 lessonPrompt(ui,game);
-                button(23,baseline,112,"T   Retry",Menu::Reset);
+                button(23,baseline,112,resets?"T   Retry":"Retry",Menu::Reset);
                 if(game.lesson!=Lesson::Sweep) button(135,baseline,168,"Free training",Menu::Training);
                 bool last=game.lesson==Lesson::Sweep;
                 button(ui.width-246,baseline,218,last?"Enter   Free training":"Enter   Next",Menu::Accept,false,rgb(0xf7bf73));
