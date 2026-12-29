@@ -92,6 +92,8 @@ def spar():
     import batch
     import csv
     from collections import Counter
+    from concurrent.futures import ThreadPoolExecutor
+    import os
     parser = argparse.ArgumentParser(description='Try a clinch and a Sasae from 0.80 m in both slots against the CPU.')
     parser.add_argument('--seed', type=int, default=3721)
     parser.add_argument('--samples', type=int, default=24, help='Seeds per move, lineup and slot (1–1024)')
@@ -101,7 +103,24 @@ def spar():
         parser.error('Choose 1–1024 samples within the unsigned 32-bit seed range')
     source = batch.signature()
     binary = batch.build(source)
-    raw = subprocess.check_output([binary, '--throws', str(args.seed), str(args.samples)], cwd=ROOT, text=True)
+    budget = int(os.environ.get('COMBATE_NATIVE_JOBS', (os.cpu_count() or 2) // 2))
+    workers = min(args.samples, max(1, budget), os.cpu_count() or 1)
+
+    def sample(index):
+        first = args.samples * index // workers
+        count = args.samples * (index + 1) // workers - first
+        command = [binary, '--throws', str(args.seed + first), str(count)]
+        output = subprocess.check_output(command, cwd=ROOT, text=True)
+        header, _, data = output.partition('\n')
+        if data.count('\n') != 12 * count:
+            raise ValueError('Incomplete throw trial')
+        return header, data
+
+    with ThreadPoolExecutor(workers) as pool:
+        parts = list(pool.map(sample, range(workers)))
+    if len({header for header, _ in parts}) != 1:
+        raise ValueError('Inconsistent throw trial headers')
+    raw = parts[0][0] + '\n' + ''.join(data for _, data in parts)
     rows = list(csv.DictReader(raw.splitlines()))
     if len(rows) != 12*args.samples or source != batch.signature():
         raise ValueError('Incomplete throw trial or changed simulation sources')
