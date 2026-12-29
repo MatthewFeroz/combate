@@ -58,7 +58,7 @@ def branch(request):
     worker = request['worker']
     try:
         if worker is None:
-            os.environ['COMBATE_NATIVE_JOBS'] = '1'
+            os.environ['COMBATE_NATIVE_JOBS'] = str(args.jobs)
             args.parts = args.part = 1
             batch.plan(args)
             batch.work(args)
@@ -189,12 +189,22 @@ def test(args, roots, conflicts):
     available = Queue()
     errors = {}
 
+    limit = min(args.workers, len(pending))
+    execution = selection
+    if args.local and limit:
+        cpus = os.cpu_count() or 1
+        budget = min(cpus, int(os.environ.get('COMBATE_NATIVE_JOBS', cpus)))
+        if budget < 1:
+            raise ValueError('COMBATE_NATIVE_JOBS must be positive')
+        limit = min(limit, budget)
+        execution = dict(selection, jobs=min(args.jobs, budget // limit))
+
     def execute(root):
         machine = available.get()
         try:
             print(f'Verifying {root.name} on {target}…', flush=True)
             worker = None if machine is None else dict(id=machine['id'], vcpu=machine['vcpu'])
-            invoke(root, selection, target, worker=worker,
+            invoke(root, execution, target, worker=worker,
                    stamp=stamps[root], folder=str(folder / root.name))
         finally:
             available.put(machine)
@@ -203,7 +213,7 @@ def test(args, roots, conflicts):
             raise ValueError('Result source differs from the tested simulation')
         return run
 
-    with workers(min(args.workers, len(pending)), args.local) as machines:
+    with workers(limit, args.local) as machines:
         if pending and not machines:
             raise ValueError('No workers available for pending branches')
         folder.mkdir(parents=True, mode=0o700)
