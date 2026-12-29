@@ -189,24 +189,56 @@ def worker():
         batch.write(folder / 'results.json', batch.canonical(dict(part=part, run=run, rows=rows)))
     elif mode == 'test':
         batch.work(argparse.Namespace(folder=folder, part=part, jobs=jobs, retries=retries))
-        with tarfile.open(folder / 'results.tar', 'w') as archive:
-            for trial in selected:
+        print(json.dumps(pack_results(folder, part, selected)))
+
+
+def pack_results(folder, part, selected):
+    sizes = []
+    index = 0
+    while index < len(selected):
+        path = folder / f'results-{len(sizes)}.tar'
+        with tarfile.open(path, 'w') as archive:
+            while index < len(selected) and archive.offset < 32 * 1024**2:
+                trial = selected[index]
+                index += 1
                 for ext in ('cmb', 'json', 'csv'):
                     name = trial['key'] + '.' + ext
                     archive.add(folder / f'part-{part}' / name, arcname=name, recursive=False)
+        sizes.append(path.stat().st_size)
+    return sizes
 
 
-def receive(archive, folder, selected, run):
+def download_results(machine, part, tmp, sizes):
+    def download(job):
+        index, size = job
+        name = f'results-{index}.tar'
+        for attempt in range(2):
+            dest = tmp / f'part-{part}-{attempt}.{name}'
+            try:
+                boat('files', 'get', machine, f'{WORK}/out/{name}', str(dest), timeout=300)
+                if not dest.is_file() or dest.stat().st_size != size:
+                    raise ValueError('Incomplete archive')
+                return dest
+            except (ValueError, subprocess.TimeoutExpired) as error:
+                if attempt:
+                    raise ValueError(f'Failed to download part {part}, {name} ({size} bytes): {error}') from error
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return list(pool.map(download, enumerate(sizes)))
+
+
+def receive(archives, folder, selected, run):
     expected = {t['key'] + '.' + ext for t in selected for ext in ('json', 'csv', 'cmb')}
     with tempfile.TemporaryDirectory(dir=folder.parent) as d:
         staging = Path(d)
-        with tarfile.open(archive, 'r:') as files:
-            for item in files:
-                if item.name not in expected or not item.isfile() or item.size > 32 * 1024**2:
-                    raise ValueError('Unexpected trial file in worker results')
-                expected.remove(item.name)
-                with files.extractfile(item) as src, (staging / item.name).open('xb') as dst:
-                    shutil.copyfileobj(src, dst)
+        for archive in archives:
+            with tarfile.open(archive, 'r:') as files:
+                for item in files:
+                    if item.name not in expected or not item.isfile() or item.size > 32 * 1024**2:
+                        raise ValueError('Unexpected trial file in worker results')
+                    expected.remove(item.name)
+                    with files.extractfile(item) as src, (staging / item.name).open('xb') as dst:
+                        shutil.copyfileobj(src, dst)
         if expected:
             raise ValueError('Worker returned an incomplete trial set')
         for t in selected:
@@ -223,12 +255,16 @@ def run_part(machine, part, args, manifest, folder, tmp):
     boat('files', 'put', machine, str(folder / 'plan.json'), WORK + '/plan.json')
     script += ('mv plan.json out/plan.json; '
                f'"$py" combat/remote.py {args.mode} {manifest["source"]} {part} {args.jobs} {args.retries}')
-    execute(machine, script)
-    filename = 'results.json' if args.mode == 'scan' else 'results.tar'
-    dest = tmp / f'part-{part}.{filename}'
-    boat('files', 'get', machine, WORK + '/out/' + filename, str(dest), timeout=300)
+    output = execute(machine, script)
     if args.mode == 'test':
-        return receive(dest, folder / f'part-{part}', selected, run)
+        sizes = json.loads(output.strip().rpartition('\n')[2])
+        if (not isinstance(sizes, list) or not 1 <= len(sizes) <= len(selected)
+                or any(type(size) is not int or size <= 0 for size in sizes)):
+            raise ValueError('Invalid result archive sizes')
+        archives = download_results(machine, part, tmp, sizes)
+        return receive(archives, folder / f'part-{part}', selected, run)
+    dest = tmp / f'part-{part}.results.json'
+    boat('files', 'get', machine, WORK + '/out/results.json', str(dest), timeout=300)
     data = json.loads(dest.read_bytes())
     if (data['part'] != part or data['run'] != run or
             [(r['case'], r['ticks']) for r in data['rows']] != [(t['key'], t['ticks']) for t in selected]):
