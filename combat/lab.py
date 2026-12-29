@@ -98,7 +98,7 @@ def differences(reference, measured):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Run Fight Club exchanges or show the current study.')
+    parser = argparse.ArgumentParser(description='Run Combate exchanges or show the current study.')
     parser.add_argument('--build', type=Path, default=Path('.build'))
     parser.add_argument('--next', action='store_true', help='Show the current study without running playback')
     parser.add_argument('--compare', type=Path, default=HERE / 'baseline.csv')

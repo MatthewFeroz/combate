@@ -16,6 +16,7 @@ import time
 import batch
 import build_check
 import doctor
+from instances import game_app
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.build'
@@ -93,8 +94,17 @@ def check():
     return failed
 
 
+def generator_changed(commit, script):
+    if not git('ls-tree', '--name-only', commit, '--', script):
+        return True
+    before = git('show', f'{commit}:{script}')
+    renamed = before.replace("'Intermediate' / 'FightClub'", "'Intermediate' / 'Combate'").replace(
+        "'Intermediate/FightClub'", "'Intermediate/Combate'")
+    return renamed == before or renamed != git('show', f'HEAD:{script}')
+
+
 def stale_content():
-    commit = info(CURRENT / 'FightClub.app').get('CombateCommit')
+    commit = info(game_app(CURRENT)).get('CombateCommit')
     manifest = CURRENT / 'studio-sources.sha256'
     if not commit or not manifest.is_file():
         return []
@@ -103,9 +113,9 @@ def stale_content():
     stale = []
     for folder, scripts in GENERATED.items():
         assets = {name: digest for name, digest in shipped.items() if name.startswith(folder)}
-        if changed & set(scripts) and assets and all(
-                (ROOT / name).is_file() and batch.digest((ROOT / name).read_bytes()) == digest
-                for name, digest in assets.items()):
+        if (assets and any(generator_changed(commit, script) for script in changed.intersection(scripts))
+                and all((ROOT / name).is_file() and batch.digest((ROOT / name).read_bytes()) == digest
+                        for name, digest in assets.items())):
             stale.append(folder)
     return stale
 
@@ -123,7 +133,7 @@ def package():
             shutil.rmtree(folder)
         raise
     folder, = set(BUILD.glob('package.*')) - before
-    return folder / 'Mac/FightClub.app'
+    return folder / 'Mac/Combate.app'
 
 
 def stamp(app, version, commit, candidate):
@@ -171,9 +181,10 @@ def prune(folder):
     kept = {entry[0] for entry in published(folder)}
     busy = {Path(game['path']).resolve() for game in doctor.running_games() or []}
     for build in (ROOT / 'dist/builds').iterdir():
-        data = info(build / 'FightClub.app')
+        app = game_app(build)
+        data = info(app)
         if ('CombateBuild' in data and data['CFBundleShortVersionString'] not in kept
-                and build.resolve() != CURRENT.resolve() and (build / 'FightClub.app').resolve() not in busy):
+                and build.resolve() != CURRENT.resolve() and app.resolve() not in busy):
             shutil.rmtree(build)
 
 
@@ -181,10 +192,11 @@ def rollback(folder, version):
     if version not in {entry[0] for entry in published(folder)}:
         raise ValueError(f'{version} is not kept. See ./combate release --list')
     share(folder, '--rollback', version)
-    signature = 'Contents/MacOS/FightClub', 'Contents/_CodeSignature/CodeResources'
     files = dict(reversed(line.split(None, 2)[::2]) for line in (folder / 'builds' / version).read_text().splitlines())
-    for app in (ROOT / 'dist/builds').glob('*/FightClub.app'):
-        if all((app / name).is_file() and hashlib.sha256((app / name).read_bytes()).hexdigest() == files[name]
+    for build in (ROOT / 'dist/builds').glob('*'):
+        app = game_app(build)
+        signature = f'Contents/MacOS/{app.stem}', 'Contents/_CodeSignature/CodeResources'
+        if all((app / name).is_file() and hashlib.sha256((app / name).read_bytes()).hexdigest() == files.get(name)
                for name in signature):
             return switch(app)
     print('  No local copy of that build here, so this Mac still starts the newer one.')

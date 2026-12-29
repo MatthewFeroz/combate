@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps, ImageFilter
 
 project = Path(__file__).resolve().parent
 assets = project.parent / 'assets'
-output = project / 'Intermediate/FightClub'
+output = project / 'Intermediate/Combate'
 
 
 def _smooth_noise_2d(h, w, gh, gw, seed):

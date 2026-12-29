@@ -36,13 +36,13 @@ def roster():
 
 
 def sources():
-    files = {'unreal/FightClub.uproject', 'tools/support.py', 'assets/grappler.surface', 'assets/striker.surface'}
+    files = {'unreal/Combate.uproject', 'tools/support.py', 'assets/grappler.surface', 'assets/striker.surface'}
     for folder, suffixes in [('unreal/Source', ('.cs', '.h', '.cpp')), ('unreal/Config', ('.ini',)),
                              ('unreal/Build/Mac/Resources', ('.plist', '.entitlements'))]:
         files.update(p.relative_to(ROOT).as_posix() for p in (ROOT / folder).rglob('*') if p.suffix in suffixes)
     files.update('engine/' + p.name for p in (ROOT / 'engine').iterdir() if p.suffix in ('.hpp', '.inl'))
     for src in ('FightSimulation', 'CombatPresentation'):
-        unit = ROOT / f'unreal/Source/FightClub/Private/{src}.cpp'
+        unit = ROOT / f'unreal/Source/Combate/Private/{src}.cpp'
         files.update('engine/' + name for name in re.findall(r'^#include "([A-Za-z0-9]+\.cpp)"', unit.read_text(), re.M))
     content = ROOT / 'unreal/Content'
     expected = roster()
@@ -74,17 +74,20 @@ def prepare(folder):
         shutil.copyfile(ROOT / name, p)
         if sha(p) != digest:
             raise ValueError('Concurrent edit: ' + name)
-    support = folder / 'unreal/Intermediate/FightClub/support_mesh.h'
+    support = folder / 'unreal/Intermediate/Combate/support_mesh.h'
     support.parent.mkdir(parents=True)
     subprocess.run([sys.executable, 'tools/support.py', 'assets/grappler.surface', 'assets/striker.surface', support],
                    cwd=folder, check=True)
-    with (folder / 'unreal/Config/DefaultEngine.ini').open('a') as config:
-        config.write(f'\n[/Script/MacTargetPlatform.XcodeProjectSettings]\nBundleIdentifier={IDENTITY}\n')
+    config = folder / 'unreal/Config/DefaultEngine.ini'
+    settings, count = re.subn(r'^BundleIdentifier=.*$', f'BundleIdentifier={IDENTITY}', config.read_text(), flags=re.M)
+    if count != 1:
+        raise ValueError('Expected one Mac bundle identifier')
+    config.write_text(settings)
     with (folder / 'unreal/Config/DefaultGame.ini').open('a') as config:
         config.write('\n[/Script/EngineSettings.GeneralProjectSettings]\nProjectDisplayedTitle=Combate Combined Review\n')
     inputs['unreal/Config/DefaultEngine.ini'] = sha(folder / 'unreal/Config/DefaultEngine.ini')
     inputs['unreal/Config/DefaultGame.ini'] = sha(folder / 'unreal/Config/DefaultGame.ini')
-    inputs['unreal/Intermediate/FightClub/support_mesh.h'] = sha(support)
+    inputs['unreal/Intermediate/Combate/support_mesh.h'] = sha(support)
     (folder / 'inputs.json').write_text(json.dumps(inputs, indent=2, sort_keys=True) + '\n')
 
 
@@ -94,7 +97,7 @@ def package(folder):
     options = ['-NoSplash', '-NoSound', '-corelimit=3', '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=16',
                *FLAGS, f'-UserDir={user}/']
     command = ['nice', '-n', '15', 'bash', UE / 'Build/BatchFiles/RunUAT.sh', 'BuildCookRun',
-               f'-project={folder}/unreal/FightClub.uproject', '-ubtargs=-WaitMutex -MaxParallelActions=2',
+               f'-project={folder}/unreal/Combate.uproject', '-ubtargs=-WaitMutex -MaxParallelActions=2',
                '-noP4', '-platform=Mac', '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak',
                '-package', '-archive', f'-archivedirectory={folder}/archive', '-map=/Engine/Maps/Entry',
                '-unattended', '-utf8output', '-NoCodeSign', '-nodebuginfo',

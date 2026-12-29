@@ -68,7 +68,7 @@ def record():
             folder = frames / name
             summary = folder / 'take.txt'
             if not summary.is_file():
-                raise SystemExit(f'Unreal did not finish {name}. Check Saved/Logs/FightClub.log.')
+                raise SystemExit(f'Unreal did not finish {name}. Check Saved/Logs/Combate.log.')
             count, *seen = summary.read_text().split()
             saved = len(list(folder.glob('*.png')))
             if int(count) <= len(keys) // 8 or saved != int(count):

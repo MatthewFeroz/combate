@@ -19,6 +19,7 @@ import frames as frames_mod
 import inspect_server
 import moves
 import triage
+from instances import game_app
 
 ROOT = batch.ROOT
 
@@ -465,7 +466,7 @@ def main():
         key_ticks = pick_keyframe_ticks(primary_cmb.with_suffix('.csv'), primary_trial['ticks'], max_frames=6)
 
         fit_t0 = time.monotonic()
-        app_path = args.app or (ROOT / ('dist/Current/FightClub.app' if fit.MAC else 'dist/Current/FightClub.exe'))
+        app_path = args.app or game_app()
         # Use resident daemon if warm AND no frames requested (or inspect remaining captures via daemon!)
         want_frames = not args.no_frames
         frames_out = out_dir / 'keyframes' if want_frames else None

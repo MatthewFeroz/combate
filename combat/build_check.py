@@ -83,7 +83,7 @@ def recommend(installed, folder, fix):
     if data['missing'] or not data['checked'] or data['status'].startswith('unknown'):
         return 'review', ['Check the installed source manifest and missing files with ./combate doctor']
     changed = data['changed'] + data['unlisted']
-    if not (installed / doctor.GAME).is_file():
+    if not doctor.game_binary(installed).is_file():
         return 'review', ['No playable executable found']
     if not changed:
         return 'reuse', ['All listed inputs match the installed game']

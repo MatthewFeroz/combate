@@ -11,6 +11,8 @@ import subprocess
 import sys
 import time
 
+from instances import game_app, packaged_game
+
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get('UE_ROOT', '/Users/Shared/Epic Games/UE_5.9')) / 'Engine'
 MAC = sys.platform == 'darwin'
@@ -21,12 +23,11 @@ def target_binary(editor: bool, app: Path | None) -> tuple[str, Path, list[str]]
     if editor:
         rel = 'Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor' if MAC else 'Win64/UnrealEditor.exe'
         binary = (ENGINE / 'Binaries' / rel).resolve()
-        cmd = [str(binary), str(ROOT / 'unreal/FightClub.uproject'), '-game']
-        dylib = ROOT / 'unreal/Binaries/Mac/libUnrealEditor-FightClub.dylib'
+        cmd = [str(binary), str(ROOT / 'unreal/Combate.uproject'), '-game']
+        dylib = ROOT / 'unreal/Binaries/Mac/libUnrealEditor-Combate.dylib'
         sig_path = dylib if dylib.is_file() else binary
         return 'editor', sig_path, cmd
-    resolved = (app or (ROOT / ('dist/Current/FightClub.app' if MAC else 'dist/Current/FightClub.exe'))).resolve()
-    binary = resolved / 'Contents/MacOS/FightClub' if resolved.suffix == '.app' else resolved
+    binary, _ = packaged_game(app or game_app())
     return 'app', binary, [str(binary)]
 
 

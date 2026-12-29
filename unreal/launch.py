@@ -11,9 +11,9 @@ import sys
 import tempfile
 
 project = Path(__file__).resolve().parent
-descriptor = project / 'FightClub.uproject'
+descriptor = project / 'Combate.uproject'
 source = project.parent / 'assets'
-generated = project / 'Intermediate' / 'FightClub'
+generated = project / 'Intermediate' / 'Combate'
 runtime = project / 'Content' / 'CombatData'
 windows = sys.platform == 'win32'
 python = project.parent / '.build/venv' / ('Scripts/python.exe' if windows else 'bin/python')
@@ -167,7 +167,7 @@ def build_editor(engine, module_only=False, low_power=False, jobs=None):
     else:
         prepare()
         stage_roster(editor)
-    command = [*builder, 'FightClubEditor', target, 'Development', f'-Project={descriptor}', '-WaitMutex']
+    command = [*builder, 'CombateEditor', target, 'Development', f'-Project={descriptor}', '-WaitMutex']
     if not windows:
         env_low = os.environ.get('COMBATE_LOW_POWER', '').lower() in ('1', 'true', 'yes')
         quiet = low_power or env_low
@@ -192,7 +192,7 @@ def build_editor(engine, module_only=False, low_power=False, jobs=None):
     generate(commandlet, 'materials.py')
     for name in arena_materials:
         if not (project / 'Content/Arena' / f'M_{name}.uasset').is_file():
-            raise SystemExit(f'Unreal did not generate M_{name}. Check Saved/Logs/FightClub.log.')
+            raise SystemExit(f'Unreal did not generate M_{name}. Check Saved/Logs/Combate.log.')
     return editor
 
 
@@ -250,7 +250,7 @@ def launch():
     mode.add_argument('--measure', action='store_true', help='Measure contact markers against both posed MetaHumans')
     args = parser.parse_args()
     if args.drill is not None:
-        header = project / 'Source/FightClub/Private/CombatDrill.h'
+        header = project / 'Source/Combate/Private/CombatDrill.h'
         names = sorted(re.findall(r'^\s*(?:\{|interruptedJab\()"([\w-]+)",', header.read_text(), re.M))
         if args.drill not in names:
             parser.error('Unknown drill. Choose from ' + ', '.join(names))

@@ -5,7 +5,7 @@ OUTPUT ?= dist
 CPPFLAGS = -std=c++20 -O3 -ffp-contract=off -Iengine -I$(BUILD)
 SOURCES = $(wildcard engine/*.cpp)
 
-SESSION = unreal/Source/FightClub/Private
+SESSION = unreal/Source/Combate/Private
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN)
 MAKEFLAGS += -j$(JOBS)
 SIMULATION := $(shell sed -n 's/^\#include "\(.*\)\.cpp"/\1/p' $(SESSION)/FightSimulation.cpp)

@@ -1,4 +1,8 @@
-# Simulation first
+# Combate
+
+Call the game and project **Combate** in every conversation, document, and interface. The repository path and legacy build identifiers are not the game’s name.
+
+## Simulation first
 
 Treat Combate as a combat simulation, not an arcade game. Physical credibility takes priority over making a move land, matching another game's frame data or producing a dramatic pose. The goal is to surpass UFC and other fighting games on movement, contact and balance.
 

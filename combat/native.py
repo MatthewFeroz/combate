@@ -158,7 +158,7 @@ def _split_sim(sim_cpp: Path, engine: Path):
 
 def _units(root: Path, entry):
     tools = root / 'tools'
-    private = root / 'unreal/Source/FightClub/Private'
+    private = root / 'unreal/Source/Combate/Private'
     engine = root / 'engine'
     sim = private / 'FightSimulation.cpp'
     items = [tools / entry, private / 'CombatSession.cpp']
@@ -171,7 +171,7 @@ def _units(root: Path, entry):
 
 def _tracked(root: Path, units, sim: Path, support: Path, surfaces):
     files = {support, sim, *surfaces, *units}
-    for folder in (root / 'engine', root / 'tools', root / 'unreal/Source/FightClub/Private'):
+    for folder in (root / 'engine', root / 'tools', root / 'unreal/Source/Combate/Private'):
         if folder.is_dir():
             for p in folder.iterdir():
                 if p.is_file() and p.suffix in ('.h', '.hpp', '.inl', '.inc'):
@@ -267,7 +267,7 @@ def _extra_flags(unit: Path, msvc: bool):
 def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
     root = root.resolve()
     engine = root / 'engine'
-    private = root / 'unreal/Source/FightClub/Private'
+    private = root / 'unreal/Source/Combate/Private'
     support = root / 'tools/support.py'
     surfaces = [root / 'assets' / (name + '.surface') for name in ('grappler', 'striker')]
     cache = root / '.build/native'

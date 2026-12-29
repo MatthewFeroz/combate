@@ -12,7 +12,7 @@ from build import FLAGS, HERE, IDENTITY, UE, sha
 TITLE = 'Combate Playtest'
 APP = TITLE + '.app'
 HELPER = Path('Contents/Helpers/Combate.app')
-GAME = 'FightClub-Mac-Shipping'
+GAME = 'Combate-Mac-Shipping'
 NOTICES = (
     'libOgg_v1.3.5.LICENSE.txt', 'libvorbis_v1.3.7.LICENSE.txt', 'OggVorbis1.2.0_License.txt',
     'Onnxruntime_v1.24.1.license', 'oneTBB_LICENSE.txt', 'zlib_v1.3_Mac.license',

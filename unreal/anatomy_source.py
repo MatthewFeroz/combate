@@ -5,7 +5,7 @@ from pathlib import Path
 import unreal
 
 preview = os.environ.get('COMBATE_PREVIEW_EXPORT')
-folder = Path(preview) if preview else Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / 'Intermediate' / 'FightClub'
+folder = Path(preview) if preview else Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / 'Intermediate' / 'Combate'
 folder.mkdir(exist_ok=True, parents=True)
 
 

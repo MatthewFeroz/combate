@@ -73,7 +73,7 @@ Use `scan` to see both CPUs fight from normal starting distance. Use `test` to r
 ./combate replay latest --instance left
 ```
 
-Run games from different terminals. A name locks its own settings, saves and captures until exit. Without a name, the launcher uses temporary settings and the shared capture library. Add `--dry-run` to print the launch command. Use `--app /path/to/FightClub.app` to test a candidate. `--sample` explicitly chooses the older pinned sample. The default always follows `dist/Current`.
+Run games from different terminals. A name locks its own settings, saves and captures until exit. Without a name, the launcher uses temporary settings and the shared capture library. Add `--dry-run` to print the launch command. Use `--app /path/to/Combate.app` to test a candidate. `--sample` explicitly chooses the older pinned sample. The default always follows `dist/Current`.
 
 ## Review moves in parallel
 

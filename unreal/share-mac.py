@@ -107,7 +107,11 @@ def rollback(version):
 
 
 def publish():
-    app = (root / 'dist/Current/FightClub.app').resolve(strict=True)
+    current = root / 'dist/Current'
+    app = current / 'Combate.app'
+    if not app.exists():
+        app = current / 'FightClub.app'
+    app = app.resolve(strict=True)
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     if 'CombateBuild' not in info or info.get('CombateCandidate'):
         raise SystemExit('dist/Current is not a release. Use ./combate release.')

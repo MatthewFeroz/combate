@@ -23,4 +23,4 @@ static const bool ObservesLaunch=[] {
 }();
 #endif
 
-IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, FightClub, "FightClub");
+IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Combate, "Combate");

@@ -42,7 +42,7 @@ The first build can take several minutes. [Fighter Workshop](../workshop/README.
 
 `--prepare` stages measurements, support data and texture inputs without starting Unreal. `--build-only` includes the roster and all generation steps. `--play` builds and opens the standalone game. Omit the option to open the editor and press Play. The arena is created at runtime, so the initial editor map is empty.
 
-For a custom installation, pass `--engine /path/to/UE_5.9` or set `UE_ROOT` to the folder containing `Engine`. On Mac, check `~/Library/Logs/Unreal Engine/FightClubEditor` for logs. Generated content under `unreal/Content/{CombatData,MetaHumans,FightGear,Arena}` and `unreal/Intermediate/FightClub` stays local.
+For a custom installation, pass `--engine /path/to/UE_5.9` or set `UE_ROOT` to the folder containing `Engine`. On Mac, check `~/Library/Logs/Unreal Engine/CombateEditor` for logs. Generated content under `unreal/Content/{CombatData,MetaHumans,FightGear,Arena}` and `unreal/Intermediate/Combate` stays local.
 
 ### Dojo
 
@@ -89,8 +89,10 @@ Git does not track the generated arena, clothing and MetaHumans. After changing 
 
 ## Rebuild the Mac app
 
+For the first build after the rename, run `./combate build editor` and use a clean cook (`bash unreal/package-local.sh --clean-cook`). Combate keeps the existing Mac bundle identifier so saved captures and named sessions stay in the same container. Keep the launcher current when switching between releases. The first update can download the full content pack because the package paths changed.
+
 To package by hand, run `bash unreal/package-local.sh` from the prepared project. It prints an isolated candidate path. Before installing, test that executable with a fresh user directory and the Mac launch flags in [Play.command](../Play.command). Check the title, selection, both input layouts and gameplay. Exercise `-FightDrill=recover`, `-FightDrill=guard-reply` and `-FightDrill=knee-limp`. Use `-FightSwap` and `-FightP2` for the other fighter and slot.
 
-After verification run `python3 unreal/install-local.py /path/to/candidate/Mac/FightClub.app`. This moves the candidate into `dist/builds` and switches `dist/Current` atomically. The Desktop shortcuts resolve through `dist/Combate.app` to [Play.command](../Play.command). An open match continues on its original build. Keep the previous directory until it is unused. No release, upload or other checkout is involved.
+After verification run `python3 unreal/install-local.py /path/to/candidate/Mac/Combate.app`. This moves the candidate into `dist/builds` and switches `dist/Current` atomically. The Desktop shortcuts resolve through `dist/Combate.app` to [Play.command](../Play.command). An open match continues on its original build. Keep the previous directory until it is unused. No release, upload or other checkout is involved.
 
 To play on another Apple silicon Mac on the same Tailscale network, run the command printed at the end of a release. It puts Combate on that Mac’s Desktop. Each start downloads what changed since the last one, with a progress window, and still works offline. If a download fails, the version already there starts. For a new address, run `python3 unreal/share-mac.py URL` once, where URL serves `~/Previews/combate`.

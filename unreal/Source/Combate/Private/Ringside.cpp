@@ -539,7 +539,7 @@ void ARingsideArena::Tick(float DeltaSeconds) {
     State.Dirty=false;
     if(State.Capture&&Session.game.panel==fl::Stepping) {
         State.Capture=false;
-        FScreenshotRequest::RequestScreenshot(TEXT("FightClub-Impact"),false,true);
+        FScreenshotRequest::RequestScreenshot(TEXT("Combate-Impact"),false,true);
     }
 }
 

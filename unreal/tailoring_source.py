@@ -3,7 +3,7 @@ from pathlib import Path
 
 import unreal
 
-folder = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / 'Intermediate' / 'FightClub'
+folder = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / 'Intermediate' / 'Combate'
 folder.mkdir(exist_ok=True, parents=True)
 
 
