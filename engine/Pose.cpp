@@ -1619,20 +1619,25 @@ Pose Fight::animate(int index,float fraction,float priorCover) const {
         Vec ball={0,-bind[ankle].y,.149f*scale},toe={0,-.092f*scale,.203f*scale};
         Vec footBase=support.position+up*bind[ankle].y+flatShoe*ball-plant*ball;
         footBase+=plant*toe-rotation[ankle]*toe;
-        if(!tied&&(action==Idle||action==Hook||downward||(lead&&kicking))) {
+        bool flexed=!tied&&(action==Idle||action==Hook||downward||(lead&&kicking));
+        float floor=0;
+        if(flexed) {
             float flex=(heel+pushOff)*(1-ramp(.015f,.063f,support.position.y));
             if(downward&&!lead) flex*=1-motion.lift;
             pose.forefoot[foot]=flex;
             Vec pivotPoint=ballPivot(fighter.id);
             footBase=support.position+flat(flatShoe*pivotPoint-rotation[ankle]*pivotPoint);
-            footBase.y+=soleHeight(rotation[ankle],rig,foot,flex);
+            floor=soleHeight(rotation[ankle],rig,foot,flex);
+            footBase.y+=floor;
         }
-        if(lead&&fighter.legCheck>0&&!tied) {
+        bool checking=lead&&fighter.legCheck>0&&!tied;
+        if(checking) {
             float check=fighter.legCheck;
             footBase+=(up*.172f+forward*.051f+lateral*(sign*.039f))*(check*scale);
             rotation[ankle]=rotation[ankle]*yaw(sign*.31f*check)*pitch(.295f*check);
         }
-        footBase.y=std::max(footBase.y,soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]));
+        if(!flexed||checking) floor=soleHeight(rotation[ankle],rig,foot,pose.forefoot[foot]);
+        footBase.y=std::max(footBase.y,floor);
         planted[foot]=footBase;
     }
     if(tied) clinchFeet(*this,index,heldAge,planted,pose);
