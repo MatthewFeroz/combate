@@ -3,6 +3,7 @@
 #include "Motion.hpp"
 #include "Anatomy.hpp"
 #include <cstdio>
+#include <cmath>
 #include <span>
 #include <charconv>
 #include "ExchangeFormat.h"
@@ -132,8 +133,15 @@ float trunkTurn(const Fighter &player,const Pose &pose,const Pose &prior) {
 }
 
 using Peaks=std::array<float,20>;
+struct PeakJump {
+    double tenThousandths;
+    int tick,player,field;
+    float shoulder,pelvis;
+    const char *move,*event;
+};
+
 bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fight& before,const Fight& fight,
-            const Pose& p,const Pose& q,LegGaps gap,Peaks* peaks=nullptr) {
+            const Pose& p,const Pose& q,LegGaps gap,Peaks* peaks=nullptr,PeakJump* jump=nullptr) {
     const Fighter& player=fight.player[index];
     const Rig& rig=fight.rigs[player.id];
     int lead=player.leadSide(),rear=sideStride-lead;
@@ -168,6 +176,12 @@ bool sample(const CombatDrill& drill,int id,int slot,int tick,int index,const Fi
             if(!std::isfinite(values[i])) return false;
             if(i>=values.size()-2) (*peaks)[i]=tick==1?values[i]:std::min((*peaks)[i],values[i]);
             else (*peaks)[i]=std::max((*peaks)[i],values[i]);
+        }
+        if(jump) for(int field:{0,5,1,6,3,8,4,9}) {
+            double units=std::nearbyint(double(values[field])*10000);
+            if(units>jump->tenThousandths)
+                *jump={units,tick,index+1,field,travel(Shoulder+lead),travel(Root),
+                       moves[player.move].name,reported?results[event.result]:""};
         }
         if(reported) std::printf("E\t%d\t%d\t%s\t%s\t%s\t%.4f\t%d\n",tick,index+1,moves[event.move].name,
             results[event.result],event.site==SiteCount?"":siteNames[event.site],event.damage,event.advantage);
@@ -234,7 +248,8 @@ void header() {
 }
 
 enum class TrialMode {Scan,Record,Verify};
-bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false,const Tuning& tuning={}) {
+bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsigned seed,TrialMode mode,const char* output,bool piped=false,
+           const Tuning& tuning={},PeakJump* jump=nullptr) {
     CombatSession session;
     auto& game=session.game;
     std::copy_n(rigs,2,session.rigs);
@@ -282,7 +297,7 @@ bool trial(const Rig (&rigs)[2],const char* name,int id,int slot,int rival,unsig
             const Pose &p=shown[player];
             auto q=previous.displayPose(player);
             if(mode!=TrialMode::Record&&!sample(*drill,id,slot,tick,player,previous,now,p,q,gap,
-                                              mode==TrialMode::Scan?&peaks:nullptr)) return false;
+                                              mode==TrialMode::Scan?&peaks:nullptr,jump)) return false;
             for(int limb:{0,sideStride}) {
                 float travel=std::max(length(p.at[Knee+limb]-q.at[Knee+limb]),length(p.at[Elbow+limb]-q.at[Elbow+limb]));
                 if(travel>largest) {largest=travel;marker=tick;}
@@ -352,7 +367,8 @@ int main(int argc,char** argv) {
     }
     bool verify=argc==8&&std::string_view(argv[1])=="--verify";
     bool single=verify||(argc==8&&std::string_view(argv[1])=="--trial");
-    bool scan=argc==2&&std::string_view(argv[1])=="--scan";
+    bool jumps=argc==2&&std::string_view(argv[1])=="--scan-jumps";
+    bool scan=jumps||(argc==2&&std::string_view(argv[1])=="--scan");
     bool recordSet=argc==2&&std::string_view(argv[1])=="--record-set";
     bool verifySet=argc==2&&std::string_view(argv[1])=="--verify-set";
     bool throws=argc==4&&std::string_view(argv[1])=="--throws";
@@ -399,9 +415,15 @@ int main(int argc,char** argv) {
             char file[48];
             std::snprintf(file,sizeof(file),"take-%d.bin",index);
             if(verifySet) header();
-            if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true,tuning)) {
+            PeakJump jump{};
+            if(count!=5||!trial(rigs,name,id,slot,rival,seed,mode,file,true,tuning,jumps?&jump:nullptr)) {
                 std::fprintf(stderr,"Trial failed for %s at index %d\n",name,index);
                 return 2;
+            }
+            if(jumps) {
+                if(jump.tick) std::printf("J\t%d\t%d\t%d\t%.4f\t%.4f\t%.4f\t%s\t%s\n",
+                    jump.tick,jump.player,jump.field,jump.tenThousandths/10000,jump.shoulder,jump.pelvis,jump.move,jump.event);
+                else std::puts("J");
             }
             if(verifySet) std::putchar(0);
         }

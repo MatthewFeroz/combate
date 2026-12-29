@@ -300,7 +300,7 @@ def load_baseline(before_dir: Path) -> dict | None:
 
 
 def print_scorecard(move: str, summary: dict, elapsed: float, jumps: list[dict],
-                    before: dict | None, out_dir: Path | None, fit_info: dict | None, primary=None):
+                    before: dict | None, out_dir: Path | None, fit_info: dict | None, primary=None, threshold=65.0):
     status = 'PASS' if summary['failed'] == 0 else f"FAIL ({summary['failed']}/{summary['trials']})"
     print(f"\n=== verify-move: {move} [{status}] ({summary['trials']} trials, {summary['ticks']:,} ticks in {elapsed:.2f}s) ===")
     if summary['failures']:
@@ -337,7 +337,7 @@ def print_scorecard(move: str, summary: dict, elapsed: float, jumps: list[dict],
         print(f"  {badge} {label:18s} {v:6.1f} mm{fmt_delta(key, v):12s}  [{entry['case']}]")
 
     if jumps:
-        print('\nPinpointed peak jumps (>= 65 mm/tick):')
+        print(f'\nPinpointed peak jumps (>= {threshold:g} mm/tick):')
         for h in jumps[:8]:
             ev = f" event={h['event']}" if h['event'] else ''
             print(f"  tick {h['tick']:2d}  P{h['player']} {h['field']:13s} {h['mm']:6.1f} mm "
@@ -432,17 +432,19 @@ def main():
 
     edit = shipped = None
     if values:
-        shipped = batch.scan_trials(binary, source, trials)
-        trials = [dict(t, edit=[strike, *numbers]) for t in trials]
-        tried = batch.scan_trials(binary, source, trials)
+        edited = [dict(t, edit=[strike, *numbers]) for t in trials]
+        scans = batch.scan_trials(binary, source, trials + edited, jumps=not out_dir)
+        shipped, tried = scans[:len(trials)], scans[len(trials):]
+        trials = edited
         edit = dict(changes={part: [base[part], values[part]] for part in base if base[part] != values[part]},
                     results=compare_edit(shipped, tried, trials, slug))
     if out_dir:
         rows = record_local(binary, source, version, trials, out_dir)
         jumps = locate_worst_jumps(out_dir, rows, threshold_mm=args.jump_threshold)
     else:
-        rows = tried if values else batch.scan_trials(binary, source, trials)
-        jumps = []
+        rows = tried if values else batch.scan_trials(binary, source, trials, jumps=True)
+        jumps = [hit for row in rows if (hit := row['jump']) and hit['mm'] >= args.jump_threshold]
+        jumps.sort(key=lambda h: -h['mm'])
     elapsed = time.monotonic() - t0
     summary = summarize_rows(rows)
     before = load_baseline(args.before) if args.before else {'summary': summarize_rows(shipped)} if shipped else None
@@ -540,7 +542,7 @@ def main():
         print(json.dumps(payload, indent=2))
     else:
         primary = out_dir / 'part-1' / payload['renders'][0]['capture'] if args.render else None
-        print_scorecard(move, summary, elapsed, jumps, before, out_dir, fit_info, primary)
+        print_scorecard(move, summary, elapsed, jumps, before, out_dir, fit_info, primary, args.jump_threshold)
         if edit:
             print_edit(edit)
     if args.write and not summary['failed']:
