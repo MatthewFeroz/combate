@@ -57,7 +57,7 @@ constexpr const char *gamepad[]={"Left","Right","Up","Down","RB or RT","LT","X",
 constexpr Keys buttons[]={Low,Throw,Jab,Cross,Kick};
 constexpr Keys finishes[]={Right,Left,Low,Jab};
 static_assert(std::size(fighterNames)==std::size(athletes));
-static_assert(std::size(tokens)==std::size(keyboardNames[Single])&&std::size(tokens)==std::size(gamepad));
+static_assert(std::size(tokens)==actionCount&&std::size(tokens)==std::size(gamepad));
 static_assert([] {
     int mask=0;
     for(Keys key:buttons) mask|=key;
@@ -790,6 +790,13 @@ int main(int count,char **arguments) {
     if(clipInputs) return clips();
     Fighter fresh;
     Writer writer;
+    auto keyName=[](Layout layout,size_t bit) {
+        constexpr auto bindings=Bindings::defaults();
+        auto [primary,alternate]=bindings[layout][bit];
+        std::string name=fl::buttons[primary].name;
+        if(alternate) name+=" or "+std::string(fl::buttons[alternate].name);
+        return name;
+    };
     writer.out+="window.FRAME_DATA={\n";
     writer.out+=text(" \"ticksPerSecond\":%d,\n \"health\":%.0f,\n \"stamina\":%.0f,\n",ticksPerSecond,fresh.vitality,fresh.balance);
     writer.out+=text(" \"sweep\":{\"from\":%.2f,\"to\":%.2f,\"step\":0.01},\n",lab.nearest*.01f,lab.farthest*.01f);
@@ -797,26 +804,26 @@ int main(int count,char **arguments) {
     for(int bit=0;bit<2;bit++) {
         writer.out+="  {";
         writer.field("token",bit?"Right":"Left");
-        writer.field("solo",keyboardNames[Single][bit]);
-        writer.field("p1",keyboardNames[SharedLeft][bit]);
-        writer.field("p2",keyboardNames[SharedRight][bit]);
+        writer.field("solo",keyName(Single,bit));
+        writer.field("p1",keyName(SharedLeft,bit));
+        writer.field("p2",keyName(SharedRight,bit));
         writer.field("pad",gamepad[bit],true);
         writer.out+="},\n";
     }
     for(size_t bit=0;bit<std::size(tokens);bit++) {
         writer.out+="  {";
         writer.field("token",tokens[bit]);
-        writer.field("solo",bit<2?tokens[bit]:keyboardNames[Single][bit]);
-        writer.field("p1",bit<2?tokens[bit]:keyboardNames[SharedLeft][bit]);
-        writer.field("p2",bit<2?tokens[bit]:bit==5?"R Shift or ;":keyboardNames[SharedRight][bit]);
+        writer.field("solo",bit<2?tokens[bit]:keyName(Single,bit));
+        writer.field("p1",bit<2?tokens[bit]:keyName(SharedLeft,bit));
+        writer.field("p2",bit<2?tokens[bit]:keyName(SharedRight,bit));
         writer.field("pad",bit<2?tokens[bit]:gamepad[bit],true);
         writer.out+="},\n";
     }
     writer.out+="  {";
     writer.field("token","Sidestep");
-    writer.field("solo",text("%s or %s",keyboardNames[Single][2],keyboardNames[Single][3]));
-    writer.field("p1",text("%s or %s",keyboardNames[SharedLeft][2],keyboardNames[SharedLeft][3]));
-    writer.field("p2",text("%s or %s",keyboardNames[SharedRight][2],keyboardNames[SharedRight][3]));
+    writer.field("solo",keyName(Single,2)+" or "+keyName(Single,3));
+    writer.field("p1",keyName(SharedLeft,2)+" or "+keyName(SharedLeft,3));
+    writer.field("p2",keyName(SharedRight,2)+" or "+keyName(SharedRight,3));
     writer.field("pad",text("%s or %s",gamepad[2],gamepad[3]),true);
     writer.out+="}\n ],\n \"fighters\":[\n";
     for(int id:{0,1}) {
