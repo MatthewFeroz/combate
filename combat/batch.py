@@ -331,20 +331,40 @@ def commands(trials):
     return ''.join(requests)
 
 
-def scan_group(binary, trials):
-    output = subprocess.check_output([binary, '--scan'], cwd=ROOT, input=commands(trials), encoding='utf-8')
+def read_jump(trial, lines):
+    fields = next(lines, '').split('\t')
+    if fields == ['J']:
+        return None
+    if len(fields) != 9 or fields[0] != 'J':
+        raise ValueError(f"Incomplete jump diagnostics for {trial['key']}")
+    _, tick, player, field, mm, shoulder, pelvis, move, event = fields
+    if not (1 <= int(tick) <= trial['ticks'] and player in ('1', '2') and 0 <= int(field) < len(PEAKS)):
+        raise ValueError(f"Invalid jump diagnostics for {trial['key']}")
+    return dict(case=trial['key'], tick=int(tick), player=int(player), field=PEAKS[int(field)],
+                mm=round(float(mm), 2), shoulder_mm=round(float(shoulder), 2),
+                pelvis_mm=round(float(pelvis), 2), move=move, event=event)
+
+
+def scan_group(binary, trials, jumps=False):
+    mode = '--scan-jumps' if jumps else '--scan'
+    output = subprocess.check_output([binary, mode], cwd=ROOT, input=commands(trials), encoding='utf-8')
     lines = iter(output.splitlines())
-    rows = [scan_row(t, lines) for t in trials]
+    rows = []
+    for trial in trials:
+        row = scan_row(trial, lines)
+        if jumps:
+            row['jump'] = read_jump(trial, lines)
+        rows.append(row)
     if next(lines, None) is not None:
         raise ValueError('Unexpected scan output')
     return rows
 
 
-def scan_trials(binary, source, trials, workers=None):
+def scan_trials(binary, source, trials, workers=None, *, jumps=False):
     workers = workers or max(1, int(os.environ.get('COMBATE_NATIVE_JOBS', (os.cpu_count() or 2) // 2)))
     rows = [None] * len(trials)
     with ThreadPoolExecutor(workers) as pool:
-        groups = pool.map(lambda n: scan_group(binary, trials[n::workers]), range(min(workers, len(trials))))
+        groups = pool.map(lambda n: scan_group(binary, trials[n::workers], jumps), range(min(workers, len(trials))))
         for n, group in enumerate(groups):
             rows[n::workers] = group
     if signature() != source:
