@@ -149,7 +149,8 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
         if(script.reap&&!thrower&&!foot) level=blendBasis(level,stage.heading(step[3]),sat(step[4]/30));
         Basis shoe=level*pitch(step[4]*degrees);
         Vec planted=spot+flat((turning?Vec{}:ground*pivot)-shoe*pivot);
-        planted.y=soleHeight(shoe,rig,foot)+raise;
+        float clearance=soleHeight(shoe,rig,foot);
+        planted.y=clearance+raise;
         planted.y=mix(std::max(soles[foot].y,planted.y),planted.y,ramp(script.start,script.start+.10f,film));
         if(script.reap&&!thrower) {
             float reach=(rig.span(hip,knee)+rig.span(knee,ankle))*.995f,drop=pose.at[hip].y-planted.y;
@@ -163,7 +164,7 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
             floating=mix(calf,floating,ramp(script.hook[0],script.hook[1],film));
         }
         Vec target=mix(planted,floating,lifted);
-        target.y=std::max(target.y,soleHeight(shoe,rig,foot));
+        target.y=std::max(target.y,clearance);
         if(script.reap) target=pose.at[hip]+limit(target-pose.at[hip],(rig.span(hip,knee)+rig.span(knee,ankle))*.998f);
         pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
         if(reaper&&foot&&lifted>0) for(int pass=0;pass<8;pass++) {
@@ -183,11 +184,13 @@ void legs(Pose &pose,const Script &script,bool thrower,float film,const Stage &s
         toe=unit(toe+shin*(thrower?.9f:.55f));
         Vec sole=unit(-shin-toe*dot(-shin,toe));
         shoes[foot]=blendBasis(shoe,Basis{cross(sole,toe),sole,toe},lifted);
-        float floor=soleHeight(shoes[foot],rig,foot);
-        if(script.reap&&target.y<floor) {
-            target.y=floor;
-            pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
-            pose.at[ankle]=target;
+        if(script.reap) {
+            float floor=soleHeight(shoes[foot],rig,foot);
+            if(target.y<floor) {
+                target.y=floor;
+                pose.at[knee]=jointIK(pose.at[hip],target,pole,rig.span(hip,knee),rig.span(knee,ankle));
+                pose.at[ankle]=target;
+            }
         }
         pose.forefoot[foot]=0;
     }
@@ -388,7 +391,6 @@ void wrap(Pose &pose,int hand,Reach goal,float weight,const Fighter &fighter,con
 void reapArms(Pose &a,Pose &b,const Script &script,float film,float weight,const Fighter &thrower,const Fighter &thrown,const Rig &own,const Rig &other) {
     float scale=thrower.stats().height/1.8f,size=thrown.stats().height/1.8f;
     const bool falling=thrown.doll.active;
-    if(falling) b=thrown.pose;
     Solids front=fittedTrunk(a,thrower.id),back=fittedTrunk(b,thrown.id);
     add(front,fittedLegs(a,thrower.id));
     add(back,fittedLegs(b,thrown.id));
@@ -478,7 +480,6 @@ void guide(Pose &pose,int hand,Reach goal,float weight,const Fighter &fighter,co
 void carryArms(Pose &a,Pose &b,const Script &script,float film,float weight,const Fighter &thrower,const Fighter &thrown,const Rig &own,const Rig &other,const Pose &before,const Pose &under) {
     float scale=thrower.stats().height/1.8f,size=thrown.stats().height/1.8f;
     const bool falling=thrown.doll.active;
-    if(falling) b=thrown.pose;
     Solids front=fittedTrunk(a,thrower.id),back=fittedTrunk(b,thrown.id);
     add(front,fittedLegs(a,thrower.id));
     add(back,fittedLegs(b,thrown.id));
@@ -551,10 +552,22 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const P
     const Rig &own=fight.rigs[thrower.id],&other=fight.rigs[thrown.id];
     Stage stage=throwStage(tie,script);
     float film=script.film(age),weight=ramp(0,11,age),hold=ramp(0,8,age);
-    const auto carried=posture(script.thrown,film);
-    Pose a=trunk(posture(script.thrower,film),weight,stage,thrower,own);
+    std::array<Pose,2> out;
+    Pose &a=out[first],&b=out[second];
+    a=trunk(posture(script.thrower,film),weight,stage,thrower,own);
     Basis shoesA[2],shoesB[2];
     legs(a,script,true,film,stage,thrower,own,tie.soles[first],shoesA);
+    auto finishThrower=[&] {
+        if(thrown.doll.active) b=thrown.pose;
+        if(script.reap) reapArms(a,b,script,film,hold,thrower,thrown,own,other);
+        else carryArms(a,b,script,film,hold,thrower,thrown,own,other,prior[first],prior[second]);
+        rotateLimbs(a,own);
+        for(int foot:{0,1}) a.rotation[Ankle+foot*sideStride]=shoesA[foot];
+    };
+    if(&tie==&fight.follow&&thrown.doll.active) {
+        finishThrower();
+        return out;
+    }
     Vec shift,heading;
     float lean=0,bow=0,needed=0;
     constexpr int around=5;
@@ -595,19 +608,12 @@ std::array<Pose,2> throwPose(const Fight &fight,const Tie &tie,float age,const P
                 *float(around+1-std::abs(i))/sq(around+1.f)*drawn*(1-ramp(script.hook[0],script.hook[1],scene));
     }
     if(!script.reap) shift+=heading*(std::max(0.f,needed-dot(shift,heading))*ramp(4,14,age));
-    Pose b=trunk(carried,weight,stage,thrown,other,lean,bow);
+    b=trunk(posture(script.thrown,film),weight,stage,thrown,other,lean,bow);
     for(Vec &joint:b.at) joint+=shift;
     legs(b,script,false,film,stage,thrown,other,tie.soles[second],shoesB,script.reap?&a:nullptr);
-    if(script.reap) reapArms(a,b,script,film,hold,thrower,thrown,own,other);
-    else carryArms(a,b,script,film,hold,thrower,thrown,own,other,prior[first],prior[second]);
-    std::array<Pose,2> out;
-    for(int index:{0,1}) {
-        Pose &pose=index==first?a:b;
-        const auto &shoes=index==first?shoesA:shoesB;
-        rotateLimbs(pose,fight.rigs[fight.player[index].id]);
-        for(int foot:{0,1}) pose.rotation[Ankle+foot*sideStride]=shoes[foot];
-        out[index]=pose;
-    }
+    finishThrower();
+    rotateLimbs(b,other);
+    for(int foot:{0,1}) b.rotation[Ankle+foot*sideStride]=shoesB[foot];
     return out;
 }
 void placeThrow(Fight &fight,float age) {
