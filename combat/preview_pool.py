@@ -90,7 +90,13 @@ def dispatch(args):
                         remote.close()
             if args.strict:
                 raise ValueError(reason)
-    count = min(args.workers, 2, os.cpu_count() or 1)
+    budget = max(1, (os.cpu_count() or 2) // 2)
+    if 'COMBATE_NATIVE_JOBS' in os.environ:
+        budget = min(budget, int(os.environ['COMBATE_NATIVE_JOBS']))
+        if budget < 1:
+            raise ValueError('COMBATE_NATIVE_JOBS must be positive')
+    count = min(args.workers, 2, budget)
+    args.jobs = budget // count
     if args.dry_run:
         return plan(args, 'local', count, reason)
     if reason:
@@ -118,7 +124,7 @@ def execute(args, count, pool=None):
                 command.append('--all-angles')
             if args.mirrors:
                 command.append('--mirrors')
-            result = subprocess.run(command, stdout=subprocess.DEVNULL, env=dict(os.environ, COMBATE_NATIVE_JOBS='1'))
+            result = subprocess.run(command, stdout=subprocess.DEVNULL, env=dict(os.environ, COMBATE_NATIVE_JOBS=str(args.jobs)))
             if result.returncode and not (folder / move / 'verify-move.json').is_file():
                 raise ValueError(f'Could not verify {move}')
             print(folder / move / 'preview/index.html', flush=True)
