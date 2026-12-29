@@ -171,7 +171,10 @@ struct SurfaceSweep {
     ContactHull origin,travel;
     int count=64;
     float radius=0,flare=0;
-    SurfaceSweep(Capsule start,Capsule end,float widening=0):count(2),radius(start.radius),flare(widening) {
+    SurfaceSweep()=default;
+    SurfaceSweep(Capsule start,Capsule end,float widening=0) {setCapsule(start,end,widening);}
+    void setCapsule(Capsule start,Capsule end,float widening=0) {
+        count=2;radius=start.radius;flare=widening;
         origin[0]=start.from;origin[1]=start.to;
         travel[0]=end.from-start.from;travel[1]=end.to-start.to;
     }
@@ -344,7 +347,6 @@ Contact earliest(const SurfaceSweep &source,const SurfaceSweep &target,Vec axis)
         if(overlaps(source,target,middle,axis,contact)) high=middle;
         else low=middle;
     }
-    if(source.count==2) contact=nearestSurface(source,target,high,axis);
     return {contact,high};
 }
 }
@@ -413,13 +415,20 @@ Contact sweepClash(const Fight &fight,const Pose (&prior)[2]) {
         auto hand=[&](const Rig &rig,const Pose &pose,int side) {
             auto fingers=handShape(rig,pose,side!=0);
             std::array<Capsule,21> result;
+            for(auto &c:fingers) c.radius+=.004f;
             std::copy(fingers.begin(),fingers.end(),result.begin());
-            for(auto &c:result) c.radius+=.004f;
             result.back()={pose.at[Elbow+side],pose.at[Wrist+side],.049f};
             return result;
         };
         auto a0=hand(a,prior[0],s),a1=hand(a,left.pose,s),b0=hand(b,prior[1],t),b1=hand(b,rightSide.pose,t);
-        for(size_t i=0;i<a0.size();i++) for(size_t j=0;j<b0.size();j++) test({a0[i],a1[i]},{b0[j],b1[j]});
+        SurfaceSweep one,two;
+        for(size_t i=0;i<a0.size();i++) {
+            one.setCapsule(a0[i],a1[i]);
+            for(size_t j=0;j<b0.size();j++) {
+                two.setCapsule(b0[j],b1[j]);
+                test(one,two);
+            }
+        }
     } else {
         if(!straight&&(left.pose.at[Ankle+s].y<.15f||rightSide.pose.at[Ankle+t].y<.15f)) return {};
         auto leg=[&](int index,const Rig &rig,int side) {
@@ -611,12 +620,15 @@ Contact sweepStrike(const Fighter &fighter,const Rig &rig,const Pose &before,
         auto test=[&](const SurfaceSweep &receiver,int guard) {
             Contact next=earliest(source,receiver,axis);
             if(next.fraction>=hit.fraction) return;
-            if((fittedShin&&!shoe)||(shoe&&covered&&(fighter.move==Chop||zone>=6)))
+            if(source.count==2||(fittedShin&&!shoe)||(shoe&&covered&&(fighter.move==Chop||zone>=6)))
                 next.point=nearestSurface(source,receiver,next.fraction,axis);
             hit={next.point,next.fraction,shoe,part,guard};
         };
         if(guardHand) {
-            for(int finger=0;finger<int(start.size());finger++) test({start[finger],end[finger]},finger);
+            for(int finger=0;finger<int(start.size());finger++) {
+                target.setCapsule(start[finger],end[finger]);
+                test(target,finger);
+            }
         } else test(target,-1);
     };
     if(isPunch(fighter.move)) {
