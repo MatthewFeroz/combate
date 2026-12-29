@@ -10,6 +10,7 @@ namespace preview {
 struct Camera {
     Vec across,vertical,eye,center;
     float scale;
+    std::vector<Color> floor;
     int width,height;
     Camera(const Exchange& take,const std::vector<int>& ticks,float orbit,float tilt,int w,int h):width(w),height(h) {
         const Fight& middle=take.recorded.at(ticks.at(ticks.size()/2));
@@ -25,6 +26,15 @@ struct Camera {
         Vec c=(box.lo+box.hi)*.5f;
         center=across*c.x+vertical*c.y;
         scale=std::min(w/(box.hi.x-box.lo.x+.62f),h/(box.hi.y-box.lo.y+.52f));
+        floor.resize(w*h);
+        for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
+            Vec p=center+(across*(x-w*.5f)+vertical*(h*.5f-y))/scale;
+            p-=eye*(p.y/eye.y);
+            auto line=[&](float pos){return sat(1.1f-std::abs(pos-std::round(pos*2)*.5f)*scale);};
+            float fade=sat(1.35f-length(p)*.32f);
+            float v=13+fade*(19+12*std::max(line(p.x),line(p.z)));
+            floor[y*w+x]={Byte(v),Byte(v+6),Byte(v+13)};
+        }
     }
     Vec project(Vec p) const {
         return {width*.5f+dot(p-center,across)*scale,height*.5f-dot(p-center,vertical)*scale,dot(p,eye)};
@@ -32,20 +42,11 @@ struct Camera {
 };
 
 struct Canvas {
-    Camera cam;
+    const Camera& cam;
     int w,h;
     std::vector<Color> pixels;
     std::vector<float> depth;
-    explicit Canvas(Camera camera):cam(camera),w(cam.width),h(cam.height),pixels(w*h),depth(w*h,-1.e6f) {
-        for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
-            Vec p=cam.center+(cam.across*(x-w*.5f)+cam.vertical*(h*.5f-y))/cam.scale;
-            p-=cam.eye*(p.y/cam.eye.y);
-            auto line=[&](float pos){return sat(1.1f-std::abs(pos-std::round(pos*2)*.5f)*cam.scale);};
-            float fade=sat(1.35f-length(p)*.32f);
-            float v=13+fade*(19+12*std::max(line(p.x),line(p.z)));
-            pixels[y*w+x]={Byte(v),Byte(v+6),Byte(v+13)};
-        }
-    }
+    explicit Canvas(const Camera& camera):cam(camera),w(cam.width),h(cam.height),pixels(cam.floor),depth(w*h,-1.e6f) {}
     void shadow(Vec foot) {
         Vec p=cam.project(flat(foot));
         float r=cam.scale*.24f;
@@ -167,7 +168,7 @@ void render(int argc,char** argv) {
             for(int part:{m.first,m.second}) issues<<",P"<<part/ZoneCount+1<<' '<<zoneNames[part%ZoneCount];
             issues<<','<<(m.gear?(m.skin?"skin+kit":"kit"):"skin")<<','<<m.measure<<','<<m.point.x<<','<<m.point.y<<','<<m.point.z<<','<<m.clothFold()<<'\n';
         }
-        for(auto& camera:cameras) {
+        for(const auto& camera:cameras) {
             Canvas& canvas=views.emplace_back(camera);
             for(auto& pose:poses) for(int side:{0,sideStride}) canvas.shadow(pose.at[Ankle+side]);
             for(int slot:{0,1}) canvas.draw(models[fight.player[slot].id],skins[slot]);
