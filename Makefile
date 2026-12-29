@@ -3,7 +3,6 @@ PYTHON ?= $(shell command -v python3.15 || command -v python3)
 BUILD = .build
 OUTPUT ?= dist
 CPPFLAGS = -std=c++20 -O3 -ffp-contract=off -Iengine -I$(BUILD)
-SOURCES = $(wildcard engine/*.cpp)
 
 SESSION = unreal/Source/Combate/Private
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN)
@@ -40,9 +39,9 @@ $(BUILD)/obj/%.o: $(SESSION)/%.cpp Makefile | $(BUILD)/support_mesh.h $(BUILD)/o
 
 -include $(wildcard $(BUILD)/obj/*.d)
 
-$(BUILD)/libcombate.a: $(SIMULATION:%=$(BUILD)/obj/%.o) $(BUILD)/obj/ExchangeFormat.o $(BUILD)/obj/CombatSession.o
+$(BUILD)/libcombate.a: $(SIMULATION:%=$(BUILD)/obj/%.o) $(BUILD)/obj/ExchangeFormat.o $(BUILD)/obj/CombatSession.o $(SESSION)/FightSimulation.cpp
 	rm -f $@
-	$(AR) -rcs $@ $^
+	$(AR) -rcs $@ $(filter %.o,$^)
 
 $(BUILD)/%: $(BUILD)/obj/%.o $(BUILD)/libcombate.a
 	$(CXX) $^ -lz -o $@
@@ -57,9 +56,6 @@ $(OUTPUT)/combate-debug: $(BUILD)/obj/combate_debug.o $(BUILD)/libcombate.a
 	$(CXX) $^ -lz -o $@
 
 .PRECIOUS: $(BUILD)/obj/%.o
-
-$(BUILD)/movement: tools/movement.cpp $(SESSION)/MovementSample.h $(SESSION)/CombatSession.cpp $(SESSION)/CombatSession.h $(SESSION)/CombatDrill.h $(SESSION)/FightSimulation.cpp $(SOURCES) $(wildcard engine/*.hpp engine/*.inl) $(BUILD)/support_mesh.h Makefile
-	$(CXX) $(CPPFLAGS) -O1 -I$(SESSION) $< $(SESSION)/CombatSession.cpp $(SESSION)/FightSimulation.cpp -o $@
 
 combat-lab: $(BUILD)/combat_lab
 	"$(PYTHON)" combat/lab.py --build "$(BUILD)"
