@@ -8,7 +8,7 @@ The fastest useful experiment is to compare the skinned garment alone, the same 
 
 ## What the captures show
 
-I checked supplied Unreal PNGs under the scratch collection `cloth/`. These are historical captures. Their logs reference a separate QA checkout. At review time `./combate doctor` reported 26 changed and 8 unlisted entries against the installed build on dirty `fight-club/combined` at `1dfbdb2`. The images cannot certify the current solver.
+I checked supplied Unreal PNGs under the scratch collection `cloth/`. These are historical captures. Their logs reference a separate QA checkout. At review time `./combate doctor` reported 26 changed and 8 unlisted entries against the installed build on dirty `combate/combined` at `1dfbdb2`. The images cannot certify the current solver.
 
 * In `gBackNeck` at ticks 10, 14 and 18 a skin-colored island interrupts the receiving white gi at the back of the right shoulder. It is already visible before impact. At 14, `gElevatedP2` shows the same area from above. Start with raised guard and shoulder reach, even with the other hand removed from the solve. An impact-only fix would miss the earlier defect.
 * At 14 the white guard cuff and blue punching cuff read as open, round rings with conspicuous clearance. In `gThree` at 14 the white puncher's forearm exits a similarly round opening. At 24 the short red Striker sleeve follows the upper arm much more closely. These views do not measure internal clearance. A gi needs room for the wrist to move.

@@ -60,7 +60,7 @@ The local movement snapshot changes the distance covered during startup. The ang
 
 ### Local combined build, December 17 at 17:22 EST
 
-Use the local `fight-club/playable-sync` branch to reproduce the combined game. It includes the shared playable branch through the guide check, local combat, fighter selection, mirror outfits and landing support, plus snapshots of the in-progress dojo, hair, facial motion and footwork. New edits in the source checkouts require another snapshot. Keep private review changes separate and retain the lab reference.
+Use the local `combate/playable-sync` branch to reproduce the combined game. It includes the shared playable branch through the guide check, local combat, fighter selection, mirror outfits and landing support, plus snapshots of the in-progress dojo, hair, facial motion and footwork. New edits in the source checkouts require another snapshot. Keep private review changes separate and retain the lab reference.
 
 Run `python3 unreal/launch.py --drill jab-interrupt --fighter striker --slot 1 --orbit -32`. Repeat in slot 2 at +32°. Change only the drill name to compare the same inputs at three starting distances. The Striker steps diagonally for eight ticks and jabs on 9. The Grappler jabs on 5.
 

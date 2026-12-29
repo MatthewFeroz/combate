@@ -9,8 +9,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'frame-data'
 RECORDINGS = GUIDE / 'recordings.json'
-GAME = 'https://github.com/MatthewFeroz/fight-club.git'
-PAGES = 'https://github.com/MatthewFeroz/fight-club-frame-data.git'
+GAME = 'https://github.com/MatthewFeroz/combate.git'
+PAGES_BRANCH = 'gh-pages'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
@@ -98,24 +98,25 @@ def export(files, folder):
 
 def publish(files):
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    refs = subprocess.check_output(['git', 'ls-remote', '--heads', GAME, 'main', 'fight-club/metahuman-playable'],
-                                   cwd=ROOT, text=True)
-    if head not in {line.split()[0] for line in refs.splitlines()}:
-        raise ValueError('Publish from the current merged playable branch or main.')
+    remote = subprocess.check_output(['git', 'ls-remote', '--exit-code', GAME, 'refs/heads/main'],
+                                     cwd=ROOT, text=True).split()[0]
+    if head != remote:
+        raise ValueError('Publish from the current Combate main branch.')
     paths = [f'frame-data/{name}' for name in files]
     subprocess.check_output(['git', 'ls-files', '--error-unmatch', '--', *paths], cwd=ROOT)
     if subprocess.check_output(['git', 'diff', '--name-only', 'HEAD', '--', *paths], cwd=ROOT):
         raise ValueError('The public files must match the merged version.')
     with tempfile.TemporaryDirectory() as scratch:
         folder = Path(scratch) / 'site'
-        subprocess.run(['git', 'clone', '--depth=1', '--branch=main', '--no-checkout', PAGES, folder], check=True)
+        subprocess.run(['git', 'clone', '--depth=1', '--branch', PAGES_BRANCH, '--no-checkout', GAME, folder],
+                       check=True)
 
         def git(*args):
             return subprocess.check_output(['git', *args], cwd=folder, text=True).strip()
 
         for path in git('ls-tree', '-r', '--name-only', 'HEAD').splitlines():
             if path not in files and path != '.nojekyll' and not re.fullmatch(r'moves/[0-9]+-[a-z0-9-]+\.(mp4|webp)', path):
-                raise ValueError(f'Unexpected file in the public repository: {path}')
+                raise ValueError(f'Unexpected file on the guide branch: {path}')
         export(files, folder)
         git('add', '--force', '--', '.nojekyll', *files)
         if not git('diff', '--cached', '--name-only'):
@@ -124,7 +125,7 @@ def publish(files):
         account = json.loads(subprocess.check_output(['gh', 'api', '--hostname', 'github.com', 'user'], cwd=folder))
         email = f"{account['id']}+{account['login']}@users.noreply.github.com"
         git('-c', f'user.email={email}', 'commit', '-m', 'Update Combate frame data and move clips')
-        git('push', 'origin', 'HEAD:refs/heads/main')
+        git('push', 'origin', f'HEAD:refs/heads/{PAGES_BRANCH}')
 
 
 def main():

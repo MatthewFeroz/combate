@@ -10,13 +10,13 @@ The Unreal build uses two original MetaHumans. The **Grappler** wears a white gi
 
 See the [Unreal setup](unreal/README.md) for the first build. From a prepared checkout, run `python3 unreal/launch.py --play`. For the private review, open `Combate Playtest.app` in its own folder. [Play.command](Play.command) requires a local install in this checkout’s `dist/Current`. Choose a mode and press Enter, choose fighters and press Enter again.
 
-This local integration brings the playtest, CPU previews and frame guide together. Run `./combate doctor` to check which build your shortcuts open. Building the editor module or the [isolated playtest](unreal/playtest/README.md) leaves those shortcuts alone. The [Mac build instructions](unreal/README.md#rebuild-the-mac-app) switch all local launchers together. The public release is separate.
+This local integration brings the playtest, CPU previews and frame guide together. Run `./combate doctor` to check which build your shortcuts open. Building the editor module or the [isolated playtest](unreal/playtest/README.md) leaves those shortcuts alone. The [Mac build instructions](unreal/README.md#rebuild-the-mac-app) switch all local launchers together. The December 17 preview is preserved on [`release/2026-12-17`](https://github.com/MatthewFeroz/combate/tree/release/2026-12-17).
 
 At the end of a solo match, press **T** to retry the finish. The CPU repeats its recorded inputs. Try another defense, then compare both fighters’ health. Press **Esc** for the original score or **Return** for a fresh match. See [finish retry](unreal/playtest/README.md#retry-a-finish).
 
 For this takedown drill, start **Training**, press `Esc`, set **Opponent** to **Player 2** and turn on **Move study**. Press `A + R` for a sasae. Release `R` and tap it again when **Pin** appears. P2 can hold `L` to brace on the way down, then tap `U` to escape or use a direction plus `U` to bridge. Turn **Move study** off to return to free training. See [ground controls](#close-range-play).
 
-Open the [offline guide](frame-data/index.html) with its neighboring files for this build. The [public guide](https://matthewferoz.github.io/fight-club-frame-data/) is released separately. Choose a fighter and input layout. Tap a move to play or pause the development build recording and expand its details for timing and reach. Input counts as frame 1.
+Open the [offline guide](frame-data/index.html) with its neighboring files for this build. The [public guide](https://matthewferoz.github.io/combate/) runs from the `gh-pages` branch of this repository. Choose a fighter and input layout. Tap a move to play or pause the development build recording and expand its details for timing and reach. Input counts as frame 1.
 
 In the [Interaction Lab](frame-data/index.html#grappler-lab/body-kick/140/guard/jab), change the distance, defense and reply. At 1.40 m the Striker blocks the Grappler’s body kick on frame 22 and can act 16 frames earlier. The jab lands on frame 50. Step through the timeline to see how the result changes with another reply. Results depend on the initial pose and spacing.
 

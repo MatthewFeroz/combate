@@ -89,7 +89,7 @@ Git does not track the generated arena, clothing and MetaHumans. After changing 
 
 ## Rebuild the Mac app
 
-For the first build after the rename, run `./combate build editor` and use a clean cook (`bash unreal/package-local.sh --clean-cook`). Combate keeps the existing Mac bundle identifier so saved captures and named sessions stay in the same container. Keep the launcher current when switching between releases. The first update can download the full content pack because the package paths changed.
+For the first build after the rename, run `./combate build editor` and use a clean cook (`bash unreal/package-local.sh --clean-cook`). The Mac game uses `com.matthewferoz.combate`. When moving from an older build, copy the saved captures and named sessions from its `Data/Library/Application Support/Epic/Combate` folder to the same location in the new container. Preserve any existing files there. Keep the launcher current when switching between releases. The first update can download the full content pack because the package paths changed.
 
 To package by hand, run `bash unreal/package-local.sh` from the prepared project. It prints an isolated candidate path. Before installing, test that executable with a fresh user directory and the Mac launch flags in [Play.command](../Play.command). Check the title, selection, both input layouts and gameplay. Exercise `-FightDrill=recover`, `-FightDrill=guard-reply` and `-FightDrill=knee-limp`. Use `-FightSwap` and `-FightP2` for the other fighter and slot.
 

@@ -163,8 +163,7 @@ def inspect(workspaces):
     roots = [ROOT]
     for name in workspaces:
         path = target(name)
-        branches = (branch(name), 'fight-club/work/' + name)
-        if (not (path / STATE).is_file() or git(path, 'branch', '--show-current') not in branches or
+        if (not (path / STATE).is_file() or git(path, 'branch', '--show-current') != branch(name) or
                 git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir') !=
                 git(ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir')):
             raise ValueError(f'{name} is not an active workspace of this checkout')

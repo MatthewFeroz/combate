@@ -1,6 +1,6 @@
 # Combate
 
-Call the game and project **Combate** in every conversation, document, and interface. The repository path and legacy build identifiers are not the game’s name.
+Call the game and project **Combate** in every conversation, document, and interface.
 
 ## Simulation first
 
@@ -54,4 +54,4 @@ Use CPU previews first for motion, contact, animation and game feel. Record with
 
 ## Frame guide
 
-When preparing a PR, refresh the measured cards, Unreal stills and matching replay clips once for all new or changed moves, strings, clinch finishes and ground actions. Include them in that PR. Follow [the guide checks](CONTRIBUTING.md#frame-guide), run `make check-frame-data` and watch the affected clips for each eligible fighter. After the move merges, refresh [GitHub Pages](https://matthewferoz.github.io/fight-club-frame-data/) with `make publish-frame-data` from the updated playable branch. Only the guide and its fictional fighters' rendered media are public. Keep the game repository, source, portrait and Unreal assets private.
+When preparing a PR, refresh the measured cards, Unreal stills and matching replay clips once for all new or changed moves, strings, clinch finishes and ground actions. Include them in that PR. Follow [the guide checks](CONTRIBUTING.md#frame-guide), run `make check-frame-data` and watch the affected clips for each eligible fighter. After the move merges, refresh [GitHub Pages](https://matthewferoz.github.io/combate/) with `make publish-frame-data` from the updated playable branch. This repository is public. Keep personal portraits, credentials, private reviews and local captures out of Git. Publish only the checked guide and its referenced media to the `gh-pages` branch.

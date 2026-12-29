@@ -1,6 +1,7 @@
 .build/
 /dist/
 *.app/
+/assets/lex.jpg
 .DS_Store
 __pycache__/
 .wrangler/
