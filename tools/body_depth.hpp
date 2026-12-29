@@ -45,18 +45,23 @@ struct Shell {
         return count;
     }
     bool contains(Vec p) const {
-        int votes=0;
-        for(Vec ray:{Vec{.31f,.86f,.41f},Vec{-.74f,.12f,.66f},Vec{.43f,-.29f,-.85f},Vec{-.21f,.55f,-.81f},Vec{.92f,.17f,.35f}}) votes+=layers(p,ray)>0;
-        return votes>=3;
+        int votes=0,misses=0;
+        for(Vec ray:{Vec{.31f,.86f,.41f},Vec{-.74f,.12f,.66f},Vec{.43f,-.29f,-.85f},Vec{-.21f,.55f,-.81f},Vec{.92f,.17f,.35f}}) {
+            if(layers(p,ray)>0) {
+                if(++votes==3) return true;
+            } else if(++misses==3) return false;
+        }
+        return false;
     }
     bool encloses(Vec p) const {
         if(!contains(p)) return false;
-        int votes=0,rays=0;
+        int votes=0,misses=0;
         for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++) if(x||y||z) {
-            rays++;
-            votes+=layers(p,unit(Vec{x+.031f,y+.047f,z+.059f}))>0;
+            if(layers(p,unit(Vec{x+.031f,y+.047f,z+.059f}))>0) {
+                if(++votes==20) return true;
+            } else if(++misses==7) return false;
         }
-        return votes*4>=rays*3;
+        return false;
     }
     bool outside(int zone,int face) const {
         auto& known=outer[zone][face];
