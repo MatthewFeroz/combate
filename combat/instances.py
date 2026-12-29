@@ -16,7 +16,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-SANDBOX = Path.home() / "Library/Containers/com.YourCompany.FightClub/Data"
+SANDBOX = Path.home() / "Library/Containers/com.matthewferoz.combate/Data"
 EPIC = SANDBOX / "Library/Application Support/Epic"
 WINDOWS = os.name == "nt"
 DATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) if WINDOWS else EPIC
