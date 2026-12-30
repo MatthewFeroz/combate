@@ -113,6 +113,7 @@ struct Mesh {
     std::vector<Influence> weights;
     std::vector<FaceIndex> triangles;
     surface::Tree groups[ZoneCount];
+    std::vector<int> subtreeEnd[ZoneCount];
     Jacket jacket;
     std::vector<Vec> gear;
     std::vector<Byte> gearCounts;
@@ -166,7 +167,15 @@ struct Mesh {
             }
         }
         if(in.peek()!=EOF) throw std::runtime_error("Trailing model data");
-        for(auto& tree:groups) tree.build(rest);
+        for(int zone=0;zone<ZoneCount;zone++) {
+            auto& tree=groups[zone];
+            tree.build(rest);
+            subtreeEnd[zone].resize(tree.nodes.size());
+            for(int i=int(tree.nodes.size())-1;i>=0;i--) {
+                int right=tree.nodes[i].right;
+                subtreeEnd[zone][i]=right<0?i+1:subtreeEnd[zone][right];
+            }
+        }
     }
 };
 
