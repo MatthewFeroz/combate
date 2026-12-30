@@ -6,7 +6,6 @@ struct Shell {
     const Mesh* mesh=nullptr;
     const Skin* skin=nullptr;
     const surface::Sheet* sheets=nullptr;
-    std::vector<int> probes;
     mutable std::vector<std::vector<signed char>> outer;
 
     static bool strikes(const surface::Bounds& box,Vec from,Vec inverse) {
@@ -117,13 +116,31 @@ struct Shell {
         }
         return {std::sqrt(best)*1000,found};
     }
+    static void mark(const surface::Sheet& sheet,int index,const surface::Bounds& target,std::vector<unsigned char>& used) {
+        if(!sheet.boxes[index].overlaps(target)) return;
+        const auto& node=sheet.tree->nodes[index];
+        if(node.left>=0) {
+            mark(sheet,node.left,target,used);
+            mark(sheet,node.right,target,used);
+            return;
+        }
+        for(int i=node.start;i<node.start+node.count;i++) {
+            const auto& t=sheet.tree->faces[i];
+            for(int v:{t.a,t.b,t.c}) {
+                Vec p=(*sheet.points)[v];
+                if(target.overlaps({p,p})) used[v]=1;
+            }
+        }
+    }
+    std::vector<unsigned char> candidates(const Shell& other) const {
+        std::vector<unsigned char> used(skin->points.size());
+        for(int a=0;a<ZoneCount;a++) if(!sheets[a].boxes.empty())
+            for(int b=0;b<ZoneCount;b++) if(!other.sheets[b].boxes.empty())
+                mark(sheets[a],0,other.sheets[b].boxes.front(),used);
+        return used;
+    }
     void pose(const Mesh& model,const Skin& now,const surface::Sheet (&at)[ZoneCount]) {
         mesh=&model;skin=&now;sheets=at;
-        if(probes.empty()) {
-            std::vector<bool> used(model.vertices.size());
-            for(const auto& group:model.groups) for(const auto& t:group.faces) used[t.a]=used[t.b]=used[t.c]=true;
-            for(size_t i=0;i<used.size();i++) if(used[i]) probes.push_back(int(i));
-        }
         outer.resize(ZoneCount);
         for(int zone=0;zone<ZoneCount;zone++) outer[zone].assign(model.groups[zone].faces.size(),-1);
     }
@@ -134,14 +151,10 @@ inline Depths overlap(const Shell (&bodies)[2]) {
     Depths out;
     for(int slot:{0,1}) {
         const Shell &mine=bodies[slot],&other=bodies[1-slot];
-        for(int i:mine.probes) {
+        auto used=mine.candidates(other);
+        for(size_t i=0;i<used.size();i++) if(used[i]) {
             Vec p=mine.skin->points[i];
-            bool near=false;
-            for(int zone=0;zone<ZoneCount&&!near;zone++) if(!other.sheets[zone].boxes.empty()) {
-                const auto& box=other.sheets[zone].boxes[0];
-                near=p.x>=box.lo.x&&p.x<=box.hi.x&&p.y>=box.lo.y&&p.y<=box.hi.y&&p.z>=box.lo.z&&p.z<=box.hi.z;
-            }
-            if(!near||!other.encloses(p)) continue;
+            if(!other.encloses(p)) continue;
             auto [deep,zone]=other.depth(p);
             int own=mine.mesh->vertices[i].zone;
             auto& worst=out[slot?std::pair{zone,own}:std::pair{own,zone}];

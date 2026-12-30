@@ -259,6 +259,8 @@ def _ensure_support(cache: Path, support: Path, surfaces, hasher: _Hasher):
 
 
 def _extra_flags(unit: Path, msvc: bool):
+    if unit.name == 'preview.cpp' and not msvc and not os.environ.get('COMBATE_NATIVE_OPT'):
+        return ['-O3']
     if unit.name == 'Fight.cpp' and 'Deform.hpp' not in unit.read_text(encoding='utf-8', errors='replace'):
         return ['/FI', 'Deform.hpp'] if msvc else ['-include', 'Deform.hpp']
     return []
