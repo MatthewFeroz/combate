@@ -33,6 +33,7 @@ def arguments(cli):
                      help='Maximum parallel moves, capped at two locally')
     cli.add_argument('--all-angles', action='store_true')
     cli.add_argument('--mirrors', action='store_true')
+    cli.add_argument('--focus-jump', action='store_true', help='Preview each move’s largest reported joint jump')
     cli.add_argument('--dry-run', action='store_true', help='List the inputs without reserving machines')
     cli.set_defaults(jobs=2, strict=False)
 
@@ -109,6 +110,11 @@ def plan(args, backend, count, reason):
     print(json.dumps(dict(moves=args.moves, backend=backend, workers=count, reason=reason, files=files), indent=2))
 
 
+def preview_flags(args):
+    return [flag for flag, enabled in (('--all-angles', args.all_angles), ('--mirrors', args.mirrors),
+                                      ('--focus-jump', args.focus_jump)) if enabled]
+
+
 def execute(args, count, pool=None):
     backend = 'boat' if pool else 'local'
     print(f'Backend: {backend}  Workers: {count}  Moves: {len(args.moves)}', file=sys.stderr, flush=True)
@@ -119,11 +125,7 @@ def execute(args, count, pool=None):
     else:
         def local(move):
             command = [sys.executable, batch.ROOT / 'combat/cli.py', 'verify-move', move,
-                       '--record', folder / move, '--render', '--json']
-            if args.all_angles:
-                command.append('--all-angles')
-            if args.mirrors:
-                command.append('--mirrors')
+                       '--record', folder / move, '--render', '--json', *preview_flags(args)]
             result = subprocess.run(command, stdout=subprocess.DEVNULL, env=dict(os.environ, COMBATE_NATIVE_JOBS=str(args.jobs)))
             if result.returncode and not (folder / move / 'verify-move.json').is_file():
                 raise ValueError(f'Could not verify {move}')
@@ -183,7 +185,7 @@ def receive(archive, folder, move, source):
 
 def run(args, pool):
     folder = args.folder.resolve()
-    flags = (' --all-angles' if args.all_angles else '') + (' --mirrors' if args.mirrors else '')
+    flags = ''.join(' ' + flag for flag in preview_flags(args))
     with tempfile.TemporaryDirectory(dir=remote.CACHE) as tmp:
         kit = Path(tmp) / 'kit.tgz'
         preview.bundle(kit)
