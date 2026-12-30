@@ -134,41 +134,6 @@ def summarize_rows(rows: list[dict]) -> dict:
     }
 
 
-def locate_worst_jumps(folder: Path, rows: list[dict], threshold_mm: float = 65.0) -> list[dict]:
-    """Scan recorded per-tick CSVs to pinpoint exact tick, fighter, bone jump and shoulder/pelvis context."""
-    hits = []
-    part = folder / 'part-1'
-    trace_fields = ('elbow_mm', 'rear_elbow_mm', 'wrist_mm', 'rear_wrist_mm',
-                    'knee_mm', 'lead_knee_mm', 'ankle_mm', 'lead_ankle_mm')
-    for row in rows:
-        csv_path = part / (row['case'] + '.csv')
-        if not csv_path.is_file():
-            continue
-        best_val = 0.0
-        best_hit = None
-        with csv_path.open(encoding='utf-8', newline='') as fh:
-            for r in csv.DictReader(fh):
-                for field in trace_fields:
-                    v = float(r[field])
-                    if v > best_val:
-                        best_val = v
-                        best_hit = {
-                            'case': row['case'],
-                            'tick': int(r['tick']),
-                            'player': int(r['player']),
-                            'move': r['move'],
-                            'field': field,
-                            'mm': round(v, 2),
-                            'shoulder_mm': round(float(r['shoulder_mm']), 2),
-                            'pelvis_mm': round(float(r['pelvis_mm']), 2),
-                            'event': r.get('event', ''),
-                        }
-        if best_hit and best_hit['mm'] >= threshold_mm:
-            hits.append(best_hit)
-    hits.sort(key=lambda h: -h['mm'])
-    return hits
-
-
 def pick_keyframe_ticks(csv_path: Path, total_ticks: int, max_frames: int = 6) -> list[int]:
     """Pick informative ticks (start, windup, pre-impact, impact, follow-through, recovery) from a CSV trace."""
     event_ticks = []
@@ -218,7 +183,7 @@ def make_contact_sheet(frames_dir: Path, ticks: list[int], out_png: Path) -> Pat
     return out_png if res.returncode == 0 and out_png.is_file() else None
 
 
-def record_local(binary: Path, source: str, version: int, trials: list[dict], out_dir: Path) -> list[dict]:
+def record_local(binary: Path, source: str, version: int, trials: list[dict], out_dir: Path) -> tuple[list[dict], dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
     part_dir = out_dir / 'part-1'
     part_dir.mkdir(exist_ok=True)
@@ -230,8 +195,10 @@ def record_local(binary: Path, source: str, version: int, trials: list[dict], ou
     workers = min(len(trials), max(1, (os.cpu_count() or 4) // 2), 6,
                   max(1, int(os.environ.get('COMBATE_NATIVE_JOBS', 6))))
     chunks = [trials[i::workers] for i in range(workers) if trials[i::workers]]
+    fields = tuple(name for name, _ in JUMP_FIELDS)
     with ThreadPoolExecutor(max_workers=len(chunks)) as pool:
-        list(pool.map(lambda chunk: batch.exercise(binary, chunk, part_dir, run, version, models), chunks))
+        groups = pool.map(lambda chunk: batch.exercise(binary, chunk, part_dir, run, version, models, fields), chunks)
+        jumps = {key: hit for group in groups for key, hit in group.items()}
     rows = []
     for t in trials:
         meta = batch.check(part_dir, t, run)
@@ -242,7 +209,7 @@ def record_local(binary: Path, source: str, version: int, trials: list[dict], ou
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator='\n')
         w.writeheader()
         w.writerows(rows)
-    return rows
+    return rows, jumps
 
 
 def outcomes(rows, trials, move):
@@ -487,12 +454,13 @@ def main():
         trials = edited
         edit = edit_result(base, values, shipped, tried, trials, slug)
     if out_dir:
-        rows = record_local(binary, source, version, trials, out_dir)
-        jumps = locate_worst_jumps(out_dir, rows, threshold_mm=args.jump_threshold)
+        rows, recorded = record_local(binary, source, version, trials, out_dir)
+        jumps = [recorded[r['case']] for r in rows if r['case'] in recorded]
     else:
         rows = tried if values else batch.scan_trials(binary, source, trials, jumps=True)
-        jumps = [hit for row in rows if (hit := row['jump']) and hit['mm'] >= args.jump_threshold]
-        jumps.sort(key=lambda h: -h['mm'])
+        jumps = [row['jump'] for row in rows if row['jump']]
+    jumps = [hit for hit in jumps if hit['mm'] >= args.jump_threshold]
+    jumps.sort(key=lambda h: -h['mm'])
     elapsed = time.monotonic() - t0
     summary = summarize_rows(rows)
     before = load_baseline(args.before) if args.before else {'summary': summarize_rows(shipped)} if shipped else None

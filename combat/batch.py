@@ -259,11 +259,17 @@ def expectations(trial, contacts, peaks):
     return ''
 
 
-def summarize(trial, trace):
-    records = csv.DictReader(io.StringIO(trace.decode()))
+def summarize(trial, trace, jump_fields=()):
+    best = 0.0
+    jump = None
+    text = trace.decode()
+    lower = text.lower()
+    check_specials = 'nan' in lower or 'inf' in lower
+    records = csv.DictReader(io.StringIO(text))
     events, contacts = [], []
     peaks = dict.fromkeys(PEAKS, 0)
     peaks.update(dict.fromkeys(GAPS, math.inf))
+    measures = [(name, min if name in GAPS else max) for name in peaks]
     hp = [0., 0.]
     count = 0
     for i, r in enumerate(records):
@@ -272,9 +278,10 @@ def summarize(trial, trace):
         if (r['drill'] != trial['name'] or int(r['fighter']) != trial['player'] + 1 or
                 int(r['slot']) != trial['slot'] + 1 or int(r['tick']) != tick or int(r['player']) != slot + 1):
             raise ValueError(f'Out-of-order player or tick at row {i + 1}')
-        if None in r or any(v is None or v.lower().strip('+-') in ('nan', 'inf', 'infinity') for v in r.values()):
+        if None in r or None in r.values() or (
+                check_specials and any(v.lower().strip('+-') in ('nan', 'inf', 'infinity') for v in r.values())):
             raise ValueError(f'Invalid values at tick {tick}')
-        for name in peaks:
+        for name, reduce in measures:
             value = float(r[name])
             if not math.isfinite(value):
                 raise ValueError(f'Invalid measurement at tick {tick}')
@@ -282,8 +289,13 @@ def summarize(trial, trace):
                 if value and (value != tick or slot == trial['slot']):
                     raise ValueError(f'Invalid roll tick at row {i + 1}')
                 value = int(value)
-            reduce = min if name in GAPS else max
             peaks[name] = reduce(peaks[name], value)
+        for field in jump_fields:
+            if peaks[field] > best:
+                best = peaks[field]
+                jump = dict(case=trial['key'], tick=tick, player=slot+1, move=r['move'], field=field,
+                            mm=round(best, 2), shoulder_mm=round(float(r['shoulder_mm']), 2),
+                            pelvis_mm=round(float(r['pelvis_mm']), 2), event=r['event'])
         hp[slot] = float(r['health'])
         if r['event']:
             contacts.append((r['event'], r['action'], r['site'], float(r['damage']), slot, tick))
@@ -292,7 +304,7 @@ def summarize(trial, trace):
     if count != 2 * trial['ticks']:
         raise ValueError(f'Incomplete trace, {count} rows')
     errors = expectations(trial, contacts, peaks)
-    return dict(errors=errors, events=' | '.join(events), p1_hp=hp[0], p2_hp=hp[1], **peaks)
+    return dict(errors=errors, events=' | '.join(events), p1_hp=hp[0], p2_hp=hp[1], **peaks), jump
 
 
 def scan_row(trial, lines):
@@ -407,7 +419,8 @@ def check(folder, trial, run):
     return result
 
 
-def exercise(binary, trials, folder, run, version, models):
+def exercise(binary, trials, folder, run, version, models, jump_fields=()):
+    jumps = {}
     with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
         tmp = Path(tmp)
         (tmp / 'assets').mkdir()
@@ -425,7 +438,9 @@ def exercise(binary, trials, folder, run, version, models):
         for i, trial in enumerate(trials):
             trace = traces[i]
             raw = tmp / f'take-{i}.bin'
-            fields = summarize(trial, trace)
+            fields, jump = summarize(trial, trace, jump_fields)
+            if jump:
+                jumps[trial['key']] = jump
             payload = raw.read_bytes()
             length, marker = struct.unpack_from('<II', payload)
             if length != trial['ticks'] or marker > length or len(payload) > 16 * 1024**2:
@@ -438,6 +453,7 @@ def exercise(binary, trials, folder, run, version, models):
             write(base.with_suffix('.csv'), trace)
             write(base.with_suffix('.cmb'), take)
             write(base.with_suffix('.json'), canonical(dict(digest=digest(canonical(result)), result=result)) + b'\n')
+    return jumps
 
 
 def work(args):
