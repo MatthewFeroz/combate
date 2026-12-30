@@ -171,13 +171,14 @@ def render(capture, folder, *, all_angles=False, width=768, ticks=None, referenc
                 anchor = next((tick for tick in events if stops[tick]), events[0] if events else marker)
                 release = anchor + stops.get(anchor, 0)
                 keys = {selected[0], selected[-1]}
-                if focus:
-                    tick = focus['tick']
-                    keys.update((tick - 1, tick, min(tick + 1, last)))
                 for moment in [anchor, release+5, release+13, *events, anchor-2, anchor//2]:
                     if len(keys) == 6:
                         break
                     keys.add(min(selected, key=lambda t: abs(t-moment)))
+                    if focus:
+                        tick = focus['tick']
+                        keys.update(t for t in (tick - 1, tick, tick + 1) if t in selected)
+                        break
                 while len(keys) < min(6, len(selected)):
                     keys.add(max(selected, key=lambda t: min(abs(t-k) for k in keys)))
                 keys = sorted(keys)
