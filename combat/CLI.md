@@ -107,6 +107,8 @@ With matching private models, `verify-move MOVE --record DIR` produces a CPU pre
 
 The verifier checks every selected case and renders the first case in full. Add `--all-captures` to render every case into its own folder, or use `combate render` on a particular saved .cmb. Each render needs a fresh output directory. With `--render` and no `--record`, the verifier prints the new path under `.build/previews`. A simulation PASS describes the trial expectations only.
 
+Use `./combate verify-move jab --mirrors --focus-jump --all-angles --record .build/jab-jump` to preview the largest reported joint movement. For several moves, add `--focus-jump` to `./combate review`. The player button goes to that tick. The sheet includes the preceding and following ticks when available. Every selected trial is still verified. If no jump reaches the threshold, the first trial plays without a jump button. With `--before`, the previous preview fixes the matchup so the two sides stay comparable even when the rankings change. A large displacement alone does not establish a movement defect.
+
 The renderer reads the recorded fight states, calls the shared display pose, skinning palette and surface intersection code, and rasterizes the exported triangles with a depth buffer. It approximates the MetaHuman corrective bones, eyelids, jaw, arm fit, planted feet and cloth. It omits hair, production lighting and material effects. The crossing span is a width, not penetration depth. Check ambiguous contact, timing, clothing and expressions in the actual game before accepting a gameplay change.
 
 ### Compare the same ticks with Unreal

@@ -414,6 +414,7 @@ def main():
     mode.add_argument('--metrics-only', action='store_true', help='Skip CPU previews when recording')
     cli.add_argument('--all-angles', action='store_true', help='Require side, reverse, oblique and overhead CPU views')
     cli.add_argument('--before', type=Path, help='Previous verify-move or trial directory for side-by-side deltas')
+    cli.add_argument('--focus-jump', action='store_true', help='Preview the trial with the largest reported joint jump')
     cli.add_argument('--all-captures', action='store_true', help='Inspect or render every recorded capture')
     cli.add_argument('--no-frames', action='store_true', help='Skip keyframe PNG contact sheet during --fit (sub-second via inspect-server!)')
     cli.add_argument('--rig', action='store_true', help='Include .rig.csv in --fit')
@@ -430,6 +431,10 @@ def main():
         cli.error('--write needs --set')
     if args.write and args.quick:
         cli.error('--write checks every lineup. Omit --quick.')
+    if args.focus_jump:
+        if args.metrics_only or args.fit or args.no_frames or args.all_captures:
+            cli.error('--focus-jump needs a single CPU preview')
+        args.render = True
     args.mirrors |= args.write
     if args.set and args.before:
         cli.error('--set already compares with the shipped move. Omit --before.')
@@ -567,11 +572,25 @@ def main():
     if args.render:
         render_start = time.monotonic()
         payload['renders'] = []
-        for trial in trials if args.all_captures else trials[:1]:
+        chosen = trials if args.all_captures else trials[:1]
+        focus = None
+        if args.focus_jump:
+            key = jumps[0]['case'] if jumps else trials[0]['key']
+            prior = args.before / 'preview/report.json' if args.before else None
+            if prior and prior.is_file():
+                key = Path(json.loads(prior.read_text())['capture']).stem
+            chosen = [t for t in trials if t['key'] == key]
+            if not chosen:
+                raise ValueError(f'Previous preview case {key} is outside the selected trials')
+            hit = next((hit for hit in jumps if hit['case'] == key), None)
+            if hit:
+                focus = dict(tick=hit['tick'], player=hit['player'], field=hit['field'], mm=hit['mm'],
+                             joint=dict(JUMP_FIELDS)[hit['field']].removesuffix(' jump'))
+        for trial in chosen:
             capture = out_dir / 'part-1' / (trial['key'] + '.cmb')
             subdir = Path('preview') / trial['key'] if args.all_captures else Path('preview')
             previous = args.before / subdir if args.before and (args.before / subdir / 'report.json').is_file() else None
-            report = preview.render(capture, out_dir / subdir, all_angles=args.all_angles, before=previous)
+            report = preview.render(capture, out_dir / subdir, all_angles=args.all_angles, before=previous, focus=focus)
             payload['renders'].append(report)
             if not args.json:
                 print(f"CPU preview: {report['player']}\nContact sheet: {report['sheet']}")

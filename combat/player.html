@@ -39,7 +39,7 @@ footer{margin:14px 0;gap:16px}b{color:#fb7849}i{color:#25eef7}a{color:#c7d2df}#n
 <span id="note">Approximate skin, clothing and facial motion</span></footer>
 </main>
 <script>
-const {ticks,views,events,fps,previous}=EXCHANGE_DATA
+const {ticks,views,events,fps,previous,focus}=EXCHANGE_DATA
 const get=s=>document.querySelector(s), canvas=get('canvas'), ctx=canvas.getContext('2d')
 const slider=get('input'), play=get('#play'), speed=get('select')
 if(previous){canvas.style.aspectRatio='32/9';get('#note').textContent='Before / After · approximate skin, clothing and face'}
@@ -118,6 +118,12 @@ async function camera(name){
 }
 for(const name of Object.keys(views)){
   const button=document.createElement('button');button.textContent=name;button.onclick=()=>camera(name);get('nav').append(button)
+}
+if(focus){
+  const button=document.createElement('button')
+  button.textContent=`P${focus.player} ${focus.joint} · ${focus.mm} mm · Tick ${focus.tick}`
+  button.onclick=()=>seek(ticks.indexOf(focus.tick))
+  get('#event').after(button)
 }
 play.onclick=toggle
 get('#back').onclick=()=>seek(position-1)
