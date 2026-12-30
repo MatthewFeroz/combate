@@ -25,7 +25,7 @@ struct Shell {
             if(sheet.boxes.empty()) continue;
             for(size_t index=0;index<sheet.boxes.size();) {
                 if(!strikes(sheet.boxes[index],from,inverse)) {
-                    index=mesh->next[zone][index];
+                    index=mesh->subtreeEnd[zone][index];
                     continue;
                 }
                 const auto& node=sheet.tree->nodes[index++];
