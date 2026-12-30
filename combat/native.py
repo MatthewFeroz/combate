@@ -281,10 +281,10 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
     tracked = _tracked(root, units, sim, support, surfaces)
     hasher = _Hasher(cache / 'stat-cache.json')
 
-    def snapshot():
-        return _key(source, [[str(p), hasher(p)] for p in tracked])
+    def snapshot(files, hash_file):
+        return _key(source, _extra_flags(units[0], msvc), [[str(p), hash_file(p)] for p in files])
 
-    identity = snapshot()
+    identity = snapshot(tracked, hasher)
     bin_name = Path(main_file).stem + ('.exe' if os.name == 'nt' else '')
     binary = directory / identity / bin_name
     if binary.is_file():
@@ -295,7 +295,7 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
         hasher = _Hasher(cache / 'stat-cache.json')
         units, sim = _units(root, main_file)
         tracked = _tracked(root, units, sim, support, surfaces)
-        identity = snapshot()
+        identity = snapshot(tracked, hasher)
         binary = directory / identity / bin_name
         if binary.is_file():
             hasher.save()
@@ -410,7 +410,7 @@ def build(root: Path, source: str, main_file='combat_lab.cpp') -> Path:
                 verify_hasher = _Hasher(cache / 'stat-cache.json')
                 verify_units, verify_sim = _units(root, main_file)
                 verify_tracked = _tracked(root, verify_units, verify_sim, support, surfaces)
-                verify_id = _key(source, [[str(p), verify_hasher(p)] for p in verify_tracked])
+                verify_id = snapshot(verify_tracked, verify_hasher)
                 if verify_id != identity:
                     raise ValueError('Simulation changed during compilation')
 
