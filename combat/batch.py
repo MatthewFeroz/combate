@@ -262,10 +262,14 @@ def expectations(trial, contacts, peaks):
 def summarize(trial, trace, jump_fields=()):
     best = 0.0
     jump = None
-    records = csv.DictReader(io.StringIO(trace.decode()))
+    text = trace.decode()
+    lower = text.lower()
+    check_specials = 'nan' in lower or 'inf' in lower
+    records = csv.DictReader(io.StringIO(text))
     events, contacts = [], []
     peaks = dict.fromkeys(PEAKS, 0)
     peaks.update(dict.fromkeys(GAPS, math.inf))
+    measures = [(name, min if name in GAPS else max) for name in peaks]
     hp = [0., 0.]
     count = 0
     for i, r in enumerate(records):
@@ -274,9 +278,10 @@ def summarize(trial, trace, jump_fields=()):
         if (r['drill'] != trial['name'] or int(r['fighter']) != trial['player'] + 1 or
                 int(r['slot']) != trial['slot'] + 1 or int(r['tick']) != tick or int(r['player']) != slot + 1):
             raise ValueError(f'Out-of-order player or tick at row {i + 1}')
-        if None in r or any(v is None or v.lower().strip('+-') in ('nan', 'inf', 'infinity') for v in r.values()):
+        if None in r or None in r.values() or (
+                check_specials and any(v.lower().strip('+-') in ('nan', 'inf', 'infinity') for v in r.values())):
             raise ValueError(f'Invalid values at tick {tick}')
-        for name in peaks:
+        for name, reduce in measures:
             value = float(r[name])
             if not math.isfinite(value):
                 raise ValueError(f'Invalid measurement at tick {tick}')
@@ -284,7 +289,6 @@ def summarize(trial, trace, jump_fields=()):
                 if value and (value != tick or slot == trial['slot']):
                     raise ValueError(f'Invalid roll tick at row {i + 1}')
                 value = int(value)
-            reduce = min if name in GAPS else max
             peaks[name] = reduce(peaks[name], value)
         for field in jump_fields:
             if peaks[field] > best:
