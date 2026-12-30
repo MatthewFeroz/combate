@@ -272,6 +272,43 @@ def compare_edit(shipped, edited, trials, move):
     return table
 
 
+def edit_result(base, values, shipped, tried, trials, move):
+    changes = {part: [base[part], values[part]] for part in base if base[part] != values[part]}
+    return dict(changes=changes, results=compare_edit(shipped, tried, trials, move))
+
+
+def compare_variants(binary, source, move, drills, trials, variants, args):
+    requests = list(trials)
+    for strike, _, _, numbers in variants:
+        requests.extend(dict(t, edit=[strike, *numbers]) for t in trials)
+    scans = batch.scan_trials(binary, source, requests, jumps=True)
+    count = len(trials)
+    shipped = scans[:count]
+    results = []
+    for i, (_, base, values, _) in enumerate(variants, 1):
+        rows = scans[i*count:(i+1)*count]
+        jumps = [h for row in rows if (h := row['jump']) and h['mm'] >= args.jump_threshold]
+        jumps.sort(key=lambda h: -h['mm'])
+        results.append(dict(values=values, summary=summarize_rows(rows), jumps=jumps,
+                            edit=edit_result(base, values, shipped, rows, trials, move)))
+    if args.json:
+        print(json.dumps(dict(move=move, drills=drills, shipped=summarize_rows(shipped), variants=results), indent=2))
+    else:
+        print(f'{move} · {count} trials per setting · in memory')
+        for item in results:
+            settings = ' '.join(f'{k}={v}' for k, v in item['values'].items())
+            summary = item['summary']
+            status = f"FAIL {summary['failed']}/{count}" if summary['failed'] else 'PASS'
+            print(f"  {settings}  {status}")
+            if item['jumps']:
+                hit = item['jumps'][0]
+                joint = dict(JUMP_FIELDS)[hit['field']].removesuffix(' jump')
+                print(f"    {hit['case']}  P{hit['player']} {joint} {hit['mm']:.2f} mm at tick {hit['tick']}")
+            for failure in summary['failures']:
+                print(f"    {failure['case']}  {failure['errors']}")
+    return int(any(item['summary']['failed'] for item in results))
+
+
 def print_edit(edit):
     print('\nEdit: ' + ', '.join(f'{part} {a} -> {b}' for part, (a, b) in edit['changes'].items()))
     print(f"{'':28}{'Lands on':>16}{'On hit':>16}{'On block':>16}{'Damage':>16}")
@@ -368,6 +405,7 @@ def main():
     cli.add_argument('--related', action='store_true', help='Also include related non-matrix drills (e.g. hook-close)')
     cli.add_argument('--drill', action='append', default=[], help='Add an extra drill by exact name')
     cli.add_argument('--set', nargs='+', action='extend', metavar='PART=N', help='Try startup, active, recovery or power (percent) without changing the source')
+    cli.add_argument('--variant', nargs='+', action='append', metavar='PART=N', help='Repeat to compare independent edits in memory against one shared baseline')
     cli.add_argument('--write', action='store_true', help='Put the --set values in engine/Fight.hpp if every trial passes, mirrors included')
     cli.add_argument('--record', type=Path, help='Record verified .cmb captures + CSV traces locally into this new folder')
     cli.add_argument('--fit', type=Path, help='Record + run fitted Unreal inspection + keyframe contact sheet into this new folder')
@@ -397,6 +435,9 @@ def main():
         cli.error('--set already compares with the shipped move. Omit --before.')
     if args.record and args.fit:
         cli.error('Choose either --record or --fit (not both; --fit already records)')
+    if args.variant and (args.set or args.write or args.record or args.fit or args.render or args.all_angles
+                         or args.before or args.metrics_only or args.all_captures or args.no_frames):
+        cli.error('--variant compares in memory only. Use --set for a single edit to record or write.')
     out_dir = args.fit or args.record
     if out_dir and out_dir.exists():
         cli.error(f'Output folder already exists: {out_dir}. Choose a new folder.')
@@ -421,7 +462,8 @@ def main():
             parent.mkdir(parents=True, exist_ok=True)
             out_dir = parent / str(time.time_ns())
     slug = MOVE_ALIASES.get(args.move.lower(), args.move.lower())
-    text = moves.read_source() if args.set else None
+    text = moves.read_source() if args.set or args.variant else None
+    variants = [moves.parse(text, slug, words) for words in args.variant or ()]
     strike, base, values, numbers = moves.parse(text, slug, args.set) if args.set else [None]*4
     t0 = time.monotonic()
     source = batch.signature()
@@ -430,14 +472,15 @@ def main():
     move, drills = resolve_drills(args.move, catalogued, args.drill, args.related)
     trials = build_trials(drills, catalogued, args.mirrors, args.quick)
 
+    if variants:
+        return compare_variants(binary, source, move, drills, trials, variants, args)
     edit = shipped = None
     if values:
         edited = [dict(t, edit=[strike, *numbers]) for t in trials]
         scans = batch.scan_trials(binary, source, trials + edited, jumps=not out_dir)
         shipped, tried = scans[:len(trials)], scans[len(trials):]
         trials = edited
-        edit = dict(changes={part: [base[part], values[part]] for part in base if base[part] != values[part]},
-                    results=compare_edit(shipped, tried, trials, slug))
+        edit = edit_result(base, values, shipped, tried, trials, slug)
     if out_dir:
         rows = record_local(binary, source, version, trials, out_dir)
         jumps = locate_worst_jumps(out_dir, rows, threshold_mm=args.jump_threshold)
