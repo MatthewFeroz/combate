@@ -35,9 +35,12 @@ struct Shell {
                     Vec a=skin->points[t.a],u=skin->points[t.b]-a,v=skin->points[t.c]-a,p=cross(ray,v);
                     float area=dot(u,p);
                     if(std::abs(area)<1.e-12f) continue;
-                    Vec s=from-a,q=cross(s,u);
-                    float x=dot(s,p)/area,y=dot(ray,q)/area;
-                    if(x>=0&&y>=0&&x+y<=1&&dot(v,q)/area>0) count+=dot(ray,cross(u,v))>0?1:-1;
+                    Vec s=from-a;
+                    float x=dot(s,p)/area;
+                    if(x<0||x>1) continue;
+                    Vec q=cross(s,u);
+                    float y=dot(ray,q)/area;
+                    if(y>=0&&x+y<=1&&dot(v,q)/area>0) count+=dot(ray,cross(u,v))>0?1:-1;
                 }
             }
         }
