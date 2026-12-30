@@ -23,13 +23,13 @@ struct Shell {
         for(int zone=0;zone<ZoneCount;zone++) {
             const auto& sheet=sheets[zone];
             if(sheet.boxes.empty()) continue;
-            int stack[64],top=0;
-            stack[top++]=0;
-            while(top) {
-                int index=stack[--top];
-                if(!strikes(sheet.boxes[index],from,inverse)) continue;
-                const auto& node=sheet.tree->nodes[index];
-                if(node.left>=0) {stack[top++]=node.left;stack[top++]=node.right;continue;}
+            for(size_t index=0;index<sheet.boxes.size();) {
+                if(!strikes(sheet.boxes[index],from,inverse)) {
+                    index=mesh->next[zone][index];
+                    continue;
+                }
+                const auto& node=sheet.tree->nodes[index++];
+                if(node.left>=0) continue;
                 for(int i=node.start;i<node.start+node.count;i++) {
                     const auto& t=sheet.tree->faces[i];
                     Vec a=skin->points[t.a],u=skin->points[t.b]-a,v=skin->points[t.c]-a,p=cross(ray,v);
