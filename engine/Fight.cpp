@@ -1602,9 +1602,20 @@ static float guardClearance(const Fighter &fighter,const Rig &rig,Vec head,int h
     const auto &pose=fighter.pose;
     if(length2(pose.fist(hand*sideStride)-head)>sq(.28f)) return 0;
     auto shape=handShape(rig,pose,hand);
+    Vec lo=shape.front().from,hi=lo;
+    float widest=0;
+    for(const auto &part:shape) {
+        widest=std::max(widest,part.radius);
+        for(Vec p:{part.from,part.to}) {
+            lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
+            hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
+        }
+    }
     float depth=0;
     for(auto& feature:jab::roster[fighter.id].head) if(feature.radius>0) {
         Vec point=head+pose.rotation[Head]*feature.center*.001f;
+        Vec nearest{std::clamp(point.x,lo.x,hi.x),std::clamp(point.y,lo.y,hi.y),std::clamp(point.z,lo.z,hi.z)};
+        if(length2(nearest-point)>sq(feature.radius*.001f+widest+.010f)) continue;
         for(auto& part:shape) {
             Vec delta=closest(point,part.from,part.to)-point;
             float radius=feature.radius*.001f+part.radius+.009f;
