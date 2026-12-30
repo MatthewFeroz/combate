@@ -113,7 +113,7 @@ def compare(reference, capture, folder):
                 both_crossing=sorted(cpu & unreal), cpu_only=sorted(cpu - unreal), unreal_only=sorted(unreal - cpu))
 
 
-def render(capture, folder, *, all_angles=False, width=768, ticks=None, reference=None, camera=None, before=None):
+def render(capture, folder, *, all_angles=False, width=768, ticks=None, reference=None, camera=None, before=None, focus=None):
     files = models()
     try:
         last, marker, version, roster, raw = fit.decode_capture(capture)
@@ -171,6 +171,9 @@ def render(capture, folder, *, all_angles=False, width=768, ticks=None, referenc
                 anchor = next((tick for tick in events if stops[tick]), events[0] if events else marker)
                 release = anchor + stops.get(anchor, 0)
                 keys = {selected[0], selected[-1]}
+                if focus:
+                    tick = focus['tick']
+                    keys.update((tick - 1, tick, min(tick + 1, last)))
                 for moment in [anchor, release+5, release+13, *events, anchor-2, anchor//2]:
                     if len(keys) == 6:
                         break
@@ -202,12 +205,16 @@ def render(capture, folder, *, all_angles=False, width=768, ticks=None, referenc
         sheet(stage / 'contact-sheet.png', rows, width, height)
         report = dict(capture=capture.name, sha256=digest, source=source, ticks=selected, views=views, events=events,
                       keyframes=keys, width=width, fps=60, model='CPU preview, approximate skin, cloth and face')
+        if focus:
+            report['focus'] = focus
         if reference:
             report['comparison'] = compare(reference, capture, stage)
         (stage / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
         template = (ROOT / 'combat/player.html').read_text()
         playback = {k: report[k] for k in ('ticks', 'views', 'events', 'fps')}
         playback['previous'] = previous
+        if focus:
+            playback['focus'] = focus
         player = template.replace('EXCHANGE_DATA', json.dumps(playback))
         (stage / 'index.html').write_text(player.replace('EXCHANGE_TITLE', html.escape(capture.stem)))
         stage.rename(folder)
